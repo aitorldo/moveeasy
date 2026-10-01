@@ -23,6 +23,9 @@ class Settings(BaseSettings):
     # Proxies de confianza delante de la app (Cloud Run directo = 1). 0 = ignorar
     # X-Forwarded-For y usar la IP del socket: así el cliente no puede falsear su IP.
     trusted_proxy_hops: int = Field(default=0, ge=0)
+    # POST /api/v1/packing/estimate (spec 02 §8): más permisivo, no consume cuota de LLM.
+    rate_limit_packing: str = "30/minute"
+    max_body_bytes_packing: int = Field(default=256 * 1024, gt=0)
 
     @field_validator("allowed_origins", mode="before")
     @classmethod
@@ -31,7 +34,7 @@ class Settings(BaseSettings):
             return [o.strip() for o in value.split(",") if o.strip()]
         return value
 
-    @field_validator("rate_limit_analyze")
+    @field_validator("rate_limit_analyze", "rate_limit_packing")
     @classmethod
     def _valid_rate_limit(cls, value: str) -> str:
         parse_rate_limit(value)  # ValueError si el formato es inválido: la app no arranca

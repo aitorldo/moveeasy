@@ -7,12 +7,15 @@ from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from moveeasy.application.errors import (
+    DuplicateRoomLabelError,
+    InvalidEstimatedVolumeError,
     InvalidVisionResponseError,
+    UnknownCatalogKeyError,
     VisionProviderTimeoutError,
     VisionProviderUnavailableError,
 )
 from moveeasy.domain.enums import InvalidImageReason
-from moveeasy.domain.exceptions import InvalidImageError
+from moveeasy.domain.exceptions import InvalidImageError, InvalidInventoryError
 from moveeasy.interfaces.api.security import SECURITY_HEADERS
 
 logger = logging.getLogger("moveeasy.api")
@@ -20,6 +23,7 @@ logger = logging.getLogger("moveeasy.api")
 # Formato común de errores: {"error": {"code": "...", "message": "..."}}.
 # Mensajes genéricos: nunca trazas, clases internas ni texto del proveedor (R-08).
 IMAGE_TOO_LARGE = ("IMAGE_TOO_LARGE", "La imagen supera el tamaño máximo permitido.")
+PAYLOAD_TOO_LARGE = ("PAYLOAD_TOO_LARGE", "El cuerpo de la petición supera el tamaño máximo.")
 RATE_LIMITED = ("RATE_LIMITED", "Demasiadas peticiones. Inténtalo de nuevo más tarde.")
 _INVALID_IMAGE = (400, "INVALID_IMAGE", "La imagen no es válida.")
 _UNSUPPORTED = (
@@ -100,6 +104,18 @@ def register_exception_handlers(app: FastAPI) -> None:
         InvalidVisionResponseError,
         _vision_handler(502, "VISION_BAD_RESPONSE", "El servicio de análisis respondió mal."),
     )
+    # Spec 02 §6.2: errores de la entrada del usuario -> 422. Mensajes genéricos: ni la clave,
+    # ni la etiqueta, ni el volumen enviados se devuelven (R-04, R-08).
+    app.add_exception_handler(
+        UnknownCatalogKeyError,
+        _vision_handler(422, "UNKNOWN_CATALOG_KEY", "Hay un objeto con una clave desconocida."),
+    )
+    app.add_exception_handler(
+        DuplicateRoomLabelError,
+        _vision_handler(422, "DUPLICATE_ROOM_LABEL", "Hay habitaciones con la misma etiqueta."),
+    )
+    for error_type in (InvalidEstimatedVolumeError, InvalidInventoryError):
+        app.add_exception_handler(error_type, validation_error_handler)
     app.add_exception_handler(RequestValidationError, validation_error_handler)
     app.add_exception_handler(StarletteHTTPException, http_exception_handler)
     app.add_exception_handler(Exception, unhandled_exception_handler)

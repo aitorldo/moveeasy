@@ -15,6 +15,8 @@ def _clean_env(monkeypatch):
         "RATE_LIMIT_ANALYZE",
         "MAX_BODY_BYTES",
         "TRUSTED_PROXY_HOPS",
+        "RATE_LIMIT_PACKING",
+        "MAX_BODY_BYTES_PACKING",
     ):
         monkeypatch.delenv(var, raising=False)
     get_settings.cache_clear()

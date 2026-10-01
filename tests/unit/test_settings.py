@@ -125,3 +125,28 @@ def test_trusted_proxy_hops_defaults_to_zero_and_rejects_negative(monkeypatch):
     monkeypatch.setenv("TRUSTED_PROXY_HOPS", "-1")
     with pytest.raises(ValueError):
         Settings(_env_file=None)
+
+
+def test_packing_limits_defaults_and_overrides(monkeypatch):
+    import pytest
+
+    from moveeasy.infrastructure.config import Settings
+
+    for var in ("RATE_LIMIT_PACKING", "MAX_BODY_BYTES_PACKING"):
+        monkeypatch.delenv(var, raising=False)
+    settings = Settings(_env_file=None)
+    assert settings.rate_limit_packing == "30/minute"
+    assert settings.max_body_bytes_packing == 256 * 1024
+
+    monkeypatch.setenv("RATE_LIMIT_PACKING", "5/second")
+    monkeypatch.setenv("MAX_BODY_BYTES_PACKING", "4096")
+    settings = Settings(_env_file=None)
+    assert (settings.rate_limit_packing, settings.max_body_bytes_packing) == ("5/second", 4096)
+
+    monkeypatch.setenv("RATE_LIMIT_PACKING", "muchas")
+    with pytest.raises(ValueError):
+        Settings(_env_file=None)
+    monkeypatch.setenv("RATE_LIMIT_PACKING", "30/minute")
+    monkeypatch.setenv("MAX_BODY_BYTES_PACKING", "0")
+    with pytest.raises(ValueError):
+        Settings(_env_file=None)

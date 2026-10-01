@@ -5,7 +5,13 @@ from typing import Annotated
 from fastapi import Depends, Request
 
 from moveeasy.application.analyze_room import AnalyzeRoom
-from moveeasy.application.ports import CatalogRepository, ImageSanitizer, VisionAnalyzer
+from moveeasy.application.estimate_packing import EstimatePacking
+from moveeasy.application.ports import (
+    CatalogRepository,
+    ImageSanitizer,
+    PackingRulesRepository,
+    VisionAnalyzer,
+)
 
 
 def get_catalog_repository(request: Request) -> CatalogRepository:
@@ -29,3 +35,15 @@ def get_analyze_room(
     catalog_repository: Annotated[CatalogRepository, Depends(get_catalog_repository)],
 ) -> AnalyzeRoom:
     return AnalyzeRoom(sanitizer, analyzer, catalog_repository)
+
+
+def get_packing_rules_repository(request: Request) -> PackingRulesRepository:
+    repository: PackingRulesRepository = request.app.state.packing_rules_repository
+    return repository
+
+
+def get_estimate_packing(
+    rules_repository: Annotated[PackingRulesRepository, Depends(get_packing_rules_repository)],
+    catalog_repository: Annotated[CatalogRepository, Depends(get_catalog_repository)],
+) -> EstimatePacking:
+    return EstimatePacking(rules_repository, catalog_repository)

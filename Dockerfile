@@ -13,6 +13,7 @@ RUN useradd --system --no-create-home --uid 10001 appuser
 WORKDIR /app
 COPY --from=builder /opt/venv /opt/venv
 COPY src ./src
+COPY data ./data
 USER appuser
 EXPOSE 8000
 CMD ["sh", "-c", "exec uvicorn moveeasy.main:app --host 0.0.0.0 --port ${PORT:-8000}"]

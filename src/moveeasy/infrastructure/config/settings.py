@@ -14,6 +14,7 @@ class Settings(BaseSettings):
     allowed_origins: Annotated[list[str], NoDecode] = []
     app_version: str = "0.1.0"
     gemini_api_key: SecretStr | None = None
+    gemini_vision_model: str = "gemini-2.5-flash"
 
     @field_validator("allowed_origins", mode="before")
     @classmethod

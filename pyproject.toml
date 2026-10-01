@@ -13,7 +13,8 @@ select = ["E", "F", "I", "B", "UP", "S"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["src"]
-addopts = "-ra --cov --cov-report=term-missing"
+addopts = "-ra --cov --cov-report=term-missing -m 'not external'"
+markers = ["external: llama a servicios reales (Gemini); excluido por defecto, ejecutar con -m external"]
 
 [tool.coverage.run]
 source = ["moveeasy.domain", "moveeasy.application"]

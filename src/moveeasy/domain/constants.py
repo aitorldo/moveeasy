@@ -1,0 +1,25 @@
+"""Umbrales del dominio (spec 01 §5). Único lugar donde se definen."""
+
+import re
+from decimal import Decimal
+
+MIN_CONFIDENCE = 0.40  # por debajo se descarta (RN-04)
+HIGH_CONFIDENCE = 0.70  # a partir de aquí, nivel "alta"
+
+MIN_QUANTITY = 1  # RN-03
+MAX_QUANTITY = 50
+
+MAX_ITEMS = 100  # RN-08: objetos distintos tras la fusión
+
+UNUSUAL_VOLUME_M3 = Decimal("60")  # RN-09: se avisa si el total lo supera
+
+ESTIMATED_MIN_M3 = Decimal("0.01")  # RN-06
+ESTIMATED_MAX_M3 = Decimal("3.00")
+
+MAX_IMAGE_BYTES = 10 * 1024 * 1024  # 10 MB
+ALLOWED_MIME_TYPES = frozenset({"image/jpeg", "image/png", "image/webp"})
+
+OTHER_KEY = "otro"
+CATALOG_KEY_PATTERN = re.compile(r"[a-z][a-z0-9_]{1,49}")
+SEMVER_PATTERN = re.compile(r"\d+\.\d+\.\d+")
+VOLUME_PLACES = Decimal("0.01")  # RN-02: 2 decimales

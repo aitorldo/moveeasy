@@ -23,3 +23,13 @@ OTHER_KEY = "otro"
 CATALOG_KEY_PATTERN = re.compile(r"[a-z][a-z0-9_]{1,49}")
 SEMVER_PATTERN = re.compile(r"\d+\.\d+\.\d+")
 VOLUME_PLACES = Decimal("0.01")  # RN-02: 2 decimales
+
+# Spec 02 (cajas y materiales)
+MIN_LABEL_LENGTH = 1  # §4.2: longitud de la etiqueta tras strip()
+MAX_LABEL_LENGTH = 60
+MIN_ROOMS = 1  # §6.2: habitaciones por petición
+MAX_ROOMS = 30
+FILL_FACTOR_MIN = Decimal("0.50")  # §4.3
+FILL_FACTOR_MAX = Decimal("1.00")
+SAFETY_MARGIN_MIN = Decimal("0.00")
+SAFETY_MARGIN_MAX = Decimal("0.50")

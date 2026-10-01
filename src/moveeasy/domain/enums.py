@@ -42,3 +42,48 @@ class InvalidImageReason(StrEnum):
     UNSUPPORTED_TYPE = "UNSUPPORTED_TYPE"
     SIGNATURE_MISMATCH = "SIGNATURE_MISMATCH"
     CORRUPTED = "CORRUPTED"  # la detecta el saneador (infra), pero el error es único
+
+
+class BoxSize(StrEnum):
+    PEQUENA = "pequena"
+    MEDIANA = "mediana"
+    GRANDE = "grande"
+
+
+class ContentKind(StrEnum):
+    LIBROS = "libros"
+    ROPA = "ropa"
+    TEXTIL = "textil"
+    VARIOS = "varios"
+    MENAJE = "menaje"
+    ELECTRONICA = "electronica"
+
+
+class ContentLevel(StrEnum):
+    MINIMALISTA = "minimalista"
+    NORMAL = "normal"
+    ABUNDANTE = "abundante"
+
+
+class Material(StrEnum):
+    # El orden de declaración es el orden de las líneas de materiales del plan (CA-08).
+    CINTA_ADHESIVA = "cinta_adhesiva"
+    ROTULADOR = "rotulador"
+    ETIQUETA = "etiqueta"
+    PLASTICO_BURBUJA = "plastico_burbuja"
+    PAPEL_EMBALAR = "papel_embalar"
+    FILM_ESTIRABLE = "film_estirable"
+    MANTA_PROTECCION = "manta_proteccion"
+    CANTONERA = "cantonera"
+
+
+class MaterialUnit(StrEnum):
+    ROLLO = "rollo"
+    UNIDAD = "unidad"
+    KG = "kg"
+
+
+class PackingWarning(StrEnum):
+    EMPTY_PLAN = "EMPTY_PLAN"
+    ESTIMATED_ITEMS_INCLUDED = "ESTIMATED_ITEMS_INCLUDED"
+    ROOM_WITHOUT_BOXES = "ROOM_WITHOUT_BOXES"

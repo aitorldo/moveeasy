@@ -5,3 +5,4 @@ pytest-cov==7.1.0
 pip-audit==2.10.1
 import-linter==2.15
 anyio==4.15.1
+hypothesis==6.168.3

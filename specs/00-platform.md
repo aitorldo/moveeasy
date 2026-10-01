@@ -1,6 +1,6 @@
 # Spec 00 — Platform (esqueleto, configuración, CI/CD)
 
-**Estado:** cerrada v1.0 · **Sesión:** 1 y 2 oct 2026 · **Proveedor LLM:** Google AI Studio (Gemini API con API key), no Vertex AI
+**Estado:** cerrada v1.1 (formato común de errores, §6) · **Sesión:** 1 y 2 oct 2026 · **Proveedor LLM:** Google AI Studio (Gemini API con API key), no Vertex AI
 
 ## 1. Objetivo
 
@@ -64,6 +64,7 @@ Reglas:
 - `/docs` y `/openapi.json` deshabilitados cuando `APP_ENV=production`.
 - Logs en JSON a stdout; nunca se registran cabeceras `Authorization`, cuerpos con datos personales ni secretos.
 - Errores no controlados devuelven `500` genérico, sin traza.
+- **Formato común de errores** (fijado al implementar la spec 01, fase 4): toda respuesta de error de la API es `{"error": {"code": "...", "message": "..."}}`, incluidos 404, 405, 422 y 500 (`code`: `NOT_FOUND`, `METHOD_NOT_ALLOWED`, `VALIDATION_ERROR`, `INTERNAL_ERROR`). Sin trazas, nombres de clase ni mensajes de proveedores.
 
 ## 7. CI (GitHub Actions, en cada push y PR)
 

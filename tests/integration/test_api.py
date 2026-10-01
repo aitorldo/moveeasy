@@ -65,7 +65,9 @@ def test_unhandled_error_returns_generic_500_without_trace():
 
     r = TestClient(app, raise_server_exceptions=False).get("/boom")
     assert r.status_code == 500
-    assert r.json() == {"detail": "Internal Server Error"}
+    assert r.json() == {
+        "error": {"code": "INTERNAL_ERROR", "message": "Error interno del servidor."}
+    }
     assert "secret internal detail" not in r.text
     assert r.headers["x-content-type-options"] == "nosniff"
 
@@ -81,3 +83,14 @@ def test_cors_only_for_explicit_origins():
 def test_no_cors_by_default(client):
     r = client.get("/health", headers={"Origin": "https://x.example"})
     assert "access-control-allow-origin" not in r.headers
+
+
+def test_unknown_route_uses_common_error_format(client):
+    r = client.get("/nope")
+    assert r.json() == {"error": {"code": "NOT_FOUND", "message": "Recurso no encontrado."}}
+
+
+def test_method_not_allowed_uses_common_error_format_and_keeps_allow_header(client):
+    r = client.post("/health")
+    assert r.json()["error"]["code"] == "METHOD_NOT_ALLOWED"
+    assert "GET" in r.headers["allow"]

@@ -1,10 +1,11 @@
 """Límite de tamaño y rate limiting (CL-04, CL-14, R-01, R-03)."""
 
 import asyncio
+import json
 
 import pytest
 
-from moveeasy.interfaces.api.limits import AnalyzeGuardMiddleware
+from moveeasy.interfaces.api.limits import RequestGuardMiddleware
 from tests.unit.application.fakes import FakeVisionAnalyzer
 
 from .conftest import URL, jpeg_bytes, make_client, post
@@ -149,7 +150,7 @@ async def _never_called(scope, receive, send):  # pragma: no cover
 
 
 def test_ca_429_is_decided_without_reading_the_body():
-    mw = AnalyzeGuardMiddleware(_ok_app, path=URL, max_body_bytes=MB, rate_limit="1/minute")
+    mw = RequestGuardMiddleware(_ok_app, path=URL, max_body_bytes=MB, rate_limit="1/minute")
     run_asgi(mw, scope(), [{"type": "http.request", "body": b"x"}])  # consume el cupo
     sent, received = run_asgi(mw, scope(), [{"type": "http.request", "body": b"x"}])
     assert sent[0]["status"] == 429
@@ -157,14 +158,14 @@ def test_ca_429_is_decided_without_reading_the_body():
 
 
 def test_cl04_declared_oversize_is_decided_without_reading_the_body():
-    mw = AnalyzeGuardMiddleware(_never_called, path=URL, max_body_bytes=100, rate_limit="5/minute")
+    mw = RequestGuardMiddleware(_never_called, path=URL, max_body_bytes=100, rate_limit="5/minute")
     sent, received = run_asgi(mw, scope([(b"content-length", b"101")]), [])
     assert sent[0]["status"] == 413
     assert received == []
 
 
 def test_oversized_declared_length_does_not_consume_rate_limit():
-    mw = AnalyzeGuardMiddleware(_ok_app, path=URL, max_body_bytes=100, rate_limit="1/minute")
+    mw = RequestGuardMiddleware(_ok_app, path=URL, max_body_bytes=100, rate_limit="1/minute")
     for _ in range(3):
         sent, _ = run_asgi(mw, scope([(b"content-length", b"999")]), [])
         assert sent[0]["status"] == 413
@@ -175,14 +176,14 @@ def test_oversized_declared_length_does_not_consume_rate_limit():
 
 
 def test_malformed_content_length_is_ignored_and_stream_is_still_limited():
-    mw = AnalyzeGuardMiddleware(_reading_app, path=URL, max_body_bytes=10, rate_limit="5/minute")
+    mw = RequestGuardMiddleware(_reading_app, path=URL, max_body_bytes=10, rate_limit="5/minute")
     messages = [{"type": "http.request", "body": b"x" * 20, "more_body": False}]
     sent, _ = run_asgi(mw, scope([(b"content-length", b"abc")]), messages)
     assert sent[0]["status"] == 413
 
 
 def test_other_paths_methods_and_scopes_pass_through():
-    mw = AnalyzeGuardMiddleware(_ok_app, path=URL, max_body_bytes=1, rate_limit="1/minute")
+    mw = RequestGuardMiddleware(_ok_app, path=URL, max_body_bytes=1, rate_limit="1/minute")
     for _ in range(3):
         for sc in (scope(path="/health", method="GET"), scope(method="GET")):
             sent, _ = run_asgi(mw, sc, [])
@@ -193,7 +194,7 @@ def test_other_paths_methods_and_scopes_pass_through():
         lifespan.append(scope["type"])
 
     asyncio.run(
-        AnalyzeGuardMiddleware(app, path=URL, max_body_bytes=1, rate_limit="1/minute")(
+        RequestGuardMiddleware(app, path=URL, max_body_bytes=1, rate_limit="1/minute")(
             {"type": "lifespan"}, None, None
         )
     )
@@ -201,7 +202,7 @@ def test_other_paths_methods_and_scopes_pass_through():
 
 
 def test_missing_client_is_grouped_under_unknown():
-    mw = AnalyzeGuardMiddleware(_ok_app, path=URL, max_body_bytes=MB, rate_limit="1/minute")
+    mw = RequestGuardMiddleware(_ok_app, path=URL, max_body_bytes=MB, rate_limit="1/minute")
     sc = scope(client=None)
     run_asgi(mw, sc, [{"type": "http.request", "body": b"x"}])
     sent, _ = run_asgi(mw, sc, [{"type": "http.request", "body": b"x"}])
@@ -232,7 +233,7 @@ def status_of(mw, sc):
 
 
 def guard(hops: int, limit="1/minute"):
-    return AnalyzeGuardMiddleware(
+    return RequestGuardMiddleware(
         _ok_app, path=URL, max_body_bytes=MB, rate_limit=limit, trusted_proxy_hops=hops
     )
 
@@ -288,3 +289,37 @@ def test_trusted_proxy_hops_setting_reaches_the_app():
     second = post(client, jpeg_bytes(), headers={"x-forwarded-for": "7.7.7.7, 203.0.113.7"})
     other = post(client, jpeg_bytes(), headers={"x-forwarded-for": "7.7.7.7, 198.51.100.9"})
     assert [first.status_code, second.status_code, other.status_code] == [200, 429, 200]
+
+
+# --- Reutilización por otros endpoints (spec 02) ------------------------------------------------
+
+
+def test_too_large_error_is_configurable_per_instance():
+    mw = RequestGuardMiddleware(
+        _never_called,
+        path=URL,
+        max_body_bytes=10,
+        rate_limit="5/minute",
+        too_large_error=("PAYLOAD_TOO_LARGE", "Cuerpo demasiado grande."),
+    )
+    sent, _ = run_asgi(mw, scope([(b"content-length", b"11")]), [])
+    body = json.loads(sent[1]["body"])
+    assert sent[0]["status"] == 413
+    assert body["error"]["code"] == "PAYLOAD_TOO_LARGE"
+
+
+def test_too_large_error_defaults_to_the_image_code():
+    mw = RequestGuardMiddleware(_never_called, path=URL, max_body_bytes=10, rate_limit="5/minute")
+    sent, _ = run_asgi(mw, scope([(b"content-length", b"11")]), [])
+    assert json.loads(sent[1]["body"])["error"]["code"] == "IMAGE_TOO_LARGE"
+
+
+def test_two_instances_with_different_paths_do_not_share_counters():
+    outer = RequestGuardMiddleware(_ok_app, path="/b", max_body_bytes=MB, rate_limit="1/minute")
+    inner = RequestGuardMiddleware(outer, path="/a", max_body_bytes=MB, rate_limit="1/minute")
+    body = [{"type": "http.request", "body": b"x"}]
+    a, b = scope(path="/a"), scope(path="/b")
+    assert run_asgi(inner, a, list(body))[0][0]["status"] == 200
+    assert run_asgi(inner, a, list(body))[0][0]["status"] == 429
+    assert run_asgi(inner, b, list(body))[0][0]["status"] == 200  # contador propio
+    assert run_asgi(inner, b, list(body))[0][0]["status"] == 429

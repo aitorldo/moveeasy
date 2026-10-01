@@ -2,7 +2,8 @@
 
 Planificador inteligente de mudanzas. TFM del Máster de Desarrollo con IA (Big School).
 Estado: plataforma (spec `specs/00-platform.md`) y análisis de habitaciones por foto
-(spec `specs/01-room-analysis.md`): API FastAPI con `/health` y `POST /api/v1/rooms/analyze`.
+(spec `specs/01-room-analysis.md`) y cálculo de cajas y materiales (spec `specs/02-box-calculation.md`):
+API FastAPI con `/health`, `POST /api/v1/rooms/analyze` y `POST /api/v1/packing/estimate`.
 
 ## Stack
 Python 3.11, FastAPI, pydantic-settings, Uvicorn, Pillow, google-genai (Gemini vía Google AI Studio),
@@ -33,9 +34,13 @@ Variables en `.env.example` (nunca subas `.env`; en producción, Secret Manager)
 | `GEMINI_VISION_MODEL` | `gemini-2.5-flash` | Modelo de visión. |
 | `RATE_LIMIT_ANALYZE` | `10/minute` | Peticiones por IP al endpoint de análisis (formato de `limits`: `5/second`, `100/hour`...). |
 | `MAX_BODY_BYTES` | `11534336` (11 MB) | Tope del cuerpo HTTP; se corta antes de leer el fichero. |
+| `RATE_LIMIT_PACKING` | `30/minute` | Peticiones por IP al endpoint de cajas (mismo formato que `RATE_LIMIT_ANALYZE`). El contador es independiente del de análisis. |
+| `MAX_BODY_BYTES_PACKING` | `262144` (256 KB) | Tope del cuerpo JSON del endpoint de cajas. |
 | `TRUSTED_PROXY_HOPS` | `0` | Proxies de confianza delante de la app. `0` ignora `X-Forwarded-For` (IP del socket). En Cloud Run con URL directa, `1`. |
 
-El catálogo de volúmenes está en `data/volume_catalog.json`; si es inválido la app no arranca.
+El catálogo de volúmenes está en `data/volume_catalog.json` y las reglas de embalaje en
+`data/packing_rules.json`; si alguno es inválido, o las reglas usan una clave que no está en el
+catálogo, la app no arranca (el motivo queda en el log).
 
 ## API
 
@@ -75,6 +80,66 @@ Errores, siempre como `{"error": {"code": "...", "message": "..."}}` (en toda la
 | 422 | `VALIDATION_ERROR` | `room_type` inválido o falta `file` |
 | 429 | `RATE_LIMITED` | Supera `RATE_LIMIT_ANALYZE`; cabecera `Retry-After` |
 | 502 / 503 / 504 | `VISION_BAD_RESPONSE` / `VISION_UNAVAILABLE` / `VISION_TIMEOUT` | Fallo del proveedor de visión |
+
+### `POST /api/v1/packing/estimate`
+Calcula las cajas (por habitación y a comprar), los materiales de embalaje y el volumen total de la
+mudanza a partir del inventario de cada habitación. Es determinista, sin estado y no usa ningún LLM.
+Los volúmenes de los muebles salen **siempre del catálogo**: solo el objeto `otro` admite un volumen
+enviado por el cliente (`estimated_volume_m3`, entre 0,01 y 3,00 m³).
+
+```bash
+curl -X POST http://localhost:8000/api/v1/packing/estimate \
+  -H "Content-Type: application/json" \
+  -d '{
+    "content_level": "normal",
+    "rooms": [{
+      "label": "Dormitorio principal",
+      "room_type": "dormitorio",
+      "items": [
+        {"catalog_key": "armario_2_puertas", "quantity": 1},
+        {"catalog_key": "mesita_noche", "quantity": 2},
+        {"catalog_key": "otro", "quantity": 1, "estimated_volume_m3": "0.40"}
+      ]
+    }]
+  }'
+```
+`content_level`: `minimalista`, `normal` o `abundante` (se aplica a toda la mudanza). Entre 1 y 30
+habitaciones, hasta 100 objetos por habitación y cantidades enteras de 1 a 50. Las etiquetas deben ser
+únicas sin distinguir mayúsculas ni espacios extremos. Se rechazan los campos desconocidos.
+Respuesta 200 (extracto; todos los volúmenes son strings con 2 decimales y `boxes` siempre trae los
+tres tamaños):
+
+```json
+{
+  "content_level": "normal", "rules_version": "1.0.0", "catalog_version": "1.0.0",
+  "rooms": [{"label": "Dormitorio principal", "room_type": "dormitorio",
+             "boxes": {"pequena": 0, "mediana": 2, "grande": 5}, "fragile_boxes": 0,
+             "content_volume_m3": "0.46", "furniture_volume_m3": "3.80"}],
+  "boxes_to_buy": {"pequena": 0, "mediana": 3, "grande": 6},
+  "fragile_boxes": 0,
+  "materials": [{"material": "cinta_adhesiva", "quantity": 1, "unit": "rollo"}],
+  "furniture_volume_m3": "3.80", "boxed_volume_m3": "0.60", "total_volume_m3": "4.40",
+  "warnings": []
+}
+```
+`boxes` son las cajas de cada habitación (las que se etiquetarán); `boxes_to_buy` suma las
+habitaciones y añade un margen de seguridad. Errores, con el mismo formato común:
+
+| HTTP | `code` | Cuándo |
+|---|---|---|
+| 413 | `PAYLOAD_TOO_LARGE` | Cuerpo por encima de `MAX_BODY_BYTES_PACKING` |
+| 422 | `VALIDATION_ERROR` | Schema inválido (campo extra, tipo, enum, límites de listas), etiqueta o cantidad inválida, volumen de `otro` ausente o fuera de rango |
+| 422 | `UNKNOWN_CATALOG_KEY` | `catalog_key` que no existe en el catálogo |
+| 422 | `DUPLICATE_ROOM_LABEL` | Dos habitaciones con la misma etiqueta |
+| 429 | `RATE_LIMITED` | Supera `RATE_LIMIT_PACKING`; cabecera `Retry-After` |
+
+**Fichero de reglas versionado.** Todos los coeficientes del cálculo (tamaños de caja, factor de
+llenado, margen de seguridad, multiplicadores por nivel, contenido de cada mueble y de cada tipo de
+habitación, y los coeficientes de materiales) viven en `data/packing_rules.json`, con su `version`
+(semver). Cada respuesta incluye `rules_version` y `catalog_version`, así que un resultado es
+reproducible. Ajustar un coeficiente es un cambio de datos (un PR) sin tocar código; el fichero se
+valida estrictamente al arrancar. **Seguridad:** las etiquetas de habitación son texto del usuario y se
+devuelven tal cual (p. ej. `<script>` no se altera): quien las pinte (frontend, PDF) debe escaparlas.
 
 Limitaciones conocidas: el contador del rate limit es **en memoria por instancia** (con N instancias
 en Cloud Run el límite efectivo es N veces mayor) y el endpoint **no tiene autenticación** todavía

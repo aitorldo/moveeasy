@@ -22,12 +22,13 @@ from moveeasy.infrastructure.packing_rules import (
     PackingRulesLoadError,
     ensure_rules_match_catalog,
 )
-from moveeasy.interfaces.api.errors import register_exception_handlers
-from moveeasy.interfaces.api.limits import AnalyzeGuardMiddleware
-from moveeasy.interfaces.api.routers import health, rooms
+from moveeasy.interfaces.api.errors import PAYLOAD_TOO_LARGE, register_exception_handlers
+from moveeasy.interfaces.api.limits import RequestGuardMiddleware
+from moveeasy.interfaces.api.routers import health, packing, rooms
 from moveeasy.interfaces.api.security import security_headers_middleware
 
 ANALYZE_PATH = "/api/v1/rooms/analyze"
+PACKING_PATH = "/api/v1/packing/estimate"
 
 
 def _build_vision_analyzer(settings: Settings) -> VisionAnalyzer:
@@ -88,11 +89,19 @@ def create_app(
     # Orden: lo último que se añade es lo más externo. La guardia va dentro de las cabeceras
     # de seguridad y de CORS, para que sus 413/429 también las lleven.
     app.add_middleware(
-        AnalyzeGuardMiddleware,
+        RequestGuardMiddleware,
         path=ANALYZE_PATH,
         max_body_bytes=settings.max_body_bytes,
         rate_limit=settings.rate_limit_analyze,
         trusted_proxy_hops=settings.trusted_proxy_hops,
+    )
+    app.add_middleware(  # contador propio: el cupo de packing es independiente del de análisis
+        RequestGuardMiddleware,
+        path=PACKING_PATH,
+        max_body_bytes=settings.max_body_bytes_packing,
+        rate_limit=settings.rate_limit_packing,
+        trusted_proxy_hops=settings.trusted_proxy_hops,
+        too_large_error=PAYLOAD_TOO_LARGE,
     )
     app.middleware("http")(security_headers_middleware)
     if settings.allowed_origins:
@@ -105,6 +114,7 @@ def create_app(
     register_exception_handlers(app)
     app.include_router(health.router)
     app.include_router(rooms.router)
+    app.include_router(packing.router)
     return app
 
 

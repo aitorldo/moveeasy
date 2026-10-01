@@ -46,3 +46,31 @@ class FakeCatalogRepository(CatalogRepository):
     def get_catalog(self) -> Catalog:
         self.calls += 1
         return self.catalog
+
+
+# --- Spec 02 -------------------------------------------------------------------------------------
+
+from moveeasy.application.ports import PackingRulesRepository  # noqa: E402
+from moveeasy.domain.packing import PackingRules  # noqa: E402
+from moveeasy.domain.services import PackingCalculator  # noqa: E402
+
+
+class FakePackingRulesRepository(PackingRulesRepository):
+    def __init__(self, rules: PackingRules):
+        self.rules = rules
+        self.calls = 0
+
+    def get_rules(self) -> PackingRules:
+        self.calls += 1
+        return self.rules
+
+
+class SpyPackingCalculator(PackingCalculator):
+    """Calculador real que registra con qué se le llamó."""
+
+    def __init__(self):
+        self.calls: list[tuple] = []
+
+    def calculate(self, rooms, content_level, rules, catalog_version):
+        self.calls.append((list(rooms), content_level, rules, catalog_version))
+        return super().calculate(rooms, content_level, rules, catalog_version)

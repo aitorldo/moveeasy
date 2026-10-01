@@ -16,3 +16,4 @@ build/
 .vscode/
 *.pdf
 uploads/
+.mypy_cache/

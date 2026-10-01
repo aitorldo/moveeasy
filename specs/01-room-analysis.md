@@ -3,7 +3,7 @@
 | Campo | Valor |
 |---|---|
 | ID | 01-room-analysis |
-| Versión | 1.0 (consolida el borrador v0.3) |
+| Versión | 1.1 (puertos de I/O async; ver §14) |
 | Estado | Cerrada — lista para implementar |
 | Depende de | 00-platform (v1.0) |
 | La usan | 02-box-calculation, 05-budget (previstas) |
@@ -135,22 +135,26 @@ Los umbrales (0,40, 0,70, 50, 100, 60 m³, [0,01, 3,00], 10 MB) se definen como 
 
 | Puerto | Firma | Implementación (infra) |
 |---|---|---|
-| `VisionAnalyzer` | `analyze(image: SanitizedImage, room_type: RoomType, allowed_keys: list[str]) -> list[RawDetection]` | `GeminiVisionAnalyzer` |
-| `CatalogRepository` | `get_catalog() -> Catalog` | `JsonCatalogRepository` |
-| `ImageSanitizer` | `sanitize(image: ImageInput) -> SanitizedImage` | `PillowImageSanitizer` |
+| `VisionAnalyzer` | `async analyze(image: SanitizedImage, room_type: RoomType, allowed_keys: list[str]) -> list[RawDetection]` | `GeminiVisionAnalyzer` |
+| `CatalogRepository` | `get_catalog() -> Catalog` (síncrono: catálogo en memoria) | `JsonCatalogRepository` |
+| `ImageSanitizer` | `async sanitize(image: ImageInput) -> SanitizedImage` | `PillowImageSanitizer` |
+
+Los puertos que hacen I/O o trabajo costoso (`VisionAnalyzer`, `ImageSanitizer`) son `async`; `CatalogRepository` no, porque el catálogo se carga una vez al arrancar y se sirve desde memoria.
 
 `SanitizedImage`: bytes JPEG + ancho + alto. Es un value object de la capa de aplicación (o dominio), sin dependencias externas.
 
 ### 6.2 Caso de uso `AnalyzeRoom`
+
+El caso de uso expone `async def execute(command: AnalyzeRoomCommand) -> RoomAnalysisResult`.
 
 **Entrada** (`AnalyzeRoomCommand`): `image_bytes`, `declared_mime`, `room_type`.
 
 **Flujo**
 
 1. Construir `ImageInput` (valida tamaño, MIME y firma).
-2. `ImageSanitizer.sanitize` → imagen re-codificada a JPEG, sin metadatos, lado mayor ≤ 2048 px.
+2. `await ImageSanitizer.sanitize` → imagen re-codificada a JPEG, sin metadatos, lado mayor ≤ 2048 px.
 3. `CatalogRepository.get_catalog`.
-4. `VisionAnalyzer.analyze` pasando las claves permitidas del catálogo.
+4. `await VisionAnalyzer.analyze` pasando las claves permitidas del catálogo.
 5. `RoomAnalysisBuilder.build`.
 6. Devolver `RoomAnalysisResult` (DTO de aplicación).
 
@@ -227,10 +231,11 @@ El caso de uso **no** guarda la imagen ni la pasa a ningún otro puerto. Tras de
 - Aplica la orientación EXIF y luego **elimina todos los metadatos** (EXIF, GPS, XMP).
 - Redimensiona para que el lado mayor sea ≤ 2048 px (sin ampliar).
 - Re-codifica a JPEG (calidad 85).
+- `sanitize` es `async`: todo el trabajo de Pillow (decodificar, orientar, redimensionar, re-codificar) se ejecuta con `asyncio.to_thread` para no bloquear el event loop.
 
 ### 7.3 `GeminiVisionAnalyzer`
 
-- SDK oficial `google-genai`. API key leída desde la configuración de la spec 00 (variable de entorno, nunca en código ni en logs).
+- SDK oficial `google-genai`, usando su cliente async (`client.aio`). API key leída desde la configuración de la spec 00 (variable de entorno, nunca en código ni en logs).
 - Modelo configurable por variable de entorno (`GEMINI_VISION_MODEL`); el valor por defecto se define en settings.
 - **Salida estructurada**: `response_mime_type="application/json"` + esquema de respuesta. Esquema esperado:
 
@@ -253,6 +258,8 @@ El caso de uso **no** guarda la imagen ni la pasa a ningún otro puerto. Tras de
 ## 8. Interfaz API
 
 ### `POST /api/v1/rooms/analyze`
+
+El endpoint es `async def` y espera (`await`) al caso de uso `AnalyzeRoom.execute`.
 
 **Request**: `multipart/form-data`
 
@@ -404,3 +411,4 @@ Cada paso es una rama y un PR independiente con el CI en verde.
 |---|---|
 | 0.3 | Borrador cerrado: Gemini, fotos descartadas, catálogo JSON propio. |
 | 1.0 | Spec completa: reglas de negocio numeradas, saneado de imagen, contrato de API, OWASP, criterios de aceptación y plan por capas. |
+| 1.1 | Puertos de I/O async: `VisionAnalyzer.analyze` e `ImageSanitizer.sanitize` son `async`; `CatalogRepository.get_catalog` sigue síncrono; `AnalyzeRoom.execute` es `async`; Pillow vía `asyncio.to_thread`; Gemini vía `client.aio`; endpoint `async def`. El dominio no cambia. |

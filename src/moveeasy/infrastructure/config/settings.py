@@ -1,7 +1,8 @@
 from functools import lru_cache
 from typing import Annotated, Literal
 
-from pydantic import SecretStr, field_validator, model_validator
+from limits import parse as parse_rate_limit
+from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 
@@ -15,12 +16,25 @@ class Settings(BaseSettings):
     app_version: str = "0.1.0"
     gemini_api_key: SecretStr | None = None
     gemini_vision_model: str = "gemini-2.5-flash"
+    # Límite de peticiones por IP en POST /api/v1/rooms/analyze (formato de `limits`).
+    rate_limit_analyze: str = "10/minute"
+    # Tope del cuerpo HTTP (~11 MB); corta antes de leer el fichero entero en memoria.
+    max_body_bytes: int = Field(default=11 * 1024 * 1024, gt=0)
+    # Proxies de confianza delante de la app (Cloud Run directo = 1). 0 = ignorar
+    # X-Forwarded-For y usar la IP del socket: así el cliente no puede falsear su IP.
+    trusted_proxy_hops: int = Field(default=0, ge=0)
 
     @field_validator("allowed_origins", mode="before")
     @classmethod
     def _split_origins(cls, value: object) -> object:
         if isinstance(value, str):
             return [o.strip() for o in value.split(",") if o.strip()]
+        return value
+
+    @field_validator("rate_limit_analyze")
+    @classmethod
+    def _valid_rate_limit(cls, value: str) -> str:
+        parse_rate_limit(value)  # ValueError si el formato es inválido: la app no arranca
         return value
 
     @model_validator(mode="after")

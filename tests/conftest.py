@@ -12,6 +12,9 @@ def _clean_env(monkeypatch):
         "APP_VERSION",
         "GEMINI_API_KEY",
         "GEMINI_VISION_MODEL",
+        "RATE_LIMIT_ANALYZE",
+        "MAX_BODY_BYTES",
+        "TRUSTED_PROXY_HOPS",
     ):
         monkeypatch.delenv(var, raising=False)
     get_settings.cache_clear()

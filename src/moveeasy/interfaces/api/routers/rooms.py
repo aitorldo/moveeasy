@@ -1,0 +1,39 @@
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, File, Form, UploadFile
+
+from moveeasy.application.analyze_room import AnalyzeRoom
+from moveeasy.application.dto import AnalyzeRoomCommand
+from moveeasy.domain.constants import MAX_IMAGE_BYTES
+from moveeasy.domain.enums import RoomType
+from moveeasy.interfaces.api.dependencies import get_analyze_room
+from moveeasy.interfaces.api.schemas import ErrorResponse, RoomAnalysisResponse
+
+router = APIRouter(prefix="/api/v1/rooms", tags=["rooms"])
+
+_ERRORS = {
+    code: {"model": ErrorResponse, "description": text}
+    for code, text in {
+        400: "INVALID_IMAGE",
+        413: "IMAGE_TOO_LARGE",
+        415: "UNSUPPORTED_MEDIA_TYPE",
+        422: "VALIDATION_ERROR",
+        429: "RATE_LIMITED",
+        502: "VISION_BAD_RESPONSE",
+        503: "VISION_UNAVAILABLE",
+        504: "VISION_TIMEOUT",
+    }.items()
+}
+
+
+@router.post("/analyze", response_model=RoomAnalysisResponse, responses=_ERRORS)
+async def analyze_room(
+    file: Annotated[UploadFile, File()],
+    room_type: Annotated[RoomType, Form()],
+    use_case: Annotated[AnalyzeRoom, Depends(get_analyze_room)],
+) -> RoomAnalysisResponse:
+    # Un byte de más basta para que el dominio detecte TOO_LARGE sin cargar el resto.
+    data = await file.read(MAX_IMAGE_BYTES + 1)
+    mime = (file.content_type or "").split(";")[0].strip().lower()
+    result = await use_case.execute(AnalyzeRoomCommand(data, mime, room_type))
+    return RoomAnalysisResponse.from_result(result)

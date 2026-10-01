@@ -83,3 +83,45 @@ def test_gemini_vision_model_is_configurable_and_empty_uses_default(monkeypatch)
     assert Settings(_env_file=None).gemini_vision_model == "otro-modelo"
     monkeypatch.setenv("GEMINI_VISION_MODEL", "")
     assert Settings(_env_file=None).gemini_vision_model == "gemini-2.5-flash"
+
+
+def test_api_limits_defaults(monkeypatch):
+    from moveeasy.infrastructure.config import Settings
+
+    for var in ("RATE_LIMIT_ANALYZE", "MAX_BODY_BYTES"):
+        monkeypatch.delenv(var, raising=False)
+    settings = Settings(_env_file=None)
+    assert settings.rate_limit_analyze == "10/minute"
+    assert settings.max_body_bytes == 11 * 1024 * 1024
+
+
+def test_api_limits_are_configurable_and_validated(monkeypatch):
+    import pytest
+
+    from moveeasy.infrastructure.config import Settings
+
+    monkeypatch.setenv("RATE_LIMIT_ANALYZE", "5/second")
+    monkeypatch.setenv("MAX_BODY_BYTES", "2048")
+    settings = Settings(_env_file=None)
+    assert (settings.rate_limit_analyze, settings.max_body_bytes) == ("5/second", 2048)
+    monkeypatch.setenv("RATE_LIMIT_ANALYZE", "muchas")
+    with pytest.raises(ValueError):
+        Settings(_env_file=None)
+    monkeypatch.setenv("RATE_LIMIT_ANALYZE", "10/minute")
+    monkeypatch.setenv("MAX_BODY_BYTES", "0")
+    with pytest.raises(ValueError):
+        Settings(_env_file=None)
+
+
+def test_trusted_proxy_hops_defaults_to_zero_and_rejects_negative(monkeypatch):
+    import pytest
+
+    from moveeasy.infrastructure.config import Settings
+
+    monkeypatch.delenv("TRUSTED_PROXY_HOPS", raising=False)
+    assert Settings(_env_file=None).trusted_proxy_hops == 0
+    monkeypatch.setenv("TRUSTED_PROXY_HOPS", "1")
+    assert Settings(_env_file=None).trusted_proxy_hops == 1
+    monkeypatch.setenv("TRUSTED_PROXY_HOPS", "-1")
+    with pytest.raises(ValueError):
+        Settings(_env_file=None)

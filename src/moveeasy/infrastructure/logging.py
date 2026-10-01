@@ -25,5 +25,8 @@ def configure_logging(level: str) -> None:
     root = logging.getLogger()
     root.handlers = [handler]
     root.setLevel(level)
-    # uvicorn.access registra rutas y query strings; se silencia, el servicio loguea lo suyo.
+    # uvicorn.access registra rutas y query strings; se silencia. uvicorn.error pasa al root (JSON).
     logging.getLogger("uvicorn.access").disabled = True
+    uvicorn_error = logging.getLogger("uvicorn.error")
+    uvicorn_error.handlers = []
+    uvicorn_error.propagate = True

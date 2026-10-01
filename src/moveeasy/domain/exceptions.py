@@ -13,3 +13,11 @@ class InvalidImageError(DomainError):
 
 class InvalidCatalogError(DomainError, ValueError):
     """El catálogo incumple sus invariantes."""
+
+
+class InvalidPackingRulesError(DomainError, ValueError):
+    """Las reglas de embalaje incumplen sus invariantes."""
+
+
+class InvalidInventoryError(DomainError, ValueError):
+    """Un inventario (objeto, habitación o conjunto de habitaciones) incumple sus invariantes."""

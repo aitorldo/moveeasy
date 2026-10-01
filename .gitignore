@@ -17,3 +17,4 @@ build/
 *.pdf
 uploads/
 .mypy_cache/
+.hypothesis/

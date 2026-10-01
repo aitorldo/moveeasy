@@ -1,8 +1,16 @@
+from collections.abc import Mapping
 from dataclasses import dataclass
 from decimal import Decimal
 
 from moveeasy.domain.analysis import DetectedItem, RoomAnalysis
-from moveeasy.domain.enums import AnalysisWarning, RoomType
+from moveeasy.domain.enums import (
+    AnalysisWarning,
+    BoxSize,
+    ContentLevel,
+    PackingWarning,
+    RoomType,
+)
+from moveeasy.domain.packing import MaterialLine, PackingPlan, RoomPacking
 
 
 @dataclass(frozen=True)
@@ -43,4 +51,58 @@ class RoomAnalysisResult:
             total_volume=analysis.total_volume.rounded(),
             items=tuple(analysis.items),
             warnings=frozenset(analysis.warnings),
+        )
+
+
+# --- Spec 02 (cajas y materiales) ---------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class ItemInput:
+    catalog_key: str
+    quantity: int
+    estimated_volume_m3: Decimal | None = None  # solo se usa con `otro`
+
+
+@dataclass(frozen=True)
+class RoomInput:
+    label: str
+    room_type: RoomType
+    items: tuple[ItemInput, ...]
+
+
+@dataclass(frozen=True)
+class EstimatePackingCommand:
+    content_level: ContentLevel
+    rooms: tuple[RoomInput, ...]
+
+
+@dataclass(frozen=True)
+class PackingPlanResult:
+    rooms: tuple[RoomPacking, ...]
+    boxes_to_buy: Mapping[BoxSize, int]
+    fragile_boxes: int
+    materials: tuple[MaterialLine, ...]
+    furniture_volume: Decimal  # ya redondeados a 2 decimales (RN-12)
+    boxed_volume: Decimal
+    total_volume: Decimal
+    content_level: ContentLevel
+    rules_version: str
+    catalog_version: str
+    warnings: frozenset[PackingWarning]
+
+    @classmethod
+    def from_plan(cls, plan: PackingPlan) -> "PackingPlanResult":
+        return cls(
+            rooms=plan.rooms,
+            boxes_to_buy=plan.boxes_to_buy,
+            fragile_boxes=plan.fragile_boxes,
+            materials=plan.materials,
+            furniture_volume=plan.furniture_volume.rounded(),
+            boxed_volume=plan.boxed_volume.rounded(),
+            total_volume=plan.total_volume.rounded(),
+            content_level=plan.content_level,
+            rules_version=plan.rules_version,
+            catalog_version=plan.catalog_version,
+            warnings=plan.warnings,
         )

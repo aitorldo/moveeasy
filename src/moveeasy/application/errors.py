@@ -12,3 +12,19 @@ class VisionProviderTimeoutError(ApplicationError):
 
 class InvalidVisionResponseError(ApplicationError):
     """La respuesta del proveedor no es parseable o no cumple el esquema."""
+
+
+class UnknownCatalogKeyError(ApplicationError):
+    """La entrada del usuario usa una `catalog_key` que no existe (no se reclasifica)."""
+
+    def __init__(self, catalog_key: str) -> None:
+        self.catalog_key = catalog_key  # disponible para quien capture, pero no en el mensaje
+        super().__init__("Clave de catálogo desconocida")
+
+
+class InvalidEstimatedVolumeError(ApplicationError):
+    """`otro` sin volumen estimado válido en [0,01, 3,00]."""
+
+
+class DuplicateRoomLabelError(ApplicationError):
+    """Dos habitaciones con la misma etiqueta (sin distinguir mayúsculas ni espacios extremos)."""

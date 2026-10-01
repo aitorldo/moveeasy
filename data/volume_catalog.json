@@ -1,0 +1,229 @@
+{
+  "version": "1.0.0",
+  "items": [
+    {
+      "key": "sofa_3_plazas",
+      "name": "Sofá 3 plazas",
+      "volume_m3": 2.0,
+      "category": "mueble",
+      "fragile": false
+    },
+    {
+      "key": "sofa_2_plazas",
+      "name": "Sofá 2 plazas",
+      "volume_m3": 1.5,
+      "category": "mueble",
+      "fragile": false
+    },
+    {
+      "key": "sofa_chaise_longue",
+      "name": "Sofá chaise longue",
+      "volume_m3": 2.8,
+      "category": "mueble",
+      "fragile": false
+    },
+    {
+      "key": "sillon",
+      "name": "Sillón",
+      "volume_m3": 0.8,
+      "category": "mueble",
+      "fragile": false
+    },
+    {
+      "key": "mesa_centro",
+      "name": "Mesa de centro",
+      "volume_m3": 0.3,
+      "category": "mueble",
+      "fragile": false
+    },
+    {
+      "key": "mueble_tv",
+      "name": "Mueble de TV",
+      "volume_m3": 0.6,
+      "category": "mueble",
+      "fragile": false
+    },
+    {
+      "key": "televisor",
+      "name": "Televisor",
+      "volume_m3": 0.2,
+      "category": "electrodomestico",
+      "fragile": true
+    },
+    {
+      "key": "estanteria",
+      "name": "Estantería",
+      "volume_m3": 0.8,
+      "category": "mueble",
+      "fragile": false
+    },
+    {
+      "key": "aparador",
+      "name": "Aparador",
+      "volume_m3": 1.0,
+      "category": "mueble",
+      "fragile": false
+    },
+    {
+      "key": "mesa_comedor",
+      "name": "Mesa de comedor",
+      "volume_m3": 0.8,
+      "category": "mueble",
+      "fragile": false
+    },
+    {
+      "key": "silla",
+      "name": "Silla",
+      "volume_m3": 0.2,
+      "category": "mueble",
+      "fragile": false
+    },
+    {
+      "key": "cama_doble",
+      "name": "Cama doble (con colchón)",
+      "volume_m3": 2.0,
+      "category": "mueble",
+      "fragile": false
+    },
+    {
+      "key": "cama_individual",
+      "name": "Cama individual (con colchón)",
+      "volume_m3": 1.0,
+      "category": "mueble",
+      "fragile": false
+    },
+    {
+      "key": "litera",
+      "name": "Litera",
+      "volume_m3": 2.0,
+      "category": "mueble",
+      "fragile": false
+    },
+    {
+      "key": "cuna",
+      "name": "Cuna",
+      "volume_m3": 0.6,
+      "category": "mueble",
+      "fragile": false
+    },
+    {
+      "key": "mesita_noche",
+      "name": "Mesita de noche",
+      "volume_m3": 0.15,
+      "category": "mueble",
+      "fragile": false
+    },
+    {
+      "key": "comoda",
+      "name": "Cómoda",
+      "volume_m3": 0.8,
+      "category": "mueble",
+      "fragile": false
+    },
+    {
+      "key": "armario_2_puertas",
+      "name": "Armario 2 puertas",
+      "volume_m3": 1.5,
+      "category": "mueble",
+      "fragile": false
+    },
+    {
+      "key": "armario_3_puertas",
+      "name": "Armario 3 puertas",
+      "volume_m3": 2.2,
+      "category": "mueble",
+      "fragile": false
+    },
+    {
+      "key": "escritorio",
+      "name": "Escritorio",
+      "volume_m3": 0.6,
+      "category": "mueble",
+      "fragile": false
+    },
+    {
+      "key": "silla_oficina",
+      "name": "Silla de oficina",
+      "volume_m3": 0.3,
+      "category": "mueble",
+      "fragile": false
+    },
+    {
+      "key": "frigorifico",
+      "name": "Frigorífico",
+      "volume_m3": 1.0,
+      "category": "electrodomestico",
+      "fragile": false
+    },
+    {
+      "key": "lavadora",
+      "name": "Lavadora",
+      "volume_m3": 0.5,
+      "category": "electrodomestico",
+      "fragile": false
+    },
+    {
+      "key": "lavavajillas",
+      "name": "Lavavajillas",
+      "volume_m3": 0.4,
+      "category": "electrodomestico",
+      "fragile": false
+    },
+    {
+      "key": "secadora",
+      "name": "Secadora",
+      "volume_m3": 0.5,
+      "category": "electrodomestico",
+      "fragile": false
+    },
+    {
+      "key": "microondas",
+      "name": "Microondas",
+      "volume_m3": 0.06,
+      "category": "electrodomestico",
+      "fragile": true
+    },
+    {
+      "key": "espejo_grande",
+      "name": "Espejo grande",
+      "volume_m3": 0.1,
+      "category": "voluminoso",
+      "fragile": true
+    },
+    {
+      "key": "lampara_pie",
+      "name": "Lámpara de pie",
+      "volume_m3": 0.1,
+      "category": "voluminoso",
+      "fragile": true
+    },
+    {
+      "key": "bicicleta",
+      "name": "Bicicleta",
+      "volume_m3": 0.5,
+      "category": "voluminoso",
+      "fragile": false
+    },
+    {
+      "key": "planta_grande",
+      "name": "Planta grande",
+      "volume_m3": 0.3,
+      "category": "voluminoso",
+      "fragile": false
+    },
+    {
+      "key": "mesa_terraza",
+      "name": "Mesa de terraza",
+      "volume_m3": 0.5,
+      "category": "mueble",
+      "fragile": false
+    },
+    {
+      "key": "otro",
+      "name": "Otro objeto",
+      "volume_m3": 0.1,
+      "category": "otro",
+      "fragile": false
+    }
+  ]
+}

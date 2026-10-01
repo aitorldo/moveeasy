@@ -67,3 +67,19 @@ def test_api_key_is_not_exposed_in_repr(monkeypatch):
 
 def test_a5_get_settings_is_cached():
     assert get_settings() is get_settings()
+
+
+def test_gemini_vision_model_defaults_to_flash(monkeypatch):
+    from moveeasy.infrastructure.config import Settings
+
+    monkeypatch.delenv("GEMINI_VISION_MODEL", raising=False)
+    assert Settings(_env_file=None).gemini_vision_model == "gemini-2.5-flash"
+
+
+def test_gemini_vision_model_is_configurable_and_empty_uses_default(monkeypatch):
+    from moveeasy.infrastructure.config import Settings
+
+    monkeypatch.setenv("GEMINI_VISION_MODEL", "otro-modelo")
+    assert Settings(_env_file=None).gemini_vision_model == "otro-modelo"
+    monkeypatch.setenv("GEMINI_VISION_MODEL", "")
+    assert Settings(_env_file=None).gemini_vision_model == "gemini-2.5-flash"

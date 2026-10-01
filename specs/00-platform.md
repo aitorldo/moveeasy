@@ -1,0 +1,129 @@
+# Spec 00 — Platform (esqueleto, configuración, CI/CD)
+
+**Estado:** cerrada v1.0 · **Sesión:** 1 y 2 oct 2026 · **Proveedor LLM:** Google AI Studio (Gemini API con API key), no Vertex AI
+
+## 1. Objetivo
+
+Tener un servicio FastAPI mínimo, con Clean Architecture, configuración segura, tests, CI y despliegue automático a Cloud Run desde `main`. Toda spec posterior se apoya en esta base.
+
+## 2. Alcance
+
+**Dentro:** estructura de capas, endpoint `/health`, carga de configuración, logging, cabeceras de seguridad, CORS, Dockerfile, workflow de CI, workflow de CD.
+**Fuera:** base de datos (spec 01), auth (spec 02), Gemini (spec 03), frontend (spec 07).
+
+## 3. Estructura de capas
+
+```
+src/moveeasy/
+  domain/            # entidades y reglas puras. Sin FastAPI, SQLAlchemy ni Gemini
+  application/       # casos de uso y puertos (interfaces)
+  infrastructure/    # adaptadores: config, BD, Gemini, etc.
+  interfaces/api/    # FastAPI: routers, esquemas, dependencias
+  main.py            # composition root: aquí se cablean las dependencias
+tests/
+  unit/              # domain + application
+  integration/       # api + infrastructure
+specs/
+```
+
+**Regla de dependencias:** `interfaces → application → domain` e `infrastructure → application → domain`. `domain` no importa nada externo. Se comprueba en CI (ver criterio A6).
+
+## 4. Interfaz
+
+### `GET /health` (liveness)
+
+- Entrada: ninguna. No requiere autenticación.
+- Salida `200`:
+  ```json
+  { "status": "ok", "version": "0.1.0", "environment": "production" }
+  ```
+- No devuelve secretos, rutas internas ni versiones de dependencias.
+- `/health/ready` (readiness con BD) queda para la spec 01.
+
+## 5. Configuración
+
+Cargada **una sola vez** (`pydantic-settings` + `@lru_cache`) en `infrastructure/config`.
+
+| Variable | Obligatoria | Por defecto | Notas |
+|---|---|---|---|
+| `APP_ENV` | no | `local` | `local` \| `test` \| `production` |
+| `LOG_LEVEL` | no | `INFO` | |
+| `ALLOWED_ORIGINS` | no | `[]` | lista explícita; nunca `*` en producción |
+| `APP_VERSION` | no | `0.1.0` | inyectada en el build |
+| `GEMINI_API_KEY` | no (obligatoria desde spec 03) | — | clave de Google AI Studio; en producción solo desde Secret Manager; nunca en logs |
+
+Reglas:
+- Un `.env.example` sin valores reales está en el repo; `.env` está en `.gitignore`.
+- En producción los secretos vienen de Secret Manager/variables de Cloud Run, nunca de archivos.
+- Si `APP_ENV=production` y `ALLOWED_ORIGINS` contiene `*`, la app **no arranca**.
+- Valores inválidos (p. ej. `LOG_LEVEL=foo`) hacen fallar el arranque con un error claro.
+
+## 6. Reglas transversales
+
+- Cabeceras: `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`.
+- `/docs` y `/openapi.json` deshabilitados cuando `APP_ENV=production`.
+- Logs en JSON a stdout; nunca se registran cabeceras `Authorization`, cuerpos con datos personales ni secretos.
+- Errores no controlados devuelven `500` genérico, sin traza.
+
+## 7. CI (GitHub Actions, en cada push y PR)
+
+1. Python 3.11 (misma versión que el Dockerfile), con caché de pip e instalación desde `requirements-dev.txt`.
+2. `ruff check` y `ruff format --check`.
+3. `pytest` con cobertura; falla si domain/application < 80%.
+4. Test de arquitectura: `domain` no importa `fastapi`, `sqlalchemy` ni `google`.
+5. `pip-audit -r requirements.txt`.
+6. `docker build` (sin publicar en PR).
+
+## 8. CD (solo `main`, tras CI verde)
+
+1. Autenticación con **Workload Identity Federation** (sin claves JSON en GitHub).
+2. Build y push de la imagen a Artifact Registry, etiquetada con el SHA del commit.
+3. Despliegue a Cloud Run con secretos desde Secret Manager.
+4. Smoke test: `GET /health` en la URL desplegada debe devolver `200`; si falla, el job falla.
+
+Imagen: usuario no root, sin herramientas de build en la capa final, puerto tomado de `$PORT`.
+
+## 9. Riesgos OWASP
+
+| Riesgo | Mitigación en esta spec |
+|---|---|
+| A02 Fallos criptográficos / secretos | Sin secretos en repo; Secret Manager; WIF sin claves JSON; la API key de AI Studio vive solo en Secret Manager, con restricciones de uso y cuota en la consola de AI Studio |
+| A05 Mala configuración | Docs off en prod, CORS explícito, cabeceras, fallo al arrancar con config insegura |
+| A06 Componentes vulnerables | `pip-audit` en CI, Dependabot |
+| A09 Logging insuficiente | Logs JSON estructurados sin datos sensibles |
+| A08 Integridad de software/datos | Imágenes etiquetadas por SHA, despliegue solo desde `main` |
+
+## 10. Casos límite
+
+- Variable de entorno ausente o vacía → valor por defecto o error de arranque según tabla.
+- `PORT` no definido en local → 8000.
+- Petición a ruta inexistente → `404` JSON sin traza.
+- Método no permitido en `/health` → `405`.
+- Despliegue con `/health` roto → el pipeline falla y no se da por bueno.
+
+## 11. Criterios de aceptación
+
+- [ ] A1. `GET /health` devuelve 200 con `status`, `version` y `environment`.
+- [ ] A2. Con `APP_ENV=production` y `ALLOWED_ORIGINS=*` la app no arranca (test unitario de settings).
+- [ ] A3. Con `APP_ENV=production`, `/docs` devuelve 404.
+- [ ] A4. Las respuestas incluyen las cabeceras de seguridad de la sección 6.
+- [ ] A5. `Settings()` se instancia una sola vez por proceso (test con `get_settings() is get_settings()`).
+- [ ] A6. El test de arquitectura falla si `domain` importa FastAPI o SQLAlchemy.
+- [ ] A7. Un push a una rama ejecuta lint + tests + build en verde en GitHub Actions.
+- [ ] A8. Un merge a `main` despliega a Cloud Run y el smoke test pasa.
+- [ ] A9. No hay claves JSON de GCP ni `.env` en el repo ni en los secretos de GitHub.
+
+## 12. Tests a escribir junto con el código
+
+**Unit:** validación de `Settings` (defecto, inválido, producción con `*`), `get_settings` cacheado.
+**Integration:** `/health` 200 y forma del JSON; 404 y 405; cabeceras; `/docs` según entorno.
+**Arquitectura:** análisis de imports de `domain` (con `pytest` + `ast` o `import-linter`).
+
+## 13. Decisiones
+
+- **Decidido:** gestor de dependencias `pip` con `requirements.txt` (runtime) y `requirements-dev.txt` (desarrollo, incluye `-r requirements.txt`), todas las versiones fijadas con `==`. `pyproject.toml` solo configura ruff, pytest y coverage, sin dependencias.
+- **Decidido:** Gemini se usa vía Google AI Studio (Gemini API con API key), no Vertex AI. No se usan credenciales de servicio ni `GOOGLE_APPLICATION_CREDENTIALS` para el LLM. El SDK se aísla en `infrastructure` detrás del puerto `VisionProvider`.
+
+### Por confirmar
+
+- Región de Cloud Run y nombre del proyecto GCP: por defecto `europe-southwest1` (Madrid) o `europe-west1`.

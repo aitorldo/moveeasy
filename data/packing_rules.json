@@ -1,0 +1,205 @@
+{
+  "version": "1.0.0",
+  "fill_factor": 0.85,
+  "safety_margin": 0.1,
+  "boxes": {
+    "pequena": {
+      "volume_m3": 0.036,
+      "dimensions_cm": [
+        40,
+        30,
+        30
+      ]
+    },
+    "mediana": {
+      "volume_m3": 0.061,
+      "dimensions_cm": [
+        50,
+        35,
+        35
+      ]
+    },
+    "grande": {
+      "volume_m3": 0.096,
+      "dimensions_cm": [
+        60,
+        40,
+        40
+      ]
+    }
+  },
+  "level_multipliers": {
+    "minimalista": 0.6,
+    "normal": 1.0,
+    "abundante": 1.5
+  },
+  "kind_packing": {
+    "libros": {
+      "box": "pequena",
+      "fragile": false
+    },
+    "ropa": {
+      "box": "grande",
+      "fragile": false
+    },
+    "textil": {
+      "box": "grande",
+      "fragile": false
+    },
+    "varios": {
+      "box": "mediana",
+      "fragile": false
+    },
+    "menaje": {
+      "box": "mediana",
+      "fragile": true
+    },
+    "electronica": {
+      "box": "mediana",
+      "fragile": true
+    }
+  },
+  "item_contents": {
+    "armario_2_puertas": [
+      {
+        "kind": "ropa",
+        "volume_m3": 0.3
+      }
+    ],
+    "armario_3_puertas": [
+      {
+        "kind": "ropa",
+        "volume_m3": 0.45
+      }
+    ],
+    "comoda": [
+      {
+        "kind": "ropa",
+        "volume_m3": 0.15
+      }
+    ],
+    "mesita_noche": [
+      {
+        "kind": "varios",
+        "volume_m3": 0.03
+      }
+    ],
+    "estanteria": [
+      {
+        "kind": "libros",
+        "volume_m3": 0.2
+      }
+    ],
+    "aparador": [
+      {
+        "kind": "menaje",
+        "volume_m3": 0.15
+      }
+    ],
+    "mueble_tv": [
+      {
+        "kind": "varios",
+        "volume_m3": 0.08
+      },
+      {
+        "kind": "electronica",
+        "volume_m3": 0.04
+      }
+    ],
+    "escritorio": [
+      {
+        "kind": "libros",
+        "volume_m3": 0.06
+      }
+    ]
+  },
+  "room_base_contents": {
+    "salon": [
+      {
+        "kind": "varios",
+        "volume_m3": 0.1
+      },
+      {
+        "kind": "textil",
+        "volume_m3": 0.05
+      }
+    ],
+    "dormitorio": [
+      {
+        "kind": "textil",
+        "volume_m3": 0.1
+      }
+    ],
+    "cocina": [
+      {
+        "kind": "menaje",
+        "volume_m3": 0.4
+      },
+      {
+        "kind": "varios",
+        "volume_m3": 0.1
+      }
+    ],
+    "bano": [
+      {
+        "kind": "varios",
+        "volume_m3": 0.05
+      }
+    ],
+    "comedor": [
+      {
+        "kind": "menaje",
+        "volume_m3": 0.05
+      }
+    ],
+    "despacho": [
+      {
+        "kind": "libros",
+        "volume_m3": 0.1
+      },
+      {
+        "kind": "electronica",
+        "volume_m3": 0.04
+      }
+    ],
+    "infantil": [
+      {
+        "kind": "varios",
+        "volume_m3": 0.2
+      },
+      {
+        "kind": "ropa",
+        "volume_m3": 0.1
+      }
+    ],
+    "trastero": [
+      {
+        "kind": "varios",
+        "volume_m3": 0.3
+      }
+    ],
+    "terraza": [
+      {
+        "kind": "varios",
+        "volume_m3": 0.05
+      }
+    ],
+    "otro": [
+      {
+        "kind": "varios",
+        "volume_m3": 0.05
+      }
+    ]
+  },
+  "materials": {
+    "cinta_adhesiva_boxes_per_roll": 15,
+    "rotulador_boxes_per_unit": 40,
+    "etiqueta_per_box": 1,
+    "plastico_burbuja_units_per_roll": 3,
+    "papel_embalar_kg_per_fragile_box": 1,
+    "film_estirable_furniture_units_per_roll": 5,
+    "manta_proteccion_min_unit_volume_m3": 0.5,
+    "manta_proteccion_per_item": 1,
+    "cantonera_per_fragile_item": 4
+  }
+}

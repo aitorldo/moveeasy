@@ -38,6 +38,10 @@ def configure_logging(level: str, json_format: bool = True) -> None:
     root = logging.getLogger()
     root.handlers = [handler]
     root.setLevel(level)
+    # Los clientes HTTP de terceros registran cada petición saliente con su URL en INFO: una URL
+    # con secretos acabaría en el log. Solo se dejan pasar sus avisos y errores.
+    for name in ("httpx", "httpcore", "google_genai"):
+        logging.getLogger(name).setLevel(logging.WARNING)
     # uvicorn.access registra rutas y query strings; se silencia.
     logging.getLogger("uvicorn.access").disabled = True
     # uvicorn trae su propio handler en `uvicorn` (propagate=False): se quita para que las líneas

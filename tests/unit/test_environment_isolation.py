@@ -58,3 +58,17 @@ def test_no_test_session_starts_with_an_inherited_pro_env():
 
 def test_a_session_with_an_inherited_dev_env_is_fine():
     assert run_pytest_with_env(APP_ENV="dev").returncode == 0
+
+
+def test_the_isolated_variables_cover_every_variable_settings_reads():
+    # Dentro del contenedor de `make test` existen DATABASE_URL, ALLOWED_ORIGINS...: si una
+    # variable de Settings no se aísla, el resultado de los tests dependería de dónde se ejecutan.
+    from tests.conftest import _CONFIG_VARS
+
+    read_by_settings = {name.upper() for name in Settings.model_fields} - {"APP_ENV"}
+    assert read_by_settings <= set(_CONFIG_VARS)
+
+
+def test_settings_ignore_database_url_from_the_surrounding_environment():
+    # el autouse ya la borra: un Settings() de un test nunca la ve
+    assert Settings().database_url is None

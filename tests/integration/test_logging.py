@@ -106,3 +106,23 @@ def test_uvicorn_access_log_stays_disabled():
 
     configure_logging("INFO", json_format=True)
     assert logging.getLogger("uvicorn.access").disabled is True  # rutas y query strings
+
+
+def test_third_party_http_clients_do_not_log_request_urls(capsys):
+    # httpx registra "HTTP Request: POST <url>" en INFO: una URL con secretos acabaría en el log
+    from moveeasy.infrastructure.logging import configure_logging
+
+    configure_logging("DEBUG", json_format=True)
+    for name in ("httpx", "httpcore", "google_genai"):
+        assert logging.getLogger(name).getEffectiveLevel() >= logging.WARNING, name
+    logging.getLogger("httpx").info('HTTP Request: POST https://x.example/?key=SECRETO "200 OK"')
+    logging.getLogger("httpcore.http11").debug("send_request_headers authorization=SECRETO")
+    assert "SECRETO" not in capsys.readouterr().out
+
+
+def test_third_party_warnings_still_get_through(capsys):
+    from moveeasy.infrastructure.logging import configure_logging
+
+    configure_logging("INFO", json_format=True)
+    logging.getLogger("httpx").warning("algo va mal")
+    assert "algo va mal" in capsys.readouterr().out

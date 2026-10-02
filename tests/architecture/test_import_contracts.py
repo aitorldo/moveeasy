@@ -25,7 +25,7 @@ def lint_imports_command() -> list[str]:
 
 def run_lint_imports(cwd: Path, src: Path) -> subprocess.CompletedProcess[str]:
     return subprocess.run(  # noqa: S603 - comando fijo (lint-imports del propio entorno)
-        lint_imports_command(),
+        [*lint_imports_command(), "--no-cache"],  # los tests no escriben en el repo
         cwd=cwd,
         env={**os.environ, "PYTHONPATH": str(src)},
         capture_output=True,

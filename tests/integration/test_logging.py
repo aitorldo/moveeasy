@@ -69,3 +69,40 @@ def test_dev_logs_plain_at_debug_and_pro_logs_json_at_info(capsys):
     assert json.loads(out)["message"] == "linea de pro"
     logging.getLogger("moveeasy.test").debug("no sale en pro")
     assert "no sale en pro" not in capsys.readouterr().out
+
+
+def test_uvicorn_lifecycle_lines_use_the_app_json_format_in_pro(capsys):
+    # uvicorn configura su propio logger `uvicorn` (handler plano, propagate=False) antes de
+    # importar la app: sin tocarlo, "Started server process" saldría en texto plano en pro.
+    import logging.config
+
+    from uvicorn.config import LOGGING_CONFIG
+
+    from moveeasy.infrastructure.logging import configure_logging
+
+    logging.config.dictConfig(LOGGING_CONFIG)
+    configure_logging("INFO", json_format=True)
+    logging.getLogger("uvicorn.error").info("Application startup complete.")
+    lines = [line for line in capsys.readouterr().out.splitlines() if line.strip()]
+    assert json.loads(lines[-1])["message"] == "Application startup complete."
+
+
+def test_uvicorn_lifecycle_lines_are_plain_in_dev(capsys):
+    import logging.config
+
+    from uvicorn.config import LOGGING_CONFIG
+
+    from moveeasy.infrastructure.logging import configure_logging
+
+    logging.config.dictConfig(LOGGING_CONFIG)
+    configure_logging("DEBUG", json_format=False)
+    logging.getLogger("uvicorn.error").info("Started server process")
+    line = capsys.readouterr().out.strip().splitlines()[-1]
+    assert "Started server process" in line and not line.startswith("{")
+
+
+def test_uvicorn_access_log_stays_disabled():
+    from moveeasy.infrastructure.logging import configure_logging
+
+    configure_logging("INFO", json_format=True)
+    assert logging.getLogger("uvicorn.access").disabled is True  # rutas y query strings

@@ -38,8 +38,11 @@ def configure_logging(level: str, json_format: bool = True) -> None:
     root = logging.getLogger()
     root.handlers = [handler]
     root.setLevel(level)
-    # uvicorn.access registra rutas y query strings; se silencia. uvicorn.error pasa al root (JSON).
+    # uvicorn.access registra rutas y query strings; se silencia.
     logging.getLogger("uvicorn.access").disabled = True
-    uvicorn_error = logging.getLogger("uvicorn.error")
-    uvicorn_error.handlers = []
-    uvicorn_error.propagate = True
+    # uvicorn trae su propio handler en `uvicorn` (propagate=False): se quita para que las líneas
+    # del ciclo de vida (uvicorn.error) pasen por el formato de la app (JSON en pro).
+    for name in ("uvicorn", "uvicorn.error"):
+        uvicorn_logger = logging.getLogger(name)
+        uvicorn_logger.handlers = []
+        uvicorn_logger.propagate = True

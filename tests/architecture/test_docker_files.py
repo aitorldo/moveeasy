@@ -1,0 +1,151 @@
+"""Dockerfile y .dockerignore (spec deployment RN-1, RN-5): comprobaciones estáticas."""
+
+import re
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[2]
+PINNED_BASE = re.compile(r"python:3\.11\.\d+-slim-[a-z]+@sha256:[0-9a-f]{64}")
+
+
+def instructions(text: str) -> list[tuple[str, str]]:
+    """(INSTRUCCIÓN, argumentos) uniendo las continuaciones con `\\` y sin comentarios."""
+    joined = re.sub(r"\\\n", " ", text)
+    result = []
+    for line in joined.splitlines():
+        line = line.strip()
+        if line and not line.startswith("#"):
+            keyword, _, args = line.partition(" ")
+            result.append((keyword.upper(), args.strip()))
+    return result
+
+
+@pytest.fixture(scope="module")
+def dockerfile() -> list[tuple[str, str]]:
+    return instructions((ROOT / "Dockerfile").read_text("utf-8"))
+
+
+def stages(dockerfile) -> dict[str, list[tuple[str, str]]]:
+    result: dict[str, list[tuple[str, str]]] = {}
+    current = None
+    for keyword, args in dockerfile:
+        if keyword == "FROM":
+            current = re.split(r"\s+as\s+", args, flags=re.IGNORECASE)[-1].strip()
+            result[current] = []
+        if current is not None:
+            result[current].append((keyword, args))
+    return result
+
+
+def test_has_dev_and_runtime_stages(dockerfile):
+    assert {"dev", "runtime"} <= set(stages(dockerfile))
+
+
+def test_runtime_is_the_last_stage_so_a_plain_build_is_the_production_image(dockerfile):
+    assert list(stages(dockerfile))[-1] == "runtime"
+
+
+def test_base_image_is_pinned_by_version_and_digest(dockerfile):
+    args = [a for k, a in dockerfile if k == "ARG" and a.startswith("PYTHON_IMAGE=")]
+    assert len(args) == 1
+    image = args[0].split("=", 1)[1]
+    assert PINNED_BASE.fullmatch(image), image
+    assert "latest" not in image
+
+
+def test_every_stage_starts_from_the_pinned_base_or_from_another_stage(dockerfile):
+    names = set(stages(dockerfile))
+    for keyword, args in dockerfile:
+        if keyword == "FROM":
+            source = re.split(r"\s+as\s+", args, flags=re.IGNORECASE)[0].strip()
+            assert source == "${PYTHON_IMAGE}" or source in names, args
+
+
+@pytest.mark.parametrize("stage", ["dev", "runtime"])
+def test_final_stages_run_as_a_numeric_non_root_user(dockerfile, stage):
+    body = stages(dockerfile)[stage]
+    users = [args for keyword, args in body if keyword == "USER"]
+    assert users, "falta USER"
+    assert users[-1] not in {"root", "0", "0:0"}
+    assert re.fullmatch(r"\d{4,}(:\d{4,})?|appuser", users[-1])
+    # USER va después del último COPY y antes del CMD
+    keywords = [k for k, _ in body]
+    assert keywords.index("USER") > max(i for i, k in enumerate(keywords) if k == "COPY")
+    assert keywords.index("USER") < keywords.index("CMD")
+
+
+def test_runtime_has_no_development_dependencies_nor_reload(dockerfile):
+    body = stages(dockerfile)["runtime"]
+    text = " ".join(f"{k} {a}" for k, a in body)
+    assert "requirements-dev" not in text
+    assert "--reload" not in text
+    assert "--from=builder " in text + " " and "--from=builder-dev" not in text
+
+
+def test_dev_installs_development_dependencies_and_reloads(dockerfile):
+    everything = " ".join(f"{k} {a}" for k, a in dockerfile)
+    assert "requirements-dev.txt" in everything
+    dev = " ".join(f"{k} {a}" for k, a in stages(dockerfile)["dev"])
+    assert "--reload" in dev
+    assert "--from=builder-dev" in dev
+
+
+def test_ports_runtime_8080_dev_8000(dockerfile):
+    st = stages(dockerfile)
+    assert ("EXPOSE", "8080") in st["runtime"]
+    assert ("EXPOSE", "8000") in st["dev"]
+
+
+def test_runtime_takes_the_port_from_PORT_like_cloud_run(dockerfile):
+    cmd = [a for k, a in stages(dockerfile)["runtime"] if k == "CMD"][0]
+    assert "${PORT:-8080}" in cmd and "exec uvicorn" in cmd  # exec: recibe SIGTERM
+
+
+def test_pip_installs_do_not_keep_a_cache(dockerfile):
+    for keyword, args in dockerfile:
+        if keyword == "RUN" and "pip install" in args:
+            assert "--no-cache-dir" in args
+
+
+def test_only_source_data_and_requirements_are_copied(dockerfile):
+    for keyword, args in dockerfile:
+        if keyword in {"COPY", "ADD"} and "--from=" not in args:
+            assert keyword == "COPY"
+            source = args.split()[0]
+            assert source in {"requirements.txt", "requirements-dev.txt", "src", "data"}, args
+            assert ".env" not in args
+
+
+def test_no_secrets_in_env_or_arg(dockerfile):
+    for keyword, args in dockerfile:
+        if keyword in {"ENV", "ARG"}:
+            for name in re.findall(r"([A-Za-z_]+)=", args):
+                assert not re.search(r"KEY|SECRET|PASSWORD|TOKEN|DATABASE_URL", name.upper()), name
+
+
+def test_app_env_is_not_baked_into_the_image(dockerfile):
+    # APP_ENV es obligatoria y la pone quien ejecuta (compose o Cloud Run): nunca la imagen
+    for keyword, args in dockerfile:
+        if keyword in {"ENV", "ARG"}:
+            assert "APP_ENV" not in args
+
+
+@pytest.fixture(scope="module")
+def dockerignore() -> list[str]:
+    lines = (ROOT / ".dockerignore").read_text("utf-8").splitlines()
+    return [line.strip() for line in lines if line.strip() and not line.startswith("#")]
+
+
+@pytest.mark.parametrize("pattern", [".git", ".env", ".env.*", "tests", ".venv"])
+def test_dockerignore_excludes(dockerignore, pattern):
+    assert pattern in dockerignore
+
+
+def test_dockerignore_never_re_includes_env_files(dockerignore):
+    assert [p for p in dockerignore if p.startswith("!") and ".env" in p] == []
+
+
+def test_dependabot_watches_docker():
+    text = (ROOT / ".github" / "dependabot.yml").read_text("utf-8")
+    assert "package-ecosystem: docker" in text

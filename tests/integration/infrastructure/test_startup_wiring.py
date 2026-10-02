@@ -13,12 +13,14 @@ from moveeasy.infrastructure.packing_rules import (
     RulesCatalogMismatchError,
 )
 from moveeasy.main import create_app
+from tests.settings_helpers import FAKE_DATABASE_URL, pro_settings
 
 API_KEY = "AIza-startup-secret-key"
 
 
 def settings():
-    return Settings(_env_file=None, app_env="dev", gemini_api_key=SecretStr(API_KEY))
+    # pro: logs en JSON (los parsea `critical_logs`) y con sus secretos presentes
+    return pro_settings(gemini_api_key=SecretStr(API_KEY))
 
 
 def critical_logs(capsys):
@@ -82,6 +84,7 @@ def test_startup_logs_never_contain_secrets_or_file_contents(tmp_path, capsys):
         create_app(settings(), packing_rules_path=path)
     out = capsys.readouterr().out
     assert API_KEY not in out
+    assert FAKE_DATABASE_URL not in out and "fake-db-password-123" not in out
     assert "volume_m3" not in out  # no se vuelca el contenido del fichero
 
 
@@ -99,3 +102,11 @@ def test_a_catalog_missing_a_rules_key_blocks_startup(tmp_path, capsys):
 def test_default_paths_are_used_when_none_given():
     app = create_app(settings(), catalog_path=None, packing_rules_path=None)
     assert app.state.packing_rules_repository is not None
+
+
+def test_dev_startup_failure_is_logged_in_plain_text_with_the_reason(tmp_path, capsys):
+    path = rules_copy(tmp_path, lambda d: d["item_contents"].update({"jacuzzi": []}))
+    with pytest.raises(RulesCatalogMismatchError):
+        create_app(Settings(app_env="dev"), packing_rules_path=path)
+    out = capsys.readouterr().out
+    assert "CRITICAL" in out and "jacuzzi" in out and not out.lstrip().startswith("{")

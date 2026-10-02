@@ -28,7 +28,7 @@ def chunks(body: bytes, size=64 * 1024):
         yield body[i : i + size]
 
 
-# --- CL-14 --------------------------------------------------------------
+# --- CL-14 -------------------------------------------------------------------------------------
 
 
 def test_cl14_eleventh_request_in_a_minute_is_429_with_retry_after():
@@ -88,7 +88,7 @@ def test_invalid_rate_limit_setting_fails_startup():
         make_client(rate_limit_analyze="muchas")
 
 
-# --- CL-04: tamaño --------------------------------------------------------
+# --- CL-04: tamaño -----------------------------------------------------------------------------
 
 
 def test_cl04_oversized_chunked_body_without_content_length_is_413():
@@ -118,7 +118,7 @@ def test_chunked_body_within_limit_is_processed():
     assert r.status_code == 200
 
 
-# --- Middleware ASGI directo: no se lee el cuerpo antes de decidir ---------
+# --- Middleware ASGI directo: no se lee el cuerpo antes de decidir -----------------------------
 
 
 def run_asgi(middleware, scope, messages):
@@ -220,7 +220,7 @@ async def _ok_app(scope, receive, send):
     await send({"type": "http.response.body", "body": b"ok"})
 
 
-# --- IP del cliente detrás de proxies (R-01) -------------------------------
+# --- IP del cliente detrás de proxies (R-01) ---------------------------------------------------
 
 
 def xff(value: str):
@@ -291,7 +291,7 @@ def test_trusted_proxy_hops_setting_reaches_the_app():
     assert [first.status_code, second.status_code, other.status_code] == [200, 429, 200]
 
 
-# --- Reutilización por otros endpoints (spec 02) ------------------------------------------------
+# --- Reutilización por otros endpoints (spec 02) -----------------------------------------------
 
 
 def test_too_large_error_is_configurable_per_instance():

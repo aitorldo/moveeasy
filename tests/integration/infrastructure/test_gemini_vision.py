@@ -96,7 +96,7 @@ async def run(a):
     return await a.analyze(IMAGE, RoomType.SALON, KEYS)
 
 
-# --- CA-20: mapeo de respuesta ------------------------------------------
+# --- CA-20: mapeo de respuesta -----------------------------------------------------------------
 
 
 async def test_ca20_valid_response_maps_to_raw_detections():
@@ -152,7 +152,7 @@ async def test_ca20_invalid_response_is_not_retried():
     assert len(client.models.calls) == 1 and sleeper.delays == []
 
 
-# --- CA-20: reintentos --------------------------------------------------
+# --- CA-20: reintentos -------------------------------------------------------------------------
 
 
 async def test_ca20_repeated_429_is_unavailable_after_one_retry():
@@ -226,7 +226,7 @@ async def test_unexpected_exceptions_are_not_swallowed():
         await run(a)
 
 
-# --- Petición enviada al SDK -------------------------------------------
+# --- Petición enviada al SDK -------------------------------------------------------------------
 
 
 async def test_request_uses_configured_model_structured_output_and_image():
@@ -272,7 +272,7 @@ async def test_r05_image_text_is_never_part_of_the_instruction():
     assert "SECRET-IMAGE-BYTES" not in client.models.calls[0]["config"].system_instruction
 
 
-# --- Logs ---------------------------------------------------------------
+# --- Logs --------------------------------------------------------------------------------------
 
 
 async def test_ca24_logs_have_metadata_but_no_bytes_prompt_or_key(caplog):
@@ -293,7 +293,7 @@ async def test_ca24_logs_have_metadata_but_no_bytes_prompt_or_key(caplog):
     assert all(r.exc_info is None or "SECRET" not in str(r.exc_info[1]) for r in caplog.records)
 
 
-# --- Cliente ------------------------------------------------------------
+# --- Cliente -----------------------------------------------------------------------------------
 
 
 def test_client_factory_sets_30s_timeout_in_ms_and_disables_sdk_retries():

@@ -30,7 +30,7 @@ def assert_error(response, status, code):
     assert response.headers["x-content-type-options"] == "nosniff"
 
 
-# --- CA-21 ---------------------------------------------------------------
+# --- CA-21 -------------------------------------------------------------------------------------
 
 
 def test_ca21_valid_request_returns_200_with_spec_schema(client, analyzer):
@@ -94,7 +94,7 @@ def test_content_type_with_parameters_and_uppercase_is_accepted(client):
     assert post(client, jpeg_bytes(), mime="IMAGE/JPEG; charset=binary").status_code == 200
 
 
-# --- CA-22: casos límite -------------------------------------------------
+# --- CA-22: casos límite -----------------------------------------------------------------------
 
 
 def test_cl01_empty_file_is_400_invalid_image(client, analyzer):
@@ -175,7 +175,7 @@ def test_get_on_analyze_is_405_in_common_format(client):
     assert "POST" in r.headers["allow"]
 
 
-# --- Errores del proveedor (§8) -----------------------------------------
+# --- Errores del proveedor (§8) ----------------------------------------------------------------
 
 
 @pytest.mark.parametrize(
@@ -191,7 +191,7 @@ def test_provider_errors_map_to_http_and_code(error, status, code):
     assert_error(post(client, jpeg_bytes()), status, code)
 
 
-# --- CA-23 ----------------------------------------------------------------
+# --- CA-23 -------------------------------------------------------------------------------------
 
 FORBIDDEN = (
     "Traceback",
@@ -246,7 +246,7 @@ def test_ca23_unexpected_exception_is_generic_500():
     assert "secreto interno" not in r.text
 
 
-# --- CA-24 ----------------------------------------------------------------
+# --- CA-24 -------------------------------------------------------------------------------------
 
 
 class _RecordingModels:
@@ -302,19 +302,22 @@ def test_ca24_logs_never_contain_image_bytes_or_api_key(caplog):
     assert str(valid[:20]) not in logged
 
 
-# --- Wiring (decisión 3) -------------------------------------------------
+# --- Wiring (decisión 3) -----------------------------------------------------------------------
 
 
-def test_without_api_key_valid_image_is_503_vision_unavailable():
-    client = make_client()  # sin override ni GEMINI_API_KEY
-    assert_error(post(client, jpeg_bytes()), 503, "VISION_UNAVAILABLE")
+def test_dev_without_override_uses_the_fake_vision_and_needs_no_key_nor_network():
+    r = post(make_client(), jpeg_bytes(), room="salon")  # sin override ni GEMINI_API_KEY
+    assert r.status_code == 200
+    body = r.json()
+    assert body["items"] and body["warnings"] == []
+    assert {i["catalog_key"] for i in body["items"]} >= {"sofa_3_plazas"}
 
 
-def test_without_api_key_invalid_image_is_still_400():
+def test_dev_fake_vision_still_validates_the_image_first():
     assert_error(post(make_client(), b""), 400, "INVALID_IMAGE")
 
 
-def test_app_without_api_key_starts_and_health_works():
+def test_dev_app_starts_without_api_key_and_health_works():
     assert make_client().get("/health").status_code == 200
 
 

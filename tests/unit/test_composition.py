@@ -1,0 +1,66 @@
+"""Composition root: la selección de adaptadores por entorno ocurre solo ahí (RN-3)."""
+
+import socket
+
+import pytest
+from pydantic import SecretStr
+
+from moveeasy.infrastructure.catalog import JsonCatalogRepository
+from moveeasy.infrastructure.config import Settings
+from moveeasy.infrastructure.fake_vision import FakeVisionAnalyzer
+from moveeasy.infrastructure.gemini_vision import GeminiVisionAnalyzer
+from moveeasy.infrastructure.image_sanitizer import PillowImageSanitizer
+from moveeasy.infrastructure.packing_rules import JsonPackingRulesRepository
+from moveeasy.interfaces.api.composition import Adapters, build_adapters
+from tests.settings_helpers import FAKE_GEMINI_KEY, pro_settings
+
+
+def dev_settings(**overrides) -> Settings:
+    return Settings(app_env="dev", **overrides)
+
+
+def test_composition_root_selects_fake_provider_in_dev():
+    adapters = build_adapters(dev_settings())
+    assert isinstance(adapters, Adapters)
+    assert isinstance(adapters.vision_analyzer, FakeVisionAnalyzer)
+
+
+def test_composition_root_selects_real_provider_in_pro():
+    adapters = build_adapters(pro_settings())
+    assert isinstance(adapters.vision_analyzer, GeminiVisionAnalyzer)
+    assert not isinstance(adapters.vision_analyzer, FakeVisionAnalyzer)
+
+
+def test_dev_uses_the_fake_even_if_a_gemini_key_is_set():
+    adapters = build_adapters(dev_settings(gemini_api_key=SecretStr(FAKE_GEMINI_KEY)))
+    assert isinstance(adapters.vision_analyzer, FakeVisionAnalyzer)
+
+
+def test_pro_uses_the_configured_gemini_model():
+    adapters = build_adapters(pro_settings(gemini_vision_model="modelo-de-prueba"))
+    assert adapters.vision_analyzer._model == "modelo-de-prueba"  # type: ignore[attr-defined]
+
+
+@pytest.mark.parametrize("settings", [dev_settings(), pro_settings()], ids=["dev", "pro"])
+def test_data_repositories_and_sanitizer_are_the_same_in_both_envs(settings):
+    adapters = build_adapters(settings)
+    assert isinstance(adapters.catalog_repository, JsonCatalogRepository)
+    assert isinstance(adapters.packing_rules_repository, JsonPackingRulesRepository)
+    assert isinstance(adapters.image_sanitizer, PillowImageSanitizer)
+
+
+@pytest.mark.parametrize("settings", [dev_settings(), pro_settings()], ids=["dev", "pro"])
+def test_building_the_adapters_never_touches_the_network(monkeypatch, settings):
+    def no_network(*args, **kwargs):
+        raise AssertionError("construir los adaptadores no debe abrir conexiones")
+
+    monkeypatch.setattr(socket.socket, "connect", no_network)
+    build_adapters(settings)
+
+
+def test_adapters_are_immutable():
+    from dataclasses import FrozenInstanceError
+
+    adapters = build_adapters(dev_settings())
+    with pytest.raises(FrozenInstanceError):
+        adapters.vision_analyzer = None  # type: ignore[misc]

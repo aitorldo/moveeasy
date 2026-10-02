@@ -50,7 +50,7 @@ DETECTIONS = [
 ]
 
 
-# --- CA-15 ---------------------------------------------------------------
+# --- CA-15 -------------------------------------------------------------------------------------
 
 
 async def test_ca15_result_matches_domain_builder(catalog, catalog_repo):
@@ -120,7 +120,7 @@ async def test_6_2_result_does_not_retain_image_bytes(catalog_repo):
     assert not any(isinstance(v, bytes | bytearray) for v in vars(result).values())
 
 
-# --- CA-16 ---------------------------------------------------------------
+# --- CA-16 -------------------------------------------------------------------------------------
 
 
 async def test_ca16_unavailable_error_propagates_unwrapped(catalog_repo):
@@ -153,7 +153,7 @@ def test_ca16_provider_errors_share_application_base():
         assert issubclass(error_type, ApplicationError)
 
 
-# --- CA-17 ---------------------------------------------------------------
+# --- CA-17 -------------------------------------------------------------------------------------
 
 
 @pytest.mark.parametrize(

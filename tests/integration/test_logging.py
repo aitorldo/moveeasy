@@ -23,3 +23,49 @@ def test_json_formatter_does_not_leak_traceback_args_or_secrets():
     data = json.loads(JsonFormatter().format(rec))
     assert data["exc_type"] == "ValueError"
     assert "Traceback" not in json.dumps(data)
+
+
+def test_plain_formatter_is_human_readable_and_not_json():
+    import json as _json
+
+    from moveeasy.infrastructure.logging import PlainFormatter
+
+    rec = logging.LogRecord("moveeasy.x", logging.WARNING, __file__, 1, "hola %s", ("dev",), None)
+    line = PlainFormatter().format(rec)
+    assert "WARNING" in line and "moveeasy.x" in line and "hola dev" in line
+    with __import__("pytest").raises(_json.JSONDecodeError):
+        _json.loads(line)
+
+
+def test_plain_formatter_does_not_leak_tracebacks():
+    import sys
+
+    from moveeasy.infrastructure.logging import PlainFormatter
+
+    try:
+        raise ValueError("boom con secreto")
+    except ValueError:
+        rec = logging.LogRecord("x", logging.ERROR, __file__, 1, "fallo", None, sys.exc_info())
+    line = PlainFormatter().format(rec)
+    assert "ValueError" in line
+    assert "Traceback" not in line and "boom con secreto" not in line
+
+
+def test_dev_logs_plain_at_debug_and_pro_logs_json_at_info(capsys):
+    from moveeasy.infrastructure.config import Settings
+    from moveeasy.main import create_app
+    from tests.settings_helpers import pro_settings
+
+    create_app(Settings(app_env="dev"))
+    assert logging.getLogger().level == logging.DEBUG
+    logging.getLogger("moveeasy.test").debug("linea de dev")
+    out = capsys.readouterr().out.strip().splitlines()[-1]
+    assert "linea de dev" in out and not out.startswith("{")
+
+    create_app(pro_settings())
+    assert logging.getLogger().level == logging.INFO
+    logging.getLogger("moveeasy.test").info("linea de pro")
+    out = capsys.readouterr().out.strip().splitlines()[-1]
+    assert json.loads(out)["message"] == "linea de pro"
+    logging.getLogger("moveeasy.test").debug("no sale en pro")
+    assert "no sale en pro" not in capsys.readouterr().out

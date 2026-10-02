@@ -1,44 +1,49 @@
+"""Settings por entorno (spec deployment: RN-2, RN-4, CA-4) y resto de la configuración."""
+
+import os
+import subprocess
+import sys
+from pathlib import Path
+
 import pytest
 from pydantic import ValidationError
 
-from moveeasy.infrastructure.config import Settings, get_settings
+from moveeasy.infrastructure.config import ConfigurationError, Settings, get_settings
+from tests.settings_helpers import FAKE_DATABASE_URL, FAKE_GEMINI_KEY, FAKE_ORIGIN
+
+ROOT = Path(__file__).resolve().parents[2]
+PRO_VARS = {
+    "APP_ENV": "pro",
+    "DATABASE_URL": FAKE_DATABASE_URL,
+    "GEMINI_API_KEY": FAKE_GEMINI_KEY,
+    "ALLOWED_ORIGINS": FAKE_ORIGIN,
+}
+REQUIRED_IN_PRO = ["DATABASE_URL", "GEMINI_API_KEY", "ALLOWED_ORIGINS"]
 
 
-def make(**env) -> Settings:
-    return Settings(_env_file=None, **env)
+def make(**kwargs) -> Settings:
+    return Settings(**kwargs)
 
 
-def test_defaults():
+def set_pro_env(monkeypatch, **overrides):
+    """Entorno `pro` completo y válido; `None` borra la variable."""
+    for name, value in {**PRO_VARS, **overrides}.items():
+        if value is None:
+            monkeypatch.delenv(name, raising=False)
+        else:
+            monkeypatch.setenv(name, value)
+
+
+# --- APP_ENV -----------------------------------------------------------------------------------
+
+
+def test_defaults_in_dev():
     s = make()
     assert s.app_env == "dev"  # lo fija el conftest
-    assert s.log_level == "INFO"
     assert s.allowed_origins == []
     assert s.app_version == "0.1.0"
     assert s.gemini_api_key is None
-
-
-def test_reads_environment(monkeypatch):
-    monkeypatch.setenv("APP_ENV", "dev")
-    monkeypatch.setenv("LOG_LEVEL", "DEBUG")
-    monkeypatch.setenv("ALLOWED_ORIGINS", "https://a.example,https://b.example")
-    s = make()
-    assert s.app_env == "dev"
-    assert s.log_level == "DEBUG"
-    assert s.allowed_origins == ["https://a.example", "https://b.example"]
-
-
-def test_empty_values_use_defaults(monkeypatch):
-    monkeypatch.setenv("LOG_LEVEL", "")
-    monkeypatch.setenv("ALLOWED_ORIGINS", "")
-    s = make()
-    assert s.log_level == "INFO"
-    assert s.allowed_origins == []
-
-
-def test_invalid_log_level_fails(monkeypatch):
-    monkeypatch.setenv("LOG_LEVEL", "foo")
-    with pytest.raises(ValidationError):
-        make()
+    assert s.database_url is None
 
 
 def test_app_env_is_required_there_is_no_default(monkeypatch):
@@ -60,112 +65,356 @@ def test_invalid_app_env_fails(monkeypatch, value):
         make()
 
 
-@pytest.mark.parametrize("value", ["dev", "pro"])
-def test_valid_app_env_values(monkeypatch, value):
-    monkeypatch.setenv("APP_ENV", value)
-    assert make().app_env == value
+def test_valid_dev_needs_nothing_else(monkeypatch):
+    monkeypatch.setenv("APP_ENV", "dev")
+    assert make().app_env == "dev"
+
+
+def test_valid_pro_with_every_required_variable(monkeypatch):
+    set_pro_env(monkeypatch)
+    s = make()
+    assert s.app_env == "pro"
+    assert s.allowed_origins == [FAKE_ORIGIN]
+    assert s.gemini_api_key.get_secret_value() == FAKE_GEMINI_KEY
+    assert s.database_url.get_secret_value() == FAKE_DATABASE_URL
+
+
+# --- Variables obligatorias en pro (RN-4, CA-4) ------------------------------------------------
+
+
+@pytest.mark.parametrize("missing", REQUIRED_IN_PRO)
+def test_settings_pro_requires_each_variable(monkeypatch, missing):
+    set_pro_env(monkeypatch, **{missing: None})
+    with pytest.raises(ValidationError, match=missing):
+        make()
+
+
+@pytest.mark.parametrize("missing", REQUIRED_IN_PRO)
+def test_empty_required_variable_counts_as_missing_in_pro(monkeypatch, missing):
+    set_pro_env(monkeypatch, **{missing: ""})
+    with pytest.raises(ValidationError, match=missing):
+        make()
+
+
+def test_pro_reports_every_missing_variable_at_once(monkeypatch):
+    set_pro_env(monkeypatch, DATABASE_URL=None, GEMINI_API_KEY=None, ALLOWED_ORIGINS=None)
+    with pytest.raises(ValidationError) as exc_info:
+        make()
+    for name in REQUIRED_IN_PRO:
+        assert name in str(exc_info.value)
+
+
+@pytest.mark.parametrize("name", REQUIRED_IN_PRO)
+def test_dev_does_not_require_those_variables(monkeypatch, name):
+    monkeypatch.setenv("APP_ENV", "dev")
+    monkeypatch.delenv(name, raising=False)
+    assert make().app_env == "dev"
+
+
+# --- ALLOWED_ORIGINS ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        "*",
+        "https://a.example,*",
+        "localhost:3000",
+        "app.example.com",
+        "http://",
+        "https://",
+        "ftp://a.example",
+        "javascript:alert(1)",
+        "https://a.example/",
+        "https://a.example/path",
+        "https://*.a.example",
+        "http://exa mple.com",
+        "https://a.example?x=1",
+        "https://user@a.example",
+    ],
+)
+@pytest.mark.parametrize("env", ["dev", "pro"])
+def test_invalid_origins_are_rejected_in_every_env(monkeypatch, env, value):
+    set_pro_env(monkeypatch, APP_ENV=env, ALLOWED_ORIGINS=value)
+    with pytest.raises(ValidationError, match="ALLOWED_ORIGINS"):
+        make()
+
+
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [
+        ("http://localhost:3000", ["http://localhost:3000"]),
+        ("https://app.example.com", ["https://app.example.com"]),
+        (
+            " https://a.example , https://b.example:8443 ",
+            ["https://a.example", "https://b.example:8443"],
+        ),
+        ("http://127.0.0.1:5173", ["http://127.0.0.1:5173"]),
+        ("http://[::1]:3000", ["http://[::1]:3000"]),
+    ],
+)
+def test_valid_origins_are_accepted(monkeypatch, value, expected):
+    set_pro_env(monkeypatch, ALLOWED_ORIGINS=value)
+    assert make().allowed_origins == expected
 
 
 def test_a2_pro_with_wildcard_origin_fails(monkeypatch):
-    monkeypatch.setenv("APP_ENV", "pro")
+    set_pro_env(monkeypatch, ALLOWED_ORIGINS="*")
+    with pytest.raises(ValidationError, match="ALLOWED_ORIGINS"):
+        make()
+
+
+def test_wildcard_is_not_allowed_in_dev_either(monkeypatch):
     monkeypatch.setenv("ALLOWED_ORIGINS", "*")
     with pytest.raises(ValidationError, match="ALLOWED_ORIGINS"):
         make()
 
 
-def test_wildcard_origin_allowed_in_dev(monkeypatch):
-    monkeypatch.setenv("APP_ENV", "dev")
-    monkeypatch.setenv("ALLOWED_ORIGINS", "*")
-    assert make().allowed_origins == ["*"]
+def test_dev_origins_are_optional(monkeypatch):
+    monkeypatch.setenv("ALLOWED_ORIGINS", "")
+    assert make().allowed_origins == []
 
 
-def test_api_key_is_not_exposed_in_repr(monkeypatch):
-    monkeypatch.setenv("GEMINI_API_KEY", "super-secret")
-    assert "super-secret" not in repr(make())
+# --- DATABASE_URL ------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("value", ["mysql://u:p@h/db", "http://x", "no-es-una-url", "postgres"])
+@pytest.mark.parametrize("env", ["dev", "pro"])
+def test_database_url_must_be_a_postgres_url(monkeypatch, env, value):
+    set_pro_env(monkeypatch, APP_ENV=env, DATABASE_URL=value)
+    with pytest.raises(ValidationError, match="DATABASE_URL|database_url"):
+        make()
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        "postgresql://u:p@db:5432/moveeasy",
+        "postgres://u:p@db.example.com/moveeasy?sslmode=require",
+    ],
+)
+def test_database_url_accepts_postgres_schemes(monkeypatch, value):
+    set_pro_env(monkeypatch, DATABASE_URL=value)
+    assert make().database_url.get_secret_value() == value
+
+
+# --- Secretos: nunca salen en repr, str ni volcados --------------------------------------------
+
+
+def test_secrets_are_not_exposed_anywhere(monkeypatch):
+    set_pro_env(monkeypatch)
+    s = make()
+    shown = repr(s) + str(s) + str(s.model_dump()) + s.model_dump_json()
+    for secret in (FAKE_GEMINI_KEY, FAKE_DATABASE_URL, "fake-db-password-123"):
+        assert secret not in shown
+    assert "**********" in shown
+
+
+def test_secret_fields_are_secretstr(monkeypatch):
+    from pydantic import SecretStr
+
+    set_pro_env(monkeypatch)
+    s = make()
+    assert isinstance(s.gemini_api_key, SecretStr) and isinstance(s.database_url, SecretStr)
+
+
+# --- ConfigurationError: nombra la variable, jamás el valor (RN-4) -----------------------------
+
+
+def load_error() -> ConfigurationError:
+    get_settings.cache_clear()
+    with pytest.raises(ConfigurationError) as exc_info:
+        get_settings()
+    return exc_info.value
+
+
+def test_error_names_the_missing_variable_but_not_the_values_of_the_others(monkeypatch):
+    set_pro_env(monkeypatch, GEMINI_API_KEY=None)
+    error = load_error()
+    message = str(error)
+    assert "GEMINI_API_KEY" in message
+    for secret in (FAKE_DATABASE_URL, "fake-db-password-123", FAKE_ORIGIN):
+        assert secret not in message
+
+
+def test_error_for_an_invalid_app_env_names_it_without_printing_its_value(monkeypatch):
+    monkeypatch.setenv("APP_ENV", "SUPER-SECRET-ENV-VALUE")
+    error = load_error()
+    assert "APP_ENV" in str(error)
+    assert "SUPER-SECRET-ENV-VALUE" not in str(error) + repr(error)
+    assert "dev" in str(error) and "pro" in str(error)  # orienta: valores válidos
+
+
+def test_error_for_an_invalid_origin_or_url_names_the_variable_not_the_value(monkeypatch):
+    set_pro_env(
+        monkeypatch,
+        ALLOWED_ORIGINS="javascript:alert('SECRET-ORIGIN')",
+        DATABASE_URL="mysql://u:SECRET-PW@h/db",
+    )
+    message = str(load_error())
+    assert "ALLOWED_ORIGINS" in message and "DATABASE_URL" in message
+    assert "SECRET-ORIGIN" not in message and "SECRET-PW" not in message
+
+
+def test_error_for_an_invalid_log_level_does_not_print_the_value(monkeypatch):
+    monkeypatch.setenv("LOG_LEVEL", "SECRET-LEVEL")
+    message = str(load_error())
+    assert "LOG_LEVEL" in message and "SECRET-LEVEL" not in message
+
+
+def test_error_lists_every_problem_at_once(monkeypatch):
+    set_pro_env(monkeypatch, DATABASE_URL=None, GEMINI_API_KEY=None, ALLOWED_ORIGINS=None)
+    message = str(load_error())
+    assert all(name in message for name in REQUIRED_IN_PRO)
+
+
+def test_error_does_not_chain_the_original_validation_error(monkeypatch):
+    set_pro_env(monkeypatch, GEMINI_API_KEY=None)
+    error = load_error()
+    # el ValidationError original incluye `input_value` (con secretos): no debe colgar del error
+    assert error.__cause__ is None
+    assert error.__suppress_context__ is True
+
+
+def test_error_is_not_a_validation_error_so_nothing_prints_input_values(monkeypatch):
+    set_pro_env(monkeypatch, GEMINI_API_KEY=None)
+    assert not isinstance(load_error(), ValidationError)
 
 
 def test_a5_get_settings_is_cached():
     assert get_settings() is get_settings()
 
 
-def test_gemini_vision_model_defaults_to_flash(monkeypatch):
-    from moveeasy.infrastructure.config import Settings
+def test_get_settings_does_not_cache_failures(monkeypatch):
+    monkeypatch.setenv("APP_ENV", "nope")
+    load_error()
+    monkeypatch.setenv("APP_ENV", "dev")
+    assert get_settings().app_env == "dev"
 
-    monkeypatch.delenv("GEMINI_VISION_MODEL", raising=False)
-    assert Settings(_env_file=None).gemini_vision_model == "gemini-2.5-flash"
+
+def run_import_main(**env):
+    clean = {k: v for k, v in os.environ.items() if k not in PRO_VARS}
+    return subprocess.run(  # noqa: S603 - intérprete propio, argumentos fijos
+        [sys.executable, "-c", "import moveeasy.main"],
+        cwd=ROOT,
+        env={**clean, "PYTHONPATH": str(ROOT / "src"), **env},
+        capture_output=True,
+        text=True,
+        timeout=120,
+    )
+
+
+def test_ca4_pro_with_a_missing_variable_exits_nonzero_and_names_it_without_secrets():
+    result = run_import_main(
+        APP_ENV="pro", DATABASE_URL=FAKE_DATABASE_URL, ALLOWED_ORIGINS=FAKE_ORIGIN
+    )
+    output = result.stdout + result.stderr
+    assert result.returncode != 0
+    assert "GEMINI_API_KEY" in output
+    for secret in (FAKE_DATABASE_URL, "fake-db-password-123"):
+        assert secret not in output
+    assert "input_value" not in output  # el traceback tampoco arrastra el ValidationError
+
+
+def test_ca4_missing_app_env_exits_nonzero_and_names_it():
+    result = run_import_main()
+    assert result.returncode != 0
+    assert "APP_ENV" in result.stdout + result.stderr
+
+
+def test_ca4_a_valid_dev_environment_imports_fine():
+    assert run_import_main(APP_ENV="dev").returncode == 0
+
+
+# --- Nivel de log por entorno ------------------------------------------------------------------
+
+
+def test_effective_log_level_defaults_per_env(monkeypatch):
+    monkeypatch.setenv("APP_ENV", "dev")
+    assert make().effective_log_level == "DEBUG"
+    set_pro_env(monkeypatch)
+    assert make().effective_log_level == "INFO"
+
+
+@pytest.mark.parametrize("env", ["dev", "pro"])
+def test_log_level_override_wins_in_any_env(monkeypatch, env):
+    set_pro_env(monkeypatch, APP_ENV=env, LOG_LEVEL="WARNING")
+    assert make().effective_log_level == "WARNING"
+
+
+def test_empty_log_level_uses_the_env_default(monkeypatch):
+    monkeypatch.setenv("LOG_LEVEL", "")
+    assert make().effective_log_level == "DEBUG"
+
+
+def test_invalid_log_level_fails(monkeypatch):
+    monkeypatch.setenv("LOG_LEVEL", "foo")
+    with pytest.raises(ValidationError):
+        make()
+
+
+# --- Resto de la configuración -----------------------------------------------------------------
+
+
+def test_reads_environment(monkeypatch):
+    monkeypatch.setenv("LOG_LEVEL", "INFO")
+    monkeypatch.setenv("ALLOWED_ORIGINS", "https://a.example,https://b.example")
+    s = make()
+    assert s.effective_log_level == "INFO"
+    assert s.allowed_origins == ["https://a.example", "https://b.example"]
+
+
+def test_gemini_vision_model_defaults_to_flash():
+    assert make().gemini_vision_model == "gemini-2.5-flash"
 
 
 def test_gemini_vision_model_is_configurable_and_empty_uses_default(monkeypatch):
-    from moveeasy.infrastructure.config import Settings
-
     monkeypatch.setenv("GEMINI_VISION_MODEL", "otro-modelo")
-    assert Settings(_env_file=None).gemini_vision_model == "otro-modelo"
+    assert make().gemini_vision_model == "otro-modelo"
     monkeypatch.setenv("GEMINI_VISION_MODEL", "")
-    assert Settings(_env_file=None).gemini_vision_model == "gemini-2.5-flash"
+    assert make().gemini_vision_model == "gemini-2.5-flash"
 
 
-def test_api_limits_defaults(monkeypatch):
-    from moveeasy.infrastructure.config import Settings
-
-    for var in ("RATE_LIMIT_ANALYZE", "MAX_BODY_BYTES"):
-        monkeypatch.delenv(var, raising=False)
-    settings = Settings(_env_file=None)
-    assert settings.rate_limit_analyze == "10/minute"
-    assert settings.max_body_bytes == 11 * 1024 * 1024
+def test_api_limits_defaults():
+    s = make()
+    assert s.rate_limit_analyze == "10/minute"
+    assert s.max_body_bytes == 11 * 1024 * 1024
+    assert s.rate_limit_packing == "30/minute"
+    assert s.max_body_bytes_packing == 256 * 1024
+    assert s.trusted_proxy_hops == 0
 
 
 def test_api_limits_are_configurable_and_validated(monkeypatch):
-    import pytest
-
-    from moveeasy.infrastructure.config import Settings
-
     monkeypatch.setenv("RATE_LIMIT_ANALYZE", "5/second")
     monkeypatch.setenv("MAX_BODY_BYTES", "2048")
-    settings = Settings(_env_file=None)
-    assert (settings.rate_limit_analyze, settings.max_body_bytes) == ("5/second", 2048)
+    s = make()
+    assert (s.rate_limit_analyze, s.max_body_bytes) == ("5/second", 2048)
     monkeypatch.setenv("RATE_LIMIT_ANALYZE", "muchas")
     with pytest.raises(ValueError):
-        Settings(_env_file=None)
+        make()
     monkeypatch.setenv("RATE_LIMIT_ANALYZE", "10/minute")
     monkeypatch.setenv("MAX_BODY_BYTES", "0")
     with pytest.raises(ValueError):
-        Settings(_env_file=None)
+        make()
 
 
-def test_trusted_proxy_hops_defaults_to_zero_and_rejects_negative(monkeypatch):
-    import pytest
-
-    from moveeasy.infrastructure.config import Settings
-
-    monkeypatch.delenv("TRUSTED_PROXY_HOPS", raising=False)
-    assert Settings(_env_file=None).trusted_proxy_hops == 0
-    monkeypatch.setenv("TRUSTED_PROXY_HOPS", "1")
-    assert Settings(_env_file=None).trusted_proxy_hops == 1
-    monkeypatch.setenv("TRUSTED_PROXY_HOPS", "-1")
-    with pytest.raises(ValueError):
-        Settings(_env_file=None)
-
-
-def test_packing_limits_defaults_and_overrides(monkeypatch):
-    import pytest
-
-    from moveeasy.infrastructure.config import Settings
-
-    for var in ("RATE_LIMIT_PACKING", "MAX_BODY_BYTES_PACKING"):
-        monkeypatch.delenv(var, raising=False)
-    settings = Settings(_env_file=None)
-    assert settings.rate_limit_packing == "30/minute"
-    assert settings.max_body_bytes_packing == 256 * 1024
-
+def test_packing_limits_are_configurable_and_validated(monkeypatch):
     monkeypatch.setenv("RATE_LIMIT_PACKING", "5/second")
     monkeypatch.setenv("MAX_BODY_BYTES_PACKING", "4096")
-    settings = Settings(_env_file=None)
-    assert (settings.rate_limit_packing, settings.max_body_bytes_packing) == ("5/second", 4096)
-
+    s = make()
+    assert (s.rate_limit_packing, s.max_body_bytes_packing) == ("5/second", 4096)
     monkeypatch.setenv("RATE_LIMIT_PACKING", "muchas")
     with pytest.raises(ValueError):
-        Settings(_env_file=None)
+        make()
     monkeypatch.setenv("RATE_LIMIT_PACKING", "30/minute")
     monkeypatch.setenv("MAX_BODY_BYTES_PACKING", "0")
     with pytest.raises(ValueError):
-        Settings(_env_file=None)
+        make()
+
+
+def test_trusted_proxy_hops_validation(monkeypatch):
+    monkeypatch.setenv("TRUSTED_PROXY_HOPS", "1")
+    assert make().trusted_proxy_hops == 1
+    monkeypatch.setenv("TRUSTED_PROXY_HOPS", "-1")
+    with pytest.raises(ValueError):
+        make()

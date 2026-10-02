@@ -1,9 +1,21 @@
+import re
 from functools import lru_cache
 from typing import Annotated, Literal
 
 from limits import parse as parse_rate_limit
-from pydantic import Field, SecretStr, field_validator, model_validator
+from pydantic import Field, SecretStr, ValidationError, field_validator, model_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
+
+LogLevel = Literal["CRITICAL", "ERROR", "WARNING", "INFO", "DEBUG"]
+
+# http(s)://host[:puerto]: sin comodines, sin ruta, sin credenciales ni query.
+_ORIGIN = re.compile(
+    r"https?://(?:[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?|\[[0-9A-Fa-f:]+\])(?::\d{1,5})?"
+)
+
+
+class ConfigurationError(Exception):
+    """La configuración es inválida. El mensaje nombra variables, nunca sus valores."""
 
 
 class Settings(BaseSettings):
@@ -13,12 +25,15 @@ class Settings(BaseSettings):
 
     # Obligatoria y sin valor por defecto: olvidarla nunca deja la app en un modo por defecto.
     app_env: Literal["dev", "pro"]
-    log_level: Literal["CRITICAL", "ERROR", "WARNING", "INFO", "DEBUG"] = "INFO"
-    # Lista separada por comas en la variable de entorno (p. ej. "https://a.com,https://b.com").
+    # Por defecto depende del entorno (ver `effective_log_level`).
+    log_level: LogLevel | None = None
+    # Lista separada por comas en la variable de entorno. Obligatoria en `pro`.
     allowed_origins: Annotated[list[str], NoDecode] = []
     app_version: str = "0.1.0"
-    gemini_api_key: SecretStr | None = None
+    # Secretos: SecretStr para que no salgan en repr, logs ni mensajes de error.
+    gemini_api_key: SecretStr | None = None  # obligatoria en `pro`
     gemini_vision_model: str = "gemini-2.5-flash"
+    database_url: SecretStr | None = None  # obligatoria en `pro`
     # Límite de peticiones por IP en POST /api/v1/rooms/analyze (formato de `limits`).
     rate_limit_analyze: str = "10/minute"
     # Tope del cuerpo HTTP (~11 MB); corta antes de leer el fichero entero en memoria.
@@ -30,11 +45,34 @@ class Settings(BaseSettings):
     rate_limit_packing: str = "30/minute"
     max_body_bytes_packing: int = Field(default=256 * 1024, gt=0)
 
+    @property
+    def effective_log_level(self) -> LogLevel:
+        return self.log_level or ("DEBUG" if self.app_env == "dev" else "INFO")
+
     @field_validator("allowed_origins", mode="before")
     @classmethod
     def _split_origins(cls, value: object) -> object:
         if isinstance(value, str):
             return [o.strip() for o in value.split(",") if o.strip()]
+        return value
+
+    @field_validator("allowed_origins")
+    @classmethod
+    def _valid_origins(cls, value: list[str]) -> list[str]:
+        if not all(_ORIGIN.fullmatch(origin) for origin in value):
+            raise ValueError(
+                "ALLOWED_ORIGINS: cada origen debe ser http(s)://host[:puerto], "
+                "sin '*', ruta, credenciales ni query"
+            )
+        return value
+
+    @field_validator("database_url")
+    @classmethod
+    def _postgres_url(cls, value: SecretStr | None) -> SecretStr | None:
+        if value is not None and not value.get_secret_value().startswith(
+            ("postgresql://", "postgres://")
+        ):
+            raise ValueError("DATABASE_URL: debe empezar por postgresql:// o postgres://")
         return value
 
     @field_validator("rate_limit_analyze", "rate_limit_packing")
@@ -44,13 +82,47 @@ class Settings(BaseSettings):
         return value
 
     @model_validator(mode="after")
-    def _no_wildcard_origin_in_pro(self) -> "Settings":
-        if self.app_env == "pro" and "*" in self.allowed_origins:
-            raise ValueError("ALLOWED_ORIGINS no puede contener '*' con APP_ENV=pro")
+    def _pro_requires_its_variables(self) -> "Settings":
+        if self.app_env != "pro":
+            return self
+        present = {
+            "DATABASE_URL": self.database_url is not None,
+            "GEMINI_API_KEY": self.gemini_api_key is not None,
+            "ALLOWED_ORIGINS": bool(self.allowed_origins),
+        }
+        missing = [name for name, ok in present.items() if not ok]
+        if missing:
+            raise ValueError("con APP_ENV=pro son obligatorias: " + ", ".join(missing))
         return self
+
+
+def _describe(exc: ValidationError) -> str:
+    """Qué variables fallan y por qué, sin ningún valor.
+
+    Un ValidationError de pydantic incluye `input_value` (los valores del entorno, secretos
+    incluidos), así que nunca se imprime tal cual.
+    """
+    problems: list[str] = []
+    for error in exc.errors(include_input=False, include_url=False):
+        kind = error["type"]
+        name = str(error["loc"][0]).upper() if error["loc"] else None
+        if kind == "missing":
+            reason = "falta (obligatoria)"
+        elif kind == "literal_error":
+            expected = error.get("ctx", {}).get("expected", "")
+            reason = f"valor no permitido (válidos: {expected})"
+        elif kind == "value_error":
+            reason = error["msg"].removeprefix("Value error, ")  # texto propio, sin valores
+        else:
+            reason = f"valor inválido ({kind})"
+        problems.append(f"{name}: {reason}" if name else reason)
+    return "Configuración inválida: " + "; ".join(problems)
 
 
 @lru_cache
 def get_settings() -> Settings:
-    # Los campos obligatorios (APP_ENV) los lee BaseSettings del entorno; mypy no lo sabe.
-    return Settings()  # type: ignore[call-arg]
+    try:
+        # Los campos obligatorios (APP_ENV) los lee BaseSettings del entorno; mypy no lo sabe.
+        return Settings()  # type: ignore[call-arg]
+    except ValidationError as exc:
+        raise ConfigurationError(_describe(exc)) from None  # sin encadenar el original

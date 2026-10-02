@@ -1,0 +1,26 @@
+"""Valores de configuración FALSOS para tests. Ningún secreto real."""
+
+from typing import Any
+
+from pydantic import SecretStr
+
+from moveeasy.infrastructure.config import Settings
+
+FAKE_DATABASE_URL = "postgresql://moveeasy:fake-db-password-123@db.example.invalid:5432/moveeasy"
+FAKE_GEMINI_KEY = "AIza-fake-gemini-key-for-tests"
+FAKE_ORIGIN = "https://app.example.com"
+
+
+def pro_kwargs(**overrides: Any) -> dict[str, Any]:
+    base: dict[str, Any] = {
+        "app_env": "pro",
+        "database_url": SecretStr(FAKE_DATABASE_URL),
+        "gemini_api_key": SecretStr(FAKE_GEMINI_KEY),
+        "allowed_origins": [FAKE_ORIGIN],
+    }
+    base.update(overrides)
+    return base
+
+
+def pro_settings(**overrides: Any) -> Settings:
+    return Settings(**pro_kwargs(**overrides))

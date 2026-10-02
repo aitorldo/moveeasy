@@ -66,7 +66,7 @@ def create_app(
     settings = settings or get_settings()
     configure_logging(settings.log_level)
 
-    prod = settings.app_env == "production"
+    prod = settings.app_env == "pro"
     app = FastAPI(
         title="MoveEasy",
         version=settings.app_version,

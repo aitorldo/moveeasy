@@ -11,18 +11,18 @@ def client_for(**env) -> TestClient:
 
 @pytest.fixture
 def client() -> TestClient:
-    return client_for(app_env="test")
+    return client_for(app_env="dev")
 
 
 def test_a1_health_ok(client):
     r = client.get("/health")
     assert r.status_code == 200
-    assert r.json() == {"status": "ok", "version": "0.1.0", "environment": "test"}
+    assert r.json() == {"status": "ok", "version": "0.1.0", "environment": "dev"}
 
 
 def test_health_reports_configured_version_and_env():
-    r = client_for(app_env="production", app_version="9.9.9").get("/health")
-    assert r.json() == {"status": "ok", "version": "9.9.9", "environment": "production"}
+    r = client_for(app_env="pro", app_version="9.9.9").get("/health")
+    assert r.json() == {"status": "ok", "version": "9.9.9", "environment": "pro"}
 
 
 def test_unknown_route_is_json_404_without_trace(client):
@@ -45,19 +45,19 @@ def test_a4_security_headers_on_ok_and_error_responses(client):
         assert r.headers["referrer-policy"] == "no-referrer"
 
 
-def test_a3_docs_disabled_in_production():
-    c = client_for(app_env="production")
+def test_a3_docs_disabled_in_pro():
+    c = client_for(app_env="pro")
     assert c.get("/docs").status_code == 404
     assert c.get("/openapi.json").status_code == 404
 
 
-def test_docs_enabled_outside_production(client):
+def test_docs_enabled_in_dev(client):
     assert client.get("/docs").status_code == 200
     assert client.get("/openapi.json").status_code == 200
 
 
 def test_unhandled_error_returns_generic_500_without_trace():
-    app = create_app(Settings(_env_file=None, app_env="test"))
+    app = create_app(Settings(_env_file=None, app_env="dev"))
 
     @app.get("/boom")
     def boom():
@@ -73,7 +73,7 @@ def test_unhandled_error_returns_generic_500_without_trace():
 
 
 def test_cors_only_for_explicit_origins():
-    c = client_for(app_env="test", allowed_origins=["https://ok.example"])
+    c = client_for(app_env="dev", allowed_origins=["https://ok.example"])
     ok = c.get("/health", headers={"Origin": "https://ok.example"})
     bad = c.get("/health", headers={"Origin": "https://evil.example"})
     assert ok.headers["access-control-allow-origin"] == "https://ok.example"

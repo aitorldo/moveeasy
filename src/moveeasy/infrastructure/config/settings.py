@@ -7,9 +7,12 @@ from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=".env", env_ignore_empty=True, extra="ignore")
+    # Solo variables de entorno (12-factor): ningún .env* se lee desde la aplicación. Docker
+    # compose las inyecta con `env_file`, y los tests no pueden heredar el fichero de nadie.
+    model_config = SettingsConfigDict(env_ignore_empty=True, extra="ignore")
 
-    app_env: Literal["local", "test", "production"] = "local"
+    # Obligatoria y sin valor por defecto: olvidarla nunca deja la app en un modo por defecto.
+    app_env: Literal["dev", "pro"]
     log_level: Literal["CRITICAL", "ERROR", "WARNING", "INFO", "DEBUG"] = "INFO"
     # Lista separada por comas en la variable de entorno (p. ej. "https://a.com,https://b.com").
     allowed_origins: Annotated[list[str], NoDecode] = []
@@ -41,9 +44,9 @@ class Settings(BaseSettings):
         return value
 
     @model_validator(mode="after")
-    def _no_wildcard_origin_in_production(self) -> "Settings":
-        if self.app_env == "production" and "*" in self.allowed_origins:
-            raise ValueError("ALLOWED_ORIGINS no puede contener '*' con APP_ENV=production")
+    def _no_wildcard_origin_in_pro(self) -> "Settings":
+        if self.app_env == "pro" and "*" in self.allowed_origins:
+            raise ValueError("ALLOWED_ORIGINS no puede contener '*' con APP_ENV=pro")
         return self
 
 

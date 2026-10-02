@@ -10,7 +10,7 @@ def make(**env) -> Settings:
 
 def test_defaults():
     s = make()
-    assert s.app_env == "local"
+    assert s.app_env == "dev"  # lo fija el conftest
     assert s.log_level == "INFO"
     assert s.allowed_origins == []
     assert s.app_version == "0.1.0"
@@ -18,11 +18,11 @@ def test_defaults():
 
 
 def test_reads_environment(monkeypatch):
-    monkeypatch.setenv("APP_ENV", "test")
+    monkeypatch.setenv("APP_ENV", "dev")
     monkeypatch.setenv("LOG_LEVEL", "DEBUG")
     monkeypatch.setenv("ALLOWED_ORIGINS", "https://a.example,https://b.example")
     s = make()
-    assert s.app_env == "test"
+    assert s.app_env == "dev"
     assert s.log_level == "DEBUG"
     assert s.allowed_origins == ["https://a.example", "https://b.example"]
 
@@ -41,21 +41,40 @@ def test_invalid_log_level_fails(monkeypatch):
         make()
 
 
-def test_invalid_app_env_fails(monkeypatch):
-    monkeypatch.setenv("APP_ENV", "staging")
-    with pytest.raises(ValidationError):
+def test_app_env_is_required_there_is_no_default(monkeypatch):
+    monkeypatch.delenv("APP_ENV")
+    with pytest.raises(ValidationError, match="app_env"):
         make()
 
 
-def test_a2_production_with_wildcard_origin_fails(monkeypatch):
-    monkeypatch.setenv("APP_ENV", "production")
+def test_empty_app_env_counts_as_missing(monkeypatch):
+    monkeypatch.setenv("APP_ENV", "")
+    with pytest.raises(ValidationError, match="app_env"):
+        make()
+
+
+@pytest.mark.parametrize("value", ["staging", "local", "production", "test", "DEV", "Pro", "prod"])
+def test_invalid_app_env_fails(monkeypatch, value):
+    monkeypatch.setenv("APP_ENV", value)
+    with pytest.raises(ValidationError, match="app_env"):
+        make()
+
+
+@pytest.mark.parametrize("value", ["dev", "pro"])
+def test_valid_app_env_values(monkeypatch, value):
+    monkeypatch.setenv("APP_ENV", value)
+    assert make().app_env == value
+
+
+def test_a2_pro_with_wildcard_origin_fails(monkeypatch):
+    monkeypatch.setenv("APP_ENV", "pro")
     monkeypatch.setenv("ALLOWED_ORIGINS", "*")
     with pytest.raises(ValidationError, match="ALLOWED_ORIGINS"):
         make()
 
 
-def test_wildcard_origin_allowed_outside_production(monkeypatch):
-    monkeypatch.setenv("APP_ENV", "local")
+def test_wildcard_origin_allowed_in_dev(monkeypatch):
+    monkeypatch.setenv("APP_ENV", "dev")
     monkeypatch.setenv("ALLOWED_ORIGINS", "*")
     assert make().allowed_origins == ["*"]
 

@@ -26,7 +26,7 @@ def jpeg_bytes(size=(64, 48)) -> bytes:
 
 
 def make_app(analyzer=None, **settings):
-    settings.setdefault("app_env", "test")
+    settings.setdefault("app_env", "dev")
     app = create_app(Settings(_env_file=None, **settings))
     if analyzer is not None:
         app.dependency_overrides[get_vision_analyzer] = lambda: analyzer

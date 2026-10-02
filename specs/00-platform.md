@@ -1,6 +1,6 @@
 # Spec 00 — Platform (esqueleto, configuración, CI/CD)
 
-**Estado:** cerrada v1.1 (formato común de errores, §6) · **Sesión:** 1 y 2 oct 2026 · **Proveedor LLM:** Google AI Studio (Gemini API con API key), no Vertex AI
+**Estado:** cerrada v1.2 (formato común de errores, §6; `APP_ENV` = `dev` | `pro`, obligatoria, §5) · **Sesión:** 1 y 2 oct 2026 · **Proveedor LLM:** Google AI Studio (Gemini API con API key), no Vertex AI
 
 ## 1. Objetivo
 
@@ -35,7 +35,7 @@ specs/
 - Entrada: ninguna. No requiere autenticación.
 - Salida `200`:
   ```json
-  { "status": "ok", "version": "0.1.0", "environment": "production" }
+  { "status": "ok", "version": "0.1.0", "environment": "pro" }
   ```
 - No devuelve secretos, rutas internas ni versiones de dependencias.
 - `/health/ready` (readiness con BD) queda para la spec 01.
@@ -46,7 +46,7 @@ Cargada **una sola vez** (`pydantic-settings` + `@lru_cache`) en `infrastructure
 
 | Variable | Obligatoria | Por defecto | Notas |
 |---|---|---|---|
-| `APP_ENV` | no | `local` | `local` \| `test` \| `production` |
+| `APP_ENV` | **sí** | — (sin valor por defecto) | `dev` \| `pro` |
 | `LOG_LEVEL` | no | `INFO` | |
 | `ALLOWED_ORIGINS` | no | `[]` | lista explícita; nunca `*` en producción |
 | `APP_VERSION` | no | `0.1.0` | inyectada en el build |
@@ -55,13 +55,14 @@ Cargada **una sola vez** (`pydantic-settings` + `@lru_cache`) en `infrastructure
 Reglas:
 - Un `.env.example` sin valores reales está en el repo; `.env` está en `.gitignore`.
 - En producción los secretos vienen de Secret Manager/variables de Cloud Run, nunca de archivos.
-- Si `APP_ENV=production` y `ALLOWED_ORIGINS` contiene `*`, la app **no arranca**.
+- Si `APP_ENV=pro` y `ALLOWED_ORIGINS` contiene `*`, la app **no arranca**.
+- La aplicación solo lee variables de entorno: ningún fichero `.env*` (Docker compose los inyecta). Así los tests no pueden heredar el fichero de quien los ejecuta; fijan `APP_ENV=dev` explícitamente y se niegan a ejecutarse con `APP_ENV=pro` heredado.
 - Valores inválidos (p. ej. `LOG_LEVEL=foo`) hacen fallar el arranque con un error claro.
 
 ## 6. Reglas transversales
 
 - Cabeceras: `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`.
-- `/docs` y `/openapi.json` deshabilitados cuando `APP_ENV=production`.
+- `/docs` y `/openapi.json` deshabilitados cuando `APP_ENV=pro`.
 - Logs en JSON a stdout; nunca se registran cabeceras `Authorization`, cuerpos con datos personales ni secretos.
 - Errores no controlados devuelven `500` genérico, sin traza.
 - **Formato común de errores** (fijado al implementar la spec 01, fase 4): toda respuesta de error de la API es `{"error": {"code": "...", "message": "..."}}`, incluidos 404, 405, 422 y 500 (`code`: `NOT_FOUND`, `METHOD_NOT_ALLOWED`, `VALIDATION_ERROR`, `INTERNAL_ERROR`). Sin trazas, nombres de clase ni mensajes de proveedores.
@@ -105,8 +106,8 @@ Imagen: usuario no root, sin herramientas de build en la capa final, puerto toma
 ## 11. Criterios de aceptación
 
 - [ ] A1. `GET /health` devuelve 200 con `status`, `version` y `environment`.
-- [ ] A2. Con `APP_ENV=production` y `ALLOWED_ORIGINS=*` la app no arranca (test unitario de settings).
-- [ ] A3. Con `APP_ENV=production`, `/docs` devuelve 404.
+- [ ] A2. Con `APP_ENV=pro` y `ALLOWED_ORIGINS=*` la app no arranca (test unitario de settings).
+- [ ] A3. Con `APP_ENV=pro`, `/docs` devuelve 404.
 - [ ] A4. Las respuestas incluyen las cabeceras de seguridad de la sección 6.
 - [ ] A5. `Settings()` se instancia una sola vez por proceso (test con `get_settings() is get_settings()`).
 - [ ] A6. El test de arquitectura falla si `domain` importa FastAPI o SQLAlchemy.

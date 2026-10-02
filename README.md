@@ -14,11 +14,11 @@ Clean Architecture: `domain` ← `application` ← `infrastructure` / `interface
 ```bash
 python3.11 -m venv .venv && source .venv/bin/activate
 pip install -r requirements-dev.txt
-cp .env.example .env
-PYTHONPATH=src uvicorn moveeasy.main:app --reload   # http://localhost:8000
+APP_ENV=dev PYTHONPATH=src uvicorn moveeasy.main:app --reload   # http://localhost:8000
 curl http://localhost:8000/health
 ```
-Con Docker: `docker build -t moveeasy . && docker run --rm -p 8000:8000 moveeasy`
+La aplicación solo lee variables de entorno (ningún fichero `.env*`): `APP_ENV` es obligatoria.
+Con Docker: `docker build -t moveeasy . && docker run --rm -e APP_ENV=dev -p 8000:8000 moveeasy`
 (el puerto se toma de `$PORT`, 8000 por defecto).
 
 ## Configuración
@@ -26,7 +26,7 @@ Variables en `.env.example` (nunca subas `.env`; en producción, Secret Manager)
 
 | Variable | Por defecto | Notas |
 |---|---|---|
-| `APP_ENV` | `local` | `local` \| `test` \| `production`. En `production` no se admite `*` en CORS y `/docs` queda desactivado. |
+| `APP_ENV` | — (obligatoria) | `dev` \| `pro`. Si falta o tiene otro valor, la app no arranca. En `pro` no se admite `*` en CORS y `/docs` queda desactivado. |
 | `LOG_LEVEL` | `INFO` | |
 | `ALLOWED_ORIGINS` | vacío | Lista separada por comas. |
 | `APP_VERSION` | `0.1.0` | |

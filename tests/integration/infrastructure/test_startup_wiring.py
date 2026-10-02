@@ -18,7 +18,7 @@ API_KEY = "AIza-startup-secret-key"
 
 
 def settings():
-    return Settings(_env_file=None, app_env="test", gemini_api_key=SecretStr(API_KEY))
+    return Settings(_env_file=None, app_env="dev", gemini_api_key=SecretStr(API_KEY))
 
 
 def critical_logs(capsys):

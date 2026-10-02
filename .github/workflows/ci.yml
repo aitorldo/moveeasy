@@ -7,6 +7,12 @@ on:
 permissions:
   contents: read
 
+# Un `run:` sin `shell:` usa `bash -e {0}`, SIN pipefail. Con `shell: bash` explícito Actions usa
+# `bash --noprofile --norc -eo pipefail {0}`: un fallo dentro de un pipe ya no se esconde.
+defaults:
+  run:
+    shell: bash
+
 jobs:
   lint:
     runs-on: ubuntu-latest

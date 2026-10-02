@@ -189,3 +189,18 @@ def test_trivy_is_not_used_to_hide_findings_nothing_is_ignored_today():
 def test_the_trivy_job_still_does_not_deploy_or_push():
     steps = " ".join(str(s) for s in JOBS["docker"]["steps"])
     assert "docker push" not in steps and "gcloud" not in steps
+
+
+# --- bash con pipefail en Actions (un `run:` sin `shell:` no lo activa) ------------------------
+
+
+def test_workflow_defaults_every_run_step_to_bash_so_pipefail_is_on():
+    # `shell: bash` explícito => `bash --noprofile --norc -eo pipefail {0}`
+    assert WORKFLOW["defaults"]["run"]["shell"] == "bash"
+
+
+def test_no_step_or_job_overrides_the_shell_with_something_weaker():
+    for job in JOBS.values():
+        assert job.get("defaults", {}).get("run", {}).get("shell", "bash") == "bash"
+        for step in job["steps"]:
+            assert step.get("shell", "bash") == "bash"

@@ -2,6 +2,11 @@
 # dev y pro usan nombres de proyecto compose distintos (moveeasy-dev / moveeasy-pro), así que
 # contenedores, redes y volúmenes no se pisan. Ningún target pide privilegios ni borra volúmenes salvo `clean`.
 
+# make ejecuta las recetas con /bin/sh, que en Debian/Ubuntu es dash y NO soporta pipefail: sin esto,
+# `cmd | otro` ocultaría el fallo de `cmd`. -e aborta en el primer error y -u en variables sin definir.
+SHELL := /bin/bash
+.SHELLFLAGS := -eu -o pipefail -c
+
 .DEFAULT_GOAL := help
 .PHONY: help dev pro down logs test lint clean deploy check-docker check-env check-env-pro
 
@@ -31,7 +36,7 @@ down: check-docker check-env ## Para y elimina los contenedores del entorno acti
 	@done=0; \
 	for env in dev pro; do \
 	  if [ -n "$(ENV)" ] && [ "$(ENV)" != "$$env" ]; then continue; fi; \
-	  if [ -n "$$($(DOCKER) compose -p moveeasy-$$env ps -a -q 2>/dev/null)" ]; then \
+	  if [ -n "$$($(DOCKER) compose -p moveeasy-$$env ps -a -q)" ]; then \
 	    $(DOCKER) compose -p moveeasy-$$env down || exit 1; done=1; \
 	  fi; \
 	done; \
@@ -40,8 +45,8 @@ down: check-docker check-env ## Para y elimina los contenedores del entorno acti
 logs: check-docker check-env ## Sigue los logs del entorno activo (ENV=dev|pro si hay ambos)
 	@target="$(ENV)"; \
 	if [ -z "$$target" ]; then \
-	  d=$$($(DOCKER) compose -p moveeasy-dev ps -a -q 2>/dev/null); \
-	  p=$$($(DOCKER) compose -p moveeasy-pro ps -a -q 2>/dev/null); \
+	  d=$$($(DOCKER) compose -p moveeasy-dev ps -a -q); \
+	  p=$$($(DOCKER) compose -p moveeasy-pro ps -a -q); \
 	  if [ -n "$$d" ] && [ -n "$$p" ]; then echo "Hay dev y pro en marcha: indica ENV=dev o ENV=pro."; exit 1; \
 	  elif [ -n "$$d" ]; then target=dev; \
 	  elif [ -n "$$p" ]; then target=pro; \
@@ -79,11 +84,13 @@ check-env:
 
 # .env.dev se genera UNA vez desde .env.example con una contraseña aleatoria (URL-safe) y permisos 600.
 # La contraseña pasa a awk por entorno, no por argumento: los argumentos se ven con `ps`.
+# `|| true`: con pipefail, `tr` muere por SIGPIPE (141) cuando `head` ya tiene sus 32 caracteres.
 # Prerrequisito "order-only" (|): nunca se regenera aunque .env.example cambie. Si regenerases la
 # contraseña con el volumen de Postgres ya creado, la API dejaría de autenticarse: usa make clean.
 .env.dev: | .env.example
 	@umask 077; \
-	pw=$$(LC_ALL=C tr -dc 'A-Za-z0-9' < /dev/urandom | head -c 32); \
+	pw=$$(LC_ALL=C tr -dc 'A-Za-z0-9' < /dev/urandom | head -c 32 || true); \
+	[ "$${#pw}" -eq 32 ] || { echo "No se pudo generar la contraseña de Postgres."; exit 1; }; \
 	PW="$$pw" awk '/^POSTGRES_PASSWORD=/ { print "POSTGRES_PASSWORD=" ENVIRON["PW"]; next } { print }' .env.example > .env.dev; \
 	chmod 600 .env.dev; \
 	echo "Creado .env.dev con una contraseña de Postgres aleatoria (permisos 600). No lo subas a git."

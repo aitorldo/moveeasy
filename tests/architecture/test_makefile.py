@@ -444,3 +444,66 @@ def test_permissions_are_checked_with_posix_find_perm_and_files_are_created_with
     text = (ROOT / "Makefile").read_text("utf-8")
     assert "find .env.pro -perm 600" in text
     assert "umask 077" in text  # .env.dev nace en 600, sin ventana en la que otros lo lean
+
+
+# --- bash con -e, -u y pipefail (make usa dash por defecto, que no tiene pipefail) -------------
+
+
+def header_lines() -> list[str]:
+    text = (ROOT / "Makefile").read_text("utf-8")
+    return [line for line in text.splitlines() if line.startswith(("SHELL", ".SHELLFLAGS"))]
+
+
+def test_makefile_runs_recipes_with_bash_and_errexit_nounset_pipefail():
+    assert header_lines() == ["SHELL := /bin/bash", ".SHELLFLAGS := -eu -o pipefail -c"]
+
+
+def test_the_shell_settings_come_before_the_first_target():
+    text = (ROOT / "Makefile").read_text("utf-8").splitlines()
+    first_target = next(i for i, line in enumerate(text) if re.match(r"^[A-Za-z.][\w.-]*:", line))
+    assert (
+        max(i for i, line in enumerate(text) if line.startswith(("SHELL", ".SHELLFLAGS")))
+        < first_target
+    )
+
+
+def run_probe(tmp_path, recipe: str):
+    makefile = tmp_path / "Probe.mk"
+    makefile.write_text("\n".join([*header_lines(), "", "probe:", f"\t@{recipe}", ""]))
+    return subprocess.run(  # noqa: S603 - make del sistema, Makefile generado por el propio test
+        ["make", "-f", str(makefile), "probe"],  # noqa: S607
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
+
+
+def test_a_failing_command_in_a_pipeline_fails_the_recipe(tmp_path):
+    # con `sh` (dash) sin pipefail esto saldría 0: así se escondían los fallos de `pytest | grep`
+    assert run_probe(tmp_path, "false | true").returncode != 0
+
+
+def test_an_unset_variable_fails_the_recipe(tmp_path):
+    assert run_probe(tmp_path, 'echo "$$VARIABLE_QUE_NO_EXISTE"').returncode != 0
+
+
+def test_a_failing_command_aborts_the_recipe_without_running_the_next_one(tmp_path):
+    result = run_probe(tmp_path, "false; echo SIGUE")
+    assert result.returncode != 0 and "SIGUE" not in result.stdout
+
+
+def test_a_healthy_pipeline_still_works(tmp_path):
+    assert run_probe(tmp_path, "echo hola | grep -q hola").returncode == 0
+
+
+def test_the_password_generation_survives_pipefail(project):
+    # `tr ... < /dev/urandom | head -c 32` recibe SIGPIPE (141): con pipefail hay que protegerlo
+    project.make("dev")
+    text = (project.dir / ".env.dev").read_text()
+    assert re.search(r"^POSTGRES_PASSWORD=[A-Za-z0-9]{32}$", text, flags=re.MULTILINE)
+
+
+def test_the_password_generation_checks_its_length_and_never_writes_a_short_one():
+    text = (ROOT / "Makefile").read_text("utf-8")
+    assert "${#pw}" in text and "-eq 32" in text

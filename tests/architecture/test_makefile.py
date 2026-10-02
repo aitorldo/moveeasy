@@ -384,3 +384,10 @@ def test_deploy_is_not_available_yet_and_fails_clearly(project):
 def test_the_makefile_never_uses_sudo_or_privileged_flags():
     text = (ROOT / "Makefile").read_text("utf-8")
     assert "sudo" not in text and "--privileged" not in text
+
+
+def test_the_generated_password_is_never_passed_as_a_command_line_argument():
+    # los argumentos de un proceso son visibles para otros usuarios (ps); el entorno, no
+    text = (ROOT / "Makefile").read_text("utf-8")
+    assert "awk -v" not in text
+    assert 'ENVIRON["PW"]' in text

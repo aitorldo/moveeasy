@@ -78,12 +78,13 @@ check-env:
 	@case "$(ENV)" in ""|dev|pro) ;; *) echo "ENV debe ser dev o pro."; exit 1;; esac
 
 # .env.dev se genera UNA vez desde .env.example con una contraseña aleatoria (URL-safe) y permisos 600.
+# La contraseña pasa a awk por entorno, no por argumento: los argumentos se ven con `ps`.
 # Prerrequisito "order-only" (|): nunca se regenera aunque .env.example cambie. Si regenerases la
 # contraseña con el volumen de Postgres ya creado, la API dejaría de autenticarse: usa make clean.
 .env.dev: | .env.example
 	@umask 077; \
 	pw=$$(LC_ALL=C tr -dc 'A-Za-z0-9' < /dev/urandom | head -c 32); \
-	awk -v pw="$$pw" '/^POSTGRES_PASSWORD=/ { print "POSTGRES_PASSWORD=" pw; next } { print }' .env.example > .env.dev; \
+	PW="$$pw" awk '/^POSTGRES_PASSWORD=/ { print "POSTGRES_PASSWORD=" ENVIRON["PW"]; next } { print }' .env.example > .env.dev; \
 	chmod 600 .env.dev; \
 	echo "Creado .env.dev con una contraseña de Postgres aleatoria (permisos 600). No lo subas a git."
 

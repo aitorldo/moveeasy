@@ -10,6 +10,7 @@ from moveeasy.application.ports import (
     CatalogRepository,
     ImageSanitizer,
     PackingRulesRepository,
+    ReadinessProbe,
     VisionAnalyzer,
 )
 
@@ -47,3 +48,8 @@ def get_estimate_packing(
     catalog_repository: Annotated[CatalogRepository, Depends(get_catalog_repository)],
 ) -> EstimatePacking:
     return EstimatePacking(rules_repository, catalog_repository)
+
+
+def get_readiness_probe(request: Request) -> ReadinessProbe:
+    probe: ReadinessProbe = request.app.state.readiness_probe
+    return probe

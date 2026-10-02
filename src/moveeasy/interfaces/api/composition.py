@@ -12,6 +12,7 @@ from moveeasy.application.ports import (
     CatalogRepository,
     ImageSanitizer,
     PackingRulesRepository,
+    ReadinessProbe,
     VisionAnalyzer,
 )
 from moveeasy.infrastructure.catalog import (
@@ -29,6 +30,7 @@ from moveeasy.infrastructure.packing_rules import (
     PackingRulesLoadError,
     ensure_rules_match_catalog,
 )
+from moveeasy.infrastructure.readiness import FakeReadinessProbe, PostgresReadinessProbe
 
 
 @dataclass(frozen=True)
@@ -37,6 +39,7 @@ class Adapters:
     packing_rules_repository: PackingRulesRepository
     image_sanitizer: ImageSanitizer
     vision_analyzer: VisionAnalyzer
+    readiness_probe: ReadinessProbe
 
 
 def _load_data(
@@ -68,6 +71,14 @@ def _vision_analyzer(settings: Settings) -> VisionAnalyzer:
     )
 
 
+def _readiness_probe(settings: Settings) -> ReadinessProbe:
+    # En pro DATABASE_URL es obligatoria. En dev sin BD configurada (p. ej. los tests) se usa
+    # una sonda fake que siempre responde lista.
+    if settings.database_url is None:
+        return FakeReadinessProbe()
+    return PostgresReadinessProbe(settings.database_url.get_secret_value())
+
+
 def build_adapters(
     settings: Settings,
     *,
@@ -82,4 +93,5 @@ def build_adapters(
         packing_rules_repository=rules_repository,
         image_sanitizer=PillowImageSanitizer(),
         vision_analyzer=_vision_analyzer(settings),
+        readiness_probe=_readiness_probe(settings),
     )

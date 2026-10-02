@@ -49,6 +49,7 @@ def create_app(
     app.state.packing_rules_repository = adapters.packing_rules_repository
     app.state.image_sanitizer = adapters.image_sanitizer
     app.state.vision_analyzer = adapters.vision_analyzer
+    app.state.readiness_probe = adapters.readiness_probe
 
     # Orden: lo último que se añade es lo más externo. La guardia va dentro de las cabeceras
     # de seguridad y de CORS, para que sus 413/429 también las lleven.

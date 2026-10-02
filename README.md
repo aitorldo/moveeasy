@@ -118,7 +118,9 @@ catálogo, la app no arranca (el motivo queda en el log).
 ### Salud
 - `GET /health/live`: el proceso responde (no toca la BD). `GET /health` es un alias.
 - `GET /health/ready`: Postgres responde. Devuelve 503 con `{"error": {"code": "NOT_READY", ...}}` si no.
-Sin autenticación y sin detalles internos.
+Sin autenticación y sin detalles internos (solo `ready` / `not ready`). Como es público y cada chequeo abre
+una conexión a Postgres, el resultado se cachea 5 s (1,5 s si falla) con un único chequeo en vuelo: como
+mucho 1 conexión a la BD por TTL y por instancia, sea cual sea el tráfico.
 
 ## API
 

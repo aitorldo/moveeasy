@@ -30,7 +30,11 @@ from moveeasy.infrastructure.packing_rules import (
     PackingRulesLoadError,
     ensure_rules_match_catalog,
 )
-from moveeasy.infrastructure.readiness import FakeReadinessProbe, PostgresReadinessProbe
+from moveeasy.infrastructure.readiness import (
+    CachedReadinessProbe,
+    FakeReadinessProbe,
+    PostgresReadinessProbe,
+)
 
 
 @dataclass(frozen=True)
@@ -76,7 +80,8 @@ def _readiness_probe(settings: Settings) -> ReadinessProbe:
     # una sonda fake que siempre responde lista.
     if settings.database_url is None:
         return FakeReadinessProbe()
-    return PostgresReadinessProbe(settings.database_url.get_secret_value())
+    # Con caché: /health/ready es público y no puede abrir una conexión por llamada (RN-14)
+    return CachedReadinessProbe(PostgresReadinessProbe(settings.database_url.get_secret_value()))
 
 
 def build_adapters(

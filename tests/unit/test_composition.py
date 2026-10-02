@@ -11,7 +11,11 @@ from moveeasy.infrastructure.fake_vision import FakeVisionAnalyzer
 from moveeasy.infrastructure.gemini_vision import GeminiVisionAnalyzer
 from moveeasy.infrastructure.image_sanitizer import PillowImageSanitizer
 from moveeasy.infrastructure.packing_rules import JsonPackingRulesRepository
-from moveeasy.infrastructure.readiness import FakeReadinessProbe, PostgresReadinessProbe
+from moveeasy.infrastructure.readiness import (
+    CachedReadinessProbe,
+    FakeReadinessProbe,
+    PostgresReadinessProbe,
+)
 from moveeasy.interfaces.api.composition import Adapters, build_adapters
 from tests.settings_helpers import FAKE_DATABASE_URL, FAKE_GEMINI_KEY, pro_settings
 
@@ -73,10 +77,13 @@ def test_dev_without_database_url_uses_the_fake_readiness_probe():
 
 def test_dev_with_database_url_uses_the_real_postgres_probe():
     settings = dev_settings(database_url=SecretStr(FAKE_DATABASE_URL))
-    assert isinstance(build_adapters(settings).readiness_probe, PostgresReadinessProbe)
+    probe = build_adapters(settings).readiness_probe
+    assert isinstance(probe, CachedReadinessProbe)  # con caché (RN-14)
+    assert isinstance(probe._inner, PostgresReadinessProbe)
 
 
 def test_pro_always_uses_the_real_postgres_probe():
     probe = build_adapters(pro_settings()).readiness_probe
-    assert isinstance(probe, PostgresReadinessProbe)
+    assert isinstance(probe, CachedReadinessProbe)
+    assert isinstance(probe._inner, PostgresReadinessProbe)
     assert "fake-db-password-123" not in repr(probe)

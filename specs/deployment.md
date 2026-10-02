@@ -1,7 +1,7 @@
 # Spec deployment — Entornos y despliegue (dev / pro)
 
 - **ID:** deployment
-- **Versión:** 0.3 (alineada con las decisiones de las specs 00, 01 y 02; preguntas de la v0.2 resueltas)
+- **Versión:** 0.4 (v0.3 + readiness acotada, Trivy y puerta de la Fase B)
 - **Estado:** Borrador listo para implementar la Fase A
 - **Depende de:** 00-platform, 01-room-analysis (v1.1), 02-box-calculation
 - **Relacionada con:** requisitos 4 (seguridad), 6 (CI/CD), 7 (README)
@@ -87,6 +87,7 @@ No hay entorno `staging`. La validación previa al despliegue se hace con `make 
 11. **RN-11 (diferido a la spec de persistencia/RAG) pgvector versionado:** la extensión se habilita mediante una migración (`CREATE EXTENSION IF NOT EXISTS vector`), no a mano. La dimensión de los embeddings se define en configuración y se valida contra la columna al arrancar.
 12. **RN-12 (diferido a la spec de persistencia/RAG) Un solo almacén de datos:** documentos del RAG y datos relacionales viven en el mismo Postgres (Supabase en pro); el acceso al vector store se hace tras un puerto del dominio (`KnowledgeBaseRepository`) para que `application` no dependa de pgvector.
 13. **RN-13 Sin almacenamiento de fotos:** las fotos se descartan tras el análisis (spec 01). No existe almacenamiento de fotos en ningún entorno; no hay variables, volúmenes ni buckets para ello.
+14. **RN-14 Readiness acotada:** `/health/ready` es público y cada chequeo abre una conexión a Postgres, así que no puede depender del tráfico. Cachea el resultado **5 s** si es correcto y **1,5 s** si falla (el fallo se cachea con un TTL más corto para que una BD caída no se convierta en una cola de timeouts), con un **único chequeo en vuelo compartido** (`asyncio.Lock`): N llamadas concurrentes producen 1 sola consulta, y el máximo es 1 conexión a la BD por TTL y por instancia. La respuesta es solo `ready` / `not ready` (503), sin host, excepción ni mensaje del servidor. `/health/live` no toca la BD. El rate limiting global (requisito 4) llegará con la spec de seguridad; la caché es lo que protege este endpoint.
 
 ## 7. Salidas
 
@@ -104,6 +105,7 @@ No hay entorno `staging`. La validación previa al despliegue se hace con `make 
 | Falta `.env.pro` | `make pro` falla indicando que se copie `.env.example` y se rellenen los valores reales |
 | `.env.dev` regenerado con el volumen de Postgres ya creado | La API no autentica (Postgres fija la contraseña al crear el volumen). Por eso `make down` no borra volúmenes y `make clean` borra volumen y `.env.dev` juntos |
 | Puerto 8000/8080 ocupado | Error explícito de compose; no se cambia puerto en silencio |
+| Ráfaga de llamadas a `/health/ready` (o BD caída) | Como mucho 1 conexión a la BD por TTL y por instancia (RN-14); las llamadas concurrentes comparten el resultado |
 | BD no lista al arrancar la API | La API arranca igualmente (no depende de la BD para vivir); `/health/ready` devuelve 503 hasta que responda. En compose, `depends_on` con `service_healthy` y reintentos del healthcheck |
 | Falta `GEMINI_API_KEY` en `pro` | Arranque abortado (RN-4); en `dev` se usa el fake |
 | (Fase B) `make deploy` sin `gcloud` autenticado | Falla antes de construir, con instrucciones |
@@ -121,6 +123,7 @@ No hay entorno `staging`. La validación previa al despliegue se hace con `make 
 | A05 Misconfiguration | Config validada al arranque, imagen no-root, sin puertos innecesarios |
 | A06 Componentes vulnerables | `pip-audit` y escaneo de imagen (Trivy) en CI |
 | A07 Autenticación / A02 Secretos | Secret Manager, WIF, `.env*` ignorados por git y docker |
+| A04 Consumo ilimitado de recursos | `/health/ready` es público y abre una conexión por chequeo: caché de 5 s / 1,5 s con un único chequeo en vuelo (RN-14) |
 | A09 Logging insuficiente | Logs JSON en pro; prohibido loguear secretos, tokens, API keys, bytes de imágenes o etiquetas de usuario |
 | A08 Integridad de software | Imágenes con tag por SHA; actions de GitHub fijadas por versión/SHA |
 
@@ -150,6 +153,10 @@ No hay entorno `staging`. La validación previa al despliegue se hace con `make 
 | `test_composition_root_selects_real_provider_in_pro` | Unitario | RN-3 |
 | `test_health_live_returns_200` | Integración | RN-6 |
 | `test_health_ready_503_when_db_down` | Integración | RN-6, caso límite BD |
+| `test_concurrent_calls_produce_one_single_query` | Unitario | RN-14 |
+| `test_after_the_success_ttl_a_new_query_is_made` | Unitario | RN-14 |
+| `test_after_the_failure_ttl_it_retries_much_sooner_than_for_a_success` | Unitario | RN-14 |
+| `test_a_hundred_ready_calls_open_a_single_connection` | Integración | RN-14 |
 | `test_docs_disabled_in_pro` | Integración | CA-3, OWASP A05 |
 | `test_cors_rejects_unlisted_origin_in_pro` | Integración | OWASP A05 |
 | `test_domain_has_no_framework_imports` | Arquitectura | CA-9 |

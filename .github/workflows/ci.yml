@@ -55,4 +55,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      # Stage de desarrollo (con dependencias de dev)
+      - run: docker build --target dev -t moveeasy:ci-dev .
+      # Imagen de producción: sin --target se construye el último stage (runtime)
       - run: docker build -t moveeasy:ci .
+      # compose es válido para ambos perfiles (solo valida; no arranca nada)
+      - run: POSTGRES_PASSWORD=ci-fake docker compose --profile dev config -q
+      - run: POSTGRES_PASSWORD=ci-fake docker compose --profile pro config -q
+      # Usuario no-root, sin .env*, CA-3 y CA-4 sobre la imagen runtime. Sin despliegue.
+      - run: bash scripts/docker_smoke.sh moveeasy:ci

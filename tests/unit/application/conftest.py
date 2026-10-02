@@ -18,7 +18,7 @@ def catalog() -> Catalog:
     )
 
 
-# --- Spec 02: catálogo v1.0.0 (§7.1, solo lo usado) y reglas de embalaje --------------------------
+# --- Spec 02: catálogo v1.0.0 (§7.1, solo lo usado) y reglas de embalaje -----------------------
 
 from moveeasy.domain.enums import ItemCategory as _Cat  # noqa: E402
 from tests.unit.domain.conftest import build_rules  # noqa: E402

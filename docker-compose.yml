@@ -1,0 +1,110 @@
+# dev y pro conviven sin pisarse (spec deployment RN-9): cada servicio pertenece a UN perfil y el
+# Makefile usa nombres de proyecto distintos (-p moveeasy-dev / -p moveeasy-pro), de modo que
+# redes, contenedores y volúmenes (pgdata-dev / pgdata-pro) son distintos.
+#   dev: make dev   -> perfil dev, lee .env.dev  (generado por make dev)
+#   pro: make pro   -> perfil pro, lee .env.pro  (lo rellenas tú; nunca se genera)
+# Los .env* se usan SOLO para interpolar `${VAR}` (--env-file). No hay `env_file:` en los
+# servicios: cada uno recibe una lista explícita de variables (mínimo privilegio).
+
+x-postgres: &postgres
+  # pgvector fijado por versión y digest (paridad con Supabase: ajusta pg17 a la versión de tu proyecto)
+  image: pgvector/pgvector:pg17@sha256:ac08538c6f8b9904c33c8224c5e5706dbe760aca29db1d096972b4052c22a75d
+  environment: &postgres-env
+    POSTGRES_USER: ${POSTGRES_USER:-moveeasy}
+    POSTGRES_DB: ${POSTGRES_DB:-moveeasy}
+    POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Falta POSTGRES_PASSWORD (copia .env.example)}
+  healthcheck:
+    test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+    interval: 5s
+    timeout: 5s
+    retries: 12
+    start_period: 5s
+  security_opt: ["no-new-privileges:true"]
+
+x-api-env: &api-env
+  # Lista explícita: lo que la app lee (ver .env.example). `${X:-}` vacío = no definida.
+  LOG_LEVEL: ${LOG_LEVEL:-}
+  ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-}
+  APP_VERSION: ${APP_VERSION:-}
+  GEMINI_VISION_MODEL: ${GEMINI_VISION_MODEL:-}
+  RATE_LIMIT_ANALYZE: ${RATE_LIMIT_ANALYZE:-}
+  MAX_BODY_BYTES: ${MAX_BODY_BYTES:-}
+  RATE_LIMIT_PACKING: ${RATE_LIMIT_PACKING:-}
+  MAX_BODY_BYTES_PACKING: ${MAX_BODY_BYTES_PACKING:-}
+  TRUSTED_PROXY_HOPS: ${TRUSTED_PROXY_HOPS:-}
+
+services:
+  # --- dev --------------------------------------------------------------------------------------
+  db-dev:
+    <<: *postgres
+    profiles: [dev]
+    volumes: [pgdata-dev:/var/lib/postgresql/data]
+    # Solo en 127.0.0.1 (herramientas locales). Si el 15432 está ocupado, cambia DEV_DB_PORT (compose falla; no cambia el puerto en silencio).
+    ports: ["127.0.0.1:${DEV_DB_PORT:-15432}:5432"]
+
+  api-dev:
+    profiles: [dev]
+    build: {context: ., dockerfile: Dockerfile, target: dev}
+    image: moveeasy-api:dev
+    environment:
+      <<: *api-env
+      APP_ENV: dev # fija aquí, nunca desde el fichero .env
+      # No hay GEMINI_API_KEY: dev usa FakeVisionAnalyzer (sin red ni claves)
+      DATABASE_URL: postgresql://${POSTGRES_USER:-moveeasy}:${POSTGRES_PASSWORD:?Falta POSTGRES_PASSWORD}@db-dev:5432/${POSTGRES_DB:-moveeasy}
+      # Las herramientas escriben sus cachés en /tmp: el código montado no se ensucia
+      COVERAGE_FILE: /tmp/.coverage
+      RUFF_CACHE_DIR: /tmp/ruff
+      MYPY_CACHE_DIR: /tmp/mypy
+      HYPOTHESIS_STORAGE_DIRECTORY: /tmp/hypothesis
+      PYTEST_ADDOPTS: "-p no:cacheprovider"
+      PYTHONPYCACHEPREFIX: /tmp/pycache
+    ports: ["127.0.0.1:8000:8000"]
+    volumes: [".:/app"] # hot reload y tests
+    depends_on:
+      db-dev: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/health/ready', timeout=3)"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+
+  # --- pro (paridad local con producción) ------------------------------------------------------------
+  db-pro:
+    <<: *postgres
+    profiles: [pro]
+    volumes: [pgdata-pro:/var/lib/postgresql/data]
+    # Sin ports: la BD no se publica
+
+  api-pro:
+    profiles: [pro]
+    build: {context: ., dockerfile: Dockerfile, target: runtime}
+    image: moveeasy-api:runtime
+    environment:
+      <<: *api-env
+      APP_ENV: pro
+      # Compose interpola TODOS los servicios aunque su perfil no esté activo, así que aquí no
+      # puede haber `:?` (rompería `make dev`). Si falta alguna, la app aborta nombrándola (RN-4).
+      DATABASE_URL: ${DATABASE_URL:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-}
+    ports: ["127.0.0.1:8080:8080"]
+    depends_on:
+      db-pro: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8080/health/ready', timeout=3)"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+    restart: unless-stopped
+    read_only: true
+    tmpfs: ["/tmp:size=64m,mode=1777"] # los uploads grandes del multipart se vuelcan aquí
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
+volumes:
+  pgdata-dev:
+  pgdata-pro:

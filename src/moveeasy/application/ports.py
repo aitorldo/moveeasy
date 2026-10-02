@@ -32,3 +32,9 @@ class PackingRulesRepository(ABC):
     @abstractmethod
     def get_rules(self) -> PackingRules:
         """Síncrono: las reglas viven en memoria, cargadas al arrancar."""
+
+
+class ReadinessProbe(ABC):
+    @abstractmethod
+    async def check(self) -> bool:
+        """¿Están disponibles las dependencias externas (BD)? Nunca lanza: devuelve False."""

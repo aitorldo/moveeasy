@@ -1,0 +1,11 @@
+# CVE que Trivy debe ignorar. Hoy NO se ignora ninguno: los hallazgos con parche se corrigen en el
+# Dockerfile (apt-get upgrade, y se quitan pip/setuptools/wheel de la imagen runtime).
+#
+# Política del job `docker` del CI: bloquea en CRITICAL y HIGH con parche disponible (--ignore-unfixed),
+# así que las vulnerabilidades sin arreglo en la imagen base no rompen el CI.
+#
+# Si alguna vez hay que ignorar un CVE, va aquí en su propia línea y con un comentario justo encima que
+# diga POR QUÉ (p. ej. "no alcanzable: la app no usa X") y cuándo revisarlo:
+#
+# # No alcanzable: la app no usa el módulo afectado. Revisar el 2026-12-01.
+# CVE-AAAA-NNNNN

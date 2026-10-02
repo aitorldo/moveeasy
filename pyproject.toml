@@ -2,6 +2,7 @@
 
 [tool.ruff]
 line-length = 100
+target-version = "py311"
 src = ["src", "tests"]
 
 [tool.ruff.lint]
@@ -23,17 +24,66 @@ source = ["moveeasy.domain", "moveeasy.application"]
 fail_under = 90
 show_missing = true
 
+[tool.mypy]
+# Configuración base (sin strict por ahora). Solo se comprueba el código de producción.
+python_version = "3.11"
+mypy_path = "src"
+packages = ["moveeasy"]
+explicit_package_bases = true
+warn_unused_ignores = true
+
+[[tool.mypy.overrides]]
+module = ["asyncpg", "asyncpg.*"]
+ignore_missing_imports = true
+
 [tool.importlinter]
 root_package = "moveeasy"
+# Con esto los contratos también ven las librerías externas (fastapi, sqlalchemy, google...).
+include_external_packages = true
 
 [[tool.importlinter.contracts]]
-name = "domain no depende de application, infrastructure ni interfaces"
+name = "domain no depende de otras capas ni de librerías de infraestructura"
 type = "forbidden"
 source_modules = ["moveeasy.domain"]
-forbidden_modules = ["moveeasy.application", "moveeasy.infrastructure", "moveeasy.interfaces"]
+forbidden_modules = [
+    "moveeasy.application",
+    "moveeasy.infrastructure",
+    "moveeasy.interfaces",
+    "fastapi",
+    "starlette",
+    "uvicorn",
+    "pydantic",
+    "pydantic_settings",
+    "sqlalchemy",
+    "asyncpg",
+    "google",  # SDK google-genai (Gemini)
+    "PIL",
+    "httpx",
+    "limits",
+]
 
 [[tool.importlinter.contracts]]
-name = "application no depende de infrastructure ni interfaces"
+name = "application no depende de infrastructure, interfaces ni de librerías de infraestructura"
 type = "forbidden"
 source_modules = ["moveeasy.application"]
-forbidden_modules = ["moveeasy.infrastructure", "moveeasy.interfaces"]
+forbidden_modules = [
+    "moveeasy.infrastructure",
+    "moveeasy.interfaces",
+    "fastapi",
+    "starlette",
+    "uvicorn",
+    "pydantic",
+    "pydantic_settings",
+    "sqlalchemy",
+    "asyncpg",
+    "google",  # SDK google-genai (Gemini)
+    "PIL",
+    "httpx",
+    "limits",
+]
+
+[[tool.importlinter.contracts]]
+name = "infrastructure no depende de interfaces"
+type = "forbidden"
+source_modules = ["moveeasy.infrastructure"]
+forbidden_modules = ["moveeasy.interfaces"]

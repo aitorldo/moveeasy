@@ -1,4 +1,4 @@
-from typing import Annotated
+from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends
 
@@ -9,7 +9,7 @@ from moveeasy.interfaces.api.schemas import ErrorResponse
 
 router = APIRouter(prefix="/api/v1/packing", tags=["packing"])
 
-_ERRORS = {
+_ERRORS: dict[int | str, dict[str, Any]] = {
     code: {"model": ErrorResponse, "description": text}
     for code, text in {
         413: "PAYLOAD_TOO_LARGE",

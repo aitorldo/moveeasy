@@ -1,12 +1,20 @@
-.git
-.github
-.venv
+# Secretos y entorno local: nunca entran en el contexto de build ni en las capas
 .env
 .env.*
-!.env.example
+.git
+.github
+# Código que no va en la imagen (en dev llega montado por compose)
+tests
+specs
+docs
+.venv
 **/__pycache__
 .pytest_cache
 .ruff_cache
+.mypy_cache
+.hypothesis
 .coverage
-tests
-specs
+htmlcov
+Makefile
+docker-compose*.yml
+compose*.yml

@@ -1,4 +1,4 @@
-from typing import Annotated
+from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, File, Form, UploadFile
 
@@ -11,7 +11,7 @@ from moveeasy.interfaces.api.schemas import ErrorResponse, RoomAnalysisResponse
 
 router = APIRouter(prefix="/api/v1/rooms", tags=["rooms"])
 
-_ERRORS = {
+_ERRORS: dict[int | str, dict[str, Any]] = {
     code: {"model": ErrorResponse, "description": text}
     for code, text in {
         400: "INVALID_IMAGE",

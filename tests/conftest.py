@@ -1,23 +1,45 @@
+import os
+
 import pytest
 
 from moveeasy.infrastructure.config import get_settings
 
+# Variables que leen los Settings: ninguna puede colarse desde el entorno de quien ejecuta.
+_CONFIG_VARS = (
+    "LOG_LEVEL",
+    "ALLOWED_ORIGINS",
+    "APP_VERSION",
+    "GEMINI_API_KEY",
+    "GEMINI_VISION_MODEL",
+    "DATABASE_URL",
+    "RATE_LIMIT_ANALYZE",
+    "MAX_BODY_BYTES",
+    "TRUSTED_PROXY_HOPS",
+    "RATE_LIMIT_PACKING",
+    "MAX_BODY_BYTES_PACKING",
+)
+
+
+def pytest_configure(config: pytest.Config) -> None:
+    """Fija APP_ENV=dev para toda la sesión, antes de importar `moveeasy.main`.
+
+    `moveeasy.main` crea la app al importarse y APP_ENV es obligatoria (sin valor por defecto).
+    Si quien ejecuta los tests tiene APP_ENV con otro valor (p. ej. `pro`), se aborta: una
+    suite no debe arrancar nunca con la configuración de producción.
+    """
+    ambient = os.environ.get("APP_ENV")
+    if ambient not in (None, "dev"):
+        raise pytest.UsageError(
+            "APP_ENV está definido con un valor distinto de 'dev'. Los tests fijan APP_ENV=dev "
+            "ellos mismos y se niegan a ejecutarse con otro entorno heredado."
+        )
+    os.environ["APP_ENV"] = "dev"
+
 
 @pytest.fixture(autouse=True)
-def _clean_env(monkeypatch):
-    for var in (
-        "APP_ENV",
-        "LOG_LEVEL",
-        "ALLOWED_ORIGINS",
-        "APP_VERSION",
-        "GEMINI_API_KEY",
-        "GEMINI_VISION_MODEL",
-        "RATE_LIMIT_ANALYZE",
-        "MAX_BODY_BYTES",
-        "TRUSTED_PROXY_HOPS",
-        "RATE_LIMIT_PACKING",
-        "MAX_BODY_BYTES_PACKING",
-    ):
+def _isolated_env(monkeypatch):
+    monkeypatch.setenv("APP_ENV", "dev")  # explícito en cada test, no heredado
+    for var in _CONFIG_VARS:
         monkeypatch.delenv(var, raising=False)
     get_settings.cache_clear()
     yield

@@ -19,14 +19,34 @@ class JsonFormatter(logging.Formatter):
         return json.dumps(data, ensure_ascii=False)
 
 
-def configure_logging(level: str) -> None:
+class PlainFormatter(logging.Formatter):
+    """Legible para desarrollo. Igual que el JSON: nunca vuelca trazas ni argumentos."""
+
+    def format(self, record: logging.LogRecord) -> str:
+        line = (
+            f"{self.formatTime(record, '%H:%M:%S')} {record.levelname:<8} "
+            f"{record.name}: {record.getMessage()}"
+        )
+        if record.exc_info and record.exc_info[0] is not None:
+            line += f" [{record.exc_info[0].__name__}]"
+        return line
+
+
+def configure_logging(level: str, json_format: bool = True) -> None:
     handler = logging.StreamHandler(sys.stdout)
-    handler.setFormatter(JsonFormatter())
+    handler.setFormatter(JsonFormatter() if json_format else PlainFormatter())
     root = logging.getLogger()
     root.handlers = [handler]
     root.setLevel(level)
-    # uvicorn.access registra rutas y query strings; se silencia. uvicorn.error pasa al root (JSON).
+    # Los clientes HTTP de terceros registran cada petición saliente con su URL en INFO: una URL
+    # con secretos acabaría en el log. Solo se dejan pasar sus avisos y errores.
+    for name in ("httpx", "httpcore", "google_genai"):
+        logging.getLogger(name).setLevel(logging.WARNING)
+    # uvicorn.access registra rutas y query strings; se silencia.
     logging.getLogger("uvicorn.access").disabled = True
-    uvicorn_error = logging.getLogger("uvicorn.error")
-    uvicorn_error.handlers = []
-    uvicorn_error.propagate = True
+    # uvicorn trae su propio handler en `uvicorn` (propagate=False): se quita para que las líneas
+    # del ciclo de vida (uvicorn.error) pasen por el formato de la app (JSON en pro).
+    for name in ("uvicorn", "uvicorn.error"):
+        uvicorn_logger = logging.getLogger(name)
+        uvicorn_logger.handlers = []
+        uvicorn_logger.propagate = True

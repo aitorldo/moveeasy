@@ -48,7 +48,7 @@ class FakeCatalogRepository(CatalogRepository):
         return self.catalog
 
 
-# --- Spec 02 -------------------------------------------------------------------------------------
+# --- Spec 02 -----------------------------------------------------------------------------------
 
 from moveeasy.application.ports import PackingRulesRepository  # noqa: E402
 from moveeasy.domain.packing import PackingRules  # noqa: E402

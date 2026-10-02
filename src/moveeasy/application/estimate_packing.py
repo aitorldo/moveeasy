@@ -90,12 +90,11 @@ class EstimatePacking:
     @staticmethod
     def _estimated_item(entry: ItemInput, catalog: Catalog) -> InventoryItem:
         volume = entry.estimated_volume_m3
-        valid = (
-            isinstance(volume, Decimal)
-            and volume.is_finite()  # NaN/Infinity no se pueden comparar con seguridad
-            and ESTIMATED_MIN_M3 <= volume <= ESTIMATED_MAX_M3
-        )
-        if not valid:
+        if (
+            not isinstance(volume, Decimal)
+            or not volume.is_finite()  # NaN/Infinity no se pueden comparar con seguridad
+            or not ESTIMATED_MIN_M3 <= volume <= ESTIMATED_MAX_M3
+        ):
             raise InvalidEstimatedVolumeError("volumen estimado ausente o fuera de rango")
         ref = catalog.get(OTHER_KEY)
         return InventoryItem(

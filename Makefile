@@ -68,7 +68,7 @@ clean: check-docker check-env ## Borra el volumen de Postgres y .env.dev (dev). 
 	echo "Hecho."
 
 deploy: ## (Fase B) Despliegue a Cloud Run: aún no disponible
-	@echo "make deploy aún no está disponible: es la Fase B (tras la spec 03). Ver specs/deployment.md §2.1."; exit 1
+	@echo "make deploy aún no está disponible: es la Fase B (tras la spec 03). Además, no se despliega a Cloud Run hasta que la autenticación y el rate limiting cubran los endpoints de análisis (RN-15). Ver specs/deployment.md §2.1."; exit 1
 
 # --- Ayudas internas ------------------------------------------------------------------------------
 check-docker:

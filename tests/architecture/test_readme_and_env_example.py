@@ -28,7 +28,7 @@ def commented_keys() -> set[str]:
     return set(re.findall(r"^#\s*([A-Z][A-Z0-9_]+)=", ENV_EXAMPLE, flags=re.MULTILINE))
 
 
-# --- README ---------------------------------------------------------------------------------------
+# --- README ------------------------------------------------------------------------------------
 
 
 @pytest.mark.parametrize("target", PUBLIC_TARGETS)
@@ -71,7 +71,7 @@ def test_readme_tells_who_must_escape_labels_and_that_the_endpoint_has_no_auth()
     assert "R-01" in README
 
 
-# --- .env.example ---------------------------------------------------------------------------------
+# --- .env.example ------------------------------------------------------------------------------
 
 
 def test_env_example_has_every_variable_settings_reads_except_app_env():
@@ -113,7 +113,7 @@ def test_env_example_suggests_a_localhost_origin_for_pro():
     assert env_example_keys()["ALLOWED_ORIGINS"] == "http://localhost:3000"
 
 
-# --- .gitignore -----------------------------------------------------------------------------------
+# --- .gitignore --------------------------------------------------------------------------------
 
 
 @pytest.mark.parametrize("pattern", [".env", ".env.*"])
@@ -123,3 +123,49 @@ def test_gitignore_ignores_the_env_files(pattern):
 
 def test_gitignore_only_re_includes_the_example():
     assert [line for line in GITIGNORE if line.startswith("!.env")] == ["!.env.example"]
+
+
+# --- Puerta de la Fase B: no se despliega sin auth ni rate limiting (RN-15) ----
+
+SPEC = (ROOT / "specs" / "deployment.md").read_text("utf-8")
+MAKEFILE = (ROOT / "Makefile").read_text("utf-8")
+
+
+def test_spec_records_the_phase_b_gate_as_rn_15():
+    rn15 = re.search(r"^\d+\. \*\*RN-15[^\n]*", SPEC, flags=re.MULTILINE)  # su definición
+    assert rn15, "falta RN-15"
+    text = rn15.group(0)
+    for needle in ("Cloud Run", "autenticación", "rate limiting", "análisis", "Gemini"):
+        assert needle in text, needle
+
+
+def test_spec_explains_why_the_gate_exists_the_endpoints_spend_the_gemini_quota():
+    assert re.search(r"(?i)cuota|dinero", SPEC)
+    assert re.search(r"(?i)en memoria.{0,80}instancia|instancia.{0,80}en memoria", SPEC)
+
+
+def test_spec_has_a_phase_b_acceptance_criterion_for_the_gate():
+    assert re.search(r"CA-14[^\n]*\(Fase B\)[^\n]*(autenticación|auth)", SPEC)
+
+
+def test_spec_lists_the_gate_as_an_open_risk_and_in_the_owasp_table():
+    assert re.search(r"(A01|API4)[^\n]*R-01|R-01[^\n]*(A01|API4)", SPEC)
+    assert re.search(r"(?i)riesgos abiertos", SPEC)
+
+
+def test_cd_success_criterion_depends_on_the_gate():
+    ca7 = re.search(r"CA-7 \(Fase B\)[^\n]*", SPEC).group(0)
+    assert "RN-15" in ca7
+
+
+def test_readme_shows_the_phase_b_gate_next_to_the_open_debt():
+    assert re.search(
+        r"(?i)no se despliega.{0,200}(autenticaci[oó]n).{0,200}rate limiting",
+        README,
+        flags=re.DOTALL,
+    )
+
+
+def test_make_deploy_message_states_the_gate():
+    block = MAKEFILE.split("deploy:", 1)[1].split("\n\n", 1)[0]
+    assert "autenticación" in block and "rate limiting" in block and "RN-15" in block

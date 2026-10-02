@@ -246,6 +246,10 @@ excepciones, solo en `.trivyignore` y justificadas) y hace un *smoke test* de la
 `sqlalchemy`, `asyncpg`, el SDK de Gemini u otras librerías de infraestructura, y que `infrastructure`
 importe `interfaces`.
 
+**Puerta de la Fase B:** no se despliega a Cloud Run hasta que la autenticación y el rate limiting global cubran
+los endpoints de análisis (RN-15 de `specs/deployment.md`): llaman a Gemini con tu API key, y un despliegue
+público sin auth ni rate limiting dejaría que cualquiera gaste tu cuota o tu dinero. En local no hay problema.
+
 **Deuda abierta:** el endpoint `/api/v1/rooms/analyze` y `/api/v1/packing/estimate` no tienen autenticación
 (riesgo R-01 de las specs 01 y 02), pendiente de la spec 03; por ahora los acotan el rate limit y los
 límites de tamaño. Las etiquetas de habitación son texto del usuario y se devuelven tal cual: quien las pinte

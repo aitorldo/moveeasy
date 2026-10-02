@@ -1,7 +1,7 @@
 # Spec deployment — Entornos y despliegue (dev / pro)
 
 - **ID:** deployment
-- **Versión:** 0.4 (v0.3 + readiness acotada, Trivy y puerta de la Fase B)
+- **Versión:** 0.5 (v0.4 + puerta de la Fase B y riesgos abiertos)
 - **Estado:** Borrador listo para implementar la Fase A
 - **Depende de:** 00-platform, 01-room-analysis (v1.1), 02-box-calculation
 - **Relacionada con:** requisitos 4 (seguridad), 6 (CI/CD), 7 (README)
@@ -26,6 +26,8 @@ Principio: **un artefacto, dos configuraciones**. Solo cambian variables de ento
 - **Fase B — despliegue a Cloud Run (tras la spec 03, autenticación):** `make deploy`, CD desde `main`, Workload Identity Federation, Secret Manager y Supabase en producción. En la Fase A el target `make deploy` existe y falla con un mensaje claro.
 
 Los criterios de aceptación y reglas que pertenecen a la Fase B se marcan con **(Fase B)**.
+
+**Puerta de la Fase B (RN-15):** no se despliega a Cloud Run hasta que la autenticación (spec 03) y el rate limiting global (spec de seguridad) cubran los endpoints de análisis. Es una condición, no una recomendación.
 
 ## 3. Entornos
 
@@ -87,6 +89,7 @@ No hay entorno `staging`. La validación previa al despliegue se hace con `make 
 11. **RN-11 (diferido a la spec de persistencia/RAG) pgvector versionado:** la extensión se habilita mediante una migración (`CREATE EXTENSION IF NOT EXISTS vector`), no a mano. La dimensión de los embeddings se define en configuración y se valida contra la columna al arrancar.
 12. **RN-12 (diferido a la spec de persistencia/RAG) Un solo almacén de datos:** documentos del RAG y datos relacionales viven en el mismo Postgres (Supabase en pro); el acceso al vector store se hace tras un puerto del dominio (`KnowledgeBaseRepository`) para que `application` no dependa de pgvector.
 13. **RN-13 Sin almacenamiento de fotos:** las fotos se descartan tras el análisis (spec 01). No existe almacenamiento de fotos en ningún entorno; no hay variables, volúmenes ni buckets para ello.
+15. **RN-15 (Fase B) Puerta de despliegue:** no se despliega a Cloud Run hasta que **la autenticación (spec 03) y el rate limiting global (spec de seguridad) cubran los endpoints de análisis** (`/api/v1/rooms/analyze`) y de cajas. Esos endpoints llaman a Gemini con la API key del proyecto: un despliegue público sin auth ni rate limiting deja que cualquiera gaste la cuota o el dinero. Hoy solo los acotan un rate limit por IP y los límites de tamaño, y el contador está **en memoria por instancia** (con N instancias de Cloud Run el límite efectivo es N veces mayor). En local (Fase A) no hay problema.
 14. **RN-14 Readiness acotada:** `/health/ready` es público y cada chequeo abre una conexión a Postgres, así que no puede depender del tráfico. Cachea el resultado **5 s** si es correcto y **1,5 s** si falla (el fallo se cachea con un TTL más corto para que una BD caída no se convierta en una cola de timeouts), con un **único chequeo en vuelo compartido** (`asyncio.Lock`): N llamadas concurrentes producen 1 sola consulta, y el máximo es 1 conexión a la BD por TTL y por instancia. La respuesta es solo `ready` / `not ready` (503), sin host, excepción ni mensaje del servidor. `/health/live` no toca la BD. El rate limiting global (requisito 4) llegará con la spec de seguridad; la caché es lo que protege este endpoint.
 
 ## 7. Salidas
@@ -123,6 +126,7 @@ No hay entorno `staging`. La validación previa al despliegue se hace con `make 
 | A05 Misconfiguration | Config validada al arranque, imagen no-root, sin puertos innecesarios |
 | A06 Componentes vulnerables | `pip-audit` y escaneo de la imagen con Trivy en CI: bloquea en `CRITICAL,HIGH` con parche disponible (`--ignore-unfixed`); las excepciones, solo en `.trivyignore` con un comentario que las justifique. La imagen runtime se actualiza con `apt-get upgrade` y no lleva `pip`, `setuptools` ni `wheel` |
 | A07 Autenticación / A02 Secretos | Secret Manager, WIF, `.env*` ignorados por git y docker |
+| A01 Control de acceso / API4 Consumo ilimitado de recursos (R-01 de las specs 01 y 02) | Los endpoints de análisis y de cajas no tienen autenticación y gastan la cuota de Gemini. **Abierto**: puerta de la Fase B (RN-15), no se despliega hasta que auth y rate limiting los cubran |
 | A04 Consumo ilimitado de recursos | `/health/ready` es público y abre una conexión por chequeo: caché de 5 s / 1,5 s con un único chequeo en vuelo (RN-14) |
 | A09 Logging insuficiente | Logs JSON en pro; prohibido loguear secretos, tokens, API keys, bytes de imágenes o etiquetas de usuario |
 | A08 Integridad de software | Imágenes con tag por SHA; base de la imagen fijada por versión y digest; actions de GitHub fijadas por versión o SHA (Trivy, por SHA del commit) |
@@ -135,12 +139,13 @@ No hay entorno `staging`. La validación previa al despliegue se hace con `make 
 - [ ] **CA-4** Con `APP_ENV=pro` y una variable obligatoria ausente, el contenedor termina con código ≠ 0 y el mensaje nombra la variable.
 - [ ] **CA-5** `make test` ejecuta unitarios e integración y falla si la cobertura de `domain`+`application` es < 80 %.
 - [ ] **CA-6** Un push a una rama/PR ejecuta lint, tests y build, sin desplegar.
-- [ ] **CA-7 (Fase B)** Un merge a `main` con checks en verde despliega una nueva revisión en Cloud Run y `/health/ready` responde 200 en la URL pública.
+- [ ] **CA-7 (Fase B)** Con la puerta RN-15 superada, un merge a `main` con checks en verde despliega una nueva revisión en Cloud Run y `/health/ready` responde 200 en la URL pública.
 - [ ] **CA-8 (Fase B)** No existe ninguna clave JSON de service account en el repo ni en los secretos de Actions.
 - [ ] **CA-9** `lint-imports` (contratos de import-linter, también en el CI) garantiza que `domain` y `application` no importan `fastapi`, `sqlalchemy`, `asyncpg`, `google` (SDK `google-genai`) ni otras librerías de infraestructura, ni las capas exteriores.
 - [ ] **CA-10** El README documenta `make dev` y `make pro` (y `make deploy` en la Fase B).
 - [ ] **CA-11 (Fase B)** Cloud Run, Artifact Registry y Secret Manager están en `europe-southwest1` y la BD de Supabase en una región de la UE.
 - [ ] **CA-12 (diferido a la spec de persistencia/RAG)** Una consulta de similitud sobre pgvector devuelve resultados idénticos en dev (contenedor) y en `make pro` local (misma imagen), verificado por un test de integración.
+- [ ] **CA-14 (Fase B)** Antes del primer despliegue, los endpoints de análisis y de cajas exigen autenticación (spec 03) y están cubiertos por un rate limiting global, verificado con tests de integración (RN-15).
 - [ ] **CA-13 (Fase B)** La API key de Gemini configurada responde correctamente con `GEMINI_VISION_MODEL` (comprobado una vez antes del primer despliegue con `pytest -m external`).
 
 ## 11. Plan de tests derivados
@@ -189,3 +194,11 @@ Ninguna. Las de la v0.2 se resolvieron así: `APP_ENV` = `dev` | `pro` sin `test
 - **Spec de persistencia (SQLAlchemy + Alembic + Supabase):** `asyncpg` con el pooler de Supabase en **modo transacción** necesita desactivar la caché de sentencias preparadas (`statement_cache_size=0`); es un fallo típico que solo aparece en `pro`. La sonda de `/health/ready` de la Fase A ya lo hace. La conexión a Supabase debe usar TLS (`sslmode=require` en `DATABASE_URL`). Migraciones: RN-11.
 - **Spec de RAG:** `KnowledgeBaseRepository` (RN-12) y la verificación de CA-12.
 - **Spec 03 (autenticación) y Fase B:** `make deploy`, WIF y Secret Manager (RN-7, RN-8, CA-7, CA-8, CA-11, CA-13).
+
+## 15. Riesgos abiertos
+
+| Riesgo | Estado | Condición para cerrarlo |
+|---|---|---|
+| R-01 (specs 01 y 02): endpoints de análisis y de cajas sin autenticación, gastando la cuota de Gemini | **Abierto.** Aceptable en la Fase A (local), **no en la Fase B** | Puerta RN-15: autenticación (spec 03) y rate limiting global (spec de seguridad) antes de desplegar a Cloud Run |
+| Rate limit por IP en memoria por instancia | Abierto | Rate limiting global compartido entre instancias (spec de seguridad) |
+| Vulnerabilidades sin parche en la imagen base | Aceptado: Trivy solo bloquea las que tienen parche (`--ignore-unfixed`) | Revisar cuando Debian publique arreglos; Dependabot actualiza la base |

@@ -4,6 +4,7 @@ import unicodedata
 from collections.abc import Mapping
 from dataclasses import dataclass, fields
 from decimal import Decimal
+from enum import Enum
 from types import MappingProxyType
 from typing import Any
 
@@ -220,7 +221,7 @@ class PackingRules:
         )
 
     @staticmethod
-    def _require_complete(name: str, mapping: Mapping[Any, Any], enum: type) -> None:
+    def _require_complete(name: str, mapping: Mapping[Any, Any], enum: type[Enum]) -> None:
         if set(mapping) != set(enum):
             raise InvalidPackingRulesError(
                 f"`{name}` debe contener exactamente todos los {enum.__name__}"

@@ -52,4 +52,5 @@ class Settings(BaseSettings):
 
 @lru_cache
 def get_settings() -> Settings:
-    return Settings()
+    # Los campos obligatorios (APP_ENV) los lee BaseSettings del entorno; mypy no lo sabe.
+    return Settings()  # type: ignore[call-arg]

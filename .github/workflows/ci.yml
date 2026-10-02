@@ -23,6 +23,7 @@ jobs:
       - run: ruff check .
       - run: ruff format --check .
       - run: lint-imports
+      - run: mypy
 
   test:
     runs-on: ubuntu-latest

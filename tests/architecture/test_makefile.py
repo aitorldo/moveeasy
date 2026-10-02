@@ -1,0 +1,386 @@
+"""Makefile (spec deployment §5): se ejecuta con un `docker` falso que registra las llamadas."""
+
+import os
+import re
+import shutil
+import stat
+import subprocess
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[2]
+PUBLIC_TARGETS = ["help", "dev", "pro", "down", "logs", "test", "lint", "clean", "deploy"]
+
+pytestmark = pytest.mark.skipif(shutil.which("make") is None, reason="make no está instalado")
+
+FAKE_DOCKER = """#!/bin/sh
+echo "docker $*" >> "$FAKE_DOCKER_LOG"
+case "$*" in
+  *"-p moveeasy-dev"*" ps "*) [ -n "$FAKE_RUNNING_DEV" ] && echo dev-container-id ;;
+  *"-p moveeasy-pro"*" ps "*) [ -n "$FAKE_RUNNING_PRO" ] && echo pro-container-id ;;
+esac
+exit ${FAKE_DOCKER_EXIT:-0}
+"""
+
+ENV_EXAMPLE = (ROOT / ".env.example").read_text("utf-8")
+
+
+class Project:
+    """Copia mínima del proyecto en tmp con un `docker` falso delante en el PATH."""
+
+    def __init__(self, tmp_path: Path):
+        self.dir = tmp_path / "proj"
+        self.dir.mkdir()
+        shutil.copy(ROOT / "Makefile", self.dir / "Makefile")
+        shutil.copy(ROOT / ".env.example", self.dir / ".env.example")
+        bin_dir = tmp_path / "bin"
+        bin_dir.mkdir()
+        fake = bin_dir / "docker"
+        fake.write_text(FAKE_DOCKER)
+        fake.chmod(0o755)
+        self.log = tmp_path / "docker.log"
+        self.bin = bin_dir
+
+    def calls(self) -> list[str]:
+        return self.log.read_text().splitlines() if self.log.exists() else []
+
+    def make(self, *args: str, env: dict[str, str] | None = None, stdin: str = ""):
+        full_env = {
+            **os.environ,
+            "PATH": f"{self.bin}:{os.environ['PATH']}",
+            "FAKE_DOCKER_LOG": str(self.log),
+            "FAKE_DOCKER_EXIT": "0",
+            **(env or {}),
+        }
+        return subprocess.run(  # noqa: S603 - make del sistema, argumentos del propio test
+            ["make", *args],  # noqa: S607 - se busca `make` en el PATH a propósito
+            cwd=self.dir,
+            env=full_env,
+            input=stdin,
+            capture_output=True,
+            text=True,
+            timeout=60,
+        )
+
+    def write_env(self, name: str, **values: str) -> Path:
+        lines = [f"{key}={value}" for key, value in values.items()]
+        path = self.dir / name
+        path.write_text("\n".join(lines) + "\n")
+        path.chmod(0o600)
+        return path
+
+
+@pytest.fixture
+def project(tmp_path) -> Project:
+    return Project(tmp_path)
+
+
+DEV_VALUES = {"POSTGRES_PASSWORD": "x"}
+EXISTING_DEV_VALUES = {"POSTGRES_PASSWORD": "mi-clave-existente"}
+PRO_VALUES = {
+    "POSTGRES_PASSWORD": "pw-pro-SECRET1",
+    "DATABASE_URL": "postgresql://u:pw-pro-SECRET1@db-pro:5432/moveeasy",
+    "GEMINI_API_KEY": "AIza-SECRET2",
+    "ALLOWED_ORIGINS": "http://localhost:3000",
+}
+
+
+# --- help y contrato de targets ----------------------------------------------------------------
+
+
+def test_default_goal_is_help_and_lists_every_target(project):
+    result = project.make()
+    assert result.returncode == 0
+    for target in PUBLIC_TARGETS:
+        assert re.search(rf"\b{target}\b", result.stdout), target
+    assert project.calls() == []  # help no toca docker
+
+
+def test_every_public_target_has_a_help_line():
+    text = (ROOT / "Makefile").read_text("utf-8")
+    for target in PUBLIC_TARGETS:
+        assert re.search(rf"^{target}:.*## .+", text, flags=re.MULTILINE), target
+
+
+def test_phony_targets_and_default_goal_are_declared():
+    text = (ROOT / "Makefile").read_text("utf-8")
+    assert ".DEFAULT_GOAL := help" in text
+    phony = " ".join(re.findall(r"^\.PHONY:(.*)$", text, flags=re.MULTILINE))
+    for target in PUBLIC_TARGETS:
+        assert target in phony.split(), target
+
+
+def test_dev_and_pro_use_different_compose_project_names():
+    text = (ROOT / "Makefile").read_text("utf-8")
+    assert "-p moveeasy-dev" in text and "-p moveeasy-pro" in text
+
+
+# --- make dev ----------------------------------------------------------------------------------
+
+
+def test_dev_creates_env_dev_from_the_example_with_a_random_password_and_mode_600(project):
+    result = project.make("dev")
+    assert result.returncode == 0, result.stderr
+    env_dev = project.dir / ".env.dev"
+    assert env_dev.exists()
+    assert stat.S_IMODE(env_dev.stat().st_mode) == 0o600
+    lines = env_dev.read_text().splitlines()
+    password = next(
+        line.split("=", 1)[1] for line in lines if line.startswith("POSTGRES_PASSWORD=")
+    )
+    assert re.fullmatch(r"[A-Za-z0-9]{32}", password), "URL-safe y de 32 caracteres"
+    others = [line for line in lines if not line.startswith("POSTGRES_PASSWORD=")]
+    expected = [
+        line for line in ENV_EXAMPLE.splitlines() if not line.startswith("POSTGRES_PASSWORD=")
+    ]
+    assert others == expected
+
+
+def test_dev_generates_a_different_password_each_time(tmp_path):
+    passwords = set()
+    for index in range(3):
+        (tmp_path / str(index)).mkdir()
+        project = Project(tmp_path / str(index))
+        project.make("dev")
+        text = (project.dir / ".env.dev").read_text()
+        passwords.add(re.search(r"^POSTGRES_PASSWORD=(.+)$", text, flags=re.MULTILINE).group(1))
+    assert len(passwords) == 3
+
+
+def test_dev_never_overwrites_an_existing_env_dev(project):
+    original = project.write_env("env-dev-tmp", **EXISTING_DEV_VALUES)
+    shutil.move(original, project.dir / ".env.dev")
+    os.utime(project.dir / ".env.example")  # el ejemplo es más nuevo: make no debe regenerar
+    assert project.make("dev").returncode == 0
+    assert (project.dir / ".env.dev").read_text() == "POSTGRES_PASSWORD=mi-clave-existente\n"
+
+
+def test_dev_starts_the_dev_profile_with_its_own_project_and_waits_for_health(project):
+    project.make("dev")
+    (call,) = [c for c in project.calls() if " up " in c]
+    assert "compose" in call and "-p moveeasy-dev" in call
+    assert "--env-file .env.dev" in call and "--profile dev" in call
+    assert call.endswith("up -d --build --wait")
+    assert "moveeasy-pro" not in call and "--profile pro" not in call
+
+
+def test_dev_prints_the_url_and_does_not_leak_the_password(project):
+    result = project.make("dev")
+    assert "http://localhost:8000" in result.stdout
+    password = re.search(
+        r"^POSTGRES_PASSWORD=(.+)$", (project.dir / ".env.dev").read_text(), flags=re.MULTILINE
+    ).group(1)
+    assert password not in result.stdout + result.stderr
+
+
+def test_dev_failure_exits_nonzero_and_points_to_the_logs(project):
+    result = project.make("dev", env={"FAKE_DOCKER_EXIT": "1"})
+    assert result.returncode != 0
+    assert "make logs ENV=dev" in result.stdout + result.stderr
+
+
+def test_a_missing_docker_gives_a_clear_message_before_creating_anything(project):
+    result = project.make("dev", env={"DOCKER": "docker-que-no-existe"})
+    assert result.returncode != 0
+    assert "docker" in (result.stdout + result.stderr).lower()
+    assert not (project.dir / ".env.dev").exists()
+
+
+# --- make pro ----------------------------------------------------------------------------------
+
+
+def test_pro_without_env_pro_fails_with_instructions_and_never_generates_it(project):
+    result = project.make("pro")
+    out = result.stdout + result.stderr
+    assert result.returncode != 0
+    assert "cp .env.example .env.pro" in out
+    assert not (project.dir / ".env.pro").exists()
+    assert project.calls() == []
+
+
+def test_pro_with_missing_variables_names_them_but_never_prints_any_value(project):
+    project.write_env(
+        "env-tmp", POSTGRES_PASSWORD=PRO_VALUES["POSTGRES_PASSWORD"], GEMINI_API_KEY=""
+    )
+    shutil.move(project.dir / "env-tmp", project.dir / ".env.pro")
+    result = project.make("pro")
+    out = result.stdout + result.stderr
+    assert result.returncode != 0
+    for name in ("DATABASE_URL", "GEMINI_API_KEY", "ALLOWED_ORIGINS"):
+        assert name in out
+    assert "POSTGRES_PASSWORD" not in out.split("Faltan")[-1]  # esa sí está
+    assert "pw-pro-SECRET1" not in out
+    assert project.calls() == []
+
+
+def test_pro_with_everything_starts_the_pro_profile(project):
+    project.write_env("env-tmp", **PRO_VALUES)
+    shutil.move(project.dir / "env-tmp", project.dir / ".env.pro")
+    result = project.make("pro")
+    assert result.returncode == 0, result.stderr
+    (call,) = [c for c in project.calls() if " up " in c]
+    assert "-p moveeasy-pro" in call and "--env-file .env.pro" in call and "--profile pro" in call
+    assert call.endswith("up -d --build --wait")
+    assert "http://localhost:8080" in result.stdout
+    for secret in ("pw-pro-SECRET1", "AIza-SECRET2"):
+        assert secret not in result.stdout + result.stderr
+
+
+def test_pro_warns_when_env_pro_is_readable_by_others(project):
+    path = project.write_env("env-tmp", **PRO_VALUES)
+    shutil.move(path, project.dir / ".env.pro")
+    (project.dir / ".env.pro").chmod(0o644)
+    result = project.make("pro")
+    assert result.returncode == 0
+    assert "chmod 600 .env.pro" in result.stdout + result.stderr
+
+
+def test_pro_is_quiet_about_permissions_when_env_pro_is_600(project):
+    path = project.write_env("env-tmp", **PRO_VALUES)
+    shutil.move(path, project.dir / ".env.pro")
+    assert "chmod" not in project.make("pro").stdout
+
+
+# --- make down / logs / clean ------------------------------------------------------------------
+
+
+def test_down_never_removes_volumes(project):
+    project.make("down", env={"FAKE_RUNNING_DEV": "1", "FAKE_RUNNING_PRO": "1"})
+    downs = [c for c in project.calls() if " down" in c]
+    assert len(downs) == 2
+    for call in downs:
+        assert " -v" not in call and "--volumes" not in call
+
+
+def test_down_only_touches_environments_that_are_running(project):
+    project.make("down", env={"FAKE_RUNNING_DEV": "1"})
+    downs = [c for c in project.calls() if " down" in c]
+    assert len(downs) == 1 and "-p moveeasy-dev" in downs[0]
+
+
+def test_down_with_env_limits_it_to_that_environment(project):
+    project.make("down", "ENV=pro", env={"FAKE_RUNNING_DEV": "1", "FAKE_RUNNING_PRO": "1"})
+    downs = [c for c in project.calls() if " down" in c]
+    assert len(downs) == 1 and "-p moveeasy-pro" in downs[0]
+
+
+def test_down_with_nothing_running_is_a_friendly_no_op(project):
+    result = project.make("down")
+    assert result.returncode == 0
+    assert [c for c in project.calls() if " down" in c] == []
+
+
+def test_down_does_not_need_any_env_file(project):
+    assert project.make("down", env={"FAKE_RUNNING_DEV": "1"}).returncode == 0
+    assert not (project.dir / ".env.dev").exists()
+
+
+def test_logs_follows_the_only_running_environment(project):
+    project.make("logs", env={"FAKE_RUNNING_PRO": "1"})
+    (call,) = [c for c in project.calls() if " logs" in c]
+    assert "-p moveeasy-pro" in call and "-f" in call
+
+
+def test_logs_with_both_running_asks_for_env(project):
+    result = project.make("logs", env={"FAKE_RUNNING_DEV": "1", "FAKE_RUNNING_PRO": "1"})
+    assert result.returncode != 0 and "ENV=" in result.stdout + result.stderr
+    assert [c for c in project.calls() if " logs" in c] == []
+
+
+def test_logs_with_nothing_running_says_so(project):
+    result = project.make("logs")
+    assert result.returncode != 0
+    assert "make dev" in result.stdout + result.stderr
+
+
+def test_logs_with_explicit_env(project):
+    project.make("logs", "ENV=dev", env={"FAKE_RUNNING_DEV": "1", "FAKE_RUNNING_PRO": "1"})
+    (call,) = [c for c in project.calls() if " logs" in c]
+    assert "-p moveeasy-dev" in call
+
+
+def test_clean_asks_for_confirmation_and_aborts_by_default(project):
+    path = project.write_env("env-tmp", **DEV_VALUES)
+    shutil.move(path, project.dir / ".env.dev")
+    result = project.make("clean", stdin="")
+    assert result.returncode != 0
+    assert (project.dir / ".env.dev").exists()
+    assert [c for c in project.calls() if " down" in c] == []
+
+
+def test_clean_aborts_when_the_answer_is_no(project):
+    path = project.write_env("env-tmp", **DEV_VALUES)
+    shutil.move(path, project.dir / ".env.dev")
+    result = project.make("clean", stdin="n\n")
+    assert result.returncode != 0 and (project.dir / ".env.dev").exists()
+
+
+def test_clean_removes_the_dev_volume_and_env_dev_together(project):
+    path = project.write_env("env-tmp", **DEV_VALUES)
+    shutil.move(path, project.dir / ".env.dev")
+    result = project.make("clean", "FORCE=1")
+    assert result.returncode == 0, result.stderr
+    (call,) = [c for c in project.calls() if " down" in c]
+    assert "-p moveeasy-dev" in call and "down -v" in call
+    assert not (project.dir / ".env.dev").exists()
+
+
+def test_clean_accepts_an_interactive_yes(project):
+    path = project.write_env("env-tmp", **DEV_VALUES)
+    shutil.move(path, project.dir / ".env.dev")
+    assert project.make("clean", stdin="y\n").returncode == 0
+    assert not (project.dir / ".env.dev").exists()
+
+
+def test_clean_pro_removes_the_pro_volume_but_never_env_pro(project):
+    path = project.write_env("env-tmp", **PRO_VALUES)
+    shutil.move(path, project.dir / ".env.pro")
+    result = project.make("clean", "ENV=pro", "FORCE=1")
+    assert result.returncode == 0
+    (call,) = [c for c in project.calls() if " down" in c]
+    assert "-p moveeasy-pro" in call and "down -v" in call
+    assert (project.dir / ".env.pro").exists()  # tus secretos: nunca se borran solos
+
+
+# --- make test / lint / deploy -----------------------------------------------------------------
+
+
+def test_test_runs_pytest_in_the_dev_container_without_starting_the_database(project):
+    project.make("test")
+    (call,) = [c for c in project.calls() if " run " in c]
+    assert "-p moveeasy-dev" in call and "--profile dev" in call
+    assert "run --rm --build --no-deps -T api-dev pytest" in call
+    assert (project.dir / ".env.dev").exists()  # lo genera si falta
+
+
+def test_test_passes_extra_arguments_to_pytest(project):
+    project.make("test", "ARGS=tests/unit -k settings")
+    (call,) = [c for c in project.calls() if " run " in c]
+    assert call.endswith("pytest tests/unit -k settings")
+
+
+def test_test_propagates_a_failure_exit_code(project):
+    assert project.make("test", env={"FAKE_DOCKER_EXIT": "1"}).returncode != 0
+
+
+def test_lint_runs_ruff_format_import_linter_and_mypy_in_the_container(project):
+    project.make("lint")
+    (call,) = [c for c in project.calls() if " run " in c]
+    for command in ("ruff check .", "ruff format --check .", "lint-imports", "mypy"):
+        assert command in call, command
+    assert "--cache-dir /tmp" in call  # el repo montado no es escribible por el usuario no-root
+    assert "&&" in call  # falla al primer error
+
+
+def test_deploy_is_not_available_yet_and_fails_clearly(project):
+    result = project.make("deploy")
+    out = result.stdout + result.stderr
+    assert result.returncode != 0
+    assert "Fase B" in out and "specs/deployment.md" in out
+    assert project.calls() == []
+
+
+def test_the_makefile_never_uses_sudo_or_privileged_flags():
+    text = (ROOT / "Makefile").read_text("utf-8")
+    assert "sudo" not in text and "--privileged" not in text

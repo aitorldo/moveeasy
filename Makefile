@@ -1,0 +1,96 @@
+# MoveEasy: dev y pro en local con Docker (spec deployment §5). `make` sin argumentos = ayuda.
+# dev y pro usan nombres de proyecto compose distintos (moveeasy-dev / moveeasy-pro), así que
+# contenedores, redes y volúmenes no se pisan. Ningún target pide privilegios ni borra volúmenes salvo `clean`.
+
+.DEFAULT_GOAL := help
+.PHONY: help dev pro down logs test lint clean deploy check-docker check-env check-env-pro
+
+DOCKER ?= docker
+ENV    ?=
+FORCE  ?=
+ARGS   ?=
+
+COMPOSE := $(DOCKER) compose -f docker-compose.yml
+DEV     := $(COMPOSE) -p moveeasy-dev --env-file .env.dev --profile dev
+PRO     := $(COMPOSE) -p moveeasy-pro --env-file .env.pro --profile pro
+REQUIRED_PRO := POSTGRES_PASSWORD DATABASE_URL GEMINI_API_KEY ALLOWED_ORIGINS
+
+help: ## Muestra esta ayuda (objetivo por defecto)
+	@echo "MoveEasy - comandos:"
+	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  make %-7s %s\n", $$1, $$2}'
+
+dev: check-docker .env.dev ## Levanta dev (API :8000 con recarga + Postgres/pgvector, adaptadores fake). Crea .env.dev si falta
+	@$(DEV) up -d --build --wait || { echo "dev no arrancó. Mira los logs: make logs ENV=dev"; exit 1; }
+	@echo "dev listo -> API http://localhost:8000 (docs: /docs, salud: /health/ready). Postgres solo en 127.0.0.1."
+
+pro: check-docker check-env-pro ## Levanta pro en local (API :8080, imagen runtime, sin /docs). Exige .env.pro relleno por ti
+	@$(PRO) up -d --build --wait || { echo "pro no arrancó. Mira los logs: make logs ENV=pro"; exit 1; }
+	@echo "pro listo -> API http://localhost:8080 (sin /docs; salud: /health/ready)."
+
+down: check-docker check-env ## Para y elimina los contenedores del entorno activo (ENV=dev|pro). NO borra volúmenes
+	@done=0; \
+	for env in dev pro; do \
+	  if [ -n "$(ENV)" ] && [ "$(ENV)" != "$$env" ]; then continue; fi; \
+	  if [ -n "$$($(DOCKER) compose -p moveeasy-$$env ps -a -q 2>/dev/null)" ]; then \
+	    $(DOCKER) compose -p moveeasy-$$env down || exit 1; done=1; \
+	  fi; \
+	done; \
+	[ "$$done" = 1 ] || echo "No hay ningún entorno en marcha."
+
+logs: check-docker check-env ## Sigue los logs del entorno activo (ENV=dev|pro si hay ambos)
+	@target="$(ENV)"; \
+	if [ -z "$$target" ]; then \
+	  d=$$($(DOCKER) compose -p moveeasy-dev ps -a -q 2>/dev/null); \
+	  p=$$($(DOCKER) compose -p moveeasy-pro ps -a -q 2>/dev/null); \
+	  if [ -n "$$d" ] && [ -n "$$p" ]; then echo "Hay dev y pro en marcha: indica ENV=dev o ENV=pro."; exit 1; \
+	  elif [ -n "$$d" ]; then target=dev; \
+	  elif [ -n "$$p" ]; then target=pro; \
+	  else echo "No hay ningún entorno en marcha. Arranca uno con make dev o make pro."; exit 1; fi; \
+	fi; \
+	$(DOCKER) compose -p moveeasy-$$target logs -f --tail=100
+
+test: check-docker .env.dev ## Ejecuta pytest en el contenedor dev. Falla si la cobertura de domain+application < umbral (pyproject). ARGS="..." para filtrar
+	@$(DEV) run --rm --build --no-deps -T api-dev pytest $(ARGS)
+
+lint: check-docker .env.dev ## Ejecuta ruff, ruff format --check, lint-imports (Clean Architecture) y mypy en el contenedor dev
+	@$(DEV) run --rm --build --no-deps -T api-dev sh -c "ruff check . && ruff format --check . && lint-imports --cache-dir /tmp/import_linter_cache && mypy"
+
+clean: check-docker check-env ## Borra el volumen de Postgres y .env.dev (dev). Con ENV=pro solo su volumen. FORCE=1 sin preguntar
+	@env="$(ENV)"; [ -n "$$env" ] || env=dev; \
+	if [ "$$env" = dev ]; then what="el volumen de Postgres de dev Y el fichero .env.dev"; \
+	else what="el volumen de Postgres de pro (.env.pro se conserva)"; fi; \
+	if [ "$(FORCE)" != 1 ]; then \
+	  printf "Esto borrará %s. ¿Continuar? [y/N] " "$$what"; read -r answer || answer=n; \
+	  case "$$answer" in y|Y|yes|YES|s|S|si|sí) ;; *) echo "Cancelado."; exit 1;; esac; \
+	fi; \
+	$(DOCKER) compose -p moveeasy-$$env down -v --remove-orphans || exit 1; \
+	if [ "$$env" = dev ]; then rm -f .env.dev; fi; \
+	echo "Hecho."
+
+deploy: ## (Fase B) Despliegue a Cloud Run: aún no disponible
+	@echo "make deploy aún no está disponible: es la Fase B (tras la spec 03). Ver specs/deployment.md §2.1."; exit 1
+
+# --- Ayudas internas ------------------------------------------------------------------------------
+check-docker:
+	@command -v $(DOCKER) >/dev/null 2>&1 || { echo "Docker no está instalado o no está en el PATH (DOCKER=$(DOCKER))."; exit 1; }
+
+check-env:
+	@case "$(ENV)" in ""|dev|pro) ;; *) echo "ENV debe ser dev o pro."; exit 1;; esac
+
+# .env.dev se genera UNA vez desde .env.example con una contraseña aleatoria (URL-safe) y permisos 600.
+# Prerrequisito "order-only" (|): nunca se regenera aunque .env.example cambie. Si regenerases la
+# contraseña con el volumen de Postgres ya creado, la API dejaría de autenticarse: usa make clean.
+.env.dev: | .env.example
+	@umask 077; \
+	pw=$$(LC_ALL=C tr -dc 'A-Za-z0-9' < /dev/urandom | head -c 32); \
+	awk -v pw="$$pw" '/^POSTGRES_PASSWORD=/ { print "POSTGRES_PASSWORD=" pw; next } { print }' .env.example > .env.dev; \
+	chmod 600 .env.dev; \
+	echo "Creado .env.dev con una contraseña de Postgres aleatoria (permisos 600). No lo subas a git."
+
+# .env.pro NUNCA se genera: lo rellenas tú (claves reales). Se comprueban los nombres, jamás los valores.
+check-env-pro:
+	@[ -f .env.pro ] || { echo "Falta .env.pro. Créalo con: cp .env.example .env.pro, rellena $(REQUIRED_PRO) y protégelo con chmod 600 .env.pro"; exit 1; }
+	@missing=""; for v in $(REQUIRED_PRO); do grep -Eq "^$$v=.+" .env.pro || missing="$$missing $$v"; done; \
+	[ -z "$$missing" ] || { echo "Faltan en .env.pro:$$missing"; exit 1; }
+	@mode=$$(stat -c %a .env.pro 2>/dev/null || stat -f %Lp .env.pro); \
+	[ "$$mode" = 600 ] || echo "AVISO: .env.pro tiene permisos $$mode y contiene secretos: chmod 600 .env.pro"

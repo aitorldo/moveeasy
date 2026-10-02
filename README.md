@@ -236,7 +236,8 @@ pytest -m external --no-cov   # opcional: llama a Gemini de verdad (necesita GEM
 Los tests nunca llaman a la API real de Gemini: el test marcado `external` está excluido por defecto. Fijan
 `APP_ENV=dev` ellos mismos, no leen ningún `.env*` y se niegan a ejecutarse con `APP_ENV=pro` heredado.
 El CI (GitHub Actions) ejecuta lint, tests, `pip-audit` y un job `docker` que construye ambos stages, valida
-el compose y hace un *smoke test* de la imagen de producción. No despliega.
+el compose, escanea la imagen de producción con **Trivy** (bloquea en CRITICAL/HIGH con parche disponible; las
+excepciones, solo en `.trivyignore` y justificadas) y hace un *smoke test* de la imagen. No despliega.
 
 **Clean Architecture como check:** `lint-imports` impide que `domain` y `application` importen `fastapi`,
 `sqlalchemy`, `asyncpg`, el SDK de Gemini u otras librerías de infraestructura, y que `infrastructure`

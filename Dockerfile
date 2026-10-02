@@ -8,13 +8,14 @@ ARG PYTHON_IMAGE=python:3.11.16-slim-trixie@sha256:e41613d42d4891e4930f79523f93f
 FROM ${PYTHON_IMAGE} AS builder
 WORKDIR /build
 COPY requirements.txt .
-RUN python -m venv /opt/venv \
-    && /opt/venv/bin/pip install --no-cache-dir -r requirements.txt
+# El venv se crea SIN pip/setuptools/wheel: se instala con el pip del sistema (--python).
+RUN python -m venv --without-pip /opt/venv \
+    && pip --python /opt/venv/bin/python install --no-cache-dir -r requirements.txt
 
 # --- builder-dev: runtime + dependencias de desarrollo ---------------------------------------------
 FROM builder AS builder-dev
 COPY requirements-dev.txt .
-RUN /opt/venv/bin/pip install --no-cache-dir -r requirements-dev.txt
+RUN pip --python /opt/venv/bin/python install --no-cache-dir -r requirements-dev.txt
 
 # --- dev: iteración local. El código y los tests llegan montados por compose (hot reload) ---------
 FROM ${PYTHON_IMAGE} AS dev
@@ -37,6 +38,14 @@ ENV PATH="/opt/venv/bin:$PATH" \
     PYTHONPATH=/app/src \
     PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1
+# Parches de seguridad del SO publicados después de la imagen base (Trivy bloquea HIGH con parche).
+# Cuando la base ya los traiga, esto no hace nada. Sin listas de apt en la capa final.
+RUN apt-get update \
+    && apt-get -y --no-install-recommends upgrade \
+    && rm -rf /var/lib/apt/lists/*
+# La app no necesita pip, setuptools ni wheel en ejecución: se quitan (su setuptools vendoriza
+# jaraco.context y wheel con CVE) y así tampoco se puede hacer `pip install` en producción.
+RUN python -m pip uninstall -y pip setuptools wheel
 RUN useradd --system --no-create-home --uid 10001 appuser
 WORKDIR /app
 COPY --from=builder /opt/venv /opt/venv

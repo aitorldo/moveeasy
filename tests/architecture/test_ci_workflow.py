@@ -102,6 +102,7 @@ def test_smoke_script_exists_is_executable_and_fails_fast(smoke_text):
 
 def test_smoke_checks_what_the_spec_demands(smoke_text):
     for needle in (
+        "for module in pip setuptools wheel",  # sin herramientas de empaquetado (CVE en setuptools)
         "--entrypoint id",  # no-root
         "import pytest",  # sin dependencias de desarrollo
         "GEMINI_API_KEY",  # CA-4: nombra la variable
@@ -116,3 +117,75 @@ def test_smoke_only_uses_obviously_fake_values_and_cleans_up(smoke_text):
     assert "trap cleanup EXIT" in smoke_text
     assert "AIza" not in smoke_text.replace("AIza-fake", "")
     assert re.search(r"fake|ci-secret|not-real", smoke_text)
+
+
+# --- Trivy (OWASP A06/A08) ---------------------------------------------------------------------
+
+TRIVYIGNORE = ROOT / ".trivyignore"
+TRIVY_SHA = re.compile(r"aquasecurity/trivy-action@[0-9a-f]{40}")
+
+
+def trivy_step() -> dict:
+    steps = [s for s in JOBS["docker"]["steps"] if "trivy-action" in s.get("uses", "")]
+    assert len(steps) == 1, "debe haber exactamente un paso de Trivy en el job docker"
+    return steps[0]
+
+
+def test_trivy_action_is_pinned_by_commit_sha_with_the_version_in_a_comment():
+    assert TRIVY_SHA.search(WORKFLOW_TEXT)
+    line = next(line for line in WORKFLOW_TEXT.splitlines() if "trivy-action" in line)
+    assert re.search(r"#\s*v\d+\.\d+\.\d+", line), "falta el comentario con la versión"
+
+
+def test_trivy_scans_the_built_runtime_image_before_the_smoke_test():
+    steps = JOBS["docker"]["steps"]
+    uses = [s.get("uses", "") for s in steps]
+    runs = [s.get("run", "") for s in steps]
+    trivy_at = next(i for i, u in enumerate(uses) if "trivy-action" in u)
+    build_at = next(
+        i for i, r in enumerate(runs) if re.search(r"docker build -t moveeasy:ci \.", r)
+    )
+    smoke_at = next(i for i, r in enumerate(runs) if "docker_smoke.sh" in r)
+    assert build_at < trivy_at < smoke_at
+    assert trivy_step()["with"]["image-ref"] == "moveeasy:ci"
+
+
+def test_trivy_blocks_only_on_high_and_critical_with_a_fix_available():
+    options = trivy_step()["with"]
+    assert options["severity"] == "CRITICAL,HIGH"
+    assert str(options["ignore-unfixed"]).lower() == "true"
+    assert str(options["exit-code"]) == "1"
+
+
+def test_trivy_also_scans_for_secrets_in_the_image_layers():
+    assert "secret" in trivy_step()["with"]["scanners"].split(",")
+    assert "vuln" in trivy_step()["with"]["scanners"].split(",")
+
+
+def test_trivy_reads_the_ignore_file_and_it_exists():
+    assert trivy_step()["with"]["trivyignores"] == ".trivyignore"
+    assert TRIVYIGNORE.exists()
+
+
+def test_every_trivyignore_entry_is_justified_by_a_comment_right_above_it():
+    lines = TRIVYIGNORE.read_text("utf-8").splitlines()
+    for index, line in enumerate(lines):
+        if line.strip() and not line.lstrip().startswith("#"):
+            previous = lines[index - 1].strip() if index else ""
+            assert previous.startswith("#") and len(previous) > 15, f"CVE sin justificar: {line}"
+
+
+def test_trivy_is_not_used_to_hide_findings_nothing_is_ignored_today():
+    entries = [
+        line
+        for line in TRIVYIGNORE.read_text("utf-8").splitlines()
+        if line.strip() and not line.startswith("#")
+    ]
+    assert (
+        entries == []
+    )  # los 2 CVE de setuptools y los 3 de openssl/pcre2 se CORRIGEN, no se ignoran
+
+
+def test_the_trivy_job_still_does_not_deploy_or_push():
+    steps = " ".join(str(s) for s in JOBS["docker"]["steps"])
+    assert "docker push" not in steps and "gcloud" not in steps

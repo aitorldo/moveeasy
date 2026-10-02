@@ -62,5 +62,17 @@ jobs:
       # compose es válido para ambos perfiles (solo valida; no arranca nada)
       - run: POSTGRES_PASSWORD=ci-fake docker compose --profile dev config -q
       - run: POSTGRES_PASSWORD=ci-fake docker compose --profile pro config -q
+      # Trivy sobre la imagen de producción: bloquea en CRITICAL/HIGH con parche disponible (los que no
+      # tienen arreglo en la imagen base no rompen el CI). También busca secretos en las capas.
+      - name: Trivy
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: moveeasy:ci
+          scanners: vuln,secret
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: "1"
+          trivyignores: .trivyignore
+          format: table
       # Usuario no-root, sin .env*, CA-3 y CA-4 sobre la imagen runtime. Sin despliegue.
       - run: bash scripts/docker_smoke.sh moveeasy:ci

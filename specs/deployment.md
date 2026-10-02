@@ -22,7 +22,7 @@ Principio: **un artefacto, dos configuraciones**. Solo cambian variables de ento
 
 ### 2.1 Fases
 
-- **Fase A — entorno local:** Dockerfile multi-stage, docker-compose, Makefile (`help`, `dev`, `pro`, `down`, `logs`, `test`, `lint`), `Settings` por entorno, composition root, `/health/live` y `/health/ready`, y un job de `docker build` en el CI. Sin despliegue.
+- **Fase A — entorno local:** Dockerfile multi-stage, docker-compose, Makefile (`help`, `dev`, `pro`, `down`, `logs`, `test`, `lint`), `Settings` por entorno, composition root, `/health/live` y `/health/ready`, y un job `docker` en el CI (build de ambos stages, validación del compose, **Trivy** sobre la imagen runtime y smoke). Sin despliegue.
 - **Fase B — despliegue a Cloud Run (tras la spec 03, autenticación):** `make deploy`, CD desde `main`, Workload Identity Federation, Secret Manager y Supabase en producción. En la Fase A el target `make deploy` existe y falla con un mensaje claro.
 
 Los criterios de aceptación y reglas que pertenecen a la Fase B se marcan con **(Fase B)**.
@@ -121,11 +121,11 @@ No hay entorno `staging`. La validación previa al despliegue se hace con `make 
 |---|---|
 | A02 Fallos criptográficos / A05 Misconfiguration | `/docs` off en pro, CORS restrictivo, HTTPS terminado por Cloud Run, cabeceras de seguridad |
 | A05 Misconfiguration | Config validada al arranque, imagen no-root, sin puertos innecesarios |
-| A06 Componentes vulnerables | `pip-audit` y escaneo de imagen (Trivy) en CI |
+| A06 Componentes vulnerables | `pip-audit` y escaneo de la imagen con Trivy en CI: bloquea en `CRITICAL,HIGH` con parche disponible (`--ignore-unfixed`); las excepciones, solo en `.trivyignore` con un comentario que las justifique. La imagen runtime se actualiza con `apt-get upgrade` y no lleva `pip`, `setuptools` ni `wheel` |
 | A07 Autenticación / A02 Secretos | Secret Manager, WIF, `.env*` ignorados por git y docker |
 | A04 Consumo ilimitado de recursos | `/health/ready` es público y abre una conexión por chequeo: caché de 5 s / 1,5 s con un único chequeo en vuelo (RN-14) |
 | A09 Logging insuficiente | Logs JSON en pro; prohibido loguear secretos, tokens, API keys, bytes de imágenes o etiquetas de usuario |
-| A08 Integridad de software | Imágenes con tag por SHA; actions de GitHub fijadas por versión/SHA |
+| A08 Integridad de software | Imágenes con tag por SHA; base de la imagen fijada por versión y digest; actions de GitHub fijadas por versión o SHA (Trivy, por SHA del commit) |
 
 ## 10. Criterios de aceptación
 

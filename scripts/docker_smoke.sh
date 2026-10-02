@@ -23,6 +23,13 @@ fi
 if docker run --rm --entrypoint python "$IMAGE" -c 'import pytest' >/dev/null 2>&1; then
   fail "la imagen runtime trae dependencias de desarrollo (pytest)"
 fi
+# Sin herramientas de empaquetado: su setuptools vendoriza librerías con CVE y en producción no
+# debe poder hacerse `pip install`.
+for module in pip setuptools wheel; do
+  if docker run --rm --entrypoint python "$IMAGE" -c "import $module" >/dev/null 2>&1; then
+    fail "la imagen runtime trae $module"
+  fi
+done
 
 echo "2/4 CA-4: pro sin GEMINI_API_KEY"
 set +e

@@ -103,9 +103,29 @@ def test_runtime_takes_the_port_from_PORT_like_cloud_run(dockerfile):
 
 
 def test_pip_installs_do_not_keep_a_cache(dockerfile):
-    for keyword, args in dockerfile:
-        if keyword == "RUN" and "pip install" in args:
-            assert "--no-cache-dir" in args
+    installs = [a for k, a in dockerfile if k == "RUN" and re.search(r"\bpip\b.*\binstall\b", a)]
+    assert len(installs) >= 2  # runtime y dev: si el patrón dejara de casar, el test no vería nada
+    for args in installs:
+        assert "--no-cache-dir" in args
+
+
+def test_the_venv_is_created_without_pip_so_runtime_has_no_packaging_tools(dockerfile):
+    builder = " ".join(a for k, a in stages(dockerfile)["builder"] if k == "RUN")
+    assert "venv --without-pip" in builder
+    assert "pip --python /opt/venv/bin/python install" in builder
+
+
+def test_runtime_removes_pip_setuptools_and_wheel_from_the_system_python(dockerfile):
+    # Su setuptools vendoriza jaraco.context y wheel (CVE-2026-23949, CVE-2026-24049): la app no
+    # los necesita en ejecución y quitarlos reduce la superficie (no se puede hacer pip install)
+    runtime = " ".join(a for k, a in stages(dockerfile)["runtime"] if k == "RUN")
+    assert re.search(r"pip uninstall -y pip setuptools wheel", runtime)
+
+
+def test_runtime_upgrades_os_packages_and_cleans_the_apt_lists(dockerfile):
+    runtime = " ".join(a for k, a in stages(dockerfile)["runtime"] if k == "RUN")
+    assert "apt-get update" in runtime and "apt-get -y --no-install-recommends upgrade" in runtime
+    assert "rm -rf /var/lib/apt/lists/*" in runtime
 
 
 def test_only_source_data_and_requirements_are_copied(dockerfile):

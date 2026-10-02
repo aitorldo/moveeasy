@@ -1,0 +1,119 @@
+"""La documentación no se desincroniza del código (spec deployment CA-10, RN-5)."""
+
+import re
+from pathlib import Path
+
+import pytest
+
+from moveeasy.infrastructure.config import Settings
+
+ROOT = Path(__file__).resolve().parents[2]
+README = (ROOT / "README.md").read_text("utf-8")
+ENV_EXAMPLE = (ROOT / ".env.example").read_text("utf-8")
+COMPOSE = (ROOT / "docker-compose.yml").read_text("utf-8")
+GITIGNORE = (ROOT / ".gitignore").read_text("utf-8").splitlines()
+PUBLIC_TARGETS = ["help", "dev", "pro", "down", "logs", "test", "lint", "clean", "deploy"]
+
+
+def env_example_keys() -> dict[str, str]:
+    values = {}
+    for line in ENV_EXAMPLE.splitlines():
+        if line.strip() and not line.lstrip().startswith("#") and "=" in line:
+            key, _, value = line.partition("=")
+            values[key.strip()] = value.strip()
+    return values
+
+
+def commented_keys() -> set[str]:
+    return set(re.findall(r"^#\s*([A-Z][A-Z0-9_]+)=", ENV_EXAMPLE, flags=re.MULTILINE))
+
+
+# --- README ---------------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("target", PUBLIC_TARGETS)
+def test_readme_documents_every_makefile_target(target):
+    assert f"make {target}" in README, target
+
+
+def test_readme_explains_dev_and_pro_ports_and_health_endpoints():
+    for needle in ("8000", "8080", "/health/live", "/health/ready", ".env.pro", ".env.dev"):
+        assert needle in README, needle
+
+
+def test_readme_documents_every_environment_variable_the_app_reads():
+    for field in Settings.model_fields:
+        assert field.upper() in README, field.upper()
+
+
+@pytest.mark.parametrize(
+    "name", ["POSTGRES_PASSWORD", "POSTGRES_USER", "POSTGRES_DB", "DEV_DB_PORT"]
+)
+def test_readme_documents_the_compose_variables(name):
+    assert name in README
+
+
+def test_readme_warns_about_the_postgres_password_and_the_volume():
+    assert "make clean" in README and "volumen" in README.lower()
+
+
+def test_readme_says_deploy_is_not_available_yet():
+    assert re.search(r"make deploy.{0,120}(Fase B|no est[aá] disponible)", README, flags=re.DOTALL)
+
+
+def test_readme_tells_who_must_escape_labels_and_that_the_endpoint_has_no_auth():
+    assert "R-01" in README
+
+
+# --- .env.example ---------------------------------------------------------------------------------
+
+
+def test_env_example_has_every_variable_settings_reads_except_app_env():
+    keys = set(env_example_keys())
+    for field in Settings.model_fields:
+        if field != "app_env":
+            assert field.upper() in keys, field.upper()
+
+
+def test_env_example_has_every_variable_the_compose_file_interpolates():
+    code = "\n".join(
+        re.sub(r"\s#.*$", "", line)
+        for line in COMPOSE.splitlines()
+        if not line.lstrip().startswith("#")
+    )
+    referenced = set(re.findall(r"\$\{(\w+)[:}-]", code))
+    keys = set(env_example_keys())
+    missing = {name for name in referenced if name not in keys}
+    assert missing == set(), missing
+
+
+def test_env_example_does_not_set_app_env_compose_pins_it_per_service():
+    assert "APP_ENV" not in env_example_keys()
+    assert "APP_ENV" in ENV_EXAMPLE  # pero lo explica en un comentario
+
+
+@pytest.mark.parametrize("secret", ["GEMINI_API_KEY", "POSTGRES_PASSWORD", "DATABASE_URL"])
+def test_env_example_secrets_are_empty(secret):
+    assert env_example_keys()[secret] == ""
+
+
+def test_env_example_contains_no_real_looking_secrets():
+    assert not re.search(r"AIza[0-9A-Za-z_-]{10,}", ENV_EXAMPLE)  # claves de Google
+    assert not re.search(r"postgres(ql)?://[^\s:@]+:[^\s@<]+@", ENV_EXAMPLE)  # URL con contraseña
+    assert not re.search(r"(?i)(sk|ghp|xox[bp])[-_][0-9A-Za-z]{10,}", ENV_EXAMPLE)
+
+
+def test_env_example_suggests_a_localhost_origin_for_pro():
+    assert env_example_keys()["ALLOWED_ORIGINS"] == "http://localhost:3000"
+
+
+# --- .gitignore -----------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("pattern", [".env", ".env.*"])
+def test_gitignore_ignores_the_env_files(pattern):
+    assert pattern in GITIGNORE
+
+
+def test_gitignore_only_re_includes_the_example():
+    assert [line for line in GITIGNORE if line.startswith("!.env")] == ["!.env.example"]

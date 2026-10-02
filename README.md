@@ -1,46 +1,124 @@
 # MoveEasy
 
 Planificador inteligente de mudanzas. TFM del Máster de Desarrollo con IA (Big School).
-Estado: plataforma (spec `specs/00-platform.md`) y análisis de habitaciones por foto
-(spec `specs/01-room-analysis.md`) y cálculo de cajas y materiales (spec `specs/02-box-calculation.md`):
-API FastAPI con `/health`, `POST /api/v1/rooms/analyze` y `POST /api/v1/packing/estimate`.
+Estado: plataforma (spec `specs/00-platform.md`), análisis de habitaciones por foto
+(`specs/01-room-analysis.md`), cálculo de cajas y materiales (`specs/02-box-calculation.md`) y entornos
+dev/pro en local con Docker (`specs/deployment.md`, Fase A). API FastAPI con `/health/live`, `/health/ready`,
+`POST /api/v1/rooms/analyze` y `POST /api/v1/packing/estimate`. El despliegue a Cloud Run (Fase B) llegará tras
+la spec 03.
 
 ## Stack
 Python 3.11, FastAPI, pydantic-settings, Uvicorn, Pillow, google-genai (Gemini vía Google AI Studio),
-limits, pytest, ruff, pip-audit, Docker, GitHub Actions.
+asyncpg, limits, pytest, hypothesis, ruff, mypy, import-linter, pip-audit, Docker + Compose, GitHub Actions.
+PostgreSQL con pgvector (en producción, Supabase).
 Clean Architecture: `domain` ← `application` ← `infrastructure` / `interfaces/api`.
 
-## Instalación y ejecución en local
+## Arranque rápido con Docker
+Necesitas Docker (Compose v2) y `make`. La primera vez Docker descarga las imágenes (Postgres con
+pgvector pesa unos 640 MB).
+
+```bash
+git clone <repo> && cd moveeasy
+make dev                                  # API en http://localhost:8000 con recarga
+curl http://localhost:8000/health/ready   # 200 cuando la API y Postgres están listos
+make test                                 # pytest + cobertura dentro del contenedor
+make lint                                 # ruff, formato, contratos de arquitectura y mypy
+make down                                 # para los contenedores (NO borra los datos)
+```
+`make dev` crea `.env.dev` la primera vez (a partir de `.env.example`, con una contraseña de Postgres
+aleatoria y permisos 600) y levanta la API y Postgres + pgvector. En `dev` el análisis de fotos usa un
+**fake** (respuestas fijas): no hace falta clave de Gemini ni conexión a internet.
+
+### Entornos dev y pro
+Una sola imagen base y dos configuraciones. Cada entorno es un proyecto de Docker Compose distinto
+(`moveeasy-dev`, `moveeasy-pro`), con redes y volúmenes propios: pueden convivir sin pisarse.
+
+| | `make dev` | `make pro` |
+|---|---|---|
+| API | http://localhost:8000, recarga automática | http://localhost:8080, sin recarga |
+| Imagen | stage `dev` (con dependencias de desarrollo; el código va montado) | stage `runtime` (mínima, la que se desplegará) |
+| Visión | `FakeVisionAnalyzer` (sin red) | Gemini real (`GEMINI_API_KEY`) |
+| `/docs` | activado | desactivado (404) |
+| Logs | legibles, nivel DEBUG | JSON, nivel INFO |
+| CORS | `ALLOWED_ORIGINS` más `localhost` en cualquier puerto | solo `ALLOWED_ORIGINS` |
+| Postgres | solo en `127.0.0.1:15432` | sin publicar |
+| Ficheros de entorno | `.env.dev` (lo genera `make dev`) | `.env.pro` (lo rellenas tú) |
+
+Todos los puertos se publican solo en `127.0.0.1`. La imagen corre como usuario no-root; en `pro` además el
+sistema de ficheros es de solo lectura y sin capacidades de Linux.
+
+### Probar `pro` en local
+```bash
+cp .env.example .env.pro && chmod 600 .env.pro
+# rellena en .env.pro: POSTGRES_PASSWORD, DATABASE_URL, GEMINI_API_KEY y ALLOWED_ORIGINS
+make pro                                  # http://localhost:8080
+```
+`make pro` **nunca** genera `.env.pro` (contiene claves reales) y comprueba que las variables obligatorias
+estén rellenas, mostrando solo sus nombres. Para la BD de `pro` local usa
+`DATABASE_URL=postgresql://moveeasy:<POSTGRES_PASSWORD>@db-pro:5432/moveeasy`, o la URL de tu proyecto de
+Supabase (con `?sslmode=require`). `GEMINI_API_KEY` es la clave de Google AI Studio.
+
+### Comandos
+| Comando | Qué hace |
+|---|---|
+| `make help` | Lista los comandos (objetivo por defecto) |
+| `make dev` | Levanta dev. Crea `.env.dev` si falta |
+| `make pro` | Levanta pro en local con tu `.env.pro` |
+| `make down` | Para y elimina los contenedores del entorno activo (`ENV=dev` o `ENV=pro`). **No borra volúmenes** |
+| `make logs` | Sigue los logs del entorno activo (`ENV=...` si hay los dos) |
+| `make test` | `pytest` con cobertura en el contenedor dev; falla si la cobertura de domain+application baja del umbral (90 %, en `pyproject.toml`). `ARGS="tests/unit -k settings"` para filtrar |
+| `make lint` | `ruff check`, `ruff format --check`, `lint-imports` y `mypy` en el contenedor dev |
+| `make clean` | Borra el volumen de Postgres **y** `.env.dev` (pide confirmación; `FORCE=1` la omite). Con `ENV=pro` solo borra el volumen de pro y conserva `.env.pro` |
+| `make deploy` | **No disponible todavía** (Fase B, tras la spec 03): falla indicándolo. Ver `specs/deployment.md` |
+
+**Ojo con la contraseña de Postgres:** Postgres fija la contraseña al crear el volumen. Si borras o
+regeneras `.env.dev` con el volumen ya creado, la API deja de autenticarse. Por eso `make down` no borra
+volúmenes y existe `make clean`, que borra el volumen y `.env.dev` juntos. Si el puerto 8000, 8080 o 15432
+está ocupado, Docker falla con un error explícito (cambia `DEV_DB_PORT` para el de Postgres).
+
+### Sin Docker (opcional)
 ```bash
 python3.11 -m venv .venv && source .venv/bin/activate
 pip install -r requirements-dev.txt
 APP_ENV=dev PYTHONPATH=src uvicorn moveeasy.main:app --reload   # http://localhost:8000
-curl http://localhost:8000/health
 ```
 La aplicación solo lee variables de entorno (ningún fichero `.env*`): `APP_ENV` es obligatoria.
-Con Docker: `docker build -t moveeasy . && docker run --rm -e APP_ENV=dev -p 8000:8000 moveeasy`
-(el puerto se toma de `$PORT`, 8000 por defecto).
 
 ## Configuración
-Variables en `.env.example` (nunca subas `.env`; en producción, Secret Manager).
+Variables en `.env.example` (nunca subas `.env*`; en producción, Secret Manager). La aplicación solo lee
+variables de entorno; Docker Compose las inyecta, cada servicio con una lista explícita (la API de `pro` no
+ve `POSTGRES_PASSWORD`, la de `dev` no ve `GEMINI_API_KEY`).
 
 | Variable | Por defecto | Notas |
 |---|---|---|
-| `APP_ENV` | — (obligatoria) | `dev` \| `pro`. Si falta o tiene otro valor, la app no arranca. En `pro` no se admite `*` en CORS y `/docs` queda desactivado. |
-| `LOG_LEVEL` | `INFO` | |
-| `ALLOWED_ORIGINS` | vacío | Lista separada por comas. |
+| `APP_ENV` | — (obligatoria) | `dev` \| `pro`. La fija Docker Compose por servicio. Si falta o tiene otro valor, la app no arranca |
+| `LOG_LEVEL` | `DEBUG` en dev, `INFO` en pro | |
+| `ALLOWED_ORIGINS` | vacío (**obligatoria en pro**) | Orígenes `http(s)://host[:puerto]` separados por comas. Se rechaza `*`, las rutas y los valores sin esquema, en cualquier entorno |
 | `APP_VERSION` | `0.1.0` | |
-| `GEMINI_API_KEY` | — | Clave de Google AI Studio. Sin ella la app arranca, pero el análisis responde 503 `VISION_UNAVAILABLE`. |
-| `GEMINI_VISION_MODEL` | `gemini-2.5-flash` | Modelo de visión. |
-| `RATE_LIMIT_ANALYZE` | `10/minute` | Peticiones por IP al endpoint de análisis (formato de `limits`: `5/second`, `100/hour`...). |
-| `MAX_BODY_BYTES` | `11534336` (11 MB) | Tope del cuerpo HTTP; se corta antes de leer el fichero. |
-| `RATE_LIMIT_PACKING` | `30/minute` | Peticiones por IP al endpoint de cajas (mismo formato que `RATE_LIMIT_ANALYZE`). El contador es independiente del de análisis. |
-| `MAX_BODY_BYTES_PACKING` | `262144` (256 KB) | Tope del cuerpo JSON del endpoint de cajas. |
-| `TRUSTED_PROXY_HOPS` | `0` | Proxies de confianza delante de la app. `0` ignora `X-Forwarded-For` (IP del socket). En Cloud Run con URL directa, `1`. |
+| `GEMINI_API_KEY` | — (**obligatoria en pro**) | Clave de Google AI Studio. En dev no hace falta (se usa un fake) |
+| `GEMINI_VISION_MODEL` | `gemini-2.5-flash` | Modelo de visión |
+| `DATABASE_URL` | — (**obligatoria en pro**) | `postgresql://...`. En dev la construye Compose |
+| `POSTGRES_USER`, `POSTGRES_DB` | `moveeasy` | Solo para el contenedor de Postgres |
+| `POSTGRES_PASSWORD` | — | Contraseña del contenedor de Postgres. `make dev` la genera aleatoria |
+| `DEV_DB_PORT` | `15432` | Puerto de Postgres en `127.0.0.1` en dev |
+| `RATE_LIMIT_ANALYZE` | `10/minute` | Peticiones por IP al endpoint de análisis (formato de `limits`: `5/second`, `100/hour`...) |
+| `MAX_BODY_BYTES` | `11534336` (11 MB) | Tope del cuerpo HTTP; se corta antes de leer el fichero |
+| `RATE_LIMIT_PACKING` | `30/minute` | Peticiones por IP al endpoint de cajas. El contador es independiente del de análisis |
+| `MAX_BODY_BYTES_PACKING` | `262144` (256 KB) | Tope del cuerpo JSON del endpoint de cajas |
+| `TRUSTED_PROXY_HOPS` | `0` | Proxies de confianza delante de la app. `0` ignora `X-Forwarded-For` (IP del socket). En Cloud Run con URL directa, `1` |
+
+Si falta o es inválida una variable obligatoria, la app no arranca y el error **nombra la variable sin
+imprimir su valor** (ni el de las demás). Los secretos (`GEMINI_API_KEY`, `DATABASE_URL`) nunca salen en
+logs ni en mensajes de error.
 
 El catálogo de volúmenes está en `data/volume_catalog.json` y las reglas de embalaje en
 `data/packing_rules.json`; si alguno es inválido, o las reglas usan una clave que no está en el
 catálogo, la app no arranca (el motivo queda en el log).
+
+### Salud
+- `GET /health/live`: el proceso responde (no toca la BD). `GET /health` es un alias.
+- `GET /health/ready`: Postgres responde. Devuelve 503 con `{"error": {"code": "NOT_READY", ...}}` si no.
+Sin autenticación y sin detalles internos.
 
 ## API
 
@@ -147,23 +225,39 @@ en Cloud Run el límite efectivo es N veces mayor) y el endpoint **no tiene aute
 
 ## Tests y calidad
 ```bash
-ruff check . && ruff format --check .
-pytest          # incluye tests de arquitectura; falla si domain/application < 90%
-PYTHONPATH=src lint-imports
+make test       # pytest + cobertura (en el contenedor dev); incluye tests de arquitectura
+make lint       # ruff, ruff format --check, lint-imports y mypy
 pip-audit -r requirements.txt
 pytest -m external --no-cov   # opcional: llama a Gemini de verdad (necesita GEMINI_API_KEY)
 ```
-Los tests nunca llaman a la API real de Gemini: el test marcado `external` está excluido por defecto.
+(Sin Docker: `pytest`, `ruff check . && ruff format --check .`, `PYTHONPATH=src lint-imports` y `mypy`.)
+Los tests nunca llaman a la API real de Gemini: el test marcado `external` está excluido por defecto. Fijan
+`APP_ENV=dev` ellos mismos, no leen ningún `.env*` y se niegan a ejecutarse con `APP_ENV=pro` heredado.
+El CI (GitHub Actions) ejecuta lint, tests, `pip-audit` y un job `docker` que construye ambos stages, valida
+el compose y hace un *smoke test* de la imagen de producción. No despliega.
+
+**Clean Architecture como check:** `lint-imports` impide que `domain` y `application` importen `fastapi`,
+`sqlalchemy`, `asyncpg`, el SDK de Gemini u otras librerías de infraestructura, y que `infrastructure`
+importe `interfaces`.
+
+**Deuda abierta:** el endpoint `/api/v1/rooms/analyze` y `/api/v1/packing/estimate` no tienen autenticación
+(riesgo R-01 de las specs 01 y 02), pendiente de la spec 03; por ahora los acotan el rate limit y los
+límites de tamaño. Las etiquetas de habitación son texto del usuario y se devuelven tal cual: quien las pinte
+(frontend, PDF) debe escaparlas.
 
 ## Estructura
 ```
 src/moveeasy/
   domain/          # reglas de negocio puras
   application/     # casos de uso y puertos
-  infrastructure/  # adaptadores (config, logging, catálogo JSON, Pillow, Gemini)
+  infrastructure/  # adaptadores (config, logging, catálogo y reglas JSON, Pillow, Gemini, Postgres)
   interfaces/api/  # FastAPI: routers, schemas, errores, guardia de tamaño y rate limit
-  main.py          # composition root
-data/              # catálogo de volúmenes versionado
+  main.py          # construye la app; los adaptadores los elige interfaces/api/composition.py
+data/              # catálogo de volúmenes y reglas de embalaje versionados
 specs/             # especificaciones SDD
+scripts/           # docker_smoke.sh (smoke de la imagen runtime, usado por el CI)
+Dockerfile         # stages dev y runtime
+docker-compose.yml # perfiles dev y pro
+Makefile           # make dev | pro | down | logs | test | lint | clean
 tests/unit, tests/integration, tests/architecture
 ```

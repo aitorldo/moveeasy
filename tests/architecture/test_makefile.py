@@ -227,19 +227,38 @@ def test_pro_with_everything_starts_the_pro_profile(project):
         assert secret not in result.stdout + result.stderr
 
 
-def test_pro_warns_when_env_pro_is_readable_by_others(project):
+def test_pro_tightens_env_pro_to_600_when_it_is_readable_by_others(project):
     path = project.write_env("env-tmp", **PRO_VALUES)
     shutil.move(path, project.dir / ".env.pro")
     (project.dir / ".env.pro").chmod(0o644)
     result = project.make("pro")
     assert result.returncode == 0
-    assert "chmod 600 .env.pro" in result.stdout + result.stderr
+    assert stat.S_IMODE((project.dir / ".env.pro").stat().st_mode) == 0o600
+    assert ".env.pro" in result.stdout and "600" in result.stdout  # lo dice
 
 
-def test_pro_is_quiet_about_permissions_when_env_pro_is_600(project):
+def test_pro_tightens_even_a_world_writable_env_pro(project):
     path = project.write_env("env-tmp", **PRO_VALUES)
     shutil.move(path, project.dir / ".env.pro")
-    assert "chmod" not in project.make("pro").stdout
+    (project.dir / ".env.pro").chmod(0o666)
+    project.make("pro")
+    assert stat.S_IMODE((project.dir / ".env.pro").stat().st_mode) == 0o600
+
+
+def test_pro_does_not_touch_the_content_when_tightening_permissions(project):
+    path = project.write_env("env-tmp", **PRO_VALUES)
+    shutil.move(path, project.dir / ".env.pro")
+    before = (project.dir / ".env.pro").read_text()
+    (project.dir / ".env.pro").chmod(0o644)
+    project.make("pro")
+    assert (project.dir / ".env.pro").read_text() == before
+
+
+def test_pro_is_quiet_about_permissions_when_env_pro_is_already_600(project):
+    path = project.write_env("env-tmp", **PRO_VALUES)
+    shutil.move(path, project.dir / ".env.pro")
+    out = project.make("pro").stdout
+    assert "permisos" not in out and "chmod" not in out
 
 
 # --- make down / logs / clean ------------------------------------------------------------------
@@ -391,3 +410,37 @@ def test_the_generated_password_is_never_passed_as_a_command_line_argument():
     text = (ROOT / "Makefile").read_text("utf-8")
     assert "awk -v" not in text
     assert 'ENVIRON["PW"]' in text
+
+
+GNU_ONLY = [
+    r"\bsed\s+-i\b",  # BSD exige un argumento tras -i
+    r"\bstat\s+-c\b",  # BSD usa -f
+    r"\bgrep\s+-\w*P",  # grep -P no existe en BSD
+    r"\breadlink\s+-f\b",
+    r"\bdate\s+-d\b",
+    r"\bxargs\s+-r\b",
+    r"-printf\b",
+    r"\bcp\s+-a\b",
+    r"\binstall\s+-D\b",
+    r"\bmktemp\s+--",
+]
+
+
+@pytest.mark.parametrize("path", ["Makefile", "scripts/docker_smoke.sh"])
+def test_no_gnu_only_constructs_so_the_scripts_do_not_depend_on_linux(path):
+    text = (ROOT / path).read_text("utf-8")
+    code = "\n".join(line for line in text.splitlines() if not line.lstrip().startswith("#"))
+    for pattern in GNU_ONLY:
+        assert not re.search(pattern, code), (path, pattern)
+
+
+def test_the_makefile_does_not_use_stat_at_all():
+    text = (ROOT / "Makefile").read_text("utf-8")
+    code = "\n".join(line for line in text.splitlines() if not line.lstrip().startswith("#"))
+    assert not re.search(r"\bstat\b", code)
+
+
+def test_permissions_are_checked_with_posix_find_perm_and_files_are_created_with_umask_077():
+    text = (ROOT / "Makefile").read_text("utf-8")
+    assert "find .env.pro -perm 600" in text
+    assert "umask 077" in text  # .env.dev nace en 600, sin ventana en la que otros lo lean

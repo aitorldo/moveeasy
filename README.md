@@ -17,6 +17,9 @@ Clean Architecture: `domain` ← `application` ← `infrastructure` / `interface
 Necesitas Docker (Compose v2) y `make`. La primera vez Docker descarga las imágenes (Postgres con
 pgvector pesa unos 640 MB).
 
+**Plataformas:** probado en Linux (desarrollo y CI). macOS y WSL no se han probado: el Makefile y los scripts
+evitan las construcciones solo-GNU (`sed -i`, `stat -c`...) para que deberían funcionar, pero no está verificado.
+
 ```bash
 git clone <repo> && cd moveeasy
 make dev                                  # API en http://localhost:8000 con recarga

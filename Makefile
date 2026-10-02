@@ -93,5 +93,4 @@ check-env-pro:
 	@[ -f .env.pro ] || { echo "Falta .env.pro. Créalo con: cp .env.example .env.pro, rellena $(REQUIRED_PRO) y protégelo con chmod 600 .env.pro"; exit 1; }
 	@missing=""; for v in $(REQUIRED_PRO); do grep -Eq "^$$v=.+" .env.pro || missing="$$missing $$v"; done; \
 	[ -z "$$missing" ] || { echo "Faltan en .env.pro:$$missing"; exit 1; }
-	@mode=$$(stat -c %a .env.pro 2>/dev/null || stat -f %Lp .env.pro); \
-	[ "$$mode" = 600 ] || echo "AVISO: .env.pro tiene permisos $$mode y contiene secretos: chmod 600 .env.pro"
+	@[ -n "$$(find .env.pro -perm 600)" ] || { chmod 600 .env.pro; echo "Ajustados los permisos de .env.pro a 600 (contiene secretos)."; }

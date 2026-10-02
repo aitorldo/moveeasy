@@ -61,6 +61,12 @@ def test_readme_says_deploy_is_not_available_yet():
     assert re.search(r"make deploy.{0,120}(Fase B|no est[aá] disponible)", README, flags=re.DOTALL)
 
 
+def test_readme_states_where_it_has_been_tested():
+    assert re.search(r"(?i)probad[oa] en linux", README)
+    not_tested = r"(no se ha(n)? probado|sin probar)"
+    assert re.search(rf"(?i)macos.{{0,80}}{not_tested}|{not_tested}.{{0,80}}macos", README)
+
+
 def test_readme_tells_who_must_escape_labels_and_that_the_endpoint_has_no_auth():
     assert "R-01" in README
 

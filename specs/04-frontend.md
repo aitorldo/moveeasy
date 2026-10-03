@@ -1,6 +1,6 @@
 # SPEC-04: Frontend de validación (local)
 
-- **Estado:** Borrador v0.1
+- **Estado:** Borrador v0.2 (reconciliada con el repo en el paso 0; proxy en runtime verificado empíricamente)
 - **Depende de:** 00-platform, 01 (análisis de habitación), 02 (packing), 03 (auth), deployment (Fase A)
 - **Desbloquea:** Fase B (despliegue a Supabase y GCP): no se despliega hasta validar aquí todo lo construido
 - **Entregable adicional:** `docs/pruebas-manuales.md` (guía de pruebas, ver sección 9)
@@ -23,7 +23,7 @@ No es un prototipo desechable: se estructura por *features* para que las specs f
 |---|---|---|
 | Stack | Next.js (App Router) + React + TypeScript estricto + Tailwind | Stack ya decidido para el proyecto |
 | Dependencias | Mínimas: sin gestor de estado ni librería de fetching; `fetch` + hooks | Menos superficie y menos riesgo (A06) |
-| Acceso a la API | Next reenvía `/api/*` a la API sin reescribir la ruta; el navegador ve **un único origen** | Decisión de la spec 03; la cookie de refresh usa `Path=/api/v1/auth` |
+| Acceso a la API | Next reenvía `/api/*` a la API **sin reescribir la ruta** mediante un *route handler* propio que lee `API_INTERNAL_URL` **en runtime** (no `rewrites`, ver RN-8); el navegador ve **un único origen** | Decisión de la spec 03; la cookie de refresh usa `Path=/api/v1/auth`. Una imagen, dos configuraciones (spec deployment) |
 | Access token | Solo en memoria (módulo de sesión). **Nunca** en `localStorage`, `sessionStorage`, URL ni cookie legible | Mitiga XSS (A02/A07) |
 | Sesión al cargar | Llamada a `POST /api/v1/auth/refresh` para restaurar la sesión desde la cookie `HttpOnly` | Sobrevive a recargas |
 | Refresh | **Reactivo**: ante un `401` en un endpoint protegido, un refresh y un único reintento. Un refresh fallido cierra la sesión | Simple y compatible con reutilización estricta |
@@ -95,8 +95,8 @@ Activada únicamente con `NEXT_PUBLIC_ENABLE_DIAGNOSTICS=true` en **tiempo de bu
 5. **RN-5 Errores por código:** el cliente mapea `error.code` (`UNAUTHORIZED`, `INVALID_CREDENTIALS`, `INVALID_REFRESH_TOKEN`, `EMAIL_ALREADY_REGISTERED`, `QUOTA_EXCEEDED`, `VISION_UNAVAILABLE`, `VISION_TIMEOUT`, `VISION_BAD_RESPONSE`, `SERVICE_UNAVAILABLE`, validación, etc.) a mensajes en español; un código desconocido muestra un mensaje genérico. `error.details` solo se usa para cuota (`limit`, `used`, `resets_at`).
 6. **RN-6 `429`:** se lee `Retry-After`, se deshabilita la acción y se muestra cuenta atrás o la hora de reinicio de la cuota.
 7. **RN-7 Validación en cliente:** tipo, tamaño y número de ficheros se validan **antes** de enviar, con los límites de la spec 01. El servidor sigue siendo la autoridad.
-8. **RN-8 Proxy:** `next.config` reenvía `/api/:path*` a `API_INTERNAL_URL` (variable **solo de servidor**, sin prefijo `NEXT_PUBLIC_`). En dev también reenvía `/health/:path*` para la página de diagnóstico. Debe conservar `Origin`, `Cookie` y `Set-Cookie`.
-9. **RN-9 IP real tras el proxy:** al pasar por Next, la API ve la IP del servidor del frontend. En compose se configura `TRUSTED_PROXY_HOPS` coherente con esa cadena para que el rate limiting por IP funcione, y se documenta el valor encontrado como **entrada para la Fase B**.
+8. **RN-8 Proxy en runtime:** un *route handler* (`app/api/[...path]`) reenvía a `API_INTERNAL_URL` (variable **solo de servidor**, sin prefijo `NEXT_PUBLIC_`, leída en cada petición). Se descartó `rewrites` porque Next los resuelve en `next build`: la imagen de pro quedaría atada a una URL y lo probado en `make pro` no valdría para la nube (principio de deployment: una imagen, dos configuraciones). Salvaguardas: URL base fija (del cliente solo se toma la ruta, validada contra `/api/` y `/health`, sin `..`, `//`, `\` ni saltos de línea: nunca un proxy abierto); cabeceras *hop-by-hop*, `Host` y `Expect` filtradas; límite de cuerpo alineado con el backend (11 MB, también sin `Content-Length`); `redirect: manual`; timeout de 120 s (`PROXY_TIMEOUT_MS`, mayor que los 30 s del proveedor de visión, para que el usuario vea `VISION_TIMEOUT` y no un corte del proxy); si la API no responde, `503 SERVICE_UNAVAILABLE` sin detalles internos, y `504 GATEWAY_TIMEOUT` al agotar el tiempo. En dev también reenvía `/health/*` para la página de diagnóstico. **Verificado:** `Origin` y `Cookie` llegan intactos, los varios `Set-Cookie` se preservan (la cookie con `Path=/api/v1/auth` llega al navegador), subida multipart de 9 MB correcta, 413 por encima del tope y 504 por timeout.
+9. **RN-9 IP real tras el proxy:** al pasar por Next, la API ve la IP del servidor del frontend. **Hallazgo:** Next NO añade la IP del cliente a `X-Forwarded-For` (ni con route handler ni con `rewrites`) y reenvía tal cual el que mande el navegador, que es falsificable: con `TRUSTED_PROXY_HOPS=1` en la API, un cliente podría elegir su IP. Por eso: (a) un hook de precarga (`server-hooks/client-ip.cjs`, `NODE_OPTIONS=--require`) copia la IP del socket a una cabecera interna y descarta la que mande el cliente; (b) el proxy reconstruye `X-Forwarded-For` = últimas `WEB_TRUSTED_PROXY_HOPS` entradas (proxies de confianza delante de Next; 0 en local) + la IP del socket. En compose, `TRUSTED_PROXY_HOPS=1` en la API y `WEB_TRUSTED_PROXY_HOPS=0` (valor y justificación en el paso 8, **entrada para la Fase B**).
 10. **RN-10 Cabeceras de seguridad** (todas las rutas): `X-Content-Type-Options: nosniff`, `Referrer-Policy`, `Permissions-Policy` restrictiva y `frame-ancestors 'none'`. **CSP** estricta en pro (`script-src 'self'` sin `unsafe-inline` ni `unsafe-eval`, `connect-src 'self'`, `img-src 'self' blob:`); en dev se relaja lo mínimo que exija el servidor de desarrollo.
 11. **RN-11 Sin secretos en el cliente:** ninguna variable `NEXT_PUBLIC_*` contiene claves ni URLs internas. Sin `dangerouslySetInnerHTML`. Sin *source maps* públicos en pro.
 12. **RN-12 Contenedor:** imagen multi-stage con salida `standalone`, usuario no-root, base Node LTS con versión fijada, `.dockerignore` que excluya `.env*`, `node_modules` y tests. `package-lock.json` versionado y `npm ci` en builds.
@@ -244,7 +244,16 @@ Fichero `docs/pruebas-manuales.md`, redactado **a partir de lo realmente impleme
 10. Tests e2e y de accesibilidad.
 11. Guía `docs/pruebas-manuales.md`, ejecutando cada caso, y actualización del README.
 
-## 15. Supuestos a confirmar en el paso 0
+## 15. Decisiones del paso 0
+
+1. **Catálogo (solución temporal):** el frontend no tiene endpoint de catálogo. Se genera `src/lib/catalog/catalog.generated.ts` (versionado) desde `data/volume_catalog.json` con `make catalog-types`; la imagen web se construye con el contexto `frontend/` y no puede leer `../data`. Un test lo mantiene sincronizado y corre también en el job `web` del CI. La entrada manual de `catalog_key` es una ayuda de validación: **el servidor sigue siendo la autoridad**. Candidato posterior a la Fase B: `GET /api/v1/catalog` (cambio de backend con su propia mini-spec; el frontend final lo necesitará, p. ej. para corregir objetos detectados).
+2. **Una foto por análisis:** la API acepta un solo `file` por petición (JPEG, PNG o WEBP, máx. 10 MB, más `room_type`). Varias habitaciones = varios análisis.
+3. **Packing desde el análisis:** el frontend guarda en memoria las habitaciones analizadas (etiqueta editable, única, 1-60 caracteres, máx. 30); los objetos `otro` envían su volumen estimado.
+4. **CSP en pro con nonce:** `script-src 'self' 'nonce-…'` (sin `unsafe-inline` ni `unsafe-eval`); el nonce se genera por petición en `proxy.ts`, lo que hace dinámicas las páginas. Con `'self'` literal, Next no hidrata (scripts inline).
+5. **`make e2e`:** relanza solo `api-dev` con límites holgados exportados en el shell (registro, login, análisis, cuota) y avisa de que `make dev` los restablece. Playwright en el host con Chrome del sistema.
+6. **Gemini real:** requiere `GEMINI_API_KEY` y una foto real de una habitación; si no hay clave, el caso se marca "no verificable en local".
+
+## 16. Supuestos confirmados en el paso 0
 
 1. Contratos exactos (campos, límites de imagen, códigos de error) de las specs 01, 02 y 03 tal como están implementados; esta spec no los fija.
 2. Puertos `:3000` (dev) y `:3001` (pro).

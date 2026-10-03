@@ -15,6 +15,11 @@ PUBLIC_TARGETS = [
     "dev",
     "pro",
     "seed-demo",
+    "web-lint",
+    "web-test",
+    "e2e",
+    "api-types",
+    "catalog-types",
     "down",
     "logs",
     "test",
@@ -435,6 +440,64 @@ def test_seed_demo_refuses_env_pro_and_never_touches_docker(project):
 def test_seed_demo_is_not_run_by_any_other_target():
     text = (ROOT / "Makefile").read_text("utf-8")
     assert len(re.findall(r"seed_demo", text)) == 1  # solo la receta de seed-demo la invoca
+
+
+# --- targets del frontend (spec 04 §8) ---------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "target,command",
+    [
+        ("web-lint", "npm run lint"),
+        ("web-test", "npm test --"),
+        ("api-types", "env OPENAPI_URL=http://api-dev:8000/openapi.json npm run api-types"),
+        ("catalog-types", "npm run catalog-types"),
+    ],
+)
+def test_web_targets_run_in_the_web_dev_container_without_starting_the_api(
+    project, target, command
+):
+    result = project.make(target)
+    assert result.returncode == 0, result.stderr
+    (call,) = [c for c in project.calls() if " run " in c]
+    assert "-p moveeasy-dev" in call and "--profile dev" in call
+    assert "run --rm --no-deps -T web-dev " + command in call
+    assert not any("moveeasy-pro" in c for c in project.calls())
+
+
+def test_web_test_passes_extra_arguments(project):
+    project.make("web-test", "ARGS=src/lib -t proxy")
+    (call,) = [c for c in project.calls() if " run " in c]
+    assert call.endswith("npm test -- src/lib -t proxy")
+
+
+def test_e2e_relaxes_only_the_api_limits_that_a_suite_would_exhaust_and_runs_playwright(project):
+    (project.dir / "frontend").mkdir()
+    result = project.make("e2e", "NPX=echo npx")
+    assert result.returncode == 0, result.stderr
+    assert "npx playwright test" in result.stdout  # corre dentro de frontend/
+    (up,) = [c for c in project.calls() if " up " in c]
+    assert "-p moveeasy-dev" in up and up.endswith("up -d --build --wait")
+    text = (ROOT / "Makefile").read_text("utf-8")
+    block = text[text.index("\ne2e:") :].split("\n\n")[0]
+    for name in (
+        "RATE_LIMIT_REGISTER",
+        "RATE_LIMIT_REFRESH",
+        "RATE_LIMIT_ANALYZE_USER",
+        "ANALYSIS_DAILY_QUOTA_PER_USER=3",
+    ):
+        assert name in block
+    assert (
+        "RATE_LIMIT_LOGIN=" not in block
+    )  # el límite de login por (email, IP) se prueba en el e2e
+    assert "make dev" in result.stdout  # avisa de cómo restablecer los límites
+
+
+def test_e2e_without_node_fails_with_a_clear_message(project):
+    result = project.make("e2e", "NPX=no-existe-npx")
+    assert result.returncode != 0
+    assert "Node.js" in result.stdout + result.stderr
+    assert project.calls() == []
 
 
 # --- make test / lint / deploy -----------------------------------------------------------------

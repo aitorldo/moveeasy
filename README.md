@@ -4,14 +4,16 @@ Planificador inteligente de mudanzas. TFM del Máster de Desarrollo con IA (Big 
 Estado: plataforma (spec `specs/00-platform.md`), análisis de habitaciones por foto
 (`specs/01-room-analysis.md`), cálculo de cajas y materiales (`specs/02-box-calculation.md`) y entornos
 dev/pro en local con Docker (`specs/deployment.md`, Fase A) y autenticación y control de acceso
-(`specs/03-auth.md`). API FastAPI con `/health/live`, `/health/ready`, registro/login/sesiones
+(`specs/03-auth.md`) y un frontend de validación (`specs/04-frontend.md`, Next.js; guía de pruebas manuales en
+[`docs/pruebas-manuales.md`](docs/pruebas-manuales.md)). API FastAPI con `/health/live`, `/health/ready`, registro/login/sesiones
 (`/api/v1/auth/*`, `/api/v1/users/me`), `POST /api/v1/rooms/analyze` y `POST /api/v1/packing/estimate` (estos dos,
 solo con usuario autenticado). El despliegue a Cloud Run (Fase B) es lo siguiente.
 
 ## Stack
 Python 3.11, FastAPI, pydantic-settings, Uvicorn, Pillow, google-genai (Gemini vía Google AI Studio),
 SQLAlchemy 2 (async) + Alembic + asyncpg, argon2-cffi, PyJWT, limits, pytest, hypothesis, ruff, mypy, import-linter, pip-audit, Docker + Compose, GitHub Actions.
-PostgreSQL con pgvector (en producción, Supabase).
+PostgreSQL con pgvector (en producción, Supabase). Frontend: Next.js 16 (App Router), React 19, TypeScript, Tailwind, Vitest,
+Testing Library, MSW, Playwright y axe.
 Clean Architecture: `domain` ← `application` ← `infrastructure` / `interfaces/api`.
 
 ## Arranque rápido con Docker
@@ -23,7 +25,7 @@ evitan las construcciones solo-GNU (`sed -i`, `stat -c`...) para que deberían f
 
 ```bash
 git clone <repo> && cd moveeasy
-make dev                                  # API en http://localhost:8000 con recarga (aplica las migraciones)
+make dev                                  # frontend :3000 y API :8000 con recarga (aplica las migraciones)
 make seed-demo                            # usuario de prueba (solo dev): demo@moveeasy.dev
 curl http://localhost:8000/health/ready   # 200 cuando la API y Postgres están listos
 make test                                 # pytest + cobertura dentro del contenedor
@@ -41,6 +43,7 @@ Una sola imagen base y dos configuraciones. Cada entorno es un proyecto de Docke
 
 | | `make dev` | `make pro` |
 |---|---|---|
+| Frontend | http://localhost:3000 (`next dev`, recarga, `/diagnostics`) | http://localhost:3001 (imagen `standalone`, sin diagnóstico, CSP estricta) |
 | API | http://localhost:8000, recarga automática | http://localhost:8080, sin recarga |
 | Imagen | stage `dev` (con dependencias de desarrollo; el código va montado) | stage `runtime` (mínima, la que se desplegará) |
 | Visión | `FakeVisionAnalyzer` (sin red) | Gemini real (`GEMINI_API_KEY`) |
@@ -71,6 +74,11 @@ Supabase (con `?sslmode=require`). `GEMINI_API_KEY` es la clave de Google AI Stu
 | `make dev` | Levanta dev. Crea `.env.dev` si falta (con contraseña de Postgres y `JWT_SECRET` aleatorios) y aplica las migraciones |
 | `make seed-demo` | Crea el usuario de prueba `demo@moveeasy.dev` en la BD de dev. **Solo dev**: en pro el comando se niega y el usuario no existe nunca |
 | `make pro` | Levanta pro en local con tu `.env.pro` |
+| `make web-lint` | Frontend: ESLint y `tsc --noEmit` en el contenedor `web-dev` |
+| `make web-test` | Frontend: Vitest con cobertura (≥ 80 % en `src/lib`). `ARGS="src/lib -t proxy --coverage.enabled=false"` para filtrar (una ejecución filtrada incumpliría el umbral) |
+| `make e2e` | Playwright contra el stack de dev. Relaja los límites por IP de la API y deja la cuota en 3 (luego `make dev` los restablece). Requiere Node.js y Chrome en el host |
+| `make api-types` | Regenera los tipos TypeScript de la API (`frontend/src/lib/api/schema.d.ts`) desde el OpenAPI de dev (requiere `make dev`) |
+| `make catalog-types` | Regenera `frontend/src/lib/catalog/catalog.generated.ts` desde `data/volume_catalog.json` |
 | `make down` | Para y elimina los contenedores del entorno activo (`ENV=dev` o `ENV=pro`). **No borra volúmenes** |
 | `make logs` | Sigue los logs del entorno activo (`ENV=...` si hay los dos) |
 | `make test` | `pytest` con cobertura en el contenedor dev; falla si la cobertura de domain+application baja del umbral (90 %, en `pyproject.toml`). `ARGS="tests/unit -k settings"` para filtrar |
@@ -309,6 +317,76 @@ pro**: el comando se niega a ejecutarse con `APP_ENV=pro`, y `make seed-demo ENV
 - **Mensaje de `409` y cuota por cuenta** (ver arriba) y **RLS en Supabase**: las tablas viven en el esquema
   `moveeasy` con RLS activado y sin políticas; se verifica a mano en Supabase antes de la Fase B (CA-13).
 
+## Frontend (spec 04)
+Frontend **real pero mínimo** (base del final) para validar en local todo lo que hace el backend: registro, login,
+sesión por refresh, análisis de habitación, packing, cuota y límites, y la diferencia entre dev y pro. Vive en
+`frontend/` (Next.js App Router + TypeScript estricto + Tailwind), organizado por *features* (`auth`, `analysis`,
+`packing`, `account`, `diagnostics`) y con la lógica sin React en `src/lib` (cliente de la API, sesión, proxy, CSP).
+
+```bash
+make dev        # http://localhost:3000 (frontend) y :8000 (API); make seed-demo crea demo@moveeasy.dev
+make pro        # http://localhost:3001 (frontend de producción) y :8080 (API); exige .env.pro relleno
+make web-lint   # ESLint (sin dangerouslySetInnerHTML) y tsc --noEmit, en el contenedor
+make web-test   # Vitest + Testing Library + MSW + axe, cobertura >= 80 % en src/lib
+make e2e        # Playwright contra dev (relaja los límites por IP de la API y deja la cuota en 3; luego make dev)
+npx playwright test --project=pro   # (en frontend/) contra make pro: 404 de /diagnostics, cabeceras y CSP
+make api-types  # regenera frontend/src/lib/api/schema.d.ts desde el OpenAPI de dev (versionado)
+make catalog-types   # regenera el catálogo del frontend desde data/volume_catalog.json (versionado)
+```
+Alternativa para iterar más rápido: backend en Docker y `cd frontend && npm ci && API_INTERNAL_URL=http://localhost:8000 npm run dev`.
+`make e2e` y `npx playwright` necesitan Node.js 24 y Chrome en el host. Guía de pruebas manuales paso a paso (dev con
+proveedor *fake* y pro con Gemini real): [`docs/pruebas-manuales.md`](docs/pruebas-manuales.md).
+
+**Cómo funciona**
+- **Un solo origen:** el navegador solo habla con Next, que reenvía `/api/*` a la API sin reescribir la ruta mediante un
+  *route handler* que lee `API_INTERNAL_URL` **en runtime** (variable solo de servidor, nunca `NEXT_PUBLIC_*`). Así la
+  imagen de pro es la misma que se desplegará, solo cambia la configuración. El proxy conserva `Origin`, `Cookie` y todos
+  los `Set-Cookie`, tiene URL base fija (no es un proxy abierto), corta cuerpos de más de 11 MB y espera hasta 120 s
+  (más que los 30 s del proveedor de visión). `/health/*` solo se reenvía en dev.
+- **Sesión:** el access token vive **solo en memoria** (nada en `localStorage`, `sessionStorage`, URL ni cookies legibles);
+  el refresh token va en una cookie `HttpOnly` con `Path=/api/v1/auth`. Al cargar se restaura la sesión con un refresh; ante
+  un `401` se hace **un** refresh y **un** reintento. Como la reutilización del refresh es estricta, los refresh se
+  serializan: una sola petición en vuelo por pestaña (promesa compartida) y `navigator.locks` entre pestañas (sin esa API
+  solo se garantiza dentro de la pestaña). El logout y el borrado de cuenta se propagan a las demás pestañas
+  (`BroadcastChannel`).
+- **Errores:** se traducen por `error.code` (spec 00 §6) a mensajes en español; nunca se muestra texto crudo del servidor.
+  Los `429` leen `Retry-After` (cuenta atrás); la cuota agotada (`QUOTA_EXCEEDED`) muestra la hora de reinicio.
+- **Un análisis = una foto** (JPEG, PNG o WEBP, máx. 10 MB, validado en el cliente antes de enviar; el servidor manda). Las
+  habitaciones analizadas (o introducidas a mano) se guardan **solo en memoria** para estimar cajas y materiales.
+- **Seguridad del navegador:** `Content-Security-Policy` con nonce por petición (`script-src 'self' 'nonce-…'`, sin
+  `unsafe-inline` ni `unsafe-eval` en pro), `connect-src 'self'`, `frame-ancestors 'none'`, `nosniff`, `Referrer-Policy`,
+  `Permissions-Policy`; sin *source maps* públicos; imagen no-root, `read_only` en pro y sin npm en ejecución.
+  `/diagnostics` solo existe si se construye con `NEXT_PUBLIC_ENABLE_DIAGNOSTICS=true` (dev); en la imagen de pro es un 404 real.
+- **Catálogo (solución temporal):** la entrada manual de packing usa una copia generada y versionada de
+  `data/volume_catalog.json` (la imagen web se construye con el contexto `frontend/`). Es solo una ayuda de validación:
+  el servidor es la autoridad. Candidato tras la Fase B: `GET /api/v1/catalog` (mini-spec propia).
+
+**Variables nuevas** (`.env.example`): `ALLOWED_ORIGINS` incluye `http://localhost:3000` y `:3001` (la API comprueba el
+`Origin` en refresh y logout); `WEB_TRUSTED_PROXY_HOPS` (proxies de confianza **delante de Next**; `0` en local);
+`API_INTERNAL_URL` (solo para `npm run dev` fuera de Docker; compose la fija); `NEXT_PUBLIC_ENABLE_DIAGNOSTICS` (solo build);
+`PROXY_TIMEOUT_MS` (120000 por defecto).
+
+**`TRUSTED_PROXY_HOPS` con Next delante — entrada para la Fase B.** Con el frontend en medio, la API ve la IP del servidor web, y
+los límites por IP frenarían a todos los usuarios a la vez. Next **no añade** la IP del cliente a `X-Forwarded-For` y reenvía
+el que mande el navegador (falsificable). Por eso un hook (`frontend/server-hooks/client-ip.cjs`) copia la IP del socket y el
+proxy **reconstruye** la cabecera: descarta lo que mande el cliente, conserva solo las últimas `WEB_TRUSTED_PROXY_HOPS`
+entradas y añade la IP del socket. Valor comprobado en compose: **`TRUSTED_PROXY_HOPS=1`** en la API (por defecto) y
+`WEB_TRUSTED_PROXY_HOPS=0`; con `0` en la API todos los usuarios aparecían como el contenedor web, y con `1` aparece la IP del
+navegador aunque envíe un `X-Forwarded-For` falso. En Cloud Run habrá que recalcularlos según la cadena real (el balanceador
+de Google añade una entrada más antes de Next, y otra si Next llama a la API por su URL pública).
+
+### Riesgos aceptados del frontend (spec 04 §11)
+- La **guardia de rutas del cliente es de conveniencia**, no un control de seguridad: la autoridad es la API (un `401` cierra la sesión).
+- **Sin `navigator.locks`** (navegadores antiguos) los refresh solo se serializan dentro de la pestaña: dos pestañas que
+  recarguen a la vez podrían cerrar la sesión (reutilización estricta del refresh).
+- El **diagnóstico de dev** permite acciones que en pro no existen: se excluye en tiempo de build (404 real en la imagen de pro).
+- **La API no debe ser alcanzable directamente en la nube:** con `TRUSTED_PROXY_HOPS=1`, quien llame a la API sin pasar por
+  Next puede falsear su IP con `X-Forwarded-For` y esquivar los límites por IP (Fase B: restringir el acceso a la API al frontend).
+- La interfaz se pinta en el cliente: sin JavaScript solo se ve «Cargando…».
+- `npm audit` marca `braces` (solo herramientas de lint, vía `eslint-config-next`) en todas sus versiones y no hay parche: el CI
+  bloquea por dependencias de **producción** (0 vulnerabilidades) y audita las de desarrollo sin bloquear.
+- `make e2e` deja la API de dev con los límites relajados hasta el siguiente `make dev`.
+
 ## Tests y calidad
 ```bash
 make test       # pytest + cobertura (en el contenedor dev); incluye tests de arquitectura
@@ -324,6 +402,9 @@ tests se saltan). Los tests nunca llaman a la API real de Gemini: el test marcad
 El CI (GitHub Actions) ejecuta lint, tests, `pip-audit` y un job `docker` que construye ambos stages, valida
 el compose, escanea la imagen de producción con **Trivy** (bloquea en CRITICAL/HIGH con parche disponible; las
 excepciones, solo en `.trivyignore` y justificadas) y hace un *smoke test* de la imagen. No despliega.
+
+**Frontend:** `make web-lint` y `make web-test` (también en el job `web` del CI: ESLint, `tsc`, Vitest con cobertura, `next build`,
+`npm audit`, `docker build` de la imagen web, Trivy y `scripts/web_smoke.sh`); Playwright con `make e2e`.
 
 **Clean Architecture como check:** `lint-imports` impide que `domain` y `application` importen `fastapi`,
 `sqlalchemy`, `asyncpg`, el SDK de Gemini u otras librerías de infraestructura, y que `infrastructure`
@@ -355,4 +436,6 @@ Dockerfile         # stages dev y runtime
 docker-compose.yml # perfiles dev y pro
 Makefile           # make dev | pro | seed-demo | down | logs | test | lint | clean
 tests/unit, tests/integration, tests/architecture
+frontend/          # Next.js (src/app, src/features, src/lib), e2e/ (Playwright), Dockerfile
+docs/              # pruebas-manuales.md y ejemplos/ (imágenes de prueba)
 ```

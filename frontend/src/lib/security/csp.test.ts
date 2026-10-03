@@ -1,0 +1,75 @@
+import { describe, expect, it } from "vitest";
+
+import { buildCsp, generateNonce, SECURITY_HEADERS } from "./csp";
+
+const directives = (csp: string) =>
+  Object.fromEntries(
+    csp.split(";").map((d) => {
+      const [name, ...values] = d.trim().split(/\s+/);
+      return [name, values];
+    }),
+  );
+
+describe("buildCsp en producción (RN-10)", () => {
+  const csp = buildCsp({ nonce: "abc123", dev: false });
+  const d = directives(csp);
+
+  it("scripts solo propios y con nonce, sin unsafe-inline ni unsafe-eval", () => {
+    expect(d["script-src"]).toEqual(["'self'", "'nonce-abc123'"]);
+    expect(csp).not.toContain("unsafe-inline");
+    expect(csp).not.toContain("unsafe-eval");
+  });
+
+  it("conexiones solo al mismo origen, imágenes propias y blob:", () => {
+    expect(d["connect-src"]).toEqual(["'self'"]);
+    expect(d["img-src"]).toEqual(["'self'", "blob:"]);
+    expect(d["default-src"]).toEqual(["'self'"]);
+  });
+
+  it("sin objetos, sin <base> ajeno, formularios al mismo origen y sin ser enmarcada", () => {
+    expect(d["object-src"]).toEqual(["'none'"]);
+    expect(d["base-uri"]).toEqual(["'self'"]);
+    expect(d["form-action"]).toEqual(["'self'"]);
+    expect(d["frame-ancestors"]).toEqual(["'none'"]);
+  });
+
+  it("no usa wildcards ni orígenes externos", () => {
+    expect(csp).not.toMatch(/\*|https?:\/\//);
+  });
+
+  it("no incluye upgrade-insecure-requests (rompería http://localhost del pro local)", () => {
+    expect(csp).not.toContain("upgrade-insecure-requests");
+  });
+});
+
+describe("buildCsp en desarrollo (se relaja solo lo que exige el servidor de desarrollo)", () => {
+  const csp = buildCsp({ nonce: "abc123", dev: true });
+  const d = directives(csp);
+  it("permite eval (React en dev) y el websocket de recarga, y nada más", () => {
+    expect(d["script-src"]).toContain("'unsafe-eval'");
+    expect(d["connect-src"]).toEqual(["'self'", "ws:", "wss:"]);
+    expect(d["frame-ancestors"]).toEqual(["'none'"]);
+    expect(csp).not.toContain("'unsafe-inline'");
+  });
+});
+
+describe("generateNonce", () => {
+  it("es aleatorio, base64 y de al menos 128 bits", () => {
+    const nonces = new Set(Array.from({ length: 50 }, () => generateNonce()));
+    expect(nonces.size).toBe(50);
+    for (const n of nonces) expect(n).toMatch(/^[A-Za-z0-9+/]{22,}={0,2}$/);
+  });
+});
+
+describe("cabeceras de seguridad estáticas", () => {
+  const byName = Object.fromEntries(SECURITY_HEADERS.map((h) => [h.key, h.value]));
+  it("nosniff, referrer, permissions-policy restrictiva y anti-framing", () => {
+    expect(byName["X-Content-Type-Options"]).toBe("nosniff");
+    expect(byName["Referrer-Policy"]).toBe("no-referrer");
+    expect(byName["X-Frame-Options"]).toBe("DENY");
+    for (const feature of ["camera=()", "microphone=()", "geolocation=()", "payment=()", "usb=()"]) {
+      expect(byName["Permissions-Policy"]).toContain(feature);
+    }
+    expect(byName["Cross-Origin-Opener-Policy"]).toBe("same-origin");
+  });
+});

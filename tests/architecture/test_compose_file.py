@@ -30,9 +30,11 @@ def test_every_service_belongs_to_exactly_one_profile_so_a_bare_up_starts_nothin
         "db-dev",
         "api-dev",
         "migrate-dev",
+        "web-dev",
         "db-pro",
         "api-pro",
         "migrate-pro",
+        "web-pro",
     }
     for name, service in SERVICES.items():
         assert len(service["profiles"]) == 1, name
@@ -219,3 +221,64 @@ def test_migration_services_see_the_database_but_no_other_secret():
         assert "DATABASE_URL" in env
         assert not ({"GEMINI_API_KEY", "JWT_SECRET", "POSTGRES_PASSWORD"} & set(env)), name
     assert "MIGRATION_DATABASE_URL" in services["migrate-pro"]["environment"]
+
+
+# --- Frontend (spec 04 §8) ----------------------------------------------------------------
+
+
+def test_web_services_publish_3000_dev_and_3001_pro_on_localhost_only():
+    assert ports_of("web-dev") == ["127.0.0.1:3000:3000"]
+    assert ports_of("web-pro") == ["127.0.0.1:3001:3001"]
+
+
+@pytest.mark.parametrize("web,api", [("web-dev", "api-dev"), ("web-pro", "api-pro")])
+def test_web_waits_for_a_healthy_api_and_proxies_to_it_by_internal_name(web, api):
+    assert SERVICES[web]["depends_on"][api]["condition"] == "service_healthy"
+    port = "8000" if api == "api-dev" else "8080"
+    assert env_of(web)["API_INTERNAL_URL"] == f"http://{api}:{port}"
+    assert "NEXT_PUBLIC_API_INTERNAL_URL" not in env_of(
+        web
+    )  # nunca con prefijo NEXT_PUBLIC_ (RN-11)
+
+
+def test_no_next_public_variable_carries_a_secret_or_an_internal_url():
+    for name in ("web-dev", "web-pro"):
+        for key, value in env_of(name).items():
+            if key.startswith("NEXT_PUBLIC_"):
+                assert key == "NEXT_PUBLIC_ENABLE_DIAGNOSTICS", key
+                assert "http" not in value and "KEY" not in value
+
+
+def test_diagnostics_are_enabled_in_dev_and_excluded_from_the_pro_image_build():
+    assert env_of("web-dev")["NEXT_PUBLIC_ENABLE_DIAGNOSTICS"] == "true"
+    build = SERVICES["web-pro"]["build"]
+    assert build["target"] == "runtime"
+    assert build["args"]["NEXT_PUBLIC_ENABLE_DIAGNOSTICS"] in ("", None)
+    assert "NEXT_PUBLIC_ENABLE_DIAGNOSTICS" not in env_of("web-pro")
+
+
+def test_web_pro_is_hardened_like_api_pro():
+    pro = SERVICES["web-pro"]
+    assert pro["read_only"] is True and pro["cap_drop"] == ["ALL"]
+    assert "no-new-privileges:true" in pro["security_opt"]
+    assert pro["restart"] == "unless-stopped"
+    assert any(t.startswith("/app/.next/cache") for t in pro["tmpfs"])
+
+
+def test_web_dev_mounts_the_frontend_but_keeps_node_modules_and_next_in_the_container():
+    volumes = SERVICES["web-dev"]["volumes"]
+    assert (
+        "./frontend:/app" in volumes and "/app/node_modules" in volumes and "/app/.next" in volumes
+    )
+    assert (
+        "./data:/data:ro" in volumes
+    )  # el test de sincronía del catálogo lee data/ (solo lectura)
+
+
+def test_api_trusts_one_proxy_by_default_because_next_sends_the_socket_ip():
+    # Spec 04 RN-9: con el frontend delante, la API ve la IP del servidor web; Next envía el
+    # X-Forwarded-For con la IP del socket del navegador y la API toma la última entrada.
+    assert "TRUSTED_PROXY_HOPS:-1}" in COMPOSE_TEXT
+    assert env_of("web-dev")["WEB_TRUSTED_PROXY_HOPS"].endswith(
+        ":-0}"
+    )  # sin proxies delante de Next

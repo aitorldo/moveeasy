@@ -1,0 +1,21 @@
+# Secretos y entorno local: nunca entran en el contexto de build ni en las capas
+.env
+.env.*
+node_modules
+.next
+coverage
+playwright-report
+test-results
+*.tsbuildinfo
+next-env.d.ts
+# Tests y su configuración: no van en la imagen
+**/*.test.ts
+**/*.test.tsx
+src/test
+e2e
+vitest.config.ts
+vitest.setup.ts
+playwright.config.ts
+Dockerfile
+.dockerignore
+.gitignore

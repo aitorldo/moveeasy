@@ -17,6 +17,11 @@ PUBLIC_TARGETS = [
     "dev",
     "pro",
     "seed-demo",
+    "web-lint",
+    "web-test",
+    "e2e",
+    "api-types",
+    "catalog-types",
     "down",
     "logs",
     "test",
@@ -121,7 +126,8 @@ def test_env_example_contains_no_real_looking_secrets():
 
 
 def test_env_example_suggests_a_localhost_origin_for_pro():
-    assert env_example_keys()["ALLOWED_ORIGINS"] == "http://localhost:3000"
+    # dev (3000) y pro (3001): el navegador envía su Origin al refresh y al logout (spec 03 RN-13)
+    assert env_example_keys()["ALLOWED_ORIGINS"] == "http://localhost:3000,http://localhost:3001"
 
 
 # --- .gitignore --------------------------------------------------------------------------------

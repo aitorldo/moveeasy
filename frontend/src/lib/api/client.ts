@@ -1,0 +1,92 @@
+/**
+ * Cliente HTTP de la API (spec 04, RN-4/RN-5). Sin React.
+ *
+ * Refresh REACTIVO: ante un 401 en una petición autenticada se hace UN refresh y UN reintento.
+ * Si el refresh falla con 401/403 (sesión muerta) o el reintento vuelve a dar 401, se cierra la
+ * sesión. Un fallo transitorio del refresh (red, 503) no tira la sesión.
+ */
+
+import { ApiError, networkError, toApiError } from "./errors";
+
+export interface RequestOptions {
+  method?: string;
+  json?: unknown;
+  form?: FormData;
+  /** `false` para login/registro: sin Bearer ni refresh ante un 401. */
+  auth?: boolean;
+  signal?: AbortSignal;
+}
+
+export interface ApiClientDeps {
+  fetchFn?: typeof fetch;
+  getToken: () => string | null;
+  /** Renueva el access token (single-flight en la sesión). Rechaza si no se pudo. */
+  refreshToken: () => Promise<void>;
+  onSessionExpired: () => void;
+}
+
+export function createApiClient(deps: ApiClientDeps) {
+  const fetchFn = deps.fetchFn ?? ((...args: Parameters<typeof fetch>) => fetch(...args));
+
+  async function send(path: string, options: RequestOptions, withAuth: boolean): Promise<Response> {
+    const headers = new Headers({ accept: "application/json" });
+    const token = withAuth ? deps.getToken() : null;
+    if (token) headers.set("authorization", `Bearer ${token}`);
+    let body: BodyInit | undefined;
+    if (options.form) body = options.form; // el navegador pone el Content-Type con el boundary
+    else if (options.json !== undefined) {
+      headers.set("content-type", "application/json");
+      body = JSON.stringify(options.json);
+    }
+    try {
+      return await fetchFn(path, {
+        method: options.method ?? "GET",
+        headers,
+        body,
+        credentials: "same-origin",
+        signal: options.signal,
+      });
+    } catch (error) {
+      if ((error as { name?: string })?.name === "AbortError") throw error;
+      throw networkError();
+    }
+  }
+
+  async function parse<T>(response: Response): Promise<T> {
+    if (!response.ok) throw await toApiError(response);
+    if (response.status === 204) return undefined as T;
+    try {
+      return (await response.json()) as T;
+    } catch {
+      throw new ApiError(response.status, "HTTP_ERROR");
+    }
+  }
+
+  async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
+    const authenticated = options.auth !== false;
+    const first = await send(path, options, authenticated);
+    if (first.status !== 401 || !authenticated) return parse<T>(first);
+
+    const unauthorized = await toApiError(first);
+    try {
+      await deps.refreshToken();
+    } catch (error) {
+      // Sesión muerta (refresh rechazado): cerrar. Un fallo transitorio (red, 503): conservar.
+      if (error instanceof ApiError && (error.status === 401 || error.status === 403)) {
+        deps.onSessionExpired();
+        throw unauthorized;
+      }
+      throw error;
+    }
+    const retry = await send(path, options, true); // un único reintento
+    if (retry.status === 401) {
+      deps.onSessionExpired();
+      throw await toApiError(retry);
+    }
+    return parse<T>(retry);
+  }
+
+  return { request };
+}
+
+export type ApiClient = ReturnType<typeof createApiClient>;

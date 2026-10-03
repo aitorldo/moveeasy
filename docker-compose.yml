@@ -31,7 +31,11 @@ x-api-env: &api-env
   MAX_BODY_BYTES: ${MAX_BODY_BYTES:-}
   RATE_LIMIT_PACKING: ${RATE_LIMIT_PACKING:-}
   MAX_BODY_BYTES_PACKING: ${MAX_BODY_BYTES_PACKING:-}
-  TRUSTED_PROXY_HOPS: ${TRUSTED_PROXY_HOPS:-}
+  # Con el frontend delante (Next reenvía /api/*) la API ve la IP del servidor web. El proxy de
+  # Next le envía X-Forwarded-For con la IP del socket del navegador (y descarta la que mande el
+  # cliente), así que la IP real es la última entrada: 1 proxy de confianza. Valor y razones en
+  # specs/04-frontend.md §9 (RN-9) y README. Vacío = 1.
+  TRUSTED_PROXY_HOPS: ${TRUSTED_PROXY_HOPS:-1}
   RATE_LIMIT_LOGIN: ${RATE_LIMIT_LOGIN:-}
   RATE_LIMIT_LOGIN_IP: ${RATE_LIMIT_LOGIN_IP:-}
   RATE_LIMIT_REGISTER: ${RATE_LIMIT_REGISTER:-}
@@ -108,6 +112,30 @@ services:
     security_opt: ["no-new-privileges:true"]
     cap_drop: [ALL]
 
+  # Frontend dev (spec 04): Next con recarga, el código va montado. Reenvía /api/* y /health/* a la API.
+  web-dev:
+    profiles: [dev]
+    build: {context: ./frontend, dockerfile: Dockerfile, target: dev}
+    image: moveeasy-web:dev
+    environment:
+      API_INTERNAL_URL: http://api-dev:8000 # solo servidor, sin NEXT_PUBLIC_ (RN-8/RN-11)
+      WEB_TRUSTED_PROXY_HOPS: ${WEB_TRUSTED_PROXY_HOPS:-0}
+      NEXT_PUBLIC_ENABLE_DIAGNOSTICS: "true" # solo dev: habilita /diagnostics y /health/*
+      WATCHPACK_POLLING: "true" # recarga fiable con el código montado
+    ports: ["127.0.0.1:3000:3000"]
+    # node_modules y .next son del contenedor; /data solo lectura para el test de sincronía del catálogo
+    volumes: ["./frontend:/app", "/app/node_modules", "/app/.next", "./data:/data:ro"]
+    depends_on:
+      api-dev: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/login').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 5s
+      timeout: 10s
+      retries: 24
+      start_period: 15s
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+
   # --- pro (paridad local con producción) ------------------------------------------------------------
   db-pro:
     <<: *postgres
@@ -157,6 +185,34 @@ services:
     restart: unless-stopped
     read_only: true
     tmpfs: ["/tmp:size=64m,mode=1777"] # los uploads grandes del multipart se vuelcan aquí
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
+  # Frontend pro: la imagen de producción (sin diagnóstico, sin source maps, CSP estricta).
+  web-pro:
+    profiles: [pro]
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      target: runtime
+      args: {NEXT_PUBLIC_ENABLE_DIAGNOSTICS: ""}
+    image: moveeasy-web:runtime
+    environment:
+      API_INTERNAL_URL: http://api-pro:8080
+      WEB_TRUSTED_PROXY_HOPS: ${WEB_TRUSTED_PROXY_HOPS:-0}
+      PORT: "3001"
+    ports: ["127.0.0.1:3001:3001"]
+    depends_on:
+      api-pro: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3001/login').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+    restart: unless-stopped
+    read_only: true
+    tmpfs: ["/tmp:size=16m,mode=1777", "/app/.next/cache:size=64m,uid=1000,gid=1000"]
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
 

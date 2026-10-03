@@ -71,6 +71,11 @@ Supabase (con `?sslmode=require`). `GEMINI_API_KEY` es la clave de Google AI Stu
 | `make dev` | Levanta dev. Crea `.env.dev` si falta (con contraseña de Postgres y `JWT_SECRET` aleatorios) y aplica las migraciones |
 | `make seed-demo` | Crea el usuario de prueba `demo@moveeasy.dev` en la BD de dev. **Solo dev**: en pro el comando se niega y el usuario no existe nunca |
 | `make pro` | Levanta pro en local con tu `.env.pro` |
+| `make web-lint` | Frontend: ESLint y `tsc --noEmit` en el contenedor `web-dev` |
+| `make web-test` | Frontend: Vitest con cobertura (≥ 80 % en `src/lib`). `ARGS="src/lib -t proxy"` para filtrar |
+| `make e2e` | Playwright contra el stack de dev. Relaja los límites por IP de la API y deja la cuota en 3 (luego `make dev` los restablece). Requiere Node.js y Chrome en el host |
+| `make api-types` | Regenera los tipos TypeScript de la API (`frontend/src/lib/api/schema.d.ts`) desde el OpenAPI de dev (requiere `make dev`) |
+| `make catalog-types` | Regenera `frontend/src/lib/catalog/catalog.generated.ts` desde `data/volume_catalog.json` |
 | `make down` | Para y elimina los contenedores del entorno activo (`ENV=dev` o `ENV=pro`). **No borra volúmenes** |
 | `make logs` | Sigue los logs del entorno activo (`ENV=...` si hay los dos) |
 | `make test` | `pytest` con cobertura en el contenedor dev; falla si la cobertura de domain+application baja del umbral (90 %, en `pyproject.toml`). `ARGS="tests/unit -k settings"` para filtrar |

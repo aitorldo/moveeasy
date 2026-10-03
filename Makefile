@@ -8,12 +8,13 @@ SHELL := /bin/bash
 .SHELLFLAGS := -eu -o pipefail -c
 
 .DEFAULT_GOAL := help
-.PHONY: help dev pro seed-demo down logs test lint clean deploy check-docker check-env check-env-pro dev-env no-seed-in-pro
+.PHONY: help dev pro seed-demo web-lint web-test e2e api-types catalog-types down logs test lint clean deploy check-docker check-env check-env-pro dev-env no-seed-in-pro
 
 DOCKER ?= docker
 ENV    ?=
 FORCE  ?=
 ARGS   ?=
+NPX    ?= npx
 
 COMPOSE := $(DOCKER) compose -f docker-compose.yml
 DEV     := $(COMPOSE) -p moveeasy-dev --env-file .env.dev --profile dev
@@ -22,18 +23,44 @@ REQUIRED_PRO := POSTGRES_PASSWORD DATABASE_URL GEMINI_API_KEY ALLOWED_ORIGINS JW
 
 help: ## Muestra esta ayuda (objetivo por defecto)
 	@echo "MoveEasy - comandos:"
-	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  make %-7s %s\n", $$1, $$2}'
+	@grep -E '^[a-z0-9-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  make %-14s %s\n", $$1, $$2}'
 
-dev: check-docker dev-env ## Levanta dev (API :8000 con recarga + Postgres/pgvector, adaptadores fake). Crea .env.dev (con JWT_SECRET) y aplica las migraciones
+dev: check-docker dev-env ## Levanta dev (frontend :3000, API :8000 con recarga + Postgres/pgvector, adaptadores fake). Crea .env.dev (con JWT_SECRET) y aplica las migraciones
 	@$(DEV) up -d --build --wait || { echo "dev no arrancó. Mira los logs: make logs ENV=dev"; exit 1; }
-	@echo "dev listo -> API http://localhost:8000 (docs: /docs, salud: /health/ready). Postgres solo en 127.0.0.1."
+	@echo "dev listo -> frontend http://localhost:3000 (diagnóstico: /diagnostics) · API http://localhost:8000 (docs: /docs, salud: /health/ready). Postgres solo en 127.0.0.1."
 
 seed-demo: no-seed-in-pro check-docker dev-env ## Crea el usuario de prueba (demo@moveeasy.dev, solo en dev; en pro no existe)
 	@$(DEV) run --rm --build -T api-dev python -m moveeasy.interfaces.cli.seed_demo
 
-pro: check-docker check-env-pro ## Levanta pro en local (API :8080, imagen runtime, sin /docs). Exige .env.pro relleno por ti
+pro: check-docker check-env-pro ## Levanta pro en local (frontend :3001, API :8080, imágenes runtime, sin /docs). Exige .env.pro relleno por ti
 	@$(PRO) up -d --build --wait || { echo "pro no arrancó. Mira los logs: make logs ENV=pro"; exit 1; }
-	@echo "pro listo -> API http://localhost:8080 (sin /docs; salud: /health/ready)."
+	@echo "pro listo -> frontend http://localhost:3001 · API http://localhost:8080 (sin /docs; salud: /health/ready)."
+
+WEB := $(DEV) run --rm --no-deps -T web-dev
+
+web-lint: check-docker dev-env ## Frontend: ESLint y tsc --noEmit en el contenedor web-dev
+	@$(WEB) npm run lint
+
+web-test: check-docker dev-env ## Frontend: Vitest con cobertura (>= 80 % en lib/) en el contenedor web-dev. ARGS="..." para filtrar
+	@$(WEB) npm test -- $(ARGS)
+
+# Los límites por IP de la API (registro, refresh...) y la cuota diaria harían fallar una suite que
+# crea decenas de usuarios: aquí se relajan SOLO para el e2e (variables del shell > .env.dev). La cuota
+# queda en 3 para poder agotarla. `make dev` restablece los valores de .env.dev. Los límites de login
+# por (email, IP) se dejan como están: el e2e los prueba. Requiere Node.js en el host (y Chrome).
+e2e: check-docker dev-env ## Playwright contra el stack de dev (relaja los límites de la API; luego `make dev` los restablece). Requiere Node.js y Chrome
+	@command -v $(firstword $(NPX)) >/dev/null 2>&1 || { echo "make e2e necesita Node.js ($(NPX)) en el host."; exit 1; }
+	@RATE_LIMIT_REGISTER=1000/hour RATE_LIMIT_REFRESH=1000/minute RATE_LIMIT_ANALYZE=1000/minute \
+	  RATE_LIMIT_ANALYZE_USER=1000/minute RATE_LIMIT_PACKING=1000/minute RATE_LIMIT_LOGIN_IP="1000/15 minutes" \
+	  ANALYSIS_DAILY_QUOTA_PER_USER=3 $(DEV) up -d --build --wait || { echo "dev no arrancó. Mira los logs: make logs ENV=dev"; exit 1; }
+	@cd frontend && $(NPX) playwright test $(ARGS)
+	@echo "e2e terminado. La API sigue con los límites del e2e: usa make dev para restablecer los de .env.dev."
+
+api-types: check-docker dev-env ## Regenera frontend/src/lib/api/schema.d.ts desde el OpenAPI de la API en dev (requiere make dev)
+	@$(WEB) env OPENAPI_URL=http://api-dev:8000/openapi.json npm run api-types
+
+catalog-types: check-docker dev-env ## Regenera frontend/src/lib/catalog/catalog.generated.ts desde data/volume_catalog.json
+	@$(WEB) npm run catalog-types
 
 down: check-docker check-env ## Para y elimina los contenedores del entorno activo (ENV=dev|pro). NO borra volúmenes
 	@done=0; \

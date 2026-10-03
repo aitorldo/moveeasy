@@ -1,3 +1,4 @@
+import { messageFor } from "@/lib/api/errors";
 import type { components } from "@/lib/api/schema";
 
 type Quota = components["schemas"]["AnalysisQuotaResponse"];
@@ -14,6 +15,17 @@ export function formatReset(iso: string): string {
 
 export function QuotaPanel({ quota }: { quota: Quota }) {
   const left = Math.max(0, quota.limit - quota.used);
+  if (quota.limit === 0) {
+    // Límite efectivo 0 (modo emergencia o bloqueo individual): no es una cuota agotada
+    return (
+      <section aria-labelledby="cuota-titulo" className="space-y-2 rounded border border-slate-300 bg-white p-4">
+        <h2 id="cuota-titulo" className="font-semibold">
+          Cuota diaria de análisis
+        </h2>
+        <p>{messageFor("ANALYSIS_NOT_ENABLED")}.</p>
+      </section>
+    );
+  }
   return (
     <section aria-labelledby="cuota-titulo" className="space-y-2 rounded border border-slate-300 bg-white p-4">
       <h2 id="cuota-titulo" className="font-semibold">

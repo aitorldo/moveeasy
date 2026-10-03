@@ -60,6 +60,15 @@ describe("QuotaPanel", () => {
   });
 });
 
+describe("QuotaPanel con límite efectivo 0 (spec 03b, RN-11)", () => {
+  it("dice que el análisis no está habilitado, sin '0 de 0' ni barra de progreso", () => {
+    render(<QuotaPanel quota={{ limit: 0, used: 0, resets_at: "2026-10-04T00:00:00Z" }} />);
+    expect(screen.getByText(/el análisis no está habilitado para tu cuenta/i)).toBeInTheDocument();
+    expect(screen.queryByText(/0 de 0/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
+  });
+});
+
 describe("HomePage", () => {
   it("muestra el email, la cuota y los accesos", async () => {
     renderPage(<HomePage />);

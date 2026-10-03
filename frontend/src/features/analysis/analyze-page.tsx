@@ -22,6 +22,10 @@ export function AnalyzePage() {
   const [preview, setPreview] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [blocked, setBlocked] = useState<QuotaDetails | null>(null);
+  // Spec 03b: cuenta sin análisis (403) y tope global del servicio agotado (429): se deshabilita
+  // la acción sin cuenta atrás (a diferencia del límite por minuto)
+  const [notEnabledByServer, setNotEnabledByServer] = useState(false);
+  const [capacityReached, setCapacityReached] = useState(false);
   const [pending, setPending] = useState(false);
   const [result, setResult] = useState<RoomAnalysis | null>(null);
   const [resultKey, setResultKey] = useState(0);
@@ -38,7 +42,10 @@ export function AnalyzePage() {
   );
 
   const quota = profile?.analysis_quota;
-  const exhausted = blocked !== null || (quota !== undefined && quota.used >= quota.limit);
+  const notEnabled = notEnabledByServer || quota?.limit === 0;
+  const exhausted =
+    notEnabled || blocked !== null || (quota !== undefined && quota.used >= quota.limit);
+  const unavailable = exhausted || capacityReached;
 
   function onFile(event: ChangeEvent<HTMLInputElement>) {
     const files = event.target.files ?? ([] as unknown as FileList);
@@ -64,7 +71,7 @@ export function AnalyzePage() {
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (submitting.current || remaining > 0 || exhausted) return;
+    if (submitting.current || remaining > 0 || unavailable) return;
     if (!file) {
       setError(error ?? FILE_MESSAGES.NO_FILE);
       return;
@@ -84,6 +91,12 @@ export function AnalyzePage() {
         setError(
           `${apiError.userMessage}${details.resets_at ? ` Se renueva el ${formatReset(details.resets_at)}.` : ""}`,
         );
+      } else if (apiError?.code === "ANALYSIS_NOT_ENABLED") {
+        setNotEnabledByServer(true);
+        setError(apiError.userMessage);
+      } else if (apiError?.code === "ANALYSIS_CAPACITY_REACHED") {
+        setCapacityReached(true);
+        setError(apiError.userMessage);
       } else {
         setError(apiError?.userMessage ?? GENERIC_MESSAGE);
         if (apiError?.status === 429) start(apiError.retryAfterSeconds ?? 30);
@@ -97,11 +110,15 @@ export function AnalyzePage() {
 
   const buttonLabel = pending
     ? "Analizando…"
-    : exhausted
-      ? "Cuota agotada"
-      : remaining > 0
-        ? `Espera ${remaining} s`
-        : "Analizar foto";
+    : notEnabled
+      ? "Análisis no habilitado"
+      : capacityReached
+        ? "No disponible hoy"
+        : exhausted
+          ? "Cuota agotada"
+          : remaining > 0
+            ? `Espera ${remaining} s`
+            : "Analizar foto";
 
   return (
     <div className="space-y-6">
@@ -151,7 +168,7 @@ export function AnalyzePage() {
             Analizando la foto, puede tardar unos segundos…
           </p>
         ) : null}
-        <SubmitButton pending={pending} disabled={exhausted || remaining > 0 || (file === null && error !== null)}>
+        <SubmitButton pending={pending} disabled={unavailable || remaining > 0 || (file === null && error !== null)}>
           {buttonLabel}
         </SubmitButton>
       </form>

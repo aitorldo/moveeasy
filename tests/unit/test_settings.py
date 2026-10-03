@@ -23,8 +23,17 @@ PRO_VARS = {
     "GEMINI_API_KEY": FAKE_GEMINI_KEY,
     "ALLOWED_ORIGINS": FAKE_ORIGIN,
     "JWT_SECRET": FAKE_JWT_SECRET,
+    "ANALYSIS_DAILY_QUOTA_PER_USER": "3",
+    "ANALYSIS_GLOBAL_DAILY_CAP": "100",
 }
-REQUIRED_IN_PRO = ["DATABASE_URL", "GEMINI_API_KEY", "ALLOWED_ORIGINS", "JWT_SECRET"]
+REQUIRED_IN_PRO = [
+    "DATABASE_URL",
+    "GEMINI_API_KEY",
+    "ALLOWED_ORIGINS",
+    "JWT_SECRET",
+    "ANALYSIS_DAILY_QUOTA_PER_USER",
+    "ANALYSIS_GLOBAL_DAILY_CAP",
+]
 
 
 def make(**kwargs) -> Settings:
@@ -109,6 +118,8 @@ def test_pro_reports_every_missing_variable_at_once(monkeypatch):
         GEMINI_API_KEY=None,
         ALLOWED_ORIGINS=None,
         JWT_SECRET=None,
+        ANALYSIS_DAILY_QUOTA_PER_USER=None,
+        ANALYSIS_GLOBAL_DAILY_CAP=None,
     )
     with pytest.raises(ValidationError) as exc_info:
         make()
@@ -281,6 +292,8 @@ def test_error_lists_every_problem_at_once(monkeypatch):
         GEMINI_API_KEY=None,
         ALLOWED_ORIGINS=None,
         JWT_SECRET=None,
+        ANALYSIS_DAILY_QUOTA_PER_USER=None,
+        ANALYSIS_GLOBAL_DAILY_CAP=None,
     )
     message = str(load_error())
     assert all(name in message for name in REQUIRED_IN_PRO)
@@ -565,3 +578,69 @@ def test_demo_seed_is_only_allowed_in_dev(monkeypatch):
     assert make().demo_seed_allowed is True
     set_pro_env(monkeypatch)
     assert make().demo_seed_allowed is False
+
+
+# --- Spec 03b: cuota por defecto y tope global (RN-1, CA-6) -------------------------------------
+
+
+def test_pro_settings_require_quota_and_global_cap(monkeypatch):
+    """CA-6: sin alguna de las dos variables en pro, la app no arranca y el error la nombra."""
+    for name in ("ANALYSIS_DAILY_QUOTA_PER_USER", "ANALYSIS_GLOBAL_DAILY_CAP"):
+        set_pro_env(monkeypatch, **{name: None})
+        with pytest.raises(ValidationError) as exc_info:
+            make()
+        assert name in str(exc_info.value)
+
+
+def test_pro_accepts_an_explicit_zero_for_both_emergency_mode(monkeypatch):
+    """Un 0 explícito es un valor (modo emergencia), no una variable ausente."""
+    set_pro_env(monkeypatch, ANALYSIS_DAILY_QUOTA_PER_USER="0", ANALYSIS_GLOBAL_DAILY_CAP="0")
+    s = make()
+    assert (s.daily_quota_limit, s.global_cap_limit) == (0, 0)
+
+
+def test_dev_has_roomy_defaults_and_both_are_optional(monkeypatch):
+    monkeypatch.setenv("APP_ENV", "dev")
+    s = make()
+    assert (s.daily_quota_limit, s.global_cap_limit) == (20, 10000)
+
+
+@pytest.mark.parametrize("name", ["ANALYSIS_DAILY_QUOTA_PER_USER", "ANALYSIS_GLOBAL_DAILY_CAP"])
+@pytest.mark.parametrize("value", ["-1", "abc", "1.5"])
+def test_invalid_quota_values_name_the_variable_without_printing_the_value(
+    monkeypatch, name, value
+):
+    set_pro_env(monkeypatch, **{name: value})
+    with pytest.raises(ValidationError) as exc_info:
+        make()
+    assert name.lower() in str(exc_info.value).lower()
+    with pytest.raises(ConfigurationError) as described:
+        get_settings.cache_clear()
+        get_settings()
+    get_settings.cache_clear()
+    assert name in str(described.value) and f"={value}" not in str(described.value)
+    assert value not in str(described.value).replace(name, "")
+
+
+def test_the_use_case_always_receives_integers_never_none(monkeypatch):
+    """Los límites que llegan al caso de uso son enteros en dev y en pro; si algún día quedara un
+    None (configuración sin validar), falla de forma explícita en vez de comparar con None."""
+    monkeypatch.setenv("APP_ENV", "dev")
+    assert isinstance(make().daily_quota_limit, int) and isinstance(make().global_cap_limit, int)
+    set_pro_env(monkeypatch)
+    pro = make()
+    assert (pro.daily_quota_limit, pro.global_cap_limit) == (3, 100)
+    unvalidated = Settings.model_construct(app_env="pro")
+    with pytest.raises(ConfigurationError, match="ANALYSIS_DAILY_QUOTA_PER_USER"):
+        unvalidated.daily_quota_limit  # noqa: B018
+    with pytest.raises(ConfigurationError, match="ANALYSIS_GLOBAL_DAILY_CAP"):
+        unvalidated.global_cap_limit  # noqa: B018
+
+
+def test_ca6_pro_without_quota_variables_exits_nonzero_and_names_them():
+    env = {k: v for k, v in PRO_VARS.items() if not k.startswith("ANALYSIS_")}
+    result = run_import_main(**env)
+    output = result.stdout + result.stderr
+    assert result.returncode != 0
+    assert "ANALYSIS_DAILY_QUOTA_PER_USER" in output and "ANALYSIS_GLOBAL_DAILY_CAP" in output
+    assert FAKE_JWT_SECRET not in output and "input_value" not in output

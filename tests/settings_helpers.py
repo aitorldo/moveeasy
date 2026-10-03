@@ -19,6 +19,8 @@ def pro_kwargs(**overrides: Any) -> dict[str, Any]:
         "gemini_api_key": SecretStr(FAKE_GEMINI_KEY),
         "allowed_origins": [FAKE_ORIGIN],
         "jwt_secret": SecretStr(FAKE_JWT_SECRET),
+        "analysis_daily_quota_per_user": 3,
+        "analysis_global_daily_cap": 100,
     }
     base.update(overrides)
     return base

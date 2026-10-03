@@ -100,6 +100,8 @@ PRO_VALUES = {
     "GEMINI_API_KEY": "AIza-SECRET2",
     "ALLOWED_ORIGINS": "http://localhost:3000",
     "JWT_SECRET": "jwt-pro-SECRET3-0123456789-0123456789-ab",
+    "ANALYSIS_DAILY_QUOTA_PER_USER": "3",
+    "ANALYSIS_GLOBAL_DAILY_CAP": "100",
 }
 
 
@@ -260,7 +262,14 @@ def test_pro_with_missing_variables_names_them_but_never_prints_any_value(projec
     result = project.make("pro")
     out = result.stdout + result.stderr
     assert result.returncode != 0
-    for name in ("DATABASE_URL", "GEMINI_API_KEY", "ALLOWED_ORIGINS", "JWT_SECRET"):
+    for name in (
+        "DATABASE_URL",
+        "GEMINI_API_KEY",
+        "ALLOWED_ORIGINS",
+        "JWT_SECRET",
+        "ANALYSIS_DAILY_QUOTA_PER_USER",
+        "ANALYSIS_GLOBAL_DAILY_CAP",
+    ):
         assert name in out
     assert "POSTGRES_PASSWORD" not in out.split("Faltan")[-1]  # esa sí está
     assert "pw-pro-SECRET1" not in out
@@ -647,3 +656,23 @@ def test_the_password_generation_survives_pipefail(project):
 def test_the_password_generation_checks_its_length_and_never_writes_a_short_one():
     text = (ROOT / "Makefile").read_text("utf-8")
     assert "${#pw}" in text and "-eq 32" in text
+
+
+@pytest.mark.parametrize("missing", ["ANALYSIS_DAILY_QUOTA_PER_USER", "ANALYSIS_GLOBAL_DAILY_CAP"])
+def test_pro_without_one_cost_control_variable_names_only_that_one(project, missing):
+    """Spec 03b CA-6: `make pro` no arranca sin las variables de coste y nombra la que falta."""
+    values = {k: v for k, v in PRO_VALUES.items() if k != missing}
+    project.write_env("env-tmp", **values)
+    shutil.move(project.dir / "env-tmp", project.dir / ".env.pro")
+    result = project.make("pro")
+    out = result.stdout + result.stderr
+    assert result.returncode != 0 and missing in out
+    assert project.calls() == []
+
+
+def test_pro_accepts_zero_as_a_value_for_both_cost_variables(project):
+    """Modo emergencia: `0` es un valor válido (la comprobación solo mira que no esté vacía)."""
+    values = {**PRO_VALUES, "ANALYSIS_DAILY_QUOTA_PER_USER": "0", "ANALYSIS_GLOBAL_DAILY_CAP": "0"}
+    project.write_env("env-tmp", **values)
+    shutil.move(project.dir / "env-tmp", project.dir / ".env.pro")
+    assert project.make("pro").returncode == 0

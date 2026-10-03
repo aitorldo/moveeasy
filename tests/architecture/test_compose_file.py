@@ -137,7 +137,14 @@ def test_pro_variables_are_passed_through_and_validated_by_the_app_not_by_compos
     # Compose interpola todos los servicios aunque su perfil no esté activo: un `:?` en api-pro
     # rompería `make dev`. El fallo rápido (RN-4) lo da la app, nombrando la variable.
     environment = env_of("api-pro")
-    for name in ("DATABASE_URL", "GEMINI_API_KEY", "ALLOWED_ORIGINS", "JWT_SECRET"):
+    for name in (
+        "DATABASE_URL",
+        "GEMINI_API_KEY",
+        "ALLOWED_ORIGINS",
+        "JWT_SECRET",
+        "ANALYSIS_DAILY_QUOTA_PER_USER",
+        "ANALYSIS_GLOBAL_DAILY_CAP",
+    ):
         assert environment[name] == "${" + name + ":-}", name
 
 

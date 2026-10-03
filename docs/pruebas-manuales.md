@@ -1,6 +1,6 @@
 # Guía de pruebas manuales — MoveEasy (frontend + API en local)
 
-> Entregable de `specs/04-frontend.md` (§9). Redactada a partir de **lo realmente implementado** (rama
+> Entregable de `specs/04-frontend.md` (§9), ampliado con el bloque L de `specs/03b-cost-controls.md`. Redactada a partir de **lo realmente implementado** (rama
 > `feat/frontend-spec-04`) y con cada caso **ejecutado por quien la redacta** el 2026-10-03: con Playwright
 > (Chrome real, mismos pasos y textos que se describen aquí), `curl` o `psql`, según el caso. La línea
 > «Verificado por el autor» de cada caso dice cómo. Lo que no se pudo comprobar en local está marcado como
@@ -79,6 +79,12 @@ restáurala** (`cp .env.dev.bak .env.dev && make dev`). Un cambio de `.env.dev` 
 | **P-05** | Login con límite bajo (alternativa a PM-B06) | `RATE_LIMIT_LOGIN=2/15 minutes` | `make dev` |
 | **P-06** | pro con clave de Gemini falsa (PM-E06 y casos de pro) | `.env.pro` con `GEMINI_API_KEY=AIza-falsa` | `make pro` |
 | **P-07** | pro con Gemini real (PM-E07) | `.env.pro` con tu `GEMINI_API_KEY` | `make pro` |
+| **P-08** | Cuota por defecto pequeña y tope global holgado (PM-L01, PM-L05) | `ANALYSIS_DAILY_QUOTA_PER_USER=2` y `ANALYSIS_GLOBAL_DAILY_CAP=100` | `make dev` |
+| **P-09** | Tope global bajo (PM-L02, PM-L03) | `ANALYSIS_DAILY_QUOTA_PER_USER=5` y `ANALYSIS_GLOBAL_DAILY_CAP=2` | `make dev` |
+| **P-10** | Modo emergencia (PM-L04) | `ANALYSIS_DAILY_QUOTA_PER_USER=0` y `ANALYSIS_GLOBAL_DAILY_CAP=0` | `make dev` |
+
+Para P-08…P-10 parte siempre de la copia: `cp .env.dev.bak .env.dev`, añade las dos líneas al final (la última gana
+sobre la línea vacía de `.env.example`) y ejecuta `make dev`.
 
 **Comandos para restablecer estado** (en la BD local de dev; en pro usa `-p moveeasy-pro`, `--profile pro`,
 `db-pro` y `--env-file .env.pro`):
@@ -88,6 +94,14 @@ restáurala** (`cp .env.dev.bak .env.dev && make dev`). Un cambio de `.env.dev` 
 $PSQL -c "SELECT u.email, c.usage_date, c.kind, c.count FROM moveeasy.usage_counters c JOIN moveeasy.users u ON u.id = c.user_id ORDER BY 1;"
 # Restablecer la cuota de TODOS los usuarios
 $PSQL -c "DELETE FROM moveeasy.usage_counters;"
+# Spec 03b: restablecer también el contador GLOBAL del día, y verlo
+$PSQL -c "DELETE FROM moveeasy.usage_counters; DELETE FROM moveeasy.global_usage_counters;"
+$PSQL -c "SELECT usage_date, kind, count FROM moveeasy.global_usage_counters;"
+# Spec 03b: ver los overrides de cuota (privilegio por id; NULL = usa el valor por defecto)
+$PSQL -c "SELECT email, analysis_quota_override FROM moveeasy.users ORDER BY created_at;"
+# Spec 03b: fijar / cambiar / quitar el override de un usuario (BD local de dev; ver PM-L02)
+make set-quota EMAIL=ana.l02b@example.com LIMIT=8
+make set-quota EMAIL=ana.l02b@example.com CLEAR=1
 # Restablecer la cuota de UN usuario
 $PSQL -c "DELETE FROM moveeasy.usage_counters WHERE user_id = (SELECT id FROM moveeasy.users WHERE email = 'ana.g02@example.com');"
 # Simular que ha pasado un día UTC (la cuota se calcula por fecha, no hay tarea programada)
@@ -621,6 +635,73 @@ pie; calculados con la API real).
 - **Verificado por el autor:** ✔ cada fila (curl, docker, Playwright).
 - ☐ OK  ☐ KO  Notas: ______
 
+### Bloque L — Controles de coste del análisis (spec 03b)
+
+**Ayudas del bloque** (pégalas una vez en la terminal; usan `$DC` y `$PSQL` de §1). Cada análisis consume
+cuota de **usuario** y, si el usuario no tiene override, también del contador **global**:
+
+```bash
+API=http://localhost:3000/api/v1; PW='una-contraseña-larga-123'
+reg()  { curl -s -o /dev/null -w 'registro %{http_code}\n' -X POST $API/auth/register -H 'Content-Type: application/json' -d "{\"email\":\"$1\",\"password\":\"$PW\"}"; }
+tok()  { curl -s -X POST $API/auth/login -H 'Content-Type: application/json' -d "{\"email\":\"$1\",\"password\":\"$PW\"}" | python3 -c "import sys,json;print(json.load(sys.stdin)['access_token'])"; }
+an()   { curl -s -i -X POST $API/rooms/analyze -H "Authorization: Bearer $(tok $1)" -F room_type=salon -F file=@docs/ejemplos/habitacion-valida.jpg | tr -d '\r' | grep -iE '^HTTP|^retry-after|^\{' | cut -c1-300; }
+me()   { curl -s $API/users/me -H "Authorization: Bearer $(tok $1)" | python3 -c "import sys,json;d=json.load(sys.stdin)['analysis_quota'];print('cuota', d['used'],'de',d['limit'])"; }
+counters() { $PSQL -At -c "SELECT 'usuario '||u.email||' '||c.count FROM moveeasy.usage_counters c JOIN moveeasy.users u ON u.id=c.user_id ORDER BY 1;" -c "SELECT 'global '||usage_date||' '||count FROM moveeasy.global_usage_counters;"; }
+```
+
+> **Aviso:** el límite por IP de `POST /rooms/analyze` (10 por minuto, `RATE_LIMIT_ANALYZE`) también aplica aquí. Si
+> una petición da `429` con `{"code":"RATE_LIMITED"}` (y no `ANALYSIS_CAPACITY_REACHED` ni `QUOTA_EXCEEDED`)
+> espera 60 s: no es un fallo del caso. Entre casos, restablece los contadores (§3) y usa emails distintos.
+
+#### PM-L01 · Cuota por defecto
+- **Valida:** spec 03b RN-1, RN-6, CA-1.
+- **Precondiciones:** **P-08** (cuota por defecto 2, tope global 100). Contadores a cero.
+- **Pasos:** 1. `reg ana.l01@example.com; me ana.l01@example.com`. 2. `an ana.l01@example.com` dos veces. 3. `me ana.l01@example.com; an ana.l01@example.com`. 4. `counters`. 5. En el navegador, entra con ese usuario y abre `/analyze`.
+- **Esperado:** `cuota 0 de 2`; los dos análisis dan `200`; después `cuota 2 de 2` y el tercero `429` con `Retry-After` (segundos hasta medianoche UTC) y `{"error":{"code":"QUOTA_EXCEEDED","message":"...","details":{"limit":2,"used":2,"resets_at":"2026-10-04T00:00:00Z"}}}`. `counters`: `usuario ana.l01@example.com 2` y `global <hoy> 2` (el usuario sin override también consume el tope global). En la web: «2 de 2 análisis usados hoy. Has agotado la cuota de hoy.» y el botón **Cuota agotada** deshabilitado.
+- **Verificado por el autor:** ✔ curl + psql + Playwright.
+- ☐ OK  ☐ KO  Notas: ______
+
+#### PM-L02 · Override de un usuario (y bajar el límite por debajo de lo usado)
+- **Valida:** spec 03b RN-1, RN-7, RN-8, RN-9, CA-1, CA-4, CA-7.
+- **Precondiciones:** **P-09** (cuota por defecto 5, tope global 2). Contadores a cero. Usuarios `ana.l02a@example.com` (sin override) y `ana.l02b@example.com`.
+- **Pasos:** 1. `reg` de los dos. 2. `make set-quota EMAIL=ana.l02b@example.com LIMIT=8`. 3. `me ana.l02b@example.com` y tres veces `an ana.l02b@example.com`; luego `me` y `counters`. 4. `me ana.l02a@example.com`. 5. `make set-quota EMAIL=ana.l02b@example.com LIMIT=2`; `me ana.l02b@example.com; an ana.l02b@example.com; counters`. 6. En la web, entra con B y mira la cuota. 7. `make set-quota EMAIL=ana.l02b@example.com CLEAR=1; me ana.l02b@example.com`. 8. `$PSQL -c "SELECT email, analysis_quota_override FROM moveeasy.users ORDER BY created_at;"`.
+- **Esperado:** el comando imprime «Override de cuota del usuario <uuid>: anterior=ninguno, nuevo=8» (sin el email) y, en el mismo terminal, una línea JSON `security_event event=quota_override_changed ip=cli user_id=<uuid> previous=none new=8` (cada cambio deja una así: `previous=8 new=2`, `previous=2 new=none`; nunca el email ni contraseñas). B: `cuota 0 de 8`, tres `200`, `cuota 3 de 8`; `counters` solo muestra `usuario ana.l02b@example.com 3` y **ninguna fila global** (con override no se consume el tope). A: `cuota 0 de 5` (valor por defecto). Con `LIMIT=2`: `cuota 3 de 2`, el análisis da `429 QUOTA_EXCEEDED` con `details` `limit 2, used 3` y los contadores no cambian ni son negativos; la web muestra «3 de 2 análisis usados hoy. Has agotado la cuota de hoy.». Con `CLEAR=1`: «anterior=2, nuevo=eliminado (usa el valor por defecto)» y `cuota 3 de 5`. Fuera de rango o email inexistente: `make set-quota EMAIL=ana.l02b@example.com LIMIT=5000` → `set-quota: el límite debe estar entre 0 y 1000`; `make set-quota EMAIL=nadie@example.com LIMIT=1` → `set-quota: no existe ningún usuario con ese email (no se ha cambiado nada)` (ambos con código de salida 1 y sin eco del email).
+- **Verificado por el autor:** ✔ curl + psql + `make set-quota` + Playwright.
+- ☐ OK  ☐ KO  Notas: ______
+
+#### PM-L03 · Tope global agotado
+- **Valida:** spec 03b RN-3, RN-4, RN-13, CA-3, CA-4, CA-8, CA-9.
+- **Precondiciones:** **P-09** (cuota por defecto 5, tope global 2). Contadores a cero (incluido el global). Usuarios `ana.l03a`, `ana.l03b` y `ana.l03c@example.com`.
+- **Pasos:** 1. `reg` de los tres. 2. `an ana.l03a@example.com; an ana.l03b@example.com; counters`. 3. `me ana.l03c@example.com; an ana.l03c@example.com`. 4. Comprueba que la respuesta no revela el tope: `curl -s -X POST $API/rooms/analyze -H "Authorization: Bearer $(tok ana.l03c@example.com)" -F room_type=salon -F file=@docs/ejemplos/habitacion-valida.jpg` y mira las claves de `error`. 5. `counters`. 6. En la web, entra con C, `/analyze`, elige `docs/ejemplos/habitacion-valida.jpg` y pulsa **Analizar foto**; después recarga la página. 7. `an ana.l03a@example.com` (A aún tiene cuota propia). 8. `make set-quota EMAIL=ana.l03c@example.com LIMIT=3; an ana.l03c@example.com; me ana.l03c@example.com; counters` (si sale `RATE_LIMITED`, espera 60 s y repite solo el `an`).
+- **Esperado:** A y B dan `200` y `counters` muestra `global <hoy> 2`. C ve `cuota 0 de 5` pero su análisis da `429` con `Retry-After` y `{"error":{"code":"ANALYSIS_CAPACITY_REACHED","message":"El servicio de análisis está al máximo por hoy. Vuelve mañana."}}`: el objeto `error` solo tiene `code` y `message` (ni `details` ni el valor del tope) y `counters` no cambia (C sin consumir). En la web aparece la alerta «El servicio de análisis está al máximo por hoy, vuelve mañana» y el botón pasa a **No disponible hoy** (deshabilitado, **sin** cuenta atrás «Espera N s»); tras recargar vuelve **Analizar foto** (el tope puede liberarse si otro análisis se devuelve). A también recibe `ANALYSIS_CAPACITY_REACHED`. Con el override de C (`LIMIT=3`): su análisis da `200`, `cuota 1 de 3` y el contador global **sigue en 2**.
+- **Verificado por el autor:** ✔ curl + psql + `make set-quota` + Playwright.
+- ☐ OK  ☐ KO  Notas: ______
+
+#### PM-L04 · Modo emergencia (ambas variables a 0)
+- **Valida:** spec 03b RN-2, RN-11, RN-13, CA-2, CA-5, CA-8, CA-9.
+- **Precondiciones:** **P-10** (`ANALYSIS_DAILY_QUOTA_PER_USER=0`, `ANALYSIS_GLOBAL_DAILY_CAP=0`). Contadores a cero. Usuarios `ana.l04a@example.com` (sin override) y `ana.l04b@example.com`.
+- **Pasos:** 1. `reg` de los dos. 2. `me ana.l04a@example.com; an ana.l04a@example.com; counters`. 3. En la web, entra con A: mira `/` y `/analyze`. 4. `make set-quota EMAIL=ana.l04b@example.com LIMIT=2; me ana.l04b@example.com; an ana.l04b@example.com | head -1; counters`. 5. `an ana.l04a@example.com | head -1`. 6. `make set-quota EMAIL=ana.l04b@example.com CLEAR=1; an ana.l04b@example.com | head -1`.
+- **Esperado:** A: `cuota 0 de 0` y el análisis da `403` con `{"error":{"code":"ANALYSIS_NOT_ENABLED","message":"El análisis no está habilitado para tu cuenta."}}` (sin `Retry-After` ni `details`); `counters` no devuelve ninguna fila y no se llama a Gemini. En la web, `/` y `/analyze` dicen «El análisis no está habilitado para tu cuenta.» **sin** «0 de 0» ni barra de progreso, y el botón es **Análisis no habilitado** (deshabilitado). B con override 2: `cuota 0 de 2`, `200`, y `counters` solo muestra su fila de usuario (el tope global ni se toca). A sigue con `403`. Tras `CLEAR=1`, B vuelve a `403`. No hace falta reiniciar nada: el override se lee en cada petición.
+- **Verificado por el autor:** ✔ curl + psql + `make set-quota` + Playwright.
+- ☐ OK  ☐ KO  Notas: ______
+
+#### PM-L05 · Bloqueo individual (override 0)
+- **Valida:** spec 03b RN-2, RN-8, caso límite «override 0», CA-2.
+- **Precondiciones:** **P-08** (cuota por defecto 2, tope global 100). Contadores a cero. Usuarios `ana.l05a@example.com` (normal) y `ana.l05b@example.com` (a bloquear).
+- **Pasos:** 1. `reg` de los dos. 2. `make set-quota EMAIL=ana.l05b@example.com LIMIT=0`. 3. `me ana.l05b@example.com; an ana.l05b@example.com; counters`. 4. En la web, entra con B y abre `/analyze`. 5. `me ana.l05a@example.com; an ana.l05a@example.com | head -1; me ana.l05a@example.com`. 6. `make set-quota EMAIL=ana.l05b@example.com CLEAR=1; me ana.l05b@example.com; an ana.l05b@example.com | head -1`.
+- **Esperado:** el evento de auditoría trae `previous=none new=0`. B: `cuota 0 de 0` y `403 ANALYSIS_NOT_ENABLED`; `counters` sin filas (nada consumido, sin llamar a Gemini); en la web «El análisis no está habilitado para tu cuenta.» y botón **Análisis no habilitado** deshabilitado. A no se ve afectada (`0 de 2` → `200` → `1 de 2`). Con `CLEAR=1` el evento trae `previous=0 new=none` y B vuelve a `0 de 2` y analiza (`200`).
+- **Verificado por el autor:** ✔ curl + psql + `make set-quota` + Playwright.
+- ☐ OK  ☐ KO  Notas: ______
+
+#### PM-L06 · Pro no arranca sin las dos variables de coste
+- **Valida:** spec 03b CA-6.
+- **Precondiciones:** no hace falta levantar pro. Si ya tienes un `.env.pro` tuyo, **no lo toques**: trabaja con una copia (`cp .env.pro /tmp/env.pro.mio`) y restáuralo al final. Usa solo valores falsos.
+- **Pasos:** 1. Crea `.env.pro` con `POSTGRES_PASSWORD`, `DATABASE_URL`, `GEMINI_API_KEY`, `ALLOWED_ORIGINS` y `JWT_SECRET` (falsos) y **sin** `ANALYSIS_*`; `chmod 600 .env.pro; make pro`. 2. Añade `ANALYSIS_DAILY_QUOTA_PER_USER=0` y repite `make pro`. 3. Añade `ANALYSIS_GLOBAL_DAILY_CAP=0`: el chequeo previo ya pasa (para no levantar pro de verdad: `make pro DOCKER=true`). 4. Borra el `.env.pro` de prueba. 5. Sin Make, la imagen de pro (`docker build -t moveeasy:ci .`): `docker run --rm -e APP_ENV=pro -e DATABASE_URL=postgresql://u:pw-falsa@db.invalid:5432/x -e GEMINI_API_KEY=AIza-falsa -e ALLOWED_ORIGINS=http://localhost:3000 -e JWT_SECRET=un-secreto-falso-de-al-menos-treinta-y-dos-bytes-0123456789 moveeasy:ci; echo "codigo=$?"`; repítelo añadiendo `-e ANALYSIS_DAILY_QUOTA_PER_USER=-1 -e ANALYSIS_GLOBAL_DAILY_CAP=abc`.
+- **Esperado:** 1. `Faltan en .env.pro: ANALYSIS_DAILY_QUOTA_PER_USER ANALYSIS_GLOBAL_DAILY_CAP` y salida distinta de 0. 2. `Faltan en .env.pro: ANALYSIS_GLOBAL_DAILY_CAP`. 3. Pasa el chequeo (`0` es un valor válido: modo emergencia). 5. La app termina con `codigo=1` y `ConfigurationError: Configuración inválida: con APP_ENV=pro son obligatorias: ANALYSIS_DAILY_QUOTA_PER_USER, ANALYSIS_GLOBAL_DAILY_CAP`; con los valores inválidos, `ANALYSIS_DAILY_QUOTA_PER_USER: valor inválido (greater_than_equal); ANALYSIS_GLOBAL_DAILY_CAP: valor inválido (int_parsing)`. Ningún mensaje contiene los valores introducidos. (El CI repite la prueba con `scripts/docker_smoke.sh`, paso 4/5.)
+- **Verificado por el autor:** ✔ `make pro` con un `.env.pro` temporal falso (ya borrado) y `docker run` con la imagen runtime.
+- ☐ OK  ☐ KO  Notas: ______
+
+---
 ## 5. Registro de resultados y hallazgos
 
 ### 5.1 Plantilla de registro (copia esta tabla en tu informe)
@@ -637,7 +718,7 @@ pie; calculados con la API real).
 
 | Caso | Resultado | Notas |
 |---|---|---|
-| PM-A01 … PM-K01 | ☐ OK  ☐ KO  ☐ N/A  ☐ No ejecutable | |
+| PM-A01 … PM-L06 | ☐ OK  ☐ KO  ☐ N/A  ☐ No ejecutable | |
 
 ### 5.2 Tabla de hallazgos
 
@@ -655,12 +736,31 @@ tuyos.
 | H-07 | El proveedor *fake* de dev ignora la imagen: cualquier foto da el mismo resultado por tipo de habitación; no sirve para probar «foto que no es una habitación» (solo con Gemini real) | Baja (limitación conocida) | PM-E04 | Aceptado |
 | H-08 | **Limitación:** la interfaz se renderiza en el cliente: el HTML inicial solo trae «Cargando…» hasta que React hidrata (la sesión necesita el navegador). Sin JavaScript no hay contenido; las pantallas son privadas, así que se acepta | Baja | PM-J01 | Aceptado |
 | H-09 | **Solo dev:** el indicador de Next.js (`<nextjs-portal>`) recibe el foco antes del *skip link* con la primera tecla `Tab`; no existe en la imagen de producción | Informativa | PM-J01 | Aceptado |
+| H-11 | **Spec 03b:** si el tope global y la cuota propia del usuario están agotados a la vez, el servidor responde `ANALYSIS_CAPACITY_REACHED` (se reserva primero el global), no `QUOTA_EXCEEDED`. Es coherente con la spec (orden global y luego usuario) pero conviene saberlo al interpretar un `429` | Informativa | PM-L03 | Aceptado |
+| H-12 | **Spec 03b:** con `ANALYSIS_GLOBAL_DAILY_CAP=0` y una cuota por defecto mayor que 0, los usuarios sin override reciben `429 ANALYSIS_CAPACITY_REACHED` (no `403`): el `403` se reserva a la cuota efectiva 0 de la cuenta. El modo emergencia (ambas a 0) da `403` | Informativa | PM-L04 | Aceptado (decisión de diseño) |
+| H-13 | **UX:** tras bajar un override por debajo del uso (RN-7) el panel muestra «3 de 2 análisis usados hoy»: es correcto (no hay negativos) pero poco elegante. Mejora posible: acotar el texto a «límite alcanzado» | Baja | PM-L02 | Abierto (cosmético) |
+| H-14 | **Guía:** el límite por IP (10 análisis por minuto) puede dar un `RATE_LIMITED` ajeno al caso al encadenar varios análisis seguidos desde la misma terminal; se avisa en el bloque L | Informativa | PM-L03 | Aceptado |
 | H-10 | `make e2e` deja la API de dev con los límites relajados (registro, refresh, análisis; cuota 3) hasta que se ejecute `make dev`. Está documentado en el propio objetivo y en el README | Informativa | — | Aceptado |
 
 ## 6. Trazabilidad
 
 Leyenda: **PM-xx** = caso manual de esta guía; **Auto** = lo cubren los tests automáticos del repo (`pytest`,
 `vitest`, `e2e`), sin paso manual útil; **NVL** = no verificable en local (queda para la Fase B).
+
+### Spec 03b — Controles de coste
+
+| Criterio | Casos / cobertura |
+|---|---|
+| CA-1 cuota por defecto y override por usuario | PM-L01, PM-L02; Auto (pytest) |
+| CA-2 cuota efectiva 0: `403 ANALYSIS_NOT_ENABLED` sin llamar a Gemini | PM-L04, PM-L05; Auto (pytest) |
+| CA-3 el tope global no se supera ni con concurrencia | PM-L03; Auto (concurrencia con Postgres real, pytest) |
+| CA-4 un usuario con override no consume ni sufre el tope | PM-L02, PM-L03, PM-L04 |
+| CA-5 modo emergencia: solo analizan los usuarios con override | PM-L04 |
+| CA-6 pro sin alguna de las dos variables no arranca y la nombra | PM-L06; Auto (pytest, `docker_smoke.sh`) |
+| CA-7 `set-quota` fija, cambia y elimina; auditoría; rechaza email inexistente y valores fuera de rango | PM-L02, PM-L05; Auto (pytest) |
+| CA-8 `/users/me` muestra la cuota efectiva sin exponer el tope | PM-L02, PM-L03, PM-L04; Auto (pytest) |
+| CA-9 el frontend muestra los mensajes nuevos y deshabilita el botón | PM-L03, PM-L04, PM-L05; Auto (vitest) |
+| CA-10 `lint-imports` y cobertura | Auto (`make lint`, `make test`) |
 
 ### Spec 04 — Frontend
 

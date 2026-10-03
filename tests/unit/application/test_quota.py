@@ -374,3 +374,11 @@ async def test_get_analysis_quota_reports_the_effective_limit():
     assert (await use_case.execute(OTHER)).limit == 5
     p.users.overrides[OTHER] = 0
     assert (await use_case.execute(OTHER)).limit == 0
+
+
+async def test_when_both_global_and_user_are_exhausted_the_global_cap_wins():
+    """Orden de la reserva (global y luego usuario): con ambos agotados se informa del tope."""
+    p = Parts(limit=1, cap=1)
+    await p.call()
+    with pytest.raises(AnalysisCapacityReachedError):
+        await p.call()

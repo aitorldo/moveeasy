@@ -1,4 +1,5 @@
 from abc import ABC, abstractmethod
+from collections.abc import Callable
 from datetime import date, datetime
 from uuid import UUID
 
@@ -73,6 +74,20 @@ class RefreshTokenRepository(ABC):
 
         Devuelve el token, o None si no existe o no está vigente. Con N llamadas concurrentes
         sobre el mismo token, exactamente una recibe el token.
+        """
+
+    @abstractmethod
+    async def rotate(
+        self,
+        token_hash: str,
+        now: datetime,
+        successor: Callable[[RefreshToken], RefreshToken],
+    ) -> RefreshToken | None:
+        """`consume` del token vigente y alta de `successor(consumido)` en UNA transacción.
+
+        Devuelve el token consumido, o None (sin insertar nada) si no estaba vigente. Así un
+        refresh concurrente que detecte la reutilización siempre ve el token nuevo y lo revoca
+        con el resto de la familia.
         """
 
     @abstractmethod

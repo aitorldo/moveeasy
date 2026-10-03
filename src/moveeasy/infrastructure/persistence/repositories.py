@@ -1,6 +1,7 @@
 """Repositorios SQLAlchemy. Cada operación es una transacción corta y atómica: la atomicidad
 (consumo de refresh, reserva de cuota, índice único del email) la decide Postgres, no el código."""
 
+from collections.abc import Callable
 from datetime import date, datetime
 from typing import Any
 from uuid import UUID
@@ -123,9 +124,10 @@ class SqlRefreshTokenRepository(RefreshTokenRepository):
             ).scalar_one_or_none()
             return _to_token(row) if row else None
 
-    async def consume(self, token_hash: str, now: datetime) -> RefreshToken | None:
+    @staticmethod
+    def _consume_stmt(token_hash: str, now: datetime) -> Any:
         # Un solo UPDATE condicional: de N consumos concurrentes, Postgres deja pasar uno.
-        stmt = (
+        return (
             update(RefreshTokenModel)
             .where(
                 RefreshTokenModel.token_hash == token_hash,
@@ -136,9 +138,37 @@ class SqlRefreshTokenRepository(RefreshTokenRepository):
             .values(used_at=now)
             .returning(RefreshTokenModel)
         )
+
+    async def consume(self, token_hash: str, now: datetime) -> RefreshToken | None:
         async with self._sessions() as session, session.begin():
-            row = (await session.execute(stmt)).scalar_one_or_none()
+            row = (await session.execute(self._consume_stmt(token_hash, now))).scalar_one_or_none()
             return _to_token(row) if row else None
+
+    async def rotate(
+        self,
+        token_hash: str,
+        now: datetime,
+        successor: Callable[[RefreshToken], RefreshToken],
+    ) -> RefreshToken | None:
+        async with self._sessions() as session, session.begin():
+            row = (await session.execute(self._consume_stmt(token_hash, now))).scalar_one_or_none()
+            if row is None:
+                return None
+            consumed = _to_token(row)
+            new = successor(consumed)
+            session.add(
+                RefreshTokenModel(
+                    id=new.id,
+                    user_id=new.user_id,
+                    family_id=new.family_id,
+                    token_hash=new.token_hash,
+                    expires_at=new.expires_at,
+                    used_at=new.used_at,
+                    revoked_at=new.revoked_at,
+                    created_at=new.created_at,
+                )
+            )
+            return consumed
 
     async def revoke_family(self, family_id: UUID, now: datetime) -> None:
         await self._revoke(RefreshTokenModel.family_id == family_id, now)

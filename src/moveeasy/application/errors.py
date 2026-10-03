@@ -1,3 +1,6 @@
+from uuid import UUID
+
+
 class ApplicationError(Exception):
     """Base de los errores de la capa de aplicación."""
 
@@ -50,3 +53,15 @@ class InvalidAccessTokenError(ApplicationError):
 
     def __init__(self) -> None:
         super().__init__("Access token inválido")
+
+
+class InvalidRefreshTokenError(ApplicationError):
+    """Refresh token inexistente, caducado, revocado o reutilizado. Mensaje genérico.
+
+    `reused` y `user_id` son para el registro de seguridad (RN-12); no salen en la respuesta.
+    """
+
+    def __init__(self, *, reused: bool = False, user_id: UUID | None = None) -> None:
+        self.reused = reused
+        self.user_id = user_id
+        super().__init__("Refresh token inválido")

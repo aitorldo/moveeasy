@@ -105,3 +105,39 @@ async def test_revocation_keeps_first_timestamp(setup):
     await tokens.revoke_family(fam, NOW)
     await tokens.revoke_family(fam, NOW + timedelta(hours=1))
     assert (await tokens.get_by_hash("x")).revoked_at == NOW
+
+
+def successor_of(new_hash: str):
+    return lambda old: make_token(old.user_id, new_hash, family_id=old.family_id)
+
+
+async def test_rotate_consumes_and_inserts_successor_in_the_same_family(setup):
+    tokens, user = setup
+    old = make_token(user.id, "old")
+    await tokens.add(old)
+
+    consumed = await tokens.rotate("old", NOW, successor_of("new"))
+
+    assert consumed is not None and consumed.family_id == old.family_id
+    assert (await tokens.get_by_hash("old")).used_at == NOW
+    new = await tokens.get_by_hash("new")
+    assert new is not None and new.family_id == old.family_id and new.used_at is None
+
+
+async def test_rotate_inserts_nothing_when_the_token_is_not_valid(setup):
+    tokens, user = setup
+    await tokens.add(make_token(user.id, "expired", ttl_days=-1))
+    assert await tokens.rotate("expired", NOW, successor_of("n1")) is None
+    assert await tokens.rotate("unknown", NOW, successor_of("n2")) is None
+    assert await tokens.get_by_hash("n1") is None and await tokens.get_by_hash("n2") is None
+
+
+async def test_concurrent_rotate_only_one_wins_and_creates_one_successor(setup):
+    tokens, user = setup
+    await tokens.add(make_token(user.id, "race"))
+    results = await asyncio.gather(
+        *(tokens.rotate("race", NOW, successor_of(f"succ-{i}")) for i in range(10))
+    )
+    assert sum(r is not None for r in results) == 1
+    created = [await tokens.get_by_hash(f"succ-{i}") for i in range(10)]
+    assert sum(t is not None for t in created) == 1  # un solo sucesor

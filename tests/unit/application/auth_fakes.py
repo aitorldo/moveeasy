@@ -4,12 +4,18 @@ from collections.abc import Callable
 from datetime import UTC, date, datetime, timedelta
 from uuid import UUID
 
-from moveeasy.application.errors import EmailAlreadyRegisteredError, UserNotFoundError
+from moveeasy.application.dto import AccessToken
+from moveeasy.application.errors import (
+    EmailAlreadyRegisteredError,
+    InvalidAccessTokenError,
+    UserNotFoundError,
+)
 from moveeasy.application.ports import (
     Clock,
     IdGenerator,
     PasswordHasher,
     RefreshTokenRepository,
+    TokenService,
     UsageQuotaRepository,
     UserRepository,
 )
@@ -96,6 +102,18 @@ class InMemoryRefreshTokenRepository(RefreshTokenRepository):
         self.tokens[token_hash] = used
         return used
 
+    async def rotate(
+        self,
+        token_hash: str,
+        now: datetime,
+        successor: Callable[[RefreshToken], RefreshToken],
+    ) -> RefreshToken | None:
+        old = await self.consume(token_hash, now)
+        if old is not None:
+            new = successor(old)
+            self.tokens[new.token_hash] = new
+        return old
+
     async def revoke_family(self, family_id: UUID, now: datetime) -> None:
         self._revoke(lambda t: t.family_id == family_id, now)
 
@@ -134,3 +152,22 @@ class InMemoryUsageQuotaRepository(UsageQuotaRepository):
 
     async def used(self, user_id: UUID, kind: str, day: date) -> int:
         return self.counts.get((user_id, kind, day), 0)
+
+
+class FakeTokenService(TokenService):
+    """Access token = 'access:<uuid>'; refresh opacos secuenciales 'refresh-N'."""
+
+    def __init__(self) -> None:
+        self.n = 0
+
+    def issue_access_token(self, user_id: UUID, now: datetime) -> AccessToken:
+        return AccessToken(token=f"access:{user_id}", expires_in=900)
+
+    def verify_access_token(self, token: str, now: datetime) -> UUID:
+        if not token.startswith("access:"):
+            raise InvalidAccessTokenError
+        return UUID(token.removeprefix("access:"))
+
+    def new_refresh_token(self) -> str:
+        self.n += 1
+        return f"refresh-{self.n}"

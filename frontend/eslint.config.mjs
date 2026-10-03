@@ -5,6 +5,7 @@ const config = [
   ...nextCoreWebVitals,
   ...nextTypescript,
   { ignores: [".next/**", "coverage/**", "playwright-report/**", "src/lib/api/schema.d.ts", "server-hooks/**"] },
+  { rules: { "@typescript-eslint/no-unused-vars": ["warn", { argsIgnorePattern: "^_" }] } },
   {
     // Sin HTML sin escapar: los textos del modelo se renderizan siempre como texto (spec 04, RN-11)
     rules: {

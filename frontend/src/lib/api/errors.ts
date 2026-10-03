@@ -1,0 +1,100 @@
+/** Errores de la API (spec 00 §6, spec 04 RN-5/RN-6). Sin React. */
+
+export const GENERIC_MESSAGE = "Algo ha ido mal. Inténtalo de nuevo en unos instantes.";
+export const DEFAULT_RETRY_AFTER_SECONDS = 30;
+
+const MESSAGES: Record<string, string> = {
+  UNAUTHORIZED: "Tu sesión no es válida o ha caducado. Inicia sesión de nuevo.",
+  FORBIDDEN: "No tienes permiso para hacer esto o la contraseña no es correcta.",
+  NOT_FOUND: "No se ha encontrado lo que buscabas.",
+  METHOD_NOT_ALLOWED: "Esta operación no está permitida.",
+  VALIDATION_ERROR: "Revisa los datos: alguno no es válido.",
+  INVALID_CREDENTIALS: "El email o la contraseña no son correctos.",
+  INVALID_REFRESH_TOKEN: "Tu sesión ha caducado. Inicia sesión de nuevo.",
+  EMAIL_ALREADY_REGISTERED: "Ya existe una cuenta con ese email.",
+  RATE_LIMITED: "Demasiados intentos. Espera un poco antes de volver a probar.",
+  QUOTA_EXCEEDED: "Has agotado tu cuota diaria de análisis.",
+  INVALID_IMAGE: "La imagen no es válida o está dañada.",
+  IMAGE_TOO_LARGE: "La imagen es demasiado grande (máximo 10 MB).",
+  PAYLOAD_TOO_LARGE: "Los datos enviados son demasiado grandes.",
+  UNSUPPORTED_MEDIA_TYPE: "Formato de imagen no admitido. Usa JPEG, PNG o WEBP.",
+  VISION_UNAVAILABLE: "El servicio de análisis no está disponible ahora mismo. Inténtalo más tarde.",
+  VISION_TIMEOUT: "El análisis ha tardado demasiado. Inténtalo de nuevo.",
+  VISION_BAD_RESPONSE: "El servicio de análisis ha devuelto una respuesta inesperada.",
+  UNKNOWN_CATALOG_KEY: "Hay un objeto que no existe en el catálogo.",
+  DUPLICATE_ROOM_LABEL: "Hay dos habitaciones con el mismo nombre. Cada una debe tener uno distinto.",
+  SERVICE_UNAVAILABLE: "El servicio no está disponible ahora mismo. Inténtalo más tarde.",
+  GATEWAY_TIMEOUT: "El servidor ha tardado demasiado en responder. Inténtalo de nuevo.",
+  NOT_READY: "El servicio aún no está listo (la base de datos no responde).",
+  INTERNAL_ERROR: "Error interno del servidor. Inténtalo más tarde.",
+  NETWORK_ERROR: "No se puede conectar con el servidor. Comprueba tu conexión e inténtalo de nuevo.",
+};
+
+export function messageFor(code: string): string {
+  return MESSAGES[code] ?? GENERIC_MESSAGE;
+}
+
+export interface QuotaDetails {
+  limit: number;
+  used: number;
+  resets_at: string;
+}
+
+export class ApiError extends Error {
+  constructor(
+    readonly status: number,
+    readonly code: string,
+    readonly details?: QuotaDetails,
+    readonly retryAfterSeconds?: number,
+  ) {
+    super(code); // el texto crudo del servidor nunca se guarda ni se muestra
+    this.name = "ApiError";
+  }
+
+  /** Mensaje en español para mostrar al usuario. */
+  get userMessage(): string {
+    return messageFor(this.code);
+  }
+}
+
+export function networkError(): ApiError {
+  return new ApiError(0, "NETWORK_ERROR");
+}
+
+/** `Retry-After` en segundos o fecha HTTP. Siempre >= 1; valor ausente o raro = espera por defecto. */
+export function parseRetryAfter(value: string | null, now: Date = new Date()): number {
+  const text = (value ?? "").trim();
+  if (/^\d{1,7}$/.test(text)) return Math.max(1, Number(text));
+  if (text !== "" && !/^[-+\d.eE]+$/.test(text)) {
+    const at = Date.parse(text);
+    if (!Number.isNaN(at)) return Math.max(1, Math.ceil((at - now.getTime()) / 1000));
+  }
+  return DEFAULT_RETRY_AFTER_SECONDS;
+}
+
+function parseQuota(raw: unknown): QuotaDetails | undefined {
+  if (typeof raw !== "object" || raw === null) return undefined;
+  const { limit, used, resets_at } = raw as Record<string, unknown>;
+  if (typeof limit !== "number" || typeof used !== "number" || typeof resets_at !== "string") {
+    return undefined;
+  }
+  return { limit, used, resets_at }; // solo estos campos: nada más del servidor
+}
+
+export async function toApiError(response: Response): Promise<ApiError> {
+  let code = "HTTP_ERROR";
+  let details: QuotaDetails | undefined;
+  try {
+    const body: unknown = await response.json();
+    const error = (body as { error?: { code?: unknown; details?: unknown } })?.error;
+    if (typeof error?.code === "string") {
+      code = error.code;
+      if (code === "QUOTA_EXCEEDED") details = parseQuota(error.details);
+    }
+  } catch {
+    // cuerpo vacío o que no es JSON: código genérico
+  }
+  const retryAfter =
+    response.status === 429 ? parseRetryAfter(response.headers.get("retry-after")) : undefined;
+  return new ApiError(response.status, code, details, retryAfter);
+}

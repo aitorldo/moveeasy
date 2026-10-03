@@ -97,3 +97,47 @@ jobs:
           format: table
       # Usuario no-root, sin .env*, CA-3 y CA-4 sobre la imagen runtime. Sin despliegue.
       - run: bash scripts/docker_smoke.sh moveeasy:ci
+
+  # Frontend (spec 04). Job independiente: no cambia los anteriores.
+  web:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        shell: bash
+        working-directory: frontend
+    env:
+      CI: "true" # el test de sincronía del catálogo falla (en vez de omitirse) si falta data/
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24.18.0"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      # ESLint (sin dangerouslySetInnerHTML) y tsc --noEmit
+      - run: npm run lint
+      # Vitest con cobertura: falla si src/lib baja del 80 %. Incluye el test de sincronía con data/
+      - run: npm test
+      - run: npm run build
+      # Bloquea por lo que se ENVÍA (dependencias de producción)...
+      - run: npm audit --omit=dev --audit-level=high
+      # ...y las de desarrollo se auditan sin bloquear: hoy `braces` (vía eslint-config-next) está
+      # marcado en TODAS sus versiones y no existe parche; es solo tooling de lint, no va en la imagen.
+      - name: npm audit (dependencias de desarrollo, informativo)
+        run: npm audit --audit-level=high
+        continue-on-error: true
+      # Imagen de producción (sin diagnóstico, sin source maps) y Trivy con la misma política que la API
+      - run: docker build -t moveeasy-web:ci .
+      - name: Trivy
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: moveeasy-web:ci
+          scanners: vuln,secret
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: "1"
+          trivyignores: .trivyignore
+          format: table
+      # No-root, sin npm ni .env*, CSP y cabeceras, /diagnostics 404, sin source maps
+      - run: bash ../scripts/web_smoke.sh moveeasy-web:ci

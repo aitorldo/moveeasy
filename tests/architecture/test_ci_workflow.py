@@ -204,3 +204,77 @@ def test_no_step_or_job_overrides_the_shell_with_something_weaker():
         assert job.get("defaults", {}).get("run", {}).get("shell", "bash") == "bash"
         for step in job["steps"]:
             assert step.get("shell", "bash") == "bash"
+
+
+# --- Job `web` (spec 04 §8) ------------------------------------------------------------
+
+
+def test_web_job_is_new_independent_and_leaves_the_existing_ones_untouched():
+    assert "web" in JOBS
+    assert "needs" not in JOBS["web"]  # un fallo del frontend no oculta los de la API ni al revés
+    assert JOBS["docker"]["needs"] == ["lint", "test", "security"]
+
+
+def test_web_job_runs_the_whole_frontend_pipeline():
+    text = "\n".join(commands("web"))
+    for command in (
+        "npm ci",
+        "npm run lint",  # ESLint + tsc --noEmit
+        "npm test",  # Vitest con cobertura y test de sincronía del catálogo
+        "npm run build",
+        "npm audit --omit=dev --audit-level=high",  # bloquea por lo que se envía
+        "docker build -t moveeasy-web:ci .",
+        "scripts/web_smoke.sh",
+    ):
+        assert command in text, command
+
+
+def test_web_job_dev_dependency_audit_is_informative_only():
+    steps = [
+        s
+        for s in JOBS["web"]["steps"]
+        if s.get("run", "").strip() == "npm audit --audit-level=high"
+    ]
+    assert len(steps) == 1 and steps[0]["continue-on-error"] is True
+    blocking = [s for s in JOBS["web"]["steps"] if "--omit=dev" in s.get("run", "")]
+    assert len(blocking) == 1 and "continue-on-error" not in blocking[0]
+
+
+def test_web_job_scans_the_web_image_with_the_same_trivy_policy_as_the_api():
+    web = [s for s in JOBS["web"]["steps"] if "trivy-action" in s.get("uses", "")]
+    api = [s for s in JOBS["docker"]["steps"] if "trivy-action" in s.get("uses", "")]
+    assert len(web) == 1 and len(api) == 1
+    for key in ("severity", "ignore-unfixed", "exit-code", "trivyignores", "scanners"):
+        assert web[0]["with"][key] == api[0]["with"][key], key
+    assert web[0]["with"]["image-ref"] == "moveeasy-web:ci"
+    assert web[0]["uses"] == api[0]["uses"]  # misma versión fijada
+
+
+def test_web_job_uses_the_same_node_as_the_web_dockerfile_and_the_lockfile_cache():
+    dockerfile = (ROOT / "frontend" / "Dockerfile").read_text("utf-8")
+    docker_version = re.search(r"node:(\d+\.\d+\.\d+)-slim", dockerfile).group(1)
+    setup = [s for s in JOBS["web"]["steps"] if "setup-node" in s.get("uses", "")][0]
+    assert str(setup["with"]["node-version"]) == docker_version
+    assert setup["with"]["cache"] == "npm"
+    assert setup["with"]["cache-dependency-path"] == "frontend/package-lock.json"
+
+
+def test_web_job_runs_in_frontend_with_pipefail_bash_and_ci_set_so_the_catalog_test_cannot_skip():
+    job = JOBS["web"]
+    assert job["defaults"]["run"] == {"shell": "bash", "working-directory": "frontend"}
+    assert str(job["env"]["CI"]).lower() == "true"
+
+
+def test_web_smoke_script_checks_the_spec_requirements():
+    smoke = (ROOT / "scripts" / "web_smoke.sh").read_text("utf-8")
+    assert smoke.startswith("#!/usr/bin/env bash") and "set -euo pipefail" in smoke
+    for needle in (
+        "--entrypoint id",  # no-root (CA-16)
+        "server.js",  # salida standalone
+        "*.map",  # sin source maps (CA-13)
+        "/diagnostics",  # 404 en pro (CA-13)
+        "frame-ancestors",
+        "nonce",
+        "unsafe-inline",
+    ):
+        assert needle in smoke, needle

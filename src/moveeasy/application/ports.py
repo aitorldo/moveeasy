@@ -136,6 +136,13 @@ class UsageQuotaRepository(ABC):
     async def global_used(self, kind: str, day: date) -> int: ...
 
 
+class QuotaAuditLog(ABC):
+    @abstractmethod
+    def quota_override_changed(self, user_id: UUID, previous: int | None, new: int | None) -> None:
+        """Evento de seguridad por cada cambio de override (spec 03b, RN-9): solo `user_id` y los
+        valores, nunca el email ni datos de la cuenta."""
+
+
 class PasswordHasher(ABC):
     @abstractmethod
     async def hash(self, password: str) -> str: ...

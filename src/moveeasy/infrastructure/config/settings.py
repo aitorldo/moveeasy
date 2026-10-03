@@ -240,6 +240,26 @@ class MigrationSettings(BaseSettings):
         return chosen
 
 
+class AdminSettings(BaseSettings):
+    """Lo único que necesita el comando de administración (mínimo privilegio): la URL de la BD.
+    No exige JWT_SECRET, la clave de Gemini ni APP_ENV: el Job de administración no los recibe."""
+
+    model_config = SettingsConfigDict(env_ignore_empty=True, extra="ignore")
+
+    database_url: SecretStr | None = None
+
+    @field_validator("database_url")
+    @classmethod
+    def _postgres_url(cls, value: SecretStr | None) -> SecretStr | None:
+        return _check_postgres_url(value)
+
+    @property
+    def url(self) -> SecretStr:
+        if self.database_url is None:
+            raise ConfigurationError("Configuración inválida: DATABASE_URL: falta (obligatoria)")
+        return self.database_url
+
+
 def _describe(exc: ValidationError) -> str:
     """Qué variables fallan y por qué, sin ningún valor.
 
@@ -275,5 +295,12 @@ def get_settings() -> Settings:
 def get_migration_settings() -> MigrationSettings:
     try:
         return MigrationSettings()
+    except ValidationError as exc:
+        raise ConfigurationError(_describe(exc)) from None
+
+
+def get_admin_settings() -> AdminSettings:
+    try:
+        return AdminSettings()
     except ValidationError as exc:
         raise ConfigurationError(_describe(exc)) from None

@@ -102,6 +102,10 @@ class AnalysisCapacityReachedError(ApplicationError):
         super().__init__("Capacidad diaria de análisis agotada")
 
 
+class InvalidQuotaOverrideError(ApplicationError):
+    """El override de cuota está fuera del rango permitido (spec 03b, RN-8)."""
+
+
 class WrongPasswordError(ApplicationError):
     """La contraseña actual no coincide (acciones sensibles como borrar la cuenta)."""
 

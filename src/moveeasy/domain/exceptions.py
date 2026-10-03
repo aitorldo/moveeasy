@@ -1,4 +1,4 @@
-from moveeasy.domain.enums import InvalidImageReason
+from moveeasy.domain.enums import InvalidImageReason, WeakPasswordReason
 
 
 class DomainError(Exception):
@@ -21,3 +21,15 @@ class InvalidPackingRulesError(DomainError, ValueError):
 
 class InvalidInventoryError(DomainError, ValueError):
     """Un inventario (objeto, habitación o conjunto de habitaciones) incumple sus invariantes."""
+
+
+class InvalidEmailError(DomainError, ValueError):
+    """El email no cumple el formato (el mensaje no incluye el valor recibido)."""
+
+
+class WeakPasswordError(DomainError, ValueError):
+    """La contraseña incumple la política. Solo lleva el motivo, nunca la contraseña."""
+
+    def __init__(self, reason: WeakPasswordReason) -> None:
+        self.reason = reason
+        super().__init__(f"Contraseña no válida: {reason.name}")

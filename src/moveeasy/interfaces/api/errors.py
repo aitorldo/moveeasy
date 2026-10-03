@@ -1,4 +1,6 @@
 import logging
+import math
+from datetime import UTC, datetime
 from typing import Any, cast
 
 from fastapi import FastAPI, Request
@@ -6,16 +8,29 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from moveeasy.application.dto import QuotaStatus
 from moveeasy.application.errors import (
     DuplicateRoomLabelError,
+    EmailAlreadyRegisteredError,
+    InvalidCredentialsError,
     InvalidEstimatedVolumeError,
     InvalidVisionResponseError,
+    QuotaExceededError,
+    StorageUnavailableError,
     UnknownCatalogKeyError,
+    UserNotFoundError,
     VisionProviderTimeoutError,
     VisionProviderUnavailableError,
+    WrongPasswordError,
 )
 from moveeasy.domain.enums import InvalidImageReason
-from moveeasy.domain.exceptions import InvalidImageError, InvalidInventoryError
+from moveeasy.domain.exceptions import (
+    InvalidEmailError,
+    InvalidImageError,
+    InvalidInventoryError,
+    WeakPasswordError,
+)
+from moveeasy.interfaces.api.rate_limiting import RateLimitExceededError
 from moveeasy.interfaces.api.security import SECURITY_HEADERS
 
 logger = logging.getLogger("moveeasy.api")
@@ -42,20 +57,33 @@ _IMAGE_REASON_TO_ERROR = {
 }
 
 _HTTP_ERRORS = {
+    401: ("UNAUTHORIZED", "Autenticación requerida."),
+    403: ("FORBIDDEN", "Acceso denegado."),
     404: ("NOT_FOUND", "Recurso no encontrado."),
     405: ("METHOD_NOT_ALLOWED", "Método no permitido."),
     413: IMAGE_TOO_LARGE,
 }
 
 
-def error_payload(code: str, message: str) -> dict[str, Any]:
-    return {"error": {"code": code, "message": message}}
+def error_payload(code: str, message: str, details: dict[str, Any] | None = None) -> dict[str, Any]:
+    """`details` es opcional y solo lo usa QUOTA_EXCEEDED (limit, used, resets_at): nunca
+    información interna (spec 00 §6)."""
+    error: dict[str, Any] = {"code": code, "message": message}
+    if details is not None:
+        error["details"] = details
+    return {"error": error}
 
 
 def error_response(
-    status_code: int, code: str, message: str, headers: dict[str, str] | None = None
+    status_code: int,
+    code: str,
+    message: str,
+    headers: dict[str, str] | None = None,
+    details: dict[str, Any] | None = None,
 ) -> JSONResponse:
-    return JSONResponse(error_payload(code, message), status_code=status_code, headers=headers)
+    return JSONResponse(
+        error_payload(code, message, details), status_code=status_code, headers=headers
+    )
 
 
 async def invalid_image_handler(request: Request, exc: Exception) -> JSONResponse:
@@ -74,6 +102,37 @@ def _vision_handler(status: int, code: str, message: str):
 
 async def validation_error_handler(request: Request, exc: Exception) -> JSONResponse:
     return error_response(422, "VALIDATION_ERROR", "La solicitud no es válida.")
+
+
+async def rate_limit_handler(request: Request, exc: Exception) -> JSONResponse:
+    retry_after = cast(RateLimitExceededError, exc).retry_after
+    return error_response(429, *RATE_LIMITED, headers={"Retry-After": str(retry_after)})
+
+
+async def quota_exceeded_handler(request: Request, exc: Exception) -> JSONResponse:
+    status = cast(QuotaExceededError, exc).status
+    now = datetime.now(UTC)
+    retry_after = max(1, math.ceil((status.resets_at - now).total_seconds()))
+    return error_response(
+        429,
+        "QUOTA_EXCEEDED",
+        "Has agotado tu cuota diaria de análisis. Se renueva a medianoche UTC.",
+        headers={"Retry-After": str(retry_after)},
+        details=quota_details(status),
+    )
+
+
+def quota_details(status: QuotaStatus) -> dict[str, Any]:
+    return {
+        "limit": status.limit,
+        "used": status.used,
+        "resets_at": status.resets_at.astimezone(UTC).isoformat().replace("+00:00", "Z"),
+    }
+
+
+async def user_not_found_handler(request: Request, exc: Exception) -> JSONResponse:
+    """Token válido de un usuario que ya no existe (o inactivo): 401, nunca un 500 (spec 03)."""
+    return error_response(401, *_HTTP_ERRORS[401], headers={"WWW-Authenticate": "Bearer"})
 
 
 async def http_exception_handler(request: Request, exc: Exception) -> JSONResponse:
@@ -114,7 +173,31 @@ def register_exception_handlers(app: FastAPI) -> None:
         DuplicateRoomLabelError,
         _vision_handler(422, "DUPLICATE_ROOM_LABEL", "Hay habitaciones con la misma etiqueta."),
     )
-    for error_type in (InvalidEstimatedVolumeError, InvalidInventoryError):
+    # Autenticación (spec 03). Mensajes genéricos: no revelan si el email existe ni qué falló.
+    app.add_exception_handler(
+        EmailAlreadyRegisteredError,
+        _vision_handler(409, "EMAIL_ALREADY_REGISTERED", "El email ya está registrado."),
+    )
+    app.add_exception_handler(
+        InvalidCredentialsError,
+        _vision_handler(401, "INVALID_CREDENTIALS", "Email o contraseña incorrectos."),
+    )
+    app.add_exception_handler(UserNotFoundError, user_not_found_handler)
+    app.add_exception_handler(
+        WrongPasswordError, _vision_handler(403, "FORBIDDEN", "Contraseña incorrecta.")
+    )
+    app.add_exception_handler(RateLimitExceededError, rate_limit_handler)
+    app.add_exception_handler(QuotaExceededError, quota_exceeded_handler)
+    app.add_exception_handler(
+        StorageUnavailableError,
+        _vision_handler(503, "SERVICE_UNAVAILABLE", "Servicio no disponible. Inténtalo más tarde."),
+    )
+    for error_type in (
+        InvalidEstimatedVolumeError,
+        InvalidInventoryError,
+        InvalidEmailError,
+        WeakPasswordError,
+    ):
         app.add_exception_handler(error_type, validation_error_handler)
     app.add_exception_handler(RequestValidationError, validation_error_handler)
     app.add_exception_handler(StarletteHTTPException, http_exception_handler)

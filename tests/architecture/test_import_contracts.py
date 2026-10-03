@@ -13,7 +13,17 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
 INNER_LAYERS = ("domain", "application")
-MUST_FORBID = {"fastapi", "sqlalchemy", "asyncpg", "google"}  # google = SDK de Gemini
+# google = SDK de Gemini; jwt = PyJWT; argon2 = argon2-cffi (spec 03, CA-9)
+MUST_FORBID = {
+    "fastapi",
+    "sqlalchemy",
+    "asyncpg",
+    "google",
+    "jwt",
+    "argon2",
+    "alembic",
+    "email_validator",
+}
 
 
 def lint_imports_command() -> list[str]:

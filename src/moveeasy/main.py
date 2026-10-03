@@ -1,20 +1,24 @@
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from moveeasy.infrastructure.config import Settings, get_settings
+from moveeasy.infrastructure.config import ConfigurationError, Settings, get_settings
 from moveeasy.infrastructure.logging import configure_logging
 from moveeasy.interfaces.api.composition import build_adapters
 from moveeasy.interfaces.api.errors import PAYLOAD_TOO_LARGE, register_exception_handlers
 from moveeasy.interfaces.api.limits import RequestGuardMiddleware
-from moveeasy.interfaces.api.routers import health, packing, rooms
+from moveeasy.interfaces.api.origins import DEV_ORIGIN_REGEX
+from moveeasy.interfaces.api.rate_limiting import FailureThrottle, HitLimiter
+from moveeasy.interfaces.api.routers import auth, health, packing, rooms, users
 from moveeasy.interfaces.api.security import security_headers_middleware
+from moveeasy.interfaces.api.security_log import SecurityLog
 
+AUTH_PREFIX = "/api/v1/auth"
 ANALYZE_PATH = "/api/v1/rooms/analyze"
 PACKING_PATH = "/api/v1/packing/estimate"
-# En dev, además de ALLOWED_ORIGINS, se admite localhost en cualquier puerto (y nada más).
-DEV_ORIGIN_REGEX = r"https?://(localhost|127\.0\.0\.1)(:\d{1,5})?"
 
 
 def create_app(
@@ -32,7 +36,13 @@ def create_app(
     pro = settings.app_env == "pro"
     configure_logging(settings.effective_log_level, json_format=pro)
 
+    @asynccontextmanager
+    async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+        yield
+        await adapters.dispose()  # cierra el motor de BD
+
     app = FastAPI(
+        lifespan=lifespan,
         title="MoveEasy",
         version=settings.app_version,
         docs_url=None if pro else "/docs",
@@ -50,6 +60,25 @@ def create_app(
     app.state.image_sanitizer = adapters.image_sanitizer
     app.state.vision_analyzer = adapters.vision_analyzer
     app.state.readiness_probe = adapters.readiness_probe
+    app.state.clock = adapters.clock
+    app.state.id_generator = adapters.id_generator
+    app.state.password_hasher = adapters.password_hasher
+    app.state.token_service = adapters.token_service
+    app.state.user_repository = adapters.user_repository
+    app.state.refresh_token_repository = adapters.refresh_token_repository
+    app.state.usage_quota_repository = adapters.usage_quota_repository
+    app.state.session_issuer = adapters.session_issuer
+    app.state.dispose = adapters.dispose
+    # Límites y registro de seguridad (spec 03). En memoria por instancia: riesgo aceptado.
+    app.state.login_email_throttle = FailureThrottle(settings.rate_limit_login)
+    app.state.login_ip_throttle = FailureThrottle(settings.rate_limit_login_ip)
+    # Adivinar la contraseña al borrar la cuenta cuenta como un fallo de login (por usuario)
+    app.state.delete_account_throttle = FailureThrottle(settings.rate_limit_login)
+    app.state.analyze_user_limiter = HitLimiter(settings.rate_limit_analyze_user)
+    secret = settings.jwt_secret
+    if secret is None:  # Settings lo garantiza (en dev, efímero); defensa
+        raise ConfigurationError("Configuración inválida: JWT_SECRET: falta (obligatoria)")
+    app.state.security_log = SecurityLog(secret.get_secret_value())
 
     # Orden: lo último que se añade es lo más externo. La guardia va dentro de las cabeceras
     # de seguridad y de CORS, para que sus 413/429 también las lleven.
@@ -68,16 +97,44 @@ def create_app(
         trusted_proxy_hops=settings.trusted_proxy_hops,
         too_large_error=PAYLOAD_TOO_LARGE,
     )
+    # /auth/*: tope del cuerpo en todos (se rechaza antes de parsear) y, por IP, registro y refresh.
+    # El login se limita por fallos en el router; logout es idempotente y barato.
+    for name, rate_limit in (
+        ("register", settings.rate_limit_register),
+        ("login", None),
+        ("refresh", settings.rate_limit_refresh),
+        ("logout", None),
+    ):
+        app.add_middleware(
+            RequestGuardMiddleware,
+            path=f"{AUTH_PREFIX}/{name}",
+            max_body_bytes=settings.max_body_bytes_auth,
+            rate_limit=rate_limit,
+            trusted_proxy_hops=settings.trusted_proxy_hops,
+            too_large_error=PAYLOAD_TOO_LARGE,
+        )
+    app.add_middleware(  # DELETE /users/me lleva la contraseña en el cuerpo
+        RequestGuardMiddleware,
+        path="/api/v1/users/me",
+        method="DELETE",
+        max_body_bytes=settings.max_body_bytes_auth,
+        rate_limit=None,
+        trusted_proxy_hops=settings.trusted_proxy_hops,
+        too_large_error=PAYLOAD_TOO_LARGE,
+    )
     app.middleware("http")(security_headers_middleware)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.allowed_origins,
         allow_origin_regex=None if pro else DEV_ORIGIN_REGEX,
-        allow_methods=["GET", "POST"],
+        allow_methods=["GET", "POST", "DELETE"],
         allow_headers=["Authorization", "Content-Type"],
+        allow_credentials=True,  # cookie de refresh (los orígenes son una lista explícita)
     )
     register_exception_handlers(app)
     app.include_router(health.router)
+    app.include_router(auth.router)
+    app.include_router(users.router)
     app.include_router(rooms.router)
     app.include_router(packing.router)
     return app

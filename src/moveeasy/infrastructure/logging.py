@@ -40,7 +40,8 @@ def configure_logging(level: str, json_format: bool = True) -> None:
     root.setLevel(level)
     # Los clientes HTTP de terceros registran cada petición saliente con su URL en INFO: una URL
     # con secretos acabaría en el log. Solo se dejan pasar sus avisos y errores.
-    for name in ("httpx", "httpcore", "google_genai"):
+    # SQLAlchemy registra cada sentencia CON sus parámetros (emails, hashes) si el nivel es INFO.
+    for name in ("httpx", "httpcore", "google_genai", "sqlalchemy", "asyncpg"):
         logging.getLogger(name).setLevel(logging.WARNING)
     # uvicorn.access registra rutas y query strings; se silencia.
     logging.getLogger("uvicorn.access").disabled = True

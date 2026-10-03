@@ -32,6 +32,23 @@ x-api-env: &api-env
   RATE_LIMIT_PACKING: ${RATE_LIMIT_PACKING:-}
   MAX_BODY_BYTES_PACKING: ${MAX_BODY_BYTES_PACKING:-}
   TRUSTED_PROXY_HOPS: ${TRUSTED_PROXY_HOPS:-}
+  RATE_LIMIT_LOGIN: ${RATE_LIMIT_LOGIN:-}
+  RATE_LIMIT_LOGIN_IP: ${RATE_LIMIT_LOGIN_IP:-}
+  RATE_LIMIT_REGISTER: ${RATE_LIMIT_REGISTER:-}
+  RATE_LIMIT_REFRESH: ${RATE_LIMIT_REFRESH:-}
+  RATE_LIMIT_ANALYZE_USER: ${RATE_LIMIT_ANALYZE_USER:-}
+  ANALYSIS_DAILY_QUOTA_PER_USER: ${ANALYSIS_DAILY_QUOTA_PER_USER:-}
+  MAX_BODY_BYTES_AUTH: ${MAX_BODY_BYTES_AUTH:-}
+  MIGRATION_DATABASE_URL: ${MIGRATION_DATABASE_URL:-}
+  JWT_SECRET: ${JWT_SECRET:-} # vacío en dev = efímera; en pro la app exige >= 32 bytes
+  JWT_ISSUER: ${JWT_ISSUER:-}
+  REFRESH_COOKIE_PATH: ${REFRESH_COOKIE_PATH:-}
+  JWT_AUDIENCE: ${JWT_AUDIENCE:-}
+  ACCESS_TOKEN_TTL_MINUTES: ${ACCESS_TOKEN_TTL_MINUTES:-}
+  REFRESH_TOKEN_TTL_DAYS: ${REFRESH_TOKEN_TTL_DAYS:-}
+  ARGON2_TIME_COST: ${ARGON2_TIME_COST:-}
+  ARGON2_MEMORY_COST_KIB: ${ARGON2_MEMORY_COST_KIB:-}
+  ARGON2_PARALLELISM: ${ARGON2_PARALLELISM:-}
 
 services:
   # --- dev --------------------------------------------------------------------------------------
@@ -42,6 +59,23 @@ services:
     # Solo en 127.0.0.1 (herramientas locales). Si el 15432 está ocupado, cambia DEV_DB_PORT (compose falla; no cambia el puerto en silencio).
     ports: ["127.0.0.1:${DEV_DB_PORT:-15432}:5432"]
 
+  # Migraciones Alembic (spec 03, CA-11): un servicio de un solo uso, antes de la API. Mismas
+  # imagen y BD que la API; solo ve la URL de la BD (no el JWT ni ninguna otra clave).
+  migrate-dev:
+    profiles: [dev]
+    build: {context: ., dockerfile: Dockerfile, target: dev}
+    image: moveeasy-api:dev
+    command: ["python", "-m", "moveeasy.infrastructure.persistence.migrate"]
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-moveeasy}:${POSTGRES_PASSWORD:?Falta POSTGRES_PASSWORD}@db-dev:5432/${POSTGRES_DB:-moveeasy}
+      PYTHONPYCACHEPREFIX: /tmp/pycache
+    volumes: [".:/app"]
+    depends_on:
+      db-dev: {condition: service_healthy}
+    restart: "no"
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+
   api-dev:
     profiles: [dev]
     build: {context: ., dockerfile: Dockerfile, target: dev}
@@ -51,6 +85,8 @@ services:
       APP_ENV: dev # fija aquí, nunca desde el fichero .env
       # No hay GEMINI_API_KEY: dev usa FakeVisionAnalyzer (sin red ni claves)
       DATABASE_URL: postgresql://${POSTGRES_USER:-moveeasy}:${POSTGRES_PASSWORD:?Falta POSTGRES_PASSWORD}@db-dev:5432/${POSTGRES_DB:-moveeasy}
+      # Los tests de integración crean y borran SU base (moveeasy_test) en este servidor
+      TEST_DATABASE_URL: postgresql://${POSTGRES_USER:-moveeasy}:${POSTGRES_PASSWORD:?Falta POSTGRES_PASSWORD}@db-dev:5432/${POSTGRES_DB:-moveeasy}
       # Las herramientas escriben sus cachés en /tmp: el código montado no se ensucia
       COVERAGE_FILE: /tmp/.coverage
       RUFF_CACHE_DIR: /tmp/ruff
@@ -62,6 +98,7 @@ services:
     volumes: [".:/app"] # hot reload y tests
     depends_on:
       db-dev: {condition: service_healthy}
+      migrate-dev: {condition: service_completed_successfully}
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/health/ready', timeout=3)"]
       interval: 5s
@@ -78,6 +115,23 @@ services:
     volumes: [pgdata-pro:/var/lib/postgresql/data]
     # Sin ports: la BD no se publica
 
+  migrate-pro:
+    profiles: [pro]
+    build: {context: ., dockerfile: Dockerfile, target: runtime}
+    image: moveeasy-api:runtime
+    command: ["python", "-m", "moveeasy.infrastructure.persistence.migrate"]
+    environment:
+      DATABASE_URL: ${DATABASE_URL:-}
+      # Conexión directa (nunca el pooler de Supabase en modo transacción); vacío = DATABASE_URL
+      MIGRATION_DATABASE_URL: ${MIGRATION_DATABASE_URL:-}
+    depends_on:
+      db-pro: {condition: service_healthy}
+    restart: "no"
+    read_only: true
+    tmpfs: ["/tmp:size=16m,mode=1777"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
   api-pro:
     profiles: [pro]
     build: {context: ., dockerfile: Dockerfile, target: runtime}
@@ -93,6 +147,7 @@ services:
     ports: ["127.0.0.1:8080:8080"]
     depends_on:
       db-pro: {condition: service_healthy}
+      migrate-pro: {condition: service_completed_successfully}
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8080/health/ready', timeout=3)"]
       interval: 5s

@@ -9,7 +9,7 @@ src = ["src", "tests"]
 select = ["E", "F", "I", "B", "UP", "S"]
 
 [tool.ruff.lint.per-file-ignores]
-"tests/**" = ["S101"]
+"tests/**" = ["S101", "S105", "S106"]  # aserciones y credenciales falsas de prueba
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -56,6 +56,10 @@ forbidden_modules = [
     "pydantic_settings",
     "sqlalchemy",
     "asyncpg",
+    "alembic",
+    "jwt",  # PyJWT
+    "argon2",  # argon2-cffi
+    "email_validator",
     "google",  # SDK google-genai (Gemini)
     "PIL",
     "httpx",
@@ -76,6 +80,10 @@ forbidden_modules = [
     "pydantic_settings",
     "sqlalchemy",
     "asyncpg",
+    "alembic",
+    "jwt",  # PyJWT
+    "argon2",  # argon2-cffi
+    "email_validator",
     "google",  # SDK google-genai (Gemini)
     "PIL",
     "httpx",

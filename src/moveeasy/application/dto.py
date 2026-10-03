@@ -1,6 +1,8 @@
 from collections.abc import Mapping
 from dataclasses import dataclass
+from datetime import datetime
 from decimal import Decimal
+from uuid import UUID
 
 from moveeasy.domain.analysis import DetectedItem, RoomAnalysis
 from moveeasy.domain.enums import (
@@ -106,3 +108,30 @@ class PackingPlanResult:
             catalog_version=plan.catalog_version,
             warnings=plan.warnings,
         )
+
+
+@dataclass(frozen=True)
+class AccessToken:
+    token: str
+    expires_in: int  # segundos
+
+    def __repr__(self) -> str:  # el token nunca sale en logs
+        return f"AccessToken(expires_in={self.expires_in})"
+
+
+@dataclass(frozen=True)
+class SessionTokens:
+    user_id: UUID
+    access_token: AccessToken
+    refresh_token: str  # valor opaco en claro: solo viaja a la cookie, nunca se guarda ni se loguea
+    refresh_expires_at: datetime
+
+    def __repr__(self) -> str:
+        return f"SessionTokens(user_id={self.user_id})"
+
+
+@dataclass(frozen=True)
+class QuotaStatus:
+    limit: int
+    used: int
+    resets_at: datetime  # próxima medianoche UTC

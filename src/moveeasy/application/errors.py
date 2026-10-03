@@ -1,3 +1,10 @@
+from typing import TYPE_CHECKING
+from uuid import UUID
+
+if TYPE_CHECKING:
+    from moveeasy.application.dto import QuotaStatus
+
+
 class ApplicationError(Exception):
     """Base de los errores de la capa de aplicación."""
 
@@ -28,3 +35,59 @@ class InvalidEstimatedVolumeError(ApplicationError):
 
 class DuplicateRoomLabelError(ApplicationError):
     """Dos habitaciones con la misma etiqueta (sin distinguir mayúsculas ni espacios extremos)."""
+
+
+class EmailAlreadyRegisteredError(ApplicationError):
+    """Ya existe un usuario con ese email (el índice único decide, también con concurrencia)."""
+
+
+class UserNotFoundError(ApplicationError):
+    """El usuario no existe (p. ej. borrado mientras su access token seguía vivo)."""
+
+
+class InvalidCredentialsError(ApplicationError):
+    """Email o contraseña incorrectos (o cuenta inactiva). Mensaje único: no revela cuál falló."""
+
+    def __init__(self) -> None:
+        super().__init__("Credenciales inválidas")
+
+
+class InvalidAccessTokenError(ApplicationError):
+    """El access token no es válido (firma, algoritmo, claims o caducidad). Mensaje genérico."""
+
+    def __init__(self) -> None:
+        super().__init__("Access token inválido")
+
+
+class InvalidRefreshTokenError(ApplicationError):
+    """Refresh token inexistente, caducado, revocado o reutilizado. Mensaje genérico.
+
+    `reused` y `user_id` son para el registro de seguridad (RN-12); no salen en la respuesta.
+    """
+
+    def __init__(self, *, reused: bool = False, user_id: UUID | None = None) -> None:
+        self.reused = reused
+        self.user_id = user_id
+        super().__init__("Refresh token inválido")
+
+
+class StorageUnavailableError(ApplicationError):
+    """La base de datos no está disponible. Sin detalles (host, usuario, mensaje del servidor)."""
+
+    def __init__(self) -> None:
+        super().__init__("Almacenamiento no disponible")
+
+
+class QuotaExceededError(ApplicationError):
+    """Se agotó la cuota diaria de análisis. Lleva el estado de la cuota para la respuesta."""
+
+    def __init__(self, status: "QuotaStatus") -> None:
+        self.status = status
+        super().__init__("Cuota diaria agotada")
+
+
+class WrongPasswordError(ApplicationError):
+    """La contraseña actual no coincide (acciones sensibles como borrar la cuenta)."""
+
+    def __init__(self) -> None:
+        super().__init__("Contraseña incorrecta")

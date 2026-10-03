@@ -1,9 +1,17 @@
 import re
+import secrets
 from functools import lru_cache
 from typing import Annotated, Literal
 
 from limits import parse as parse_rate_limit
-from pydantic import Field, SecretStr, ValidationError, field_validator, model_validator
+from pydantic import (
+    Field,
+    PrivateAttr,
+    SecretStr,
+    ValidationError,
+    field_validator,
+    model_validator,
+)
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 LogLevel = Literal["CRITICAL", "ERROR", "WARNING", "INFO", "DEBUG"]
@@ -12,6 +20,19 @@ LogLevel = Literal["CRITICAL", "ERROR", "WARNING", "INFO", "DEBUG"]
 _ORIGIN = re.compile(
     r"https?://(?:[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?|\[[0-9A-Fa-f:]+\])(?::\d{1,5})?"
 )
+
+
+MIN_JWT_SECRET_BYTES = 32
+
+
+def _check_postgres_url(value: SecretStr | None) -> SecretStr | None:
+    if value is not None and not value.get_secret_value().startswith(
+        ("postgresql://", "postgres://")
+    ):
+        raise ValueError(
+            "DATABASE_URL/MIGRATION_DATABASE_URL: deben empezar por postgresql:// o postgres://"
+        )
+    return value
 
 
 class ConfigurationError(Exception):
@@ -34,6 +55,9 @@ class Settings(BaseSettings):
     gemini_api_key: SecretStr | None = None  # obligatoria en `pro`
     gemini_vision_model: str = "gemini-2.5-flash"
     database_url: SecretStr | None = None  # obligatoria en `pro`
+    # Conexión DIRECTA para Alembic (nunca el pooler de transacciones de Supabase). Si falta, se
+    # usa DATABASE_URL.
+    migration_database_url: SecretStr | None = None
     # Límite de peticiones por IP en POST /api/v1/rooms/analyze (formato de `limits`).
     rate_limit_analyze: str = "10/minute"
     # Tope del cuerpo HTTP (~11 MB); corta antes de leer el fichero entero en memoria.
@@ -44,6 +68,52 @@ class Settings(BaseSettings):
     # POST /api/v1/packing/estimate (spec 02 §8): más permisivo, no consume cuota de LLM.
     rate_limit_packing: str = "30/minute"
     max_body_bytes_packing: int = Field(default=256 * 1024, gt=0)
+
+    # --- Autenticación (spec 03) ---
+    # Obligatoria en `pro`. En dev, si falta, se genera una efímera (válida solo para un proceso).
+    jwt_secret: SecretStr | None = None
+    jwt_issuer: str = "moveeasy"
+    jwt_audience: str = "moveeasy-api"
+    access_token_ttl_minutes: int = Field(default=15, gt=0)
+    refresh_token_ttl_days: int = Field(default=7, gt=0)
+    # Límites (spec 03, RN-9; formato de `limits`). Login: fallos permitidos por (email, IP) y
+    # agregados por IP; el siguiente intento recibe 429 aunque la contraseña sea correcta.
+    rate_limit_login: str = "5/15 minutes"
+    rate_limit_login_ip: str = "30/15 minutes"
+    rate_limit_register: str = "5/hour"
+    rate_limit_refresh: str = "30/minute"
+    rate_limit_analyze_user: str = "20/minute"
+    # Cuota diaria de análisis por usuario (día UTC, RN-17)
+    analysis_daily_quota_per_user: int = Field(default=20, gt=0)
+    max_body_bytes_auth: int = Field(default=16 * 1024, gt=0)
+    # Path de la cookie de refresh: el que ve el navegador (si Next.js reenviara la API bajo
+    # otra ruta, se ajusta aquí).
+    refresh_cookie_path: str = "/api/v1/auth"
+    # Argon2id: por defecto el perfil de RFC 9106 con poca memoria; reducibles en tests
+    argon2_time_cost: int = Field(default=3, gt=0)
+    argon2_memory_cost_kib: int = Field(default=65536, gt=0)
+    argon2_parallelism: int = Field(default=4, gt=0)
+
+    _jwt_secret_is_ephemeral: bool = PrivateAttr(default=False)
+
+    @property
+    def demo_seed_allowed(self) -> bool:
+        """`make seed-demo` solo siembra el usuario de prueba en dev; nunca existe en pro."""
+        return self.app_env == "dev"
+
+    @property
+    def secure_cookies(self) -> bool:
+        """Cookie `Secure` obligatoria en pro (RN-13); en dev se sirve por http://localhost."""
+        return self.app_env == "pro"
+
+    @property
+    def allow_dev_origins(self) -> bool:
+        """En dev, además de ALLOWED_ORIGINS, se admite localhost en cualquier puerto."""
+        return self.app_env != "pro"
+
+    @property
+    def jwt_secret_is_ephemeral(self) -> bool:
+        return self._jwt_secret_is_ephemeral
 
     @property
     def effective_log_level(self) -> LogLevel:
@@ -66,16 +136,34 @@ class Settings(BaseSettings):
             )
         return value
 
-    @field_validator("database_url")
+    @field_validator("database_url", "migration_database_url")
     @classmethod
     def _postgres_url(cls, value: SecretStr | None) -> SecretStr | None:
-        if value is not None and not value.get_secret_value().startswith(
-            ("postgresql://", "postgres://")
-        ):
-            raise ValueError("DATABASE_URL: debe empezar por postgresql:// o postgres://")
+        return _check_postgres_url(value)
+
+    @field_validator("refresh_cookie_path")
+    @classmethod
+    def _cookie_path(cls, value: str) -> str:
+        if not re.fullmatch(r"/[A-Za-z0-9/_.-]*", value):
+            raise ValueError("REFRESH_COOKIE_PATH: debe ser una ruta absoluta, p. ej. /api/v1/auth")
         return value
 
-    @field_validator("rate_limit_analyze", "rate_limit_packing")
+    @field_validator("jwt_secret")
+    @classmethod
+    def _strong_jwt_secret(cls, value: SecretStr | None) -> SecretStr | None:
+        if value is not None and len(value.get_secret_value().encode()) < MIN_JWT_SECRET_BYTES:
+            raise ValueError(f"JWT_SECRET: debe tener al menos {MIN_JWT_SECRET_BYTES} bytes")
+        return value
+
+    @field_validator(
+        "rate_limit_analyze",
+        "rate_limit_packing",
+        "rate_limit_login",
+        "rate_limit_login_ip",
+        "rate_limit_register",
+        "rate_limit_refresh",
+        "rate_limit_analyze_user",
+    )
     @classmethod
     def _valid_rate_limit(cls, value: str) -> str:
         parse_rate_limit(value)  # ValueError si el formato es inválido: la app no arranca
@@ -84,16 +172,45 @@ class Settings(BaseSettings):
     @model_validator(mode="after")
     def _pro_requires_its_variables(self) -> "Settings":
         if self.app_env != "pro":
+            if self.jwt_secret is None:  # dev: efímera; con varios procesos los tokens no valdrían
+                self.jwt_secret = SecretStr(secrets.token_urlsafe(48))
+                self._jwt_secret_is_ephemeral = True
             return self
         present = {
             "DATABASE_URL": self.database_url is not None,
             "GEMINI_API_KEY": self.gemini_api_key is not None,
             "ALLOWED_ORIGINS": bool(self.allowed_origins),
+            "JWT_SECRET": self.jwt_secret is not None,
         }
         missing = [name for name, ok in present.items() if not ok]
         if missing:
             raise ValueError("con APP_ENV=pro son obligatorias: " + ", ".join(missing))
         return self
+
+
+class MigrationSettings(BaseSettings):
+    """Lo único que necesita el contenedor de migraciones (mínimo privilegio): las URLs de BD.
+    No exige las demás variables de `pro` (clave de Gemini, JWT...): ese contenedor no las ve."""
+
+    model_config = SettingsConfigDict(env_ignore_empty=True, extra="ignore")
+
+    database_url: SecretStr | None = None
+    # Conexión DIRECTA (nunca el pooler de transacciones de Supabase); si falta, DATABASE_URL
+    migration_database_url: SecretStr | None = None
+
+    @field_validator("database_url", "migration_database_url")
+    @classmethod
+    def _postgres_url(cls, value: SecretStr | None) -> SecretStr | None:
+        return _check_postgres_url(value)
+
+    @property
+    def url(self) -> SecretStr:
+        chosen = self.migration_database_url or self.database_url
+        if chosen is None:
+            raise ConfigurationError(
+                "Configuración inválida: MIGRATION_DATABASE_URL o DATABASE_URL: falta (obligatoria)"
+            )
+        return chosen
 
 
 def _describe(exc: ValidationError) -> str:
@@ -126,3 +243,10 @@ def get_settings() -> Settings:
         return Settings()  # type: ignore[call-arg]
     except ValidationError as exc:
         raise ConfigurationError(_describe(exc)) from None  # sin encadenar el original
+
+
+def get_migration_settings() -> MigrationSettings:
+    try:
+        return MigrationSettings()
+    except ValidationError as exc:
+        raise ConfigurationError(_describe(exc)) from None

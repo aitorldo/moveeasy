@@ -33,6 +33,21 @@ jobs:
 
   test:
     runs-on: ubuntu-latest
+    env:
+      # Obligatoria en CI: sin ella los tests con Postgres real fallan en vez de saltarse.
+      # La suite crea y borra su propia base (moveeasy_test) en este servidor.
+      TEST_DATABASE_URL: postgresql://moveeasy:ci-fake@localhost:5432/postgres
+    services:
+      postgres:
+        # La misma imagen (versión y digest) que docker-compose.yml
+        image: pgvector/pgvector:pg17@sha256:ac08538c6f8b9904c33c8224c5e5706dbe760aca29db1d096972b4052c22a75d
+        env:
+          POSTGRES_USER: moveeasy
+          POSTGRES_PASSWORD: ci-fake
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U moveeasy" --health-interval 5s --health-timeout 5s
+          --health-retries 12
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

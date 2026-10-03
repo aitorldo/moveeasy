@@ -11,20 +11,20 @@ Proyecto: planificador inteligente de mudanzas (TFM Máster Desarrollo con IA, B
 6. Secretos nunca en el repo. Config vía variables de entorno (`pydantic-settings`).
 
 ## Stack
-Backend: Python 3.12, FastAPI, Pydantic v2, SQLAlchemy 2 (async) + Alembic, PostgreSQL (Supabase), LangGraph, google-genai (Gemini vía Google Studio IA), reportlab, slowapi, argon2-cffi, pytest, ruff, mypy.
+Backend: Python 3.11, FastAPI, Pydantic v2, SQLAlchemy 2 (async) + Alembic, PostgreSQL (Supabase), LangGraph, google-genai (Gemini vía Google Studio IA), reportlab, slowapi, argon2-cffi, pytest, ruff, mypy.
 Frontend: Next.js (App Router) + React + TypeScript + Tailwind, eslint, vitest, playwright (mínimo), axe.
 Infra: Docker, GitHub Actions, Artifact Registry, Cloud Run, Secret Manager.
 
 ## Estructura
 ```
-backend/src/moveeasy/{domain,application,infrastructure,interfaces/api}
-backend/tests/{unit,integration}
+src/moveeasy/{domain,application,infrastructure,interfaces/api}
+tests/{unit,integration,architecture}
 frontend/
 specs/
 docs/
 ```
 
 ## Flujo de trabajo por tarea
-1. Leer la spec indicada. 2. Listar los AC. 3. Escribir tests (rojos). 4. Implementar. 5. Ejecutar `make check` (ruff+mypy+pytest). 6. Resumen + riesgos OWASP. 7. Marcar el check en `PLAN.md`.
+1. Leer la spec indicada. 2. Listar los AC. 3. Escribir tests (rojos). 4. Implementar. 5. Ejecutar `make lint && make test` (ruff, lint-imports, mypy, pytest). 6. Resumen + riesgos OWASP. 7. Marcar el check en `specs/PLAN_MOVEEASY.md`.
 
 Nota: la spec `room-analysis` ya existe (v0.3, cerrada) en el repo; respetarla tal cual y no reescribirla.

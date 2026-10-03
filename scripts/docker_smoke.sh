@@ -35,7 +35,8 @@ echo "2/4 CA-4: pro sin GEMINI_API_KEY"
 set +e
 out="$(docker run --rm -e APP_ENV=pro \
   -e DATABASE_URL=postgresql://u:ci-secret-pw@db.invalid:5432/x \
-  -e ALLOWED_ORIGINS=http://localhost:3000 "$IMAGE" 2>&1)"
+  -e ALLOWED_ORIGINS=http://localhost:3000 \
+  -e JWT_SECRET=ci-fake-jwt-secret-0123456789-abcdefghijklmnop "$IMAGE" 2>&1)"
 code=$?
 set -e
 [ "$code" -ne 0 ] || fail "pro arrancó sin GEMINI_API_KEY"
@@ -55,6 +56,7 @@ docker run -d --name "$NAME" -p "127.0.0.1:${PORT}:8080" \
   -e APP_ENV=pro \
   -e DATABASE_URL=postgresql://u:ci-secret-pw@127.0.0.1:1/x \
   -e GEMINI_API_KEY=AIza-fake-not-real \
+  -e JWT_SECRET=ci-fake-jwt-secret-0123456789-abcdefghijklmnop \
   -e ALLOWED_ORIGINS=http://localhost:3000 \
   "$IMAGE" >/dev/null
 

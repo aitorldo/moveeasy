@@ -10,7 +10,18 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
-PUBLIC_TARGETS = ["help", "dev", "pro", "down", "logs", "test", "lint", "clean", "deploy"]
+PUBLIC_TARGETS = [
+    "help",
+    "dev",
+    "pro",
+    "seed-demo",
+    "down",
+    "logs",
+    "test",
+    "lint",
+    "clean",
+    "deploy",
+]
 
 pytestmark = pytest.mark.skipif(shutil.which("make") is None, reason="make no está instalado")
 
@@ -83,6 +94,7 @@ PRO_VALUES = {
     "DATABASE_URL": "postgresql://u:pw-pro-SECRET1@db-pro:5432/moveeasy",
     "GEMINI_API_KEY": "AIza-SECRET2",
     "ALLOWED_ORIGINS": "http://localhost:3000",
+    "JWT_SECRET": "jwt-pro-SECRET3-0123456789-0123456789-ab",
 }
 
 
@@ -130,10 +142,12 @@ def test_dev_creates_env_dev_from_the_example_with_a_random_password_and_mode_60
         line.split("=", 1)[1] for line in lines if line.startswith("POSTGRES_PASSWORD=")
     )
     assert re.fullmatch(r"[A-Za-z0-9]{32}", password), "URL-safe y de 32 caracteres"
-    others = [line for line in lines if not line.startswith("POSTGRES_PASSWORD=")]
-    expected = [
-        line for line in ENV_EXAMPLE.splitlines() if not line.startswith("POSTGRES_PASSWORD=")
-    ]
+    # JWT_SECRET (spec 03, RN-11) se genera junto a la contraseña: aleatorio, >= 32 bytes
+    secret = next(line.split("=", 1)[1] for line in lines if line.startswith("JWT_SECRET="))
+    assert re.fullmatch(r"[A-Za-z0-9]{64}", secret)
+    generated = ("POSTGRES_PASSWORD=", "JWT_SECRET=")
+    others = [line for line in lines if not line.startswith(generated)]
+    expected = [line for line in ENV_EXAMPLE.splitlines() if not line.startswith(generated)]
     assert others == expected
 
 
@@ -153,7 +167,41 @@ def test_dev_never_overwrites_an_existing_env_dev(project):
     shutil.move(original, project.dir / ".env.dev")
     os.utime(project.dir / ".env.example")  # el ejemplo es más nuevo: make no debe regenerar
     assert project.make("dev").returncode == 0
-    assert (project.dir / ".env.dev").read_text() == "POSTGRES_PASSWORD=mi-clave-existente\n"
+    text = (project.dir / ".env.dev").read_text()
+    # Lo que había se conserva tal cual (la contraseña de Postgres está fijada en el volumen)...
+    assert text.startswith("POSTGRES_PASSWORD=mi-clave-existente\n")
+    # ...y solo se AÑADE el JWT_SECRET que le faltaba
+    assert re.fullmatch(r"POSTGRES_PASSWORD=mi-clave-existente\nJWT_SECRET=[A-Za-z0-9]{64}\n", text)
+
+
+def test_dev_jwt_secret_is_different_each_time_and_never_printed(tmp_path):
+    secrets = set()
+    for index in range(3):
+        (tmp_path / str(index)).mkdir()
+        project = Project(tmp_path / str(index))
+        result = project.make("dev")
+        text = (project.dir / ".env.dev").read_text()
+        secret = re.search(r"^JWT_SECRET=(.+)$", text, flags=re.MULTILINE).group(1)
+        assert secret not in result.stdout + result.stderr
+        secrets.add(secret)
+    assert len(secrets) == 3
+
+
+def test_dev_keeps_an_existing_jwt_secret_and_fills_an_empty_one(project):
+    path = project.write_env("env-dev-tmp", POSTGRES_PASSWORD="pw", JWT_SECRET="ya-existente")
+    shutil.move(path, project.dir / ".env.dev")
+    project.make("dev")
+    assert (
+        project.dir / ".env.dev"
+    ).read_text() == "POSTGRES_PASSWORD=pw\nJWT_SECRET=ya-existente\n"
+
+    path = project.write_env("env-dev-tmp", POSTGRES_PASSWORD="pw", JWT_SECRET="", OTRA="x")
+    shutil.move(path, project.dir / ".env.dev")
+    project.make("dev")
+    text = (project.dir / ".env.dev").read_text().splitlines()
+    assert text[0] == "POSTGRES_PASSWORD=pw" and text[2] == "OTRA=x"  # el resto, en su sitio
+    assert re.fullmatch(r"JWT_SECRET=[A-Za-z0-9]{64}", text[1])
+    assert stat.S_IMODE((project.dir / ".env.dev").stat().st_mode) == 0o600
 
 
 def test_dev_starts_the_dev_profile_with_its_own_project_and_waits_for_health(project):
@@ -207,7 +255,7 @@ def test_pro_with_missing_variables_names_them_but_never_prints_any_value(projec
     result = project.make("pro")
     out = result.stdout + result.stderr
     assert result.returncode != 0
-    for name in ("DATABASE_URL", "GEMINI_API_KEY", "ALLOWED_ORIGINS"):
+    for name in ("DATABASE_URL", "GEMINI_API_KEY", "ALLOWED_ORIGINS", "JWT_SECRET"):
         assert name in out
     assert "POSTGRES_PASSWORD" not in out.split("Faltan")[-1]  # esa sí está
     assert "pw-pro-SECRET1" not in out
@@ -362,14 +410,43 @@ def test_clean_pro_removes_the_pro_volume_but_never_env_pro(project):
     assert (project.dir / ".env.pro").exists()  # tus secretos: nunca se borran solos
 
 
+# --- make seed-demo (spec 03): usuario de prueba, SOLO en dev -----------------------------------
+
+
+def test_seed_demo_runs_the_seed_in_the_dev_project_only(project):
+    result = project.make("seed-demo")
+    assert result.returncode == 0, result.stderr
+    (call,) = [c for c in project.calls() if " run " in c]
+    assert "-p moveeasy-dev" in call and "--profile dev" in call and "api-dev" in call
+    assert "python -m moveeasy.interfaces.cli.seed_demo" in call
+    assert "--no-deps" not in call  # necesita la BD y las migraciones
+    assert not any("moveeasy-pro" in c or "--profile pro" in c for c in project.calls())
+
+
+def test_seed_demo_refuses_env_pro_and_never_touches_docker(project):
+    result = project.make("seed-demo", "ENV=pro")
+    assert result.returncode != 0
+    assert (
+        "solo" in (result.stdout + result.stderr).lower() and "dev" in result.stdout + result.stderr
+    )
+    assert project.calls() == []
+
+
+def test_seed_demo_is_not_run_by_any_other_target():
+    text = (ROOT / "Makefile").read_text("utf-8")
+    assert len(re.findall(r"seed_demo", text)) == 1  # solo la receta de seed-demo la invoca
+
+
 # --- make test / lint / deploy -----------------------------------------------------------------
 
 
-def test_test_runs_pytest_in_the_dev_container_without_starting_the_database(project):
+def test_test_runs_pytest_in_the_dev_container_starting_the_database(project):
     project.make("test")
     (call,) = [c for c in project.calls() if " run " in c]
     assert "-p moveeasy-dev" in call and "--profile dev" in call
-    assert "run --rm --build --no-deps -T api-dev pytest" in call
+    # Sin --no-deps: db-dev debe arrancar (tests de integración con Postgres real, spec 03)
+    assert "run --rm --build -T api-dev pytest" in call
+    assert "--no-deps" not in call
     assert (project.dir / ".env.dev").exists()  # lo genera si falta
 
 

@@ -5,16 +5,28 @@
 """
 
 import logging
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
+from datetime import timedelta
 from pathlib import Path
+
+from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from moveeasy.application.ports import (
     CatalogRepository,
+    Clock,
+    IdGenerator,
     ImageSanitizer,
     PackingRulesRepository,
+    PasswordHasher,
     ReadinessProbe,
+    RefreshTokenRepository,
+    TokenService,
+    UsageQuotaRepository,
+    UserRepository,
     VisionAnalyzer,
 )
+from moveeasy.application.session_service import SessionIssuer
 from moveeasy.infrastructure.catalog import (
     DEFAULT_CATALOG_PATH,
     CatalogLoadError,
@@ -30,11 +42,25 @@ from moveeasy.infrastructure.packing_rules import (
     PackingRulesLoadError,
     ensure_rules_match_catalog,
 )
+from moveeasy.infrastructure.persistence.engine import create_engine
+from moveeasy.infrastructure.persistence.repositories import (
+    SqlRefreshTokenRepository,
+    SqlUsageQuotaRepository,
+    SqlUserRepository,
+)
+from moveeasy.infrastructure.persistence.unavailable import (
+    UnavailableRefreshTokenRepository,
+    UnavailableUsageQuotaRepository,
+    UnavailableUserRepository,
+)
 from moveeasy.infrastructure.readiness import (
     CachedReadinessProbe,
     FakeReadinessProbe,
     PostgresReadinessProbe,
 )
+from moveeasy.infrastructure.security.argon2_hasher import Argon2PasswordHasher
+from moveeasy.infrastructure.security.jwt_service import JwtTokenService
+from moveeasy.infrastructure.system import SystemClock, UuidGenerator
 
 
 @dataclass(frozen=True)
@@ -44,6 +70,16 @@ class Adapters:
     image_sanitizer: ImageSanitizer
     vision_analyzer: VisionAnalyzer
     readiness_probe: ReadinessProbe
+    # --- Autenticación (spec 03) ---
+    clock: Clock
+    id_generator: IdGenerator
+    password_hasher: PasswordHasher
+    token_service: TokenService
+    user_repository: UserRepository
+    refresh_token_repository: RefreshTokenRepository
+    usage_quota_repository: UsageQuotaRepository
+    session_issuer: SessionIssuer
+    dispose: Callable[[], Awaitable[None]]  # libera el motor de BD al apagar
 
 
 def _load_data(
@@ -84,6 +120,18 @@ def _readiness_probe(settings: Settings) -> ReadinessProbe:
     return CachedReadinessProbe(PostgresReadinessProbe(settings.database_url.get_secret_value()))
 
 
+def _jwt_secret(settings: Settings) -> str:
+    secret = settings.jwt_secret
+    if secret is None:  # Settings ya lo exige en pro y lo genera en dev; defensa
+        raise ConfigurationError("Configuración inválida: JWT_SECRET: falta (obligatoria)")
+    if settings.jwt_secret_is_ephemeral:
+        logging.getLogger("moveeasy.startup").warning(
+            "jwt_secret_ephemeral: JWT_SECRET no definida; se usa una efímera (un solo proceso, "
+            "los tokens no sobreviven a un reinicio)"
+        )
+    return secret.get_secret_value()
+
+
 def build_adapters(
     settings: Settings,
     *,
@@ -93,10 +141,50 @@ def build_adapters(
     catalog_repository, rules_repository = _load_data(
         catalog_path or DEFAULT_CATALOG_PATH, packing_rules_path or DEFAULT_PACKING_RULES_PATH
     )
+    clock, ids = SystemClock(), UuidGenerator()
+    token_service = JwtTokenService(
+        secret=_jwt_secret(settings),
+        issuer=settings.jwt_issuer,
+        audience=settings.jwt_audience,
+        access_ttl_minutes=settings.access_token_ttl_minutes,
+    )
+    users: UserRepository
+    tokens: RefreshTokenRepository
+    quota: UsageQuotaRepository
+    dispose: Callable[[], Awaitable[None]]
+    if settings.database_url is None:  # dev sin BD (tests de la API): auth responde 503
+        users = UnavailableUserRepository()
+        tokens = UnavailableRefreshTokenRepository()
+        quota = UnavailableUsageQuotaRepository()
+
+        async def dispose() -> None:
+            return None
+    else:
+        engine = create_engine(settings.database_url.get_secret_value())
+        sessions = async_sessionmaker(engine, expire_on_commit=False)
+        users = SqlUserRepository(sessions)
+        tokens = SqlRefreshTokenRepository(sessions)
+        quota = SqlUsageQuotaRepository(sessions)
+        dispose = engine.dispose
     return Adapters(
         catalog_repository=catalog_repository,
         packing_rules_repository=rules_repository,
         image_sanitizer=PillowImageSanitizer(),
         vision_analyzer=_vision_analyzer(settings),
         readiness_probe=_readiness_probe(settings),
+        clock=clock,
+        id_generator=ids,
+        password_hasher=Argon2PasswordHasher(
+            time_cost=settings.argon2_time_cost,
+            memory_cost_kib=settings.argon2_memory_cost_kib,
+            parallelism=settings.argon2_parallelism,
+        ),
+        token_service=token_service,
+        user_repository=users,
+        refresh_token_repository=tokens,
+        usage_quota_repository=quota,
+        session_issuer=SessionIssuer(
+            tokens, token_service, clock, ids, timedelta(days=settings.refresh_token_ttl_days)
+        ),
+        dispose=dispose,
     )

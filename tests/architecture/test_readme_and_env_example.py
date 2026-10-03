@@ -12,7 +12,18 @@ README = (ROOT / "README.md").read_text("utf-8")
 ENV_EXAMPLE = (ROOT / ".env.example").read_text("utf-8")
 COMPOSE = (ROOT / "docker-compose.yml").read_text("utf-8")
 GITIGNORE = (ROOT / ".gitignore").read_text("utf-8").splitlines()
-PUBLIC_TARGETS = ["help", "dev", "pro", "down", "logs", "test", "lint", "clean", "deploy"]
+PUBLIC_TARGETS = [
+    "help",
+    "dev",
+    "pro",
+    "seed-demo",
+    "down",
+    "logs",
+    "test",
+    "lint",
+    "clean",
+    "deploy",
+]
 
 
 def env_example_keys() -> dict[str, str]:

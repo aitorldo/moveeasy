@@ -1,18 +1,34 @@
 """Providers de dependencias. Las implementaciones se cablean en `main.create_app`."""
 
 from typing import Annotated
+from uuid import UUID
 
-from fastapi import Depends, Request
+from fastapi import Depends, HTTPException, Request
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from moveeasy.application.analyze_room import AnalyzeRoom
+from moveeasy.application.authenticate_user import AuthenticateUser
+from moveeasy.application.delete_account import DeleteAccount
+from moveeasy.application.errors import InvalidAccessTokenError
 from moveeasy.application.estimate_packing import EstimatePacking
+from moveeasy.application.get_current_user import GetCurrentUser
+from moveeasy.application.login_user import LoginUser
+from moveeasy.application.logout import Logout
 from moveeasy.application.ports import (
     CatalogRepository,
+    Clock,
     ImageSanitizer,
     PackingRulesRepository,
     ReadinessProbe,
+    TokenService,
     VisionAnalyzer,
 )
+from moveeasy.application.quota import GetAnalysisQuota, QuotaMeteredVisionAnalyzer
+from moveeasy.application.refresh_session import RefreshSession
+from moveeasy.application.register_user import RegisterUser
+from moveeasy.infrastructure.config import Settings, get_settings
+from moveeasy.interfaces.api.client_ip import resolve_client_ip
+from moveeasy.interfaces.api.origins import is_origin_allowed
 
 
 def get_catalog_repository(request: Request) -> CatalogRepository:
@@ -30,9 +46,26 @@ def get_vision_analyzer(request: Request) -> VisionAnalyzer:
     return analyzer
 
 
+def get_metered_vision_analyzer(
+    request: Request,
+    user_id: "CurrentUserId",
+    analyzer: Annotated[VisionAnalyzer, Depends(get_vision_analyzer)],
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> VisionAnalyzer:
+    """El analizador con la cuota diaria del usuario autenticado (RN-17)."""
+    state = request.app.state
+    return QuotaMeteredVisionAnalyzer(
+        analyzer,
+        state.usage_quota_repository,
+        state.clock,
+        user_id=user_id,
+        limit=settings.analysis_daily_quota_per_user,
+    )
+
+
 def get_analyze_room(
     sanitizer: Annotated[ImageSanitizer, Depends(get_image_sanitizer)],
-    analyzer: Annotated[VisionAnalyzer, Depends(get_vision_analyzer)],
+    analyzer: Annotated[VisionAnalyzer, Depends(get_metered_vision_analyzer)],
     catalog_repository: Annotated[CatalogRepository, Depends(get_catalog_repository)],
 ) -> AnalyzeRoom:
     return AnalyzeRoom(sanitizer, analyzer, catalog_repository)
@@ -53,3 +86,104 @@ def get_estimate_packing(
 def get_readiness_probe(request: Request) -> ReadinessProbe:
     probe: ReadinessProbe = request.app.state.readiness_probe
     return probe
+
+
+# --- Autenticación (spec 03) -----------------------------------------------------------------
+
+
+def get_clock(request: Request) -> Clock:
+    clock: Clock = request.app.state.clock
+    return clock
+
+
+def get_token_service(request: Request) -> TokenService:
+    service: TokenService = request.app.state.token_service
+    return service
+
+
+_bearer = HTTPBearer(auto_error=False)
+
+
+def unauthorized() -> HTTPException:
+    return HTTPException(status_code=401, headers={"WWW-Authenticate": "Bearer"})
+
+
+def get_current_user_id(
+    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer)],
+    token_service: Annotated[TokenService, Depends(get_token_service)],
+    clock: Annotated[Clock, Depends(get_clock)],
+) -> UUID:
+    """Dependencia de autenticación: access token válido -> id del usuario (sin tocar la BD).
+
+    Es la que protege los endpoints (RN-7); el test de rutas comprueba que cuelga de cada ruta
+    no pública. Cualquier fallo es un 401 genérico con `WWW-Authenticate: Bearer`.
+    """
+    if credentials is None or not credentials.credentials:
+        raise unauthorized()
+    try:
+        return token_service.verify_access_token(credentials.credentials, clock.now())
+    except InvalidAccessTokenError:
+        raise unauthorized() from None
+
+
+CurrentUserId = Annotated[UUID, Depends(get_current_user_id)]
+
+
+def require_allowed_origin(
+    request: Request, settings: Annotated[Settings, Depends(get_settings)]
+) -> None:
+    """RN-13: `Origin` presente y no permitido -> 403. Ausente se permite (curl, tests)."""
+    origin = request.headers.get("origin")
+    if origin is not None and not is_origin_allowed(origin, settings):
+        raise HTTPException(status_code=403)
+
+
+def get_register_user(request: Request) -> RegisterUser:
+    s = request.app.state
+    return RegisterUser(s.user_repository, s.password_hasher, s.clock, s.id_generator)
+
+
+def get_login_user(request: Request) -> LoginUser:
+    s = request.app.state
+    return LoginUser(AuthenticateUser(s.user_repository, s.password_hasher), s.session_issuer)
+
+
+def get_refresh_session(request: Request) -> RefreshSession:
+    s = request.app.state
+    return RefreshSession(s.user_repository, s.refresh_token_repository, s.session_issuer, s.clock)
+
+
+def get_logout(request: Request) -> Logout:
+    s = request.app.state
+    return Logout(s.refresh_token_repository, s.clock)
+
+
+def get_get_current_user(request: Request) -> GetCurrentUser:
+    return GetCurrentUser(request.app.state.user_repository)
+
+
+def get_client_ip(request: Request, settings: Annotated[Settings, Depends(get_settings)]) -> str:
+    peer = request.client.host if request.client else None
+    return resolve_client_ip(peer, request.scope["headers"], settings.trusted_proxy_hops)
+
+
+ClientIp = Annotated[str, Depends(get_client_ip)]
+
+
+def enforce_analyze_user_limit(user_id: CurrentUserId, request: Request) -> None:
+    """RN-9: límite por usuario (después de autenticar) en los endpoints de análisis."""
+    request.app.state.analyze_user_limiter.check(str(user_id))
+
+
+def get_analysis_quota(
+    request: Request, settings: Annotated[Settings, Depends(get_settings)]
+) -> GetAnalysisQuota:
+    state = request.app.state
+    return GetAnalysisQuota(
+        state.usage_quota_repository, state.clock, limit=settings.analysis_daily_quota_per_user
+    )
+
+
+def get_delete_account(request: Request) -> DeleteAccount:
+    s = request.app.state
+    return DeleteAccount(s.user_repository, s.refresh_token_repository, s.password_hasher, s.clock)

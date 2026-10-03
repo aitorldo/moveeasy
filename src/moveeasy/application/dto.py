@@ -128,3 +128,10 @@ class SessionTokens:
 
     def __repr__(self) -> str:
         return f"SessionTokens(user_id={self.user_id})"
+
+
+@dataclass(frozen=True)
+class QuotaStatus:
+    limit: int
+    used: int
+    resets_at: datetime  # próxima medianoche UTC

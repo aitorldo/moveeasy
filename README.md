@@ -117,6 +117,7 @@ ve `POSTGRES_PASSWORD`, la de `dev` no ve `GEMINI_API_KEY`).
 | `RATE_LIMIT_LOGIN`, `RATE_LIMIT_LOGIN_IP` | `5/15 minutes`, `30/15 minutes` | **Fallos** de login permitidos por (email, IP) y agregados por IP. El siguiente intento recibe 429 con `Retry-After`, aunque la contraseña sea correcta |
 | `RATE_LIMIT_REGISTER`, `RATE_LIMIT_REFRESH` | `5/hour`, `30/minute` | Peticiones por IP a `/auth/register` y `/auth/refresh` |
 | `RATE_LIMIT_ANALYZE_USER` | `20/minute` | Análisis por usuario (se aplica tras autenticar, además del límite por IP) |
+| `ANALYSIS_DAILY_QUOTA_PER_USER` | `20` | Análisis por usuario y día UTC. Se reserva de forma atómica antes de llamar a Gemini; solo se devuelve si el proveedor no está disponible (un timeout o una respuesta inválida **consumen** cuota). Al agotarse: 429 `QUOTA_EXCEEDED` con `Retry-After` |
 | `MAX_BODY_BYTES_AUTH` | `16384` (16 KB) | Tope del cuerpo de los endpoints `/auth/*` |
 | `TRUSTED_PROXY_HOPS` | `0` | Proxies de confianza delante de la app. `0` ignora `X-Forwarded-For` (IP del socket). En Cloud Run con URL directa, `1` |
 

@@ -73,6 +73,8 @@ class Settings(BaseSettings):
     rate_limit_register: str = "5/hour"
     rate_limit_refresh: str = "30/minute"
     rate_limit_analyze_user: str = "20/minute"
+    # Cuota diaria de análisis por usuario (día UTC, RN-17)
+    analysis_daily_quota_per_user: int = Field(default=20, gt=0)
     max_body_bytes_auth: int = Field(default=16 * 1024, gt=0)
     # Path de la cookie de refresh: el que ve el navegador (si Next.js reenviara la API bajo
     # otra ruta, se ajusta aquí).

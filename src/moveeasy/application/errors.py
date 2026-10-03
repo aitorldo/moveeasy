@@ -1,4 +1,8 @@
+from typing import TYPE_CHECKING
 from uuid import UUID
+
+if TYPE_CHECKING:
+    from moveeasy.application.dto import QuotaStatus
 
 
 class ApplicationError(Exception):
@@ -72,3 +76,11 @@ class StorageUnavailableError(ApplicationError):
 
     def __init__(self) -> None:
         super().__init__("Almacenamiento no disponible")
+
+
+class QuotaExceededError(ApplicationError):
+    """Se agotó la cuota diaria de análisis. Lleva el estado de la cuota para la respuesta."""
+
+    def __init__(self, status: "QuotaStatus") -> None:
+        self.status = status
+        super().__init__("Cuota diaria agotada")

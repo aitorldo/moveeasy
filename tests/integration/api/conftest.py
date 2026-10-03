@@ -9,6 +9,7 @@ from moveeasy.domain.analysis import RawDetection
 from moveeasy.infrastructure.config import Settings
 from moveeasy.interfaces.api.dependencies import get_current_user_id, get_vision_analyzer
 from moveeasy.main import create_app
+from tests.unit.application.auth_fakes import InMemoryUsageQuotaRepository
 from tests.unit.application.fakes import FakeVisionAnalyzer
 
 URL = "/api/v1/rooms/analyze"
@@ -37,6 +38,8 @@ def make_app(analyzer=None, authenticated=True, **settings):
     app = create_app(Settings(_env_file=None, **settings))
     if authenticated:
         app.dependency_overrides[get_current_user_id] = lambda: TEST_USER_ID
+        # Sin BD: cuota en memoria (la cuota real se prueba en tests/integration/auth/test_quota)
+        app.state.usage_quota_repository = InMemoryUsageQuotaRepository()
     if analyzer is not None:
         app.dependency_overrides[get_vision_analyzer] = lambda: analyzer
     return app

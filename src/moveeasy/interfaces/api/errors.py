@@ -1,4 +1,6 @@
 import logging
+import math
+from datetime import UTC, datetime
 from typing import Any, cast
 
 from fastapi import FastAPI, Request
@@ -6,12 +8,14 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from moveeasy.application.dto import QuotaStatus
 from moveeasy.application.errors import (
     DuplicateRoomLabelError,
     EmailAlreadyRegisteredError,
     InvalidCredentialsError,
     InvalidEstimatedVolumeError,
     InvalidVisionResponseError,
+    QuotaExceededError,
     StorageUnavailableError,
     UnknownCatalogKeyError,
     UserNotFoundError,
@@ -60,14 +64,25 @@ _HTTP_ERRORS = {
 }
 
 
-def error_payload(code: str, message: str) -> dict[str, Any]:
-    return {"error": {"code": code, "message": message}}
+def error_payload(code: str, message: str, details: dict[str, Any] | None = None) -> dict[str, Any]:
+    """`details` es opcional y solo lo usa QUOTA_EXCEEDED (limit, used, resets_at): nunca
+    información interna (spec 00 §6)."""
+    error: dict[str, Any] = {"code": code, "message": message}
+    if details is not None:
+        error["details"] = details
+    return {"error": error}
 
 
 def error_response(
-    status_code: int, code: str, message: str, headers: dict[str, str] | None = None
+    status_code: int,
+    code: str,
+    message: str,
+    headers: dict[str, str] | None = None,
+    details: dict[str, Any] | None = None,
 ) -> JSONResponse:
-    return JSONResponse(error_payload(code, message), status_code=status_code, headers=headers)
+    return JSONResponse(
+        error_payload(code, message, details), status_code=status_code, headers=headers
+    )
 
 
 async def invalid_image_handler(request: Request, exc: Exception) -> JSONResponse:
@@ -91,6 +106,27 @@ async def validation_error_handler(request: Request, exc: Exception) -> JSONResp
 async def rate_limit_handler(request: Request, exc: Exception) -> JSONResponse:
     retry_after = cast(RateLimitExceededError, exc).retry_after
     return error_response(429, *RATE_LIMITED, headers={"Retry-After": str(retry_after)})
+
+
+async def quota_exceeded_handler(request: Request, exc: Exception) -> JSONResponse:
+    status = cast(QuotaExceededError, exc).status
+    now = datetime.now(UTC)
+    retry_after = max(1, math.ceil((status.resets_at - now).total_seconds()))
+    return error_response(
+        429,
+        "QUOTA_EXCEEDED",
+        "Has agotado tu cuota diaria de análisis. Se renueva a medianoche UTC.",
+        headers={"Retry-After": str(retry_after)},
+        details=quota_details(status),
+    )
+
+
+def quota_details(status: QuotaStatus) -> dict[str, Any]:
+    return {
+        "limit": status.limit,
+        "used": status.used,
+        "resets_at": status.resets_at.astimezone(UTC).isoformat().replace("+00:00", "Z"),
+    }
 
 
 async def user_not_found_handler(request: Request, exc: Exception) -> JSONResponse:
@@ -147,6 +183,7 @@ def register_exception_handlers(app: FastAPI) -> None:
     )
     app.add_exception_handler(UserNotFoundError, user_not_found_handler)
     app.add_exception_handler(RateLimitExceededError, rate_limit_handler)
+    app.add_exception_handler(QuotaExceededError, quota_exceeded_handler)
     app.add_exception_handler(
         StorageUnavailableError,
         _vision_handler(503, "SERVICE_UNAVAILABLE", "Servicio no disponible. Inténtalo más tarde."),

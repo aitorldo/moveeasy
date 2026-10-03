@@ -22,6 +22,7 @@ from moveeasy.application.ports import (
     TokenService,
     VisionAnalyzer,
 )
+from moveeasy.application.quota import GetAnalysisQuota, QuotaMeteredVisionAnalyzer
 from moveeasy.application.refresh_session import RefreshSession
 from moveeasy.application.register_user import RegisterUser
 from moveeasy.infrastructure.config import Settings, get_settings
@@ -44,9 +45,26 @@ def get_vision_analyzer(request: Request) -> VisionAnalyzer:
     return analyzer
 
 
+def get_metered_vision_analyzer(
+    request: Request,
+    user_id: "CurrentUserId",
+    analyzer: Annotated[VisionAnalyzer, Depends(get_vision_analyzer)],
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> VisionAnalyzer:
+    """El analizador con la cuota diaria del usuario autenticado (RN-17)."""
+    state = request.app.state
+    return QuotaMeteredVisionAnalyzer(
+        analyzer,
+        state.usage_quota_repository,
+        state.clock,
+        user_id=user_id,
+        limit=settings.analysis_daily_quota_per_user,
+    )
+
+
 def get_analyze_room(
     sanitizer: Annotated[ImageSanitizer, Depends(get_image_sanitizer)],
-    analyzer: Annotated[VisionAnalyzer, Depends(get_vision_analyzer)],
+    analyzer: Annotated[VisionAnalyzer, Depends(get_metered_vision_analyzer)],
     catalog_repository: Annotated[CatalogRepository, Depends(get_catalog_repository)],
 ) -> AnalyzeRoom:
     return AnalyzeRoom(sanitizer, analyzer, catalog_repository)
@@ -154,3 +172,12 @@ ClientIp = Annotated[str, Depends(get_client_ip)]
 def enforce_analyze_user_limit(user_id: CurrentUserId, request: Request) -> None:
     """RN-9: límite por usuario (después de autenticar) en los endpoints de análisis."""
     request.app.state.analyze_user_limiter.check(str(user_id))
+
+
+def get_analysis_quota(
+    request: Request, settings: Annotated[Settings, Depends(get_settings)]
+) -> GetAnalysisQuota:
+    state = request.app.state
+    return GetAnalysisQuota(
+        state.usage_quota_repository, state.clock, limit=settings.analysis_daily_quota_per_user
+    )

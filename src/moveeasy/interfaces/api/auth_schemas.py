@@ -3,6 +3,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, EmailStr, Field
 
+from moveeasy.application.dto import QuotaStatus
 from moveeasy.domain.user import User
 
 
@@ -32,11 +33,25 @@ class TokenResponse(BaseModel):
     expires_in: int
 
 
+class AnalysisQuotaResponse(BaseModel):
+    limit: int
+    used: int
+    resets_at: datetime  # próxima medianoche UTC
+
+
 class UserResponse(BaseModel):
     id: UUID
     email: str
     created_at: datetime
+    analysis_quota: AnalysisQuotaResponse
 
     @classmethod
-    def from_user(cls, user: User) -> "UserResponse":
-        return cls(id=user.id, email=user.email.value, created_at=user.created_at)
+    def from_user(cls, user: User, quota: QuotaStatus) -> "UserResponse":
+        return cls(
+            id=user.id,
+            email=user.email.value,
+            created_at=user.created_at,
+            analysis_quota=AnalysisQuotaResponse(
+                limit=quota.limit, used=quota.used, resets_at=quota.resets_at
+            ),
+        )

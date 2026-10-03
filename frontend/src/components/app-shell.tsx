@@ -20,14 +20,14 @@ export function AppShell({ children }: { children: ReactNode }) {
   const { state, session } = useSession();
   const pathname = usePathname();
   const main = useRef<HTMLElement>(null);
-  const first = useRef(true);
+  const lastPath = useRef(pathname);
 
-  // Tras navegar, el foco pasa al contenido (RN-13): un lector de pantalla no se queda en el enlace
+  // Tras NAVEGAR el foco pasa al contenido (RN-13): un lector de pantalla no se queda en el enlace.
+  // Se compara con la ruta anterior (no con "es la primera vez"): StrictMode ejecuta el efecto dos
+  // veces al cargar y movería el foco al contenido sin que nadie haya navegado.
   useEffect(() => {
-    if (first.current) {
-      first.current = false;
-      return;
-    }
+    if (lastPath.current === pathname) return;
+    lastPath.current = pathname;
     main.current?.focus();
   }, [pathname]);
 

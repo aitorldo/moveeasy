@@ -1,0 +1,73 @@
+import { expect, test } from "@playwright/test";
+
+import { alertOf } from "./helpers";
+
+// Contra `make pro` (puerto 3001): npx playwright test --project=pro
+test.describe("producción (CA-13)", () => {
+  test("/diagnostics y /health/* no existen: 404 reales", async ({ request }) => {
+    for (const path of ["/diagnostics", "/health/live", "/health/ready", "/docs", "/openapi.json"]) {
+      expect((await request.get(path)).status(), path).toBe(404);
+    }
+  });
+
+  test("cabeceras de seguridad y CSP estricta con nonce", async ({ request }) => {
+    const response = await request.get("/login");
+    const h = response.headers();
+    expect(h["x-content-type-options"]).toBe("nosniff");
+    expect(h["referrer-policy"]).toBe("no-referrer");
+    expect(h["permissions-policy"]).toContain("camera=()");
+    expect(h["x-frame-options"]).toBe("DENY");
+    const csp = h["content-security-policy"] ?? "";
+    expect(csp).toMatch(/script-src 'self' 'nonce-[^']+'/);
+    expect(csp).not.toMatch(/unsafe-inline|unsafe-eval/);
+    expect(csp).toContain("frame-ancestors 'none'");
+    expect(csp).toContain("connect-src 'self'");
+    expect(csp).toContain("img-src 'self' blob:");
+    expect(h["x-powered-by"]).toBeUndefined();
+  });
+
+  test("sin source maps públicos", async ({ page, request }) => {
+    const scripts: string[] = [];
+    page.on("response", (r) => {
+      if (r.url().endsWith(".js")) scripts.push(r.url());
+    });
+    await page.goto("/login");
+    await page.waitForLoadState("networkidle");
+    expect(scripts.length).toBeGreaterThan(0);
+    for (const url of scripts.slice(0, 5)) {
+      expect((await request.get(`${url}.map`)).status(), `${url}.map`).toBe(404);
+      const body = await (await request.get(url)).text();
+      expect(body).not.toMatch(/sourceMappingURL=/);
+    }
+  });
+
+  test("la app funciona bajo la CSP: sin violaciones y el login hidrata", async ({ page }) => {
+    const violations: string[] = [];
+    page.on("console", (m) => {
+      if (/Content Security Policy|Refused to/i.test(m.text())) violations.push(m.text());
+    });
+    page.on("pageerror", (e) => violations.push(e.message));
+    await page.goto("/login");
+    await page.getByRole("button", { name: "Entrar" }).click(); // solo funciona si React hidrató
+    await expect(alertOf(page)).toBeVisible();
+    expect(violations).toEqual([]);
+  });
+
+  test("login y cookie de refresh en pro (Secure, HttpOnly, Lax, Path)", async ({ page, context, request }) => {
+    const email = `pro-${Date.now().toString(36)}@example.com`;
+    const password = "una-contraseña-larga-123";
+    expect((await request.post("/api/v1/auth/register", { data: { email, password } })).status()).toBe(201);
+    await page.goto("/login");
+    await page.getByLabel("Email").fill(email);
+    await page.getByLabel("Contraseña").fill(password);
+    await page.getByRole("button", { name: "Entrar" }).click();
+    await expect(page.getByRole("heading", { name: "Inicio" })).toBeVisible();
+    const cookie = (await context.cookies()).find((c) => c.name === "refresh_token");
+    expect(cookie).toMatchObject({ httpOnly: true, secure: true, sameSite: "Lax", path: "/api/v1/auth" });
+    expect(await page.evaluate(() => ({ l: { ...localStorage }, s: { ...sessionStorage }, c: document.cookie }))).toEqual({
+      l: {},
+      s: {},
+      c: "",
+    });
+  });
+});

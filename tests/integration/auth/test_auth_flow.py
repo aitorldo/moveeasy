@@ -74,7 +74,8 @@ async def test_register_duplicate_email_case_insensitive_is_409(client):
     assert r.json()["error"]["code"] == "EMAIL_ALREADY_REGISTERED"
 
 
-async def test_register_concurrent_same_email_one_201_one_409(env):
+async def test_register_concurrent_same_email_one_201_one_409(make_env):
+    env = make_env(rate_limit_register="100/hour")  # que el límite por IP no interfiera
     async with env.client() as a, env.client() as b:
         results = await asyncio.gather(
             *(register(c, "carrera@example.com") for c in (a, b, a, b, a, b))

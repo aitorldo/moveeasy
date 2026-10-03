@@ -25,6 +25,7 @@ from moveeasy.application.ports import (
 from moveeasy.application.refresh_session import RefreshSession
 from moveeasy.application.register_user import RegisterUser
 from moveeasy.infrastructure.config import Settings, get_settings
+from moveeasy.interfaces.api.client_ip import resolve_client_ip
 from moveeasy.interfaces.api.origins import is_origin_allowed
 
 
@@ -140,3 +141,16 @@ def get_logout(request: Request) -> Logout:
 
 def get_get_current_user(request: Request) -> GetCurrentUser:
     return GetCurrentUser(request.app.state.user_repository)
+
+
+def get_client_ip(request: Request, settings: Annotated[Settings, Depends(get_settings)]) -> str:
+    peer = request.client.host if request.client else None
+    return resolve_client_ip(peer, request.scope["headers"], settings.trusted_proxy_hops)
+
+
+ClientIp = Annotated[str, Depends(get_client_ip)]
+
+
+def enforce_analyze_user_limit(user_id: CurrentUserId, request: Request) -> None:
+    """RN-9: límite por usuario (después de autenticar) en los endpoints de análisis."""
+    request.app.state.analyze_user_limiter.check(str(user_id))

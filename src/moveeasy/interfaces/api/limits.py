@@ -13,6 +13,7 @@ from limits.storage import MemoryStorage
 from limits.strategies import MovingWindowRateLimiter
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
+from moveeasy.interfaces.api.client_ip import resolve_client_ip
 from moveeasy.interfaces.api.errors import IMAGE_TOO_LARGE, RATE_LIMITED, error_response
 
 
@@ -27,20 +28,9 @@ def _content_length(scope: Scope) -> int | None:
 
 
 def _client_ip(scope: Scope, trusted_proxy_hops: int) -> str:
-    """IP para el rate limit.
-
-    Cada proxy de confianza añade la IP que ve al final de X-Forwarded-For, así que con N
-    proxies la del cliente es la N-ésima empezando por la derecha. Lo que hay a la izquierda
-    lo escribe el cliente y nunca se usa. Sin cabecera suficiente se usa la IP del socket.
-    """
-    peer = (scope.get("client") or ("unknown", 0))[0]
-    if trusted_proxy_hops <= 0:
-        return str(peer)
-    values = [v.decode("latin1") for n, v in scope["headers"] if n == b"x-forwarded-for"]
-    hosts = [h.strip() for h in ",".join(values).split(",") if h.strip()]
-    if len(hosts) < trusted_proxy_hops:
-        return str(peer)
-    return hosts[-trusted_proxy_hops]
+    """IP para el rate limit (RN-10): ver `resolve_client_ip`."""
+    peer = (scope.get("client") or (None, 0))[0]
+    return resolve_client_ip(peer, scope["headers"], trusted_proxy_hops)
 
 
 async def _respond(
@@ -56,6 +46,7 @@ async def _no_receive() -> Message:  # pragma: no cover - la respuesta no lee el
 
 class RequestGuardMiddleware:
     """Límite de tamaño del cuerpo y rate limit por IP (ventana móvil, en memoria por instancia).
+    `rate_limit=None` = solo límite de tamaño.
 
     Se añade una instancia por endpoint: cada una tiene su propio contador.
     """
@@ -66,7 +57,7 @@ class RequestGuardMiddleware:
         *,
         path: str,
         max_body_bytes: int,
-        rate_limit: str,
+        rate_limit: str | None,
         trusted_proxy_hops: int = 0,
         too_large_error: tuple[str, str] = IMAGE_TOO_LARGE,
     ) -> None:
@@ -75,7 +66,7 @@ class RequestGuardMiddleware:
         self.trusted_proxy_hops = trusted_proxy_hops
         self.path = path
         self.max_body_bytes = max_body_bytes
-        self._rate = parse_rate_limit(rate_limit)
+        self._rate = parse_rate_limit(rate_limit) if rate_limit else None
         self._limiter = MovingWindowRateLimiter(MemoryStorage())
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
@@ -89,7 +80,7 @@ class RequestGuardMiddleware:
             return
 
         client = _client_ip(scope, self.trusted_proxy_hops)
-        if not self._limiter.hit(self._rate, self.path, client):
+        if self._rate is not None and not self._limiter.hit(self._rate, self.path, client):
             stats = self._limiter.get_window_stats(self._rate, self.path, client)
             retry_after = max(1, math.ceil(stats.reset_time - time.time()))
             await _respond(

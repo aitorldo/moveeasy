@@ -114,6 +114,10 @@ ve `POSTGRES_PASSWORD`, la de `dev` no ve `GEMINI_API_KEY`).
 | `REFRESH_COOKIE_PATH` | `/api/v1/auth` | `Path` de la cookie de refresh: la ruta que ve el navegador |
 | `ACCESS_TOKEN_TTL_MINUTES`, `REFRESH_TOKEN_TTL_DAYS` | `15`, `7` | Vida del access token y del refresh token |
 | `ARGON2_TIME_COST`, `ARGON2_MEMORY_COST_KIB`, `ARGON2_PARALLELISM` | `3`, `65536`, `4` | Parámetros de Argon2id (reducibles solo en tests) |
+| `RATE_LIMIT_LOGIN`, `RATE_LIMIT_LOGIN_IP` | `5/15 minutes`, `30/15 minutes` | **Fallos** de login permitidos por (email, IP) y agregados por IP. El siguiente intento recibe 429 con `Retry-After`, aunque la contraseña sea correcta |
+| `RATE_LIMIT_REGISTER`, `RATE_LIMIT_REFRESH` | `5/hour`, `30/minute` | Peticiones por IP a `/auth/register` y `/auth/refresh` |
+| `RATE_LIMIT_ANALYZE_USER` | `20/minute` | Análisis por usuario (se aplica tras autenticar, además del límite por IP) |
+| `MAX_BODY_BYTES_AUTH` | `16384` (16 KB) | Tope del cuerpo de los endpoints `/auth/*` |
 | `TRUSTED_PROXY_HOPS` | `0` | Proxies de confianza delante de la app. `0` ignora `X-Forwarded-For` (IP del socket). En Cloud Run con URL directa, `1` |
 
 Si falta o es inválida una variable obligatoria, la app no arranca y el error **nombra la variable sin

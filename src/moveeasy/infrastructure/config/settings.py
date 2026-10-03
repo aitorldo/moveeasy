@@ -66,6 +66,14 @@ class Settings(BaseSettings):
     jwt_audience: str = "moveeasy-api"
     access_token_ttl_minutes: int = Field(default=15, gt=0)
     refresh_token_ttl_days: int = Field(default=7, gt=0)
+    # Límites (spec 03, RN-9; formato de `limits`). Login: fallos permitidos por (email, IP) y
+    # agregados por IP; el siguiente intento recibe 429 aunque la contraseña sea correcta.
+    rate_limit_login: str = "5/15 minutes"
+    rate_limit_login_ip: str = "30/15 minutes"
+    rate_limit_register: str = "5/hour"
+    rate_limit_refresh: str = "30/minute"
+    rate_limit_analyze_user: str = "20/minute"
+    max_body_bytes_auth: int = Field(default=16 * 1024, gt=0)
     # Path de la cookie de refresh: el que ve el navegador (si Next.js reenviara la API bajo
     # otra ruta, se ajusta aquí).
     refresh_cookie_path: str = "/api/v1/auth"
@@ -136,7 +144,15 @@ class Settings(BaseSettings):
             raise ValueError(f"JWT_SECRET: debe tener al menos {MIN_JWT_SECRET_BYTES} bytes")
         return value
 
-    @field_validator("rate_limit_analyze", "rate_limit_packing")
+    @field_validator(
+        "rate_limit_analyze",
+        "rate_limit_packing",
+        "rate_limit_login",
+        "rate_limit_login_ip",
+        "rate_limit_register",
+        "rate_limit_refresh",
+        "rate_limit_analyze_user",
+    )
     @classmethod
     def _valid_rate_limit(cls, value: str) -> str:
         parse_rate_limit(value)  # ValueError si el formato es inválido: la app no arranca

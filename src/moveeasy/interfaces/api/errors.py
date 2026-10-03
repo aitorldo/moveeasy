@@ -25,6 +25,7 @@ from moveeasy.domain.exceptions import (
     InvalidInventoryError,
     WeakPasswordError,
 )
+from moveeasy.interfaces.api.rate_limiting import RateLimitExceededError
 from moveeasy.interfaces.api.security import SECURITY_HEADERS
 
 logger = logging.getLogger("moveeasy.api")
@@ -87,6 +88,11 @@ async def validation_error_handler(request: Request, exc: Exception) -> JSONResp
     return error_response(422, "VALIDATION_ERROR", "La solicitud no es válida.")
 
 
+async def rate_limit_handler(request: Request, exc: Exception) -> JSONResponse:
+    retry_after = cast(RateLimitExceededError, exc).retry_after
+    return error_response(429, *RATE_LIMITED, headers={"Retry-After": str(retry_after)})
+
+
 async def user_not_found_handler(request: Request, exc: Exception) -> JSONResponse:
     """Token válido de un usuario que ya no existe (o inactivo): 401, nunca un 500 (spec 03)."""
     return error_response(401, *_HTTP_ERRORS[401], headers={"WWW-Authenticate": "Bearer"})
@@ -140,6 +146,7 @@ def register_exception_handlers(app: FastAPI) -> None:
         _vision_handler(401, "INVALID_CREDENTIALS", "Email o contraseña incorrectos."),
     )
     app.add_exception_handler(UserNotFoundError, user_not_found_handler)
+    app.add_exception_handler(RateLimitExceededError, rate_limit_handler)
     app.add_exception_handler(
         StorageUnavailableError,
         _vision_handler(503, "SERVICE_UNAVAILABLE", "Servicio no disponible. Inténtalo más tarde."),

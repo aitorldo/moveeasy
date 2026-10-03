@@ -6,7 +6,11 @@ from moveeasy.application.analyze_room import AnalyzeRoom
 from moveeasy.application.dto import AnalyzeRoomCommand
 from moveeasy.domain.constants import MAX_IMAGE_BYTES
 from moveeasy.domain.enums import RoomType
-from moveeasy.interfaces.api.dependencies import get_analyze_room, get_current_user_id
+from moveeasy.interfaces.api.dependencies import (
+    enforce_analyze_user_limit,
+    get_analyze_room,
+    get_current_user_id,
+)
 from moveeasy.interfaces.api.schemas import ErrorResponse, RoomAnalysisResponse
 
 # Privado por defecto (spec 03, RN-7): la autenticación se resuelve ANTES que el cuerpo
@@ -30,7 +34,12 @@ _ERRORS: dict[int | str, dict[str, Any]] = {
 }
 
 
-@router.post("/analyze", response_model=RoomAnalysisResponse, responses=_ERRORS)
+@router.post(
+    "/analyze",
+    response_model=RoomAnalysisResponse,
+    responses=_ERRORS,
+    dependencies=[Depends(enforce_analyze_user_limit)],  # 20/min por usuario (RN-9)
+)
 async def analyze_room(
     file: Annotated[UploadFile, File()],
     room_type: Annotated[RoomType, Form()],

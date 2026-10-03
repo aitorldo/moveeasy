@@ -54,8 +54,8 @@ logs: check-docker check-env ## Sigue los logs del entorno activo (ENV=dev|pro s
 	fi; \
 	$(DOCKER) compose -p moveeasy-$$target logs -f --tail=100
 
-test: check-docker .env.dev ## Ejecuta pytest en el contenedor dev. Falla si la cobertura de domain+application < umbral (pyproject). ARGS="..." para filtrar
-	@$(DEV) run --rm --build --no-deps -T api-dev pytest $(ARGS)
+test: check-docker .env.dev ## Ejecuta pytest en el contenedor dev (levanta db-dev: tests con Postgres real). Falla si la cobertura de domain+application < umbral (pyproject). ARGS="..." para filtrar
+	@$(DEV) run --rm --build -T api-dev pytest $(ARGS)
 
 lint: check-docker .env.dev ## Ejecuta ruff, ruff format --check, lint-imports (Clean Architecture) y mypy en el contenedor dev
 	@$(DEV) run --rm --build --no-deps -T api-dev sh -c "ruff check . && ruff format --check . && lint-imports --cache-dir /tmp/import_linter_cache && mypy"

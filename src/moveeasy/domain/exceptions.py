@@ -21,3 +21,7 @@ class InvalidPackingRulesError(DomainError, ValueError):
 
 class InvalidInventoryError(DomainError, ValueError):
     """Un inventario (objeto, habitación o conjunto de habitaciones) incumple sus invariantes."""
+
+
+class InvalidEmailError(DomainError, ValueError):
+    """El email no cumple el formato (el mensaje no incluye el valor recibido)."""

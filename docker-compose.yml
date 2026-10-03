@@ -32,6 +32,7 @@ x-api-env: &api-env
   RATE_LIMIT_PACKING: ${RATE_LIMIT_PACKING:-}
   MAX_BODY_BYTES_PACKING: ${MAX_BODY_BYTES_PACKING:-}
   TRUSTED_PROXY_HOPS: ${TRUSTED_PROXY_HOPS:-}
+  MIGRATION_DATABASE_URL: ${MIGRATION_DATABASE_URL:-}
 
 services:
   # --- dev --------------------------------------------------------------------------------------
@@ -51,6 +52,8 @@ services:
       APP_ENV: dev # fija aquí, nunca desde el fichero .env
       # No hay GEMINI_API_KEY: dev usa FakeVisionAnalyzer (sin red ni claves)
       DATABASE_URL: postgresql://${POSTGRES_USER:-moveeasy}:${POSTGRES_PASSWORD:?Falta POSTGRES_PASSWORD}@db-dev:5432/${POSTGRES_DB:-moveeasy}
+      # Los tests de integración crean y borran SU base (moveeasy_test) en este servidor
+      TEST_DATABASE_URL: postgresql://${POSTGRES_USER:-moveeasy}:${POSTGRES_PASSWORD:?Falta POSTGRES_PASSWORD}@db-dev:5432/${POSTGRES_DB:-moveeasy}
       # Las herramientas escriben sus cachés en /tmp: el código montado no se ensucia
       COVERAGE_FILE: /tmp/.coverage
       RUFF_CACHE_DIR: /tmp/ruff

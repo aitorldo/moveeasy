@@ -56,6 +56,10 @@ forbidden_modules = [
     "pydantic_settings",
     "sqlalchemy",
     "asyncpg",
+    "alembic",
+    "jwt",  # PyJWT
+    "argon2",  # argon2-cffi
+    "email_validator",
     "google",  # SDK google-genai (Gemini)
     "PIL",
     "httpx",
@@ -76,6 +80,10 @@ forbidden_modules = [
     "pydantic_settings",
     "sqlalchemy",
     "asyncpg",
+    "alembic",
+    "jwt",  # PyJWT
+    "argon2",  # argon2-cffi
+    "email_validator",
     "google",  # SDK google-genai (Gemini)
     "PIL",
     "httpx",

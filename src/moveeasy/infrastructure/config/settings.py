@@ -34,6 +34,9 @@ class Settings(BaseSettings):
     gemini_api_key: SecretStr | None = None  # obligatoria en `pro`
     gemini_vision_model: str = "gemini-2.5-flash"
     database_url: SecretStr | None = None  # obligatoria en `pro`
+    # Conexión DIRECTA para Alembic (nunca el pooler de transacciones de Supabase). Si falta, se
+    # usa DATABASE_URL.
+    migration_database_url: SecretStr | None = None
     # Límite de peticiones por IP en POST /api/v1/rooms/analyze (formato de `limits`).
     rate_limit_analyze: str = "10/minute"
     # Tope del cuerpo HTTP (~11 MB); corta antes de leer el fichero entero en memoria.
@@ -66,13 +69,15 @@ class Settings(BaseSettings):
             )
         return value
 
-    @field_validator("database_url")
+    @field_validator("database_url", "migration_database_url")
     @classmethod
     def _postgres_url(cls, value: SecretStr | None) -> SecretStr | None:
         if value is not None and not value.get_secret_value().startswith(
             ("postgresql://", "postgres://")
         ):
-            raise ValueError("DATABASE_URL: debe empezar por postgresql:// o postgres://")
+            raise ValueError(
+                "DATABASE_URL/MIGRATION_DATABASE_URL: deben empezar por postgresql:// o postgres://"
+            )
         return value
 
     @field_validator("rate_limit_analyze", "rate_limit_packing")

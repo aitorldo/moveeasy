@@ -1,10 +1,14 @@
 from abc import ABC, abstractmethod
+from datetime import date, datetime
+from uuid import UUID
 
 from moveeasy.application.dto import SanitizedImage
 from moveeasy.domain.analysis import RawDetection
 from moveeasy.domain.catalog import Catalog
 from moveeasy.domain.enums import RoomType
 from moveeasy.domain.packing import PackingRules
+from moveeasy.domain.session import RefreshToken
+from moveeasy.domain.user import Email, User
 from moveeasy.domain.value_objects import ImageInput
 
 
@@ -38,3 +42,58 @@ class ReadinessProbe(ABC):
     @abstractmethod
     async def check(self) -> bool:
         """¿Están disponibles las dependencias externas (BD)? Nunca lanza: devuelve False."""
+
+
+class UserRepository(ABC):
+    @abstractmethod
+    async def add(self, user: User) -> None:
+        """Guarda el usuario. `EmailAlreadyRegisteredError` si el email ya existe (índice único)."""
+
+    @abstractmethod
+    async def get_by_id(self, user_id: UUID) -> User | None: ...
+
+    @abstractmethod
+    async def get_by_email(self, email: Email) -> User | None: ...
+
+    @abstractmethod
+    async def delete(self, user_id: UUID) -> bool:
+        """Borra el usuario y, en cascada, sus refresh tokens y contadores. False si no existía."""
+
+
+class RefreshTokenRepository(ABC):
+    @abstractmethod
+    async def add(self, token: RefreshToken) -> None: ...
+
+    @abstractmethod
+    async def get_by_hash(self, token_hash: str) -> RefreshToken | None: ...
+
+    @abstractmethod
+    async def consume(self, token_hash: str, now: datetime) -> RefreshToken | None:
+        """Marca como usado, de forma atómica, un token vigente (sin usar, revocar ni caducar).
+
+        Devuelve el token, o None si no existe o no está vigente. Con N llamadas concurrentes
+        sobre el mismo token, exactamente una recibe el token.
+        """
+
+    @abstractmethod
+    async def revoke_family(self, family_id: UUID, now: datetime) -> None:
+        """Revoca todos los tokens de la familia (conserva la fecha de una revocación previa)."""
+
+    @abstractmethod
+    async def revoke_all_for_user(self, user_id: UUID, now: datetime) -> None: ...
+
+
+class UsageQuotaRepository(ABC):
+    @abstractmethod
+    async def reserve(self, user_id: UUID, kind: str, day: date, limit: int) -> int | None:
+        """Reserva una unidad de forma atómica. Devuelve el contador nuevo, o None si se agotó.
+
+        `UserNotFoundError` si el usuario ya no existe.
+        """
+
+    @abstractmethod
+    async def release(self, user_id: UUID, kind: str, day: date) -> None:
+        """Devuelve una unidad (el contador nunca baja de 0)."""
+
+    @abstractmethod
+    async def used(self, user_id: UUID, kind: str, day: date) -> int: ...

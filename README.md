@@ -108,6 +108,7 @@ ve `POSTGRES_PASSWORD`, la de `dev` no ve `GEMINI_API_KEY`).
 | `MAX_BODY_BYTES` | `11534336` (11 MB) | Tope del cuerpo HTTP; se corta antes de leer el fichero |
 | `RATE_LIMIT_PACKING` | `30/minute` | Peticiones por IP al endpoint de cajas. El contador es independiente del de análisis |
 | `MAX_BODY_BYTES_PACKING` | `262144` (256 KB) | Tope del cuerpo JSON del endpoint de cajas |
+| `MIGRATION_DATABASE_URL` | — | Conexión **directa** a Postgres solo para migraciones Alembic (con Supabase, nunca el pooler en modo transacción). Si falta se usa `DATABASE_URL` |
 | `TRUSTED_PROXY_HOPS` | `0` | Proxies de confianza delante de la app. `0` ignora `X-Forwarded-For` (IP del socket). En Cloud Run con URL directa, `1` |
 
 Si falta o es inválida una variable obligatoria, la app no arranca y el error **nombra la variable sin

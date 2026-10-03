@@ -365,11 +365,13 @@ def test_clean_pro_removes_the_pro_volume_but_never_env_pro(project):
 # --- make test / lint / deploy -----------------------------------------------------------------
 
 
-def test_test_runs_pytest_in_the_dev_container_without_starting_the_database(project):
+def test_test_runs_pytest_in_the_dev_container_starting_the_database(project):
     project.make("test")
     (call,) = [c for c in project.calls() if " run " in c]
     assert "-p moveeasy-dev" in call and "--profile dev" in call
-    assert "run --rm --build --no-deps -T api-dev pytest" in call
+    # Sin --no-deps: db-dev debe arrancar (tests de integración con Postgres real, spec 03)
+    assert "run --rm --build -T api-dev pytest" in call
+    assert "--no-deps" not in call
     assert (project.dir / ".env.dev").exists()  # lo genera si falta
 
 

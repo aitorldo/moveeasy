@@ -28,3 +28,11 @@ class InvalidEstimatedVolumeError(ApplicationError):
 
 class DuplicateRoomLabelError(ApplicationError):
     """Dos habitaciones con la misma etiqueta (sin distinguir mayúsculas ni espacios extremos)."""
+
+
+class EmailAlreadyRegisteredError(ApplicationError):
+    """Ya existe un usuario con ese email (el índice único decide, también con concurrencia)."""
+
+
+class UserNotFoundError(ApplicationError):
+    """El usuario no existe (p. ej. borrado mientras su access token seguía vivo)."""

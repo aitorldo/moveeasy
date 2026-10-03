@@ -9,7 +9,7 @@ Tener un servicio FastAPI mínimo, con Clean Architecture, configuración segura
 ## 2. Alcance
 
 **Dentro:** estructura de capas, endpoint `/health`, carga de configuración, logging, cabeceras de seguridad, CORS, Dockerfile, workflow de CI, workflow de CD.
-**Fuera:** base de datos (spec 01), auth (spec 02), Gemini (spec 03), frontend (spec 07).
+**Fuera:** análisis de habitaciones con Gemini (spec 01), cálculo de cajas (spec 02), autenticación y persistencia mínima (spec 03), despliegue (spec deployment), frontend (spec posterior).
 
 ## 3. Estructura de capas
 
@@ -67,6 +67,8 @@ Reglas:
 - Logs en JSON a stdout; nunca se registran cabeceras `Authorization`, cuerpos con datos personales ni secretos.
 - Errores no controlados devuelven `500` genérico, sin traza.
 - **Formato común de errores** (fijado al implementar la spec 01, fase 4): toda respuesta de error de la API es `{"error": {"code": "...", "message": "..."}}`, incluidos 404, 405, 422 y 500 (`code`: `NOT_FOUND`, `METHOD_NOT_ALLOWED`, `VALIDATION_ERROR`, `INTERNAL_ERROR`). Sin trazas, nombres de clase ni mensajes de proveedores.
+  Códigos añadidos por la spec 03: `UNAUTHORIZED`, `FORBIDDEN`, `INVALID_CREDENTIALS`, `INVALID_REFRESH_TOKEN`, `EMAIL_ALREADY_REGISTERED`, `QUOTA_EXCEEDED`, `SERVICE_UNAVAILABLE`. El objeto `error` admite un campo opcional `details`, **solo con datos de cuota** (`limit`, `used`, `resets_at`) en `QUOTA_EXCEEDED`; nunca información interna.
+- Con `APP_ENV=pro` también es obligatoria `JWT_SECRET` (spec 03, RN-11).
 
 ## 7. CI (GitHub Actions, en cada push y PR)
 

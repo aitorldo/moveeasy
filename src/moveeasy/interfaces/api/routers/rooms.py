@@ -6,16 +6,20 @@ from moveeasy.application.analyze_room import AnalyzeRoom
 from moveeasy.application.dto import AnalyzeRoomCommand
 from moveeasy.domain.constants import MAX_IMAGE_BYTES
 from moveeasy.domain.enums import RoomType
-from moveeasy.interfaces.api.dependencies import get_analyze_room
+from moveeasy.interfaces.api.dependencies import get_analyze_room, get_current_user_id
 from moveeasy.interfaces.api.schemas import ErrorResponse, RoomAnalysisResponse
 
-router = APIRouter(prefix="/api/v1/rooms", tags=["rooms"])
+# Privado por defecto (spec 03, RN-7): la autenticación se resuelve ANTES que el cuerpo
+router = APIRouter(
+    prefix="/api/v1/rooms", tags=["rooms"], dependencies=[Depends(get_current_user_id)]
+)
 
 _ERRORS: dict[int | str, dict[str, Any]] = {
     code: {"model": ErrorResponse, "description": text}
     for code, text in {
         400: "INVALID_IMAGE",
         413: "IMAGE_TOO_LARGE",
+        401: "UNAUTHORIZED",
         415: "UNSUPPORTED_MEDIA_TYPE",
         422: "VALIDATION_ERROR",
         429: "RATE_LIMITED",

@@ -3,15 +3,19 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Depends
 
 from moveeasy.application.estimate_packing import EstimatePacking
-from moveeasy.interfaces.api.dependencies import get_estimate_packing
+from moveeasy.interfaces.api.dependencies import get_current_user_id, get_estimate_packing
 from moveeasy.interfaces.api.packing_schemas import EstimatePackingRequest, EstimatePackingResponse
 from moveeasy.interfaces.api.schemas import ErrorResponse
 
-router = APIRouter(prefix="/api/v1/packing", tags=["packing"])
+# Privado por defecto (spec 03, RN-7): la autenticación se resuelve ANTES que el cuerpo
+router = APIRouter(
+    prefix="/api/v1/packing", tags=["packing"], dependencies=[Depends(get_current_user_id)]
+)
 
 _ERRORS: dict[int | str, dict[str, Any]] = {
     code: {"model": ErrorResponse, "description": text}
     for code, text in {
+        401: "UNAUTHORIZED",
         413: "PAYLOAD_TOO_LARGE",
         422: "VALIDATION_ERROR, UNKNOWN_CATALOG_KEY o DUPLICATE_ROOM_LABEL",
         429: "RATE_LIMITED",

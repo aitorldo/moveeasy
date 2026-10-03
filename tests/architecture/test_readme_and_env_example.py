@@ -17,6 +17,7 @@ PUBLIC_TARGETS = [
     "dev",
     "pro",
     "seed-demo",
+    "set-quota",
     "web-lint",
     "web-test",
     "e2e",
@@ -186,3 +187,37 @@ def test_readme_shows_the_phase_b_gate_next_to_the_open_debt():
 def test_make_deploy_message_states_the_gate():
     block = MAKEFILE.split("deploy:", 1)[1].split("\n\n", 1)[0]
     assert "autenticación" in block and "rate limiting" in block and "RN-15" in block
+
+
+# --- Spec 03b: controles de coste documentados en el README -------------------------------------
+
+
+def test_readme_gives_the_daily_budget_formula_and_says_costs_must_be_measured():
+    assert "(ANALYSIS_GLOBAL_DAILY_CAP + suma de overrides) × coste por análisis" in README
+    assert "coste por análisis" in README and "Gemini real" in README
+
+
+def test_readme_explains_the_emergency_mode_with_both_variables_at_zero():
+    assert "modo de emergencia" in README.lower()
+    assert "ANALYSIS_DAILY_QUOTA_PER_USER=0" in README and "ANALYSIS_GLOBAL_DAILY_CAP=0" in README
+    assert "ANALYSIS_NOT_ENABLED" in README
+
+
+def test_readme_documents_make_set_quota_with_limit_and_clear():
+    assert "make set-quota EMAIL=" in README and "LIMIT=" in README and "CLEAR=1" in README
+    assert "0..1000" in README or "0 a 1000" in README
+    assert "quota_override_changed" in README
+
+
+def test_readme_documents_the_new_error_codes_and_that_pro_requires_both_variables():
+    for code in ("ANALYSIS_NOT_ENABLED", "ANALYSIS_CAPACITY_REACHED"):
+        assert code in README, code
+    for name in ("ANALYSIS_DAILY_QUOTA_PER_USER", "ANALYSIS_GLOBAL_DAILY_CAP"):
+        row = next(line for line in README.splitlines() if line.startswith(f"| `{name}`"))
+        assert "obligatoria en pro" in row, name
+
+
+def test_readme_states_the_accepted_risks_of_the_cost_controls():
+    text = README.lower()
+    assert "no hay endpoints http de administración" in text and "user_id" in README
+    assert "acceso a la bd" in text or "acceso a la base de datos" in text

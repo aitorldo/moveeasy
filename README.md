@@ -74,6 +74,7 @@ Supabase (con `?sslmode=require`). `GEMINI_API_KEY` es la clave de Google AI Stu
 | `make help` | Lista los comandos (objetivo por defecto) |
 | `make dev` | Levanta dev. Crea `.env.dev` si falta (con contraseña de Postgres y `JWT_SECRET` aleatorios) y aplica las migraciones |
 | `make seed-demo` | Crea el usuario de prueba `demo@moveeasy.dev` en la BD de dev. **Solo dev**: en pro el comando se niega y el usuario no existe nunca |
+| `make set-quota` | Fija o quita el override de cuota diaria de un usuario en la BD de dev: `make set-quota EMAIL=ana@example.com LIMIT=25` (0..1000) o `make set-quota EMAIL=ana@example.com CLEAR=1`. Solo dev; en producción, el Job de administración (Fase B) |
 | `make pro` | Levanta pro en local con tu `.env.pro` |
 | `make web-lint` | Frontend: ESLint y `tsc --noEmit` en el contenedor `web-dev` |
 | `make web-test` | Frontend: Vitest con cobertura (≥ 80 % en `src/lib`). `ARGS="src/lib -t proxy --coverage.enabled=false"` para filtrar (una ejecución filtrada incumpliría el umbral) |
@@ -285,13 +286,45 @@ curl -s -H "Authorization: Bearer $ACCESS" localhost:8000/api/v1/users/me
 - **Límites** (en memoria por instancia): 5 fallos de login por (email, IP) y 30 por IP cada 15 min (el
   siguiente intento recibe `429` con `Retry-After`, aunque la contraseña sea correcta), 5 registros/hora y
   30 refresh/min por IP, y 20 análisis/min por usuario. `X-Forwarded-For` solo se usa si `TRUSTED_PROXY_HOPS > 0`.
-- **Cuota diaria de análisis:** `ANALYSIS_DAILY_QUOTA_PER_USER` (20) por usuario y día UTC, reservada de forma
-  atómica antes de llamar a Gemini. Solo se devuelve si el proveedor no está disponible (un *timeout* o una
+- **Cuota diaria de análisis:** `ANALYSIS_DAILY_QUOTA_PER_USER` (20 en dev; obligatoria en pro) por usuario y
+  día UTC, reservada de forma atómica antes de llamar a Gemini. Solo se devuelve si el proveedor no está disponible (un *timeout* o una
   respuesta inválida **consumen** cuota: pudieron costar). Al agotarse: `429 QUOTA_EXCEEDED` con
   `error.details` `{limit, used, resets_at}` y `Retry-After` hasta la medianoche UTC.
 - **Logs de seguridad:** registro, login (correcto, fallido o limitado), reutilización de refresh, logout y
   borrado de cuenta, con `user_id` o el email **hasheado** (HMAC) y la IP. Nunca contraseñas, tokens ni la
   cabecera `Authorization`.
+
+### Controles de coste del análisis (spec 03b)
+Con el registro abierto, el gasto en Gemini está acotado por tres mandos, sin tocar código:
+
+| Mando | Qué hace |
+|---|---|
+| `ANALYSIS_DAILY_QUOTA_PER_USER` | Cuota diaria de cada usuario **sin** override. Obligatoria en pro (sugerido: `3`) |
+| `ANALYSIS_GLOBAL_DAILY_CAP` | Tope global diario que consumen solo los usuarios **sin** override. Obligatoria en pro |
+| Override por usuario | Cuota propia (0..1000) guardada por `user_id` en `users.analysis_quota_override`; el usuario con override queda fuera del tope global |
+
+**Presupuesto máximo diario** = `(ANALYSIS_GLOBAL_DAILY_CAP + suma de overrides) × coste por análisis`. Ejemplo:
+tope 100 y dos cuentas de confianza con 50 y 20 → `(100 + 70) × coste` por análisis. El coste por análisis se
+mide con Gemini real en `make pro` (pendiente: spec 03b §13); hasta entonces los valores iniciales son una
+estimación.
+
+Cada análisis reserva, en una sola transacción, una unidad del usuario y (si no tiene override) otra global; si
+falla cualquiera no queda nada reservado. Solo `VISION_UNAVAILABLE` devuelve las dos. Errores nuevos:
+`403 ANALYSIS_NOT_ENABLED` (cuota efectiva 0, sin tocar contadores ni llamar a Gemini) y
+`429 ANALYSIS_CAPACITY_REACHED` (tope agotado; con `Retry-After` hasta la medianoche UTC y sin revelar el valor
+del tope). `GET /api/v1/users/me` informa de la cuota efectiva, sin el tope ni si hay override.
+
+**Modo de emergencia** (si el gasto se dispara): `ANALYSIS_DAILY_QUOTA_PER_USER=0` y
+`ANALYSIS_GLOBAL_DAILY_CAP=0`. Solo analizan los usuarios con override; el resto recibe `403 ANALYSIS_NOT_ENABLED`.
+Un override `0` bloquea a un usuario concreto (abuso). Volver a la normalidad es restaurar los dos valores.
+
+**Gestionar overrides** (en local): `make set-quota EMAIL=<email> LIMIT=<0..1000>` o `make set-quota EMAIL=<email>
+CLEAR=1`. El comando resuelve el email a `user_id` al ejecutarse, es idempotente, no imprime el email y deja un
+evento de seguridad `quota_override_changed` con `user_id`, valor anterior y nuevo. En runtime ninguna decisión
+usa el email. **No hay endpoints HTTP de administración.**
+
+**Riesgos aceptados:** quien tenga acceso a la BD o al Job de administración puede cambiar overrides (el acceso
+se limita a la cuenta de GCP, Fase B); el usuario demo público (spec 05, DC-2) queda acotado por su propia cuota.
 
 ### Usuario de prueba (solo dev)
 `make seed-demo` crea (si no existe) el usuario **`demo@moveeasy.dev`** con la contraseña

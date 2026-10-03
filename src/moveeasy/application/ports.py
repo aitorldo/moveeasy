@@ -2,7 +2,7 @@ from abc import ABC, abstractmethod
 from datetime import date, datetime
 from uuid import UUID
 
-from moveeasy.application.dto import SanitizedImage
+from moveeasy.application.dto import AccessToken, SanitizedImage
 from moveeasy.domain.analysis import RawDetection
 from moveeasy.domain.catalog import Catalog
 from moveeasy.domain.enums import RoomType
@@ -120,3 +120,16 @@ class Clock(ABC):
 class IdGenerator(ABC):
     @abstractmethod
     def new_id(self) -> UUID: ...
+
+
+class TokenService(ABC):
+    @abstractmethod
+    def issue_access_token(self, user_id: UUID, now: datetime) -> AccessToken: ...
+
+    @abstractmethod
+    def verify_access_token(self, token: str, now: datetime) -> UUID:
+        """Devuelve el `sub`. `InvalidAccessTokenError` ante cualquier fallo (RN-4)."""
+
+    @abstractmethod
+    def new_refresh_token(self) -> str:
+        """Refresh token opaco: aleatorio criptográfico de 256 bits, en base64url."""

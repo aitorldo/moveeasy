@@ -83,6 +83,7 @@ PRO_VALUES = {
     "DATABASE_URL": "postgresql://u:pw-pro-SECRET1@db-pro:5432/moveeasy",
     "GEMINI_API_KEY": "AIza-SECRET2",
     "ALLOWED_ORIGINS": "http://localhost:3000",
+    "JWT_SECRET": "jwt-pro-SECRET3-0123456789-0123456789-ab",
 }
 
 
@@ -207,7 +208,7 @@ def test_pro_with_missing_variables_names_them_but_never_prints_any_value(projec
     result = project.make("pro")
     out = result.stdout + result.stderr
     assert result.returncode != 0
-    for name in ("DATABASE_URL", "GEMINI_API_KEY", "ALLOWED_ORIGINS"):
+    for name in ("DATABASE_URL", "GEMINI_API_KEY", "ALLOWED_ORIGINS", "JWT_SECRET"):
         assert name in out
     assert "POSTGRES_PASSWORD" not in out.split("Faltan")[-1]  # esa sí está
     assert "pw-pro-SECRET1" not in out

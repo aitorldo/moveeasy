@@ -43,3 +43,10 @@ class InvalidCredentialsError(ApplicationError):
 
     def __init__(self) -> None:
         super().__init__("Credenciales inválidas")
+
+
+class InvalidAccessTokenError(ApplicationError):
+    """El access token no es válido (firma, algoritmo, claims o caducidad). Mensaje genérico."""
+
+    def __init__(self) -> None:
+        super().__init__("Access token inválido")

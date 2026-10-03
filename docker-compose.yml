@@ -33,6 +33,14 @@ x-api-env: &api-env
   MAX_BODY_BYTES_PACKING: ${MAX_BODY_BYTES_PACKING:-}
   TRUSTED_PROXY_HOPS: ${TRUSTED_PROXY_HOPS:-}
   MIGRATION_DATABASE_URL: ${MIGRATION_DATABASE_URL:-}
+  JWT_SECRET: ${JWT_SECRET:-} # vacío en dev = efímera; en pro la app exige >= 32 bytes
+  JWT_ISSUER: ${JWT_ISSUER:-}
+  JWT_AUDIENCE: ${JWT_AUDIENCE:-}
+  ACCESS_TOKEN_TTL_MINUTES: ${ACCESS_TOKEN_TTL_MINUTES:-}
+  REFRESH_TOKEN_TTL_DAYS: ${REFRESH_TOKEN_TTL_DAYS:-}
+  ARGON2_TIME_COST: ${ARGON2_TIME_COST:-}
+  ARGON2_MEMORY_COST_KIB: ${ARGON2_MEMORY_COST_KIB:-}
+  ARGON2_PARALLELISM: ${ARGON2_PARALLELISM:-}
 
 services:
   # --- dev --------------------------------------------------------------------------------------

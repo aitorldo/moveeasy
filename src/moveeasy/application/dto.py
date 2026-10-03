@@ -106,3 +106,12 @@ class PackingPlanResult:
             catalog_version=plan.catalog_version,
             warnings=plan.warnings,
         )
+
+
+@dataclass(frozen=True)
+class AccessToken:
+    token: str
+    expires_in: int  # segundos
+
+    def __repr__(self) -> str:  # el token nunca sale en logs
+        return f"AccessToken(expires_in={self.expires_in})"

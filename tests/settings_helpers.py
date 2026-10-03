@@ -9,6 +9,7 @@ from moveeasy.infrastructure.config import Settings
 FAKE_DATABASE_URL = "postgresql://moveeasy:fake-db-password-123@db.example.invalid:5432/moveeasy"
 FAKE_GEMINI_KEY = "AIza-fake-gemini-key-for-tests"
 FAKE_ORIGIN = "https://app.example.com"
+FAKE_JWT_SECRET = "fake-jwt-secret-for-tests-0123456789abcdef"  # noqa: S105 - falso, 43 bytes
 
 
 def pro_kwargs(**overrides: Any) -> dict[str, Any]:
@@ -17,6 +18,7 @@ def pro_kwargs(**overrides: Any) -> dict[str, Any]:
         "database_url": SecretStr(FAKE_DATABASE_URL),
         "gemini_api_key": SecretStr(FAKE_GEMINI_KEY),
         "allowed_origins": [FAKE_ORIGIN],
+        "jwt_secret": SecretStr(FAKE_JWT_SECRET),
     }
     base.update(overrides)
     return base

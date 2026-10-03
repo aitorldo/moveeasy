@@ -109,10 +109,14 @@ ve `POSTGRES_PASSWORD`, la de `dev` no ve `GEMINI_API_KEY`).
 | `RATE_LIMIT_PACKING` | `30/minute` | Peticiones por IP al endpoint de cajas. El contador es independiente del de análisis |
 | `MAX_BODY_BYTES_PACKING` | `262144` (256 KB) | Tope del cuerpo JSON del endpoint de cajas |
 | `MIGRATION_DATABASE_URL` | — | Conexión **directa** a Postgres solo para migraciones Alembic (con Supabase, nunca el pooler en modo transacción). Si falta se usa `DATABASE_URL` |
+| `JWT_SECRET` | — (**obligatoria en pro**, ≥ 32 bytes) | Firma de los access token (HS256). `make dev` la genera en `.env.dev`; si falta en dev se usa una efímera (solo válida para un proceso) |
+| `JWT_ISSUER`, `JWT_AUDIENCE` | `moveeasy`, `moveeasy-api` | Se comprueban al validar el token |
+| `ACCESS_TOKEN_TTL_MINUTES`, `REFRESH_TOKEN_TTL_DAYS` | `15`, `7` | Vida del access token y del refresh token |
+| `ARGON2_TIME_COST`, `ARGON2_MEMORY_COST_KIB`, `ARGON2_PARALLELISM` | `3`, `65536`, `4` | Parámetros de Argon2id (reducibles solo en tests) |
 | `TRUSTED_PROXY_HOPS` | `0` | Proxies de confianza delante de la app. `0` ignora `X-Forwarded-For` (IP del socket). En Cloud Run con URL directa, `1` |
 
 Si falta o es inválida una variable obligatoria, la app no arranca y el error **nombra la variable sin
-imprimir su valor** (ni el de las demás). Los secretos (`GEMINI_API_KEY`, `DATABASE_URL`) nunca salen en
+imprimir su valor** (ni el de las demás). Los secretos (`GEMINI_API_KEY`, `DATABASE_URL`, `JWT_SECRET`) nunca salen en
 logs ni en mensajes de error.
 
 El catálogo de volúmenes está en `data/volume_catalog.json` y las reglas de embalaje en

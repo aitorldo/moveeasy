@@ -18,7 +18,7 @@ ARGS   ?=
 COMPOSE := $(DOCKER) compose -f docker-compose.yml
 DEV     := $(COMPOSE) -p moveeasy-dev --env-file .env.dev --profile dev
 PRO     := $(COMPOSE) -p moveeasy-pro --env-file .env.pro --profile pro
-REQUIRED_PRO := POSTGRES_PASSWORD DATABASE_URL GEMINI_API_KEY ALLOWED_ORIGINS
+REQUIRED_PRO := POSTGRES_PASSWORD DATABASE_URL GEMINI_API_KEY ALLOWED_ORIGINS JWT_SECRET
 
 help: ## Muestra esta ayuda (objetivo por defecto)
 	@echo "MoveEasy - comandos:"

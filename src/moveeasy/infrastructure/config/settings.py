@@ -1,9 +1,17 @@
 import re
+import secrets
 from functools import lru_cache
 from typing import Annotated, Literal
 
 from limits import parse as parse_rate_limit
-from pydantic import Field, SecretStr, ValidationError, field_validator, model_validator
+from pydantic import (
+    Field,
+    PrivateAttr,
+    SecretStr,
+    ValidationError,
+    field_validator,
+    model_validator,
+)
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 LogLevel = Literal["CRITICAL", "ERROR", "WARNING", "INFO", "DEBUG"]
@@ -12,6 +20,9 @@ LogLevel = Literal["CRITICAL", "ERROR", "WARNING", "INFO", "DEBUG"]
 _ORIGIN = re.compile(
     r"https?://(?:[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?|\[[0-9A-Fa-f:]+\])(?::\d{1,5})?"
 )
+
+
+MIN_JWT_SECRET_BYTES = 32
 
 
 class ConfigurationError(Exception):
@@ -48,6 +59,24 @@ class Settings(BaseSettings):
     rate_limit_packing: str = "30/minute"
     max_body_bytes_packing: int = Field(default=256 * 1024, gt=0)
 
+    # --- Autenticación (spec 03) ---
+    # Obligatoria en `pro`. En dev, si falta, se genera una efímera (válida solo para un proceso).
+    jwt_secret: SecretStr | None = None
+    jwt_issuer: str = "moveeasy"
+    jwt_audience: str = "moveeasy-api"
+    access_token_ttl_minutes: int = Field(default=15, gt=0)
+    refresh_token_ttl_days: int = Field(default=7, gt=0)
+    # Argon2id: por defecto el perfil de RFC 9106 con poca memoria; reducibles en tests
+    argon2_time_cost: int = Field(default=3, gt=0)
+    argon2_memory_cost_kib: int = Field(default=65536, gt=0)
+    argon2_parallelism: int = Field(default=4, gt=0)
+
+    _jwt_secret_is_ephemeral: bool = PrivateAttr(default=False)
+
+    @property
+    def jwt_secret_is_ephemeral(self) -> bool:
+        return self._jwt_secret_is_ephemeral
+
     @property
     def effective_log_level(self) -> LogLevel:
         return self.log_level or ("DEBUG" if self.app_env == "dev" else "INFO")
@@ -80,6 +109,13 @@ class Settings(BaseSettings):
             )
         return value
 
+    @field_validator("jwt_secret")
+    @classmethod
+    def _strong_jwt_secret(cls, value: SecretStr | None) -> SecretStr | None:
+        if value is not None and len(value.get_secret_value().encode()) < MIN_JWT_SECRET_BYTES:
+            raise ValueError(f"JWT_SECRET: debe tener al menos {MIN_JWT_SECRET_BYTES} bytes")
+        return value
+
     @field_validator("rate_limit_analyze", "rate_limit_packing")
     @classmethod
     def _valid_rate_limit(cls, value: str) -> str:
@@ -89,11 +125,15 @@ class Settings(BaseSettings):
     @model_validator(mode="after")
     def _pro_requires_its_variables(self) -> "Settings":
         if self.app_env != "pro":
+            if self.jwt_secret is None:  # dev: efímera; con varios procesos los tokens no valdrían
+                self.jwt_secret = SecretStr(secrets.token_urlsafe(48))
+                self._jwt_secret_is_ephemeral = True
             return self
         present = {
             "DATABASE_URL": self.database_url is not None,
             "GEMINI_API_KEY": self.gemini_api_key is not None,
             "ALLOWED_ORIGINS": bool(self.allowed_origins),
+            "JWT_SECRET": self.jwt_secret is not None,
         }
         missing = [name for name, ok in present.items() if not ok]
         if missing:

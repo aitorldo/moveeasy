@@ -9,7 +9,12 @@ import pytest
 from pydantic import ValidationError
 
 from moveeasy.infrastructure.config import ConfigurationError, Settings, get_settings
-from tests.settings_helpers import FAKE_DATABASE_URL, FAKE_GEMINI_KEY, FAKE_ORIGIN
+from tests.settings_helpers import (
+    FAKE_DATABASE_URL,
+    FAKE_GEMINI_KEY,
+    FAKE_JWT_SECRET,
+    FAKE_ORIGIN,
+)
 
 ROOT = Path(__file__).resolve().parents[2]
 PRO_VARS = {
@@ -17,8 +22,9 @@ PRO_VARS = {
     "DATABASE_URL": FAKE_DATABASE_URL,
     "GEMINI_API_KEY": FAKE_GEMINI_KEY,
     "ALLOWED_ORIGINS": FAKE_ORIGIN,
+    "JWT_SECRET": FAKE_JWT_SECRET,
 }
-REQUIRED_IN_PRO = ["DATABASE_URL", "GEMINI_API_KEY", "ALLOWED_ORIGINS"]
+REQUIRED_IN_PRO = ["DATABASE_URL", "GEMINI_API_KEY", "ALLOWED_ORIGINS", "JWT_SECRET"]
 
 
 def make(**kwargs) -> Settings:
@@ -97,7 +103,13 @@ def test_empty_required_variable_counts_as_missing_in_pro(monkeypatch, missing):
 
 
 def test_pro_reports_every_missing_variable_at_once(monkeypatch):
-    set_pro_env(monkeypatch, DATABASE_URL=None, GEMINI_API_KEY=None, ALLOWED_ORIGINS=None)
+    set_pro_env(
+        monkeypatch,
+        DATABASE_URL=None,
+        GEMINI_API_KEY=None,
+        ALLOWED_ORIGINS=None,
+        JWT_SECRET=None,
+    )
     with pytest.raises(ValidationError) as exc_info:
         make()
     for name in REQUIRED_IN_PRO:
@@ -263,7 +275,13 @@ def test_error_for_an_invalid_log_level_does_not_print_the_value(monkeypatch):
 
 
 def test_error_lists_every_problem_at_once(monkeypatch):
-    set_pro_env(monkeypatch, DATABASE_URL=None, GEMINI_API_KEY=None, ALLOWED_ORIGINS=None)
+    set_pro_env(
+        monkeypatch,
+        DATABASE_URL=None,
+        GEMINI_API_KEY=None,
+        ALLOWED_ORIGINS=None,
+        JWT_SECRET=None,
+    )
     message = str(load_error())
     assert all(name in message for name in REQUIRED_IN_PRO)
 
@@ -417,4 +435,86 @@ def test_trusted_proxy_hops_validation(monkeypatch):
     assert make().trusted_proxy_hops == 1
     monkeypatch.setenv("TRUSTED_PROXY_HOPS", "-1")
     with pytest.raises(ValueError):
+        make()
+
+
+# --- Spec 03: JWT_SECRET, tokens y Argon2 ------------------------------------------------------
+
+
+def test_settings_pro_requires_strong_jwt_secret(monkeypatch):
+    set_pro_env(monkeypatch, JWT_SECRET=None)
+    with pytest.raises(ConfigurationError) as missing:
+        get_settings()
+    assert "JWT_SECRET" in str(missing.value)
+
+    secret = "k" * 31  # 31 bytes: uno menos del mínimo
+    set_pro_env(monkeypatch, JWT_SECRET=secret)
+    get_settings.cache_clear()
+    with pytest.raises(ConfigurationError) as short:
+        get_settings()
+    assert "JWT_SECRET" in str(short.value) and secret not in str(short.value)
+
+    set_pro_env(monkeypatch, JWT_SECRET="k" * 32)
+    get_settings.cache_clear()
+    assert get_settings().jwt_secret.get_secret_value() == "k" * 32
+
+
+def test_jwt_secret_minimum_counts_bytes_not_characters(monkeypatch):
+    monkeypatch.setenv("JWT_SECRET", "ñ" * 16)  # 16 caracteres = 32 bytes UTF-8
+    assert make().jwt_secret is not None
+    monkeypatch.setenv("JWT_SECRET", "ñ" * 15)  # 30 bytes
+    with pytest.raises(ValidationError, match="JWT_SECRET"):
+        make()
+
+
+def test_jwt_secret_never_shows_in_repr():
+    assert FAKE_JWT_SECRET not in repr(make(jwt_secret=FAKE_JWT_SECRET))
+
+
+def test_dev_without_jwt_secret_gets_an_ephemeral_one():
+    a, b = make(), make()
+    assert a.jwt_secret is not None and len(a.jwt_secret.get_secret_value().encode()) >= 32
+    assert a.jwt_secret_is_ephemeral is True
+    assert a.jwt_secret.get_secret_value() != b.jwt_secret.get_secret_value()
+
+
+def test_dev_with_jwt_secret_is_not_ephemeral(monkeypatch):
+    monkeypatch.setenv("JWT_SECRET", FAKE_JWT_SECRET)
+    s = make()
+    assert s.jwt_secret_is_ephemeral is False
+    assert s.jwt_secret.get_secret_value() == FAKE_JWT_SECRET
+
+
+def test_pro_secret_is_never_ephemeral(monkeypatch):
+    set_pro_env(monkeypatch)
+    assert make().jwt_secret_is_ephemeral is False
+
+
+def test_auth_defaults():
+    s = make()
+    assert (s.access_token_ttl_minutes, s.refresh_token_ttl_days) == (15, 7)
+    assert (s.jwt_issuer, s.jwt_audience) == ("moveeasy", "moveeasy-api")
+    assert (s.argon2_time_cost, s.argon2_memory_cost_kib, s.argon2_parallelism) == (3, 65536, 4)
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "ACCESS_TOKEN_TTL_MINUTES",
+        "REFRESH_TOKEN_TTL_DAYS",
+        "ARGON2_TIME_COST",
+        "ARGON2_MEMORY_COST_KIB",
+        "ARGON2_PARALLELISM",
+    ],
+)
+@pytest.mark.parametrize("value", ["0", "-1", "abc"])
+def test_auth_numeric_settings_reject_invalid_values(monkeypatch, name, value):
+    monkeypatch.setenv(name, value)
+    with pytest.raises(ValidationError, match=name.lower()):
+        make()
+
+
+def test_migration_database_url_validates_like_database_url(monkeypatch):
+    monkeypatch.setenv("MIGRATION_DATABASE_URL", "mysql://x")
+    with pytest.raises(ValidationError, match="MIGRATION_DATABASE_URL|DATABASE_URL"):
         make()

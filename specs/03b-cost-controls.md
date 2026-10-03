@@ -1,6 +1,6 @@
 # SPEC-03b: Controles de coste del análisis (cuota por defecto, override por usuario y tope global)
 
-- **Estado:** Borrador v0.1
+- **Estado:** Implementada v0.2 (v0.2: ruta real del CLI en §7, `moveeasy.interfaces.cli.set_quota`; códigos añadidos a la spec 00 v1.3)
 - **Extiende:** 03-auth (RN-17, cuota diaria)
 - **Desbloquea:** Fase B (resuelve DC-1 de la spec 05)
 
@@ -84,16 +84,16 @@ Migración compatible con la revisión anterior (columna nula y tabla nueva; *ex
 
 ## 10. Criterios de aceptación
 
-- [ ] **CA-1** Un usuario sin override usa `ANALYSIS_DAILY_QUOTA_PER_USER` y uno con override usa el suyo.
-- [ ] **CA-2** Con cuota efectiva 0 se devuelve `403 ANALYSIS_NOT_ENABLED` y no se llama a Gemini.
-- [ ] **CA-3** El tope global no se puede superar ni con peticiones concurrentes.
-- [ ] **CA-4** Un usuario con override no consume ni se ve afectado por el tope global.
-- [ ] **CA-5** Con `ANALYSIS_DAILY_QUOTA_PER_USER=0` y `ANALYSIS_GLOBAL_DAILY_CAP=0`, solo analizan los usuarios con override.
-- [ ] **CA-6** Con `APP_ENV=pro` y sin alguna de las dos variables, la app no arranca y el error nombra la variable.
-- [ ] **CA-7** `set-quota` fija, cambia y elimina overrides, genera el evento de auditoría y rechaza emails inexistentes y valores fuera de rango.
-- [ ] **CA-8** `/users/me` muestra la cuota efectiva y no expone el tope global.
-- [ ] **CA-9** El frontend muestra los mensajes nuevos y deshabilita el botón de análisis.
-- [ ] **CA-10** `domain` y `application` siguen sin importar librerías de infraestructura (`lint-imports` en verde) y la cobertura se mantiene.
+- [x] **CA-1** Un usuario sin override usa `ANALYSIS_DAILY_QUOTA_PER_USER` y uno con override usa el suyo.
+- [x] **CA-2** Con cuota efectiva 0 se devuelve `403 ANALYSIS_NOT_ENABLED` y no se llama a Gemini.
+- [x] **CA-3** El tope global no se puede superar ni con peticiones concurrentes.
+- [x] **CA-4** Un usuario con override no consume ni se ve afectado por el tope global.
+- [x] **CA-5** Con `ANALYSIS_DAILY_QUOTA_PER_USER=0` y `ANALYSIS_GLOBAL_DAILY_CAP=0`, solo analizan los usuarios con override.
+- [x] **CA-6** Con `APP_ENV=pro` y sin alguna de las dos variables, la app no arranca y el error nombra la variable.
+- [x] **CA-7** `set-quota` fija, cambia y elimina overrides, genera el evento de auditoría y rechaza emails inexistentes y valores fuera de rango.
+- [x] **CA-8** `/users/me` muestra la cuota efectiva y no expone el tope global.
+- [x] **CA-9** El frontend muestra los mensajes nuevos y deshabilita el botón de análisis.
+- [x] **CA-10** `domain` y `application` siguen sin importar librerías de infraestructura (`lint-imports` en verde) y la cobertura se mantiene.
 
 ## 11. Plan de tests derivados
 

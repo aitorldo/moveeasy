@@ -48,7 +48,7 @@ export function Field({
 /** Región de anuncios: siempre en el DOM para que los lectores de pantalla anuncien los cambios. */
 export function Alert({ children, tone = "error" }: { children?: ReactNode; tone?: "error" | "info" }) {
   return (
-    <div role="alert" aria-live="assertive" className="min-h-6">
+    <div role={children ? "alert" : undefined} aria-live="assertive" className="min-h-6">
       {children ? (
         <p className={tone === "error" ? "text-sm font-medium text-red-800" : "text-sm text-slate-800"}>{children}</p>
       ) : null}

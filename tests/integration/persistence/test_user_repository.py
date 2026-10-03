@@ -4,8 +4,9 @@ import asyncio
 from uuid import uuid4
 
 import pytest
+from sqlalchemy import text
 
-from moveeasy.application.errors import EmailAlreadyRegisteredError
+from moveeasy.application.errors import EmailAlreadyRegisteredError, UserNotFoundError
 from moveeasy.domain.user import Email
 from moveeasy.infrastructure.persistence.repositories import (
     SqlRefreshTokenRepository,
@@ -72,3 +73,61 @@ async def test_delete_removes_user_and_cascades(session_factory, users, make_use
 
 async def test_delete_unknown_returns_false(users):
     assert await users.delete(uuid4()) is False
+
+
+# --- Override de cuota por user_id (spec 03b, RN-1, RN-8, RN-10) ---
+
+
+async def test_quota_override_defaults_to_none_and_can_be_set_changed_and_cleared(
+    session_factory, make_user
+):
+    repo = SqlUserRepository(session_factory)
+    user = make_user()
+    await repo.add(user)
+    assert await repo.get_quota_override(user.id) is None
+    assert await repo.set_quota_override(user.id, 50) is None  # valor anterior
+    assert await repo.get_quota_override(user.id) == 50
+    assert await repo.set_quota_override(user.id, 0) == 50  # 0 = bloqueado individualmente
+    assert await repo.get_quota_override(user.id) == 0
+    assert await repo.set_quota_override(user.id, None) == 0  # --clear
+    assert await repo.get_quota_override(user.id) is None
+
+
+async def test_quota_override_of_missing_user_raises_user_not_found(session_factory):
+    repo = SqlUserRepository(session_factory)
+    with pytest.raises(UserNotFoundError):
+        await repo.set_quota_override(uuid4(), 5)
+    assert await repo.get_quota_override(uuid4()) is None
+
+
+async def test_quota_override_is_removed_with_the_account(session_factory, make_user, engine):
+    """RN-10: el override vive en la fila del usuario, así que se va con ella."""
+    repo = SqlUserRepository(session_factory)
+    user = make_user()
+    await repo.add(user)
+    await repo.set_quota_override(user.id, 9)
+    assert await repo.delete(user.id) is True
+    async with engine.connect() as conn:
+        left = (
+            await conn.execute(
+                text("SELECT count(*) FROM moveeasy.users WHERE id = :i"), {"i": user.id}
+            )
+        ).scalar_one()
+    assert left == 0
+    assert await repo.get_quota_override(user.id) is None
+
+
+async def test_concurrent_override_changes_each_see_a_consistent_previous_value(
+    session_factory, make_user
+):
+    """Caso límite: dos set-quota simultáneos, gana el último y ambos devuelven un anterior
+    coherente (FOR UPDATE): la cadena de valores anteriores nunca repite el mismo par."""
+    repo = SqlUserRepository(session_factory)
+    user = make_user()
+    await repo.add(user)
+    previous = await asyncio.gather(*(repo.set_quota_override(user.id, n) for n in (1, 2, 3)))
+    final = await repo.get_quota_override(user.id)
+    assert final in (1, 2, 3)
+    # cada valor aparece exactamente una vez como "anterior" salvo el final (y el None inicial)
+    assert sorted(p for p in previous if p is not None) == sorted({1, 2, 3} - {final})
+    assert previous.count(None) == 1

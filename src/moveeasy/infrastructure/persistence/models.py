@@ -10,6 +10,7 @@ from sqlalchemy import (
     Date,
     DateTime,
     ForeignKey,
+    Integer,
     MetaData,
     String,
     Text,
@@ -25,6 +26,11 @@ class Base(DeclarativeBase):
 
 class UserModel(Base):
     __tablename__ = "users"
+    __table_args__ = (
+        CheckConstraint(
+            "analysis_quota_override >= 0", name="users_analysis_quota_override_non_negative"
+        ),
+    )
 
     id: Mapped[UUID] = mapped_column(primary_key=True)
     email: Mapped[str] = mapped_column(String(254), unique=True)  # ya normalizado por `Email`
@@ -32,6 +38,8 @@ class UserModel(Base):
     is_active: Mapped[bool] = mapped_column(Boolean)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    # Spec 03b: cuota diaria propia (privilegio por user_id, nunca por email). NULL = la de defecto.
+    analysis_quota_override: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
 
 class RefreshTokenModel(Base):
@@ -56,6 +64,19 @@ class UsageCounterModel(Base):
     user_id: Mapped[UUID] = mapped_column(
         ForeignKey(f"{SCHEMA}.users.id", ondelete="CASCADE"), primary_key=True
     )
+    usage_date: Mapped[date] = mapped_column(Date, primary_key=True)  # fecha UTC
+    kind: Mapped[str] = mapped_column(String(32), primary_key=True)
+    count: Mapped[int] = mapped_column(BigInteger)
+
+
+class GlobalUsageCounterModel(Base):
+    """Tope global diario (spec 03b): lo consumen solo los usuarios sin override."""
+
+    __tablename__ = "global_usage_counters"
+    __table_args__ = (
+        CheckConstraint("count >= 0", name="global_usage_counters_count_non_negative"),
+    )
+
     usage_date: Mapped[date] = mapped_column(Date, primary_key=True)  # fecha UTC
     kind: Mapped[str] = mapped_column(String(32), primary_key=True)
     count: Mapped[int] = mapped_column(BigInteger)

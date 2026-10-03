@@ -10,6 +10,8 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from moveeasy.application.dto import QuotaStatus
 from moveeasy.application.errors import (
+    AnalysisCapacityReachedError,
+    AnalysisNotEnabledError,
     DuplicateRoomLabelError,
     EmailAlreadyRegisteredError,
     InvalidCredentialsError,
@@ -109,10 +111,24 @@ async def rate_limit_handler(request: Request, exc: Exception) -> JSONResponse:
     return error_response(429, *RATE_LIMITED, headers={"Retry-After": str(retry_after)})
 
 
+def _seconds_until(resets_at: datetime) -> int:
+    return max(1, math.ceil((resets_at - datetime.now(UTC)).total_seconds()))
+
+
+async def capacity_reached_handler(request: Request, exc: Exception) -> JSONResponse:
+    """Tope global agotado (spec 03b, RN-4): sin `details`, para no revelar el valor del tope."""
+    retry_after = _seconds_until(cast(AnalysisCapacityReachedError, exc).resets_at)
+    return error_response(
+        429,
+        "ANALYSIS_CAPACITY_REACHED",
+        "El servicio de análisis está al máximo por hoy. Vuelve mañana.",
+        headers={"Retry-After": str(retry_after)},
+    )
+
+
 async def quota_exceeded_handler(request: Request, exc: Exception) -> JSONResponse:
     status = cast(QuotaExceededError, exc).status
-    now = datetime.now(UTC)
-    retry_after = max(1, math.ceil((status.resets_at - now).total_seconds()))
+    retry_after = _seconds_until(status.resets_at)
     return error_response(
         429,
         "QUOTA_EXCEEDED",
@@ -188,6 +204,13 @@ def register_exception_handlers(app: FastAPI) -> None:
     )
     app.add_exception_handler(RateLimitExceededError, rate_limit_handler)
     app.add_exception_handler(QuotaExceededError, quota_exceeded_handler)
+    app.add_exception_handler(AnalysisCapacityReachedError, capacity_reached_handler)
+    app.add_exception_handler(
+        AnalysisNotEnabledError,
+        _vision_handler(
+            403, "ANALYSIS_NOT_ENABLED", "El análisis no está habilitado para tu cuenta."
+        ),
+    )
     app.add_exception_handler(
         StorageUnavailableError,
         _vision_handler(503, "SERVICE_UNAVAILABLE", "Servicio no disponible. Inténtalo más tarde."),

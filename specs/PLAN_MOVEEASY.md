@@ -48,6 +48,7 @@ Supuesto de horas: **lun–jue 1,5 h**, **sáb 3 h**, viernes y domingos libres 
 - [ ] JWT con expiración, control de acceso por usuario (A01), rate limiting en login (A07)
 - [ ] Tests de seguridad: acceso a recursos ajenos, fuerza bruta, validación de entrada
 - [ ] Usuario de prueba para el README
+- [x] Controles de coste del análisis (spec `03b`): cuota por defecto, override por `user_id`, tope global y modo de emergencia
 
 **Mié 7 oct (1,5 h) — room-analysis I**
 

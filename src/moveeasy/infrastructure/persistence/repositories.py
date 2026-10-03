@@ -15,6 +15,7 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from moveeasy.application.dto import ReservationOutcome
 from moveeasy.application.errors import (
     EmailAlreadyRegisteredError,
     StorageUnavailableError,
@@ -24,6 +25,7 @@ from moveeasy.application.ports import RefreshTokenRepository, UsageQuotaReposit
 from moveeasy.domain.session import RefreshToken
 from moveeasy.domain.user import Email, User
 from moveeasy.infrastructure.persistence.models import (
+    GlobalUsageCounterModel,
     RefreshTokenModel,
     UsageCounterModel,
     UserModel,
@@ -125,6 +127,29 @@ class SqlUserRepository(UserRepository):
                 await session.execute(select(UserModel).where(UserModel.email == email.value))
             ).scalar_one_or_none()
             return _to_user(row) if row else None
+
+    async def get_quota_override(self, user_id: UUID) -> int | None:
+        async with self._sessions() as session:
+            return (
+                await session.execute(
+                    select(UserModel.analysis_quota_override).where(UserModel.id == user_id)
+                )
+            ).scalar_one_or_none()
+
+    async def set_quota_override(self, user_id: UUID, value: int | None) -> int | None:
+        async with self._sessions() as session, session.begin():
+            # FOR UPDATE: dos cambios simultáneos se serializan y cada uno ve como "anterior" el
+            # valor que dejó el otro (el último gana y ambos quedan auditables con datos reales).
+            row = (
+                await session.execute(
+                    select(UserModel).where(UserModel.id == user_id).with_for_update()
+                )
+            ).scalar_one_or_none()
+            if row is None:
+                raise UserNotFoundError("Usuario inexistente")
+            previous = row.analysis_quota_override
+            row.analysis_quota_override = value
+            return previous
 
     async def delete(self, user_id: UUID) -> bool:
         async with self._sessions() as session, session.begin():
@@ -229,41 +254,6 @@ class SqlUsageQuotaRepository(UsageQuotaRepository):
     def __init__(self, session_factory: SessionFactory) -> None:
         self._sessions = session_factory
 
-    async def reserve(self, user_id: UUID, kind: str, day: date, limit: int) -> int | None:
-        if limit <= 0:
-            return None
-        # INSERT ... ON CONFLICT DO UPDATE ... WHERE count < límite RETURNING: atómico, sin
-        # lectura previa; si el contador ya está en el límite no devuelve fila (RN-17).
-        stmt = (
-            pg_insert(UsageCounterModel)
-            .values(user_id=user_id, usage_date=day, kind=kind, count=1)
-            .on_conflict_do_update(
-                index_elements=["user_id", "usage_date", "kind"],
-                set_={"count": UsageCounterModel.count + 1},
-                where=UsageCounterModel.count < limit,
-            )
-            .returning(UsageCounterModel.count)
-        )
-        try:
-            async with self._sessions() as session, session.begin():
-                return (await session.execute(stmt)).scalar_one_or_none()
-        except IntegrityError as exc:
-            if _sqlstate(exc) == _FOREIGN_KEY_VIOLATION:
-                raise UserNotFoundError("Usuario inexistente") from None
-            raise
-
-    async def release(self, user_id: UUID, kind: str, day: date) -> None:
-        async with self._sessions() as session, session.begin():
-            await session.execute(
-                update(UsageCounterModel)
-                .where(
-                    UsageCounterModel.user_id == user_id,
-                    UsageCounterModel.usage_date == day,
-                    UsageCounterModel.kind == kind,
-                )
-                .values(count=func.greatest(UsageCounterModel.count - 1, 0))
-            )
-
     async def used(self, user_id: UUID, kind: str, day: date) -> int:
         async with self._sessions() as session:
             value = (
@@ -276,3 +266,101 @@ class SqlUsageQuotaRepository(UsageQuotaRepository):
                 )
             ).scalar_one_or_none()
             return int(value or 0)
+
+    async def reserve_with_global_cap(
+        self, user_id: UUID, kind: str, day: date, user_limit: int, global_cap: int | None
+    ) -> ReservationOutcome:
+        # El INSERT ... ON CONFLICT no evalúa el WHERE cuando INSERTA (primer uso del día): con un
+        # límite 0 reservaría igualmente una unidad. Por eso 0 se corta aquí, antes de la BD.
+        if user_limit <= 0:
+            return ReservationOutcome.USER_EXHAUSTED
+        if global_cap is not None and global_cap <= 0:
+            return ReservationOutcome.GLOBAL_EXHAUSTED
+        try:
+            async with self._sessions() as session, session.begin():
+                # Orden fijo (global y luego usuario), el mismo que en `release_with_global_cap`:
+                # sin ciclos de bloqueo posibles entre transacciones concurrentes.
+                if global_cap is not None:
+                    granted = (
+                        await session.execute(_reserve_global(kind, day, global_cap))
+                    ).scalar_one_or_none()
+                    if granted is None:
+                        return ReservationOutcome.GLOBAL_EXHAUSTED
+                granted = (
+                    await session.execute(_reserve_user(user_id, kind, day, user_limit))
+                ).scalar_one_or_none()
+                if granted is None:
+                    raise _RollBack  # deshace la unidad global ya reservada
+                return ReservationOutcome.GRANTED
+        except _RollBack:
+            return ReservationOutcome.USER_EXHAUSTED
+        except IntegrityError as exc:
+            if _sqlstate(exc) == _FOREIGN_KEY_VIOLATION:  # la transacción (y el global) se revierte
+                raise UserNotFoundError("Usuario inexistente") from None
+            raise
+
+    async def release_with_global_cap(
+        self, user_id: UUID, kind: str, day: date, *, release_global: bool
+    ) -> None:
+        async with self._sessions() as session, session.begin():
+            if release_global:
+                await session.execute(
+                    update(GlobalUsageCounterModel)
+                    .where(
+                        GlobalUsageCounterModel.usage_date == day,
+                        GlobalUsageCounterModel.kind == kind,
+                    )
+                    .values(count=func.greatest(GlobalUsageCounterModel.count - 1, 0))
+                )
+            # Si el usuario se borró, el UPDATE no afecta a ninguna fila: no es un error.
+            await session.execute(
+                update(UsageCounterModel)
+                .where(
+                    UsageCounterModel.user_id == user_id,
+                    UsageCounterModel.usage_date == day,
+                    UsageCounterModel.kind == kind,
+                )
+                .values(count=func.greatest(UsageCounterModel.count - 1, 0))
+            )
+
+    async def global_used(self, kind: str, day: date) -> int:
+        async with self._sessions() as session:
+            value = (
+                await session.execute(
+                    select(GlobalUsageCounterModel.count).where(
+                        GlobalUsageCounterModel.usage_date == day,
+                        GlobalUsageCounterModel.kind == kind,
+                    )
+                )
+            ).scalar_one_or_none()
+            return int(value or 0)
+
+
+class _RollBack(Exception):
+    """Interna: aborta la transacción de `reserve_with_global_cap` sin confirmar nada."""
+
+
+def _reserve_global(kind: str, day: date, cap: int) -> Any:
+    return (
+        pg_insert(GlobalUsageCounterModel)
+        .values(usage_date=day, kind=kind, count=1)
+        .on_conflict_do_update(
+            index_elements=["usage_date", "kind"],
+            set_={"count": GlobalUsageCounterModel.count + 1},
+            where=GlobalUsageCounterModel.count < cap,
+        )
+        .returning(GlobalUsageCounterModel.count)
+    )
+
+
+def _reserve_user(user_id: UUID, kind: str, day: date, limit: int) -> Any:
+    return (
+        pg_insert(UsageCounterModel)
+        .values(user_id=user_id, usage_date=day, kind=kind, count=1)
+        .on_conflict_do_update(
+            index_elements=["user_id", "usage_date", "kind"],
+            set_={"count": UsageCounterModel.count + 1},
+            where=UsageCounterModel.count < limit,
+        )
+        .returning(UsageCounterModel.count)
+    )

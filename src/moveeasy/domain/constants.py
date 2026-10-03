@@ -33,3 +33,7 @@ FILL_FACTOR_MIN = Decimal("0.50")  # §4.3
 FILL_FACTOR_MAX = Decimal("1.00")
 SAFETY_MARGIN_MIN = Decimal("0.00")
 SAFETY_MARGIN_MAX = Decimal("0.50")
+
+# Override de cuota diaria de análisis por usuario (spec 03b, RN-8): rango permitido
+MIN_QUOTA_OVERRIDE = 0
+MAX_QUOTA_OVERRIDE = 1000

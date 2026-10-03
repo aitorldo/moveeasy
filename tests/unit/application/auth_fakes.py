@@ -4,7 +4,7 @@ from collections.abc import Callable
 from datetime import UTC, date, datetime, timedelta
 from uuid import UUID
 
-from moveeasy.application.dto import AccessToken
+from moveeasy.application.dto import AccessToken, ReservationOutcome
 from moveeasy.application.errors import (
     EmailAlreadyRegisteredError,
     InvalidAccessTokenError,
@@ -68,6 +68,17 @@ class FakePasswordHasher(PasswordHasher):
 class InMemoryUserRepository(UserRepository):
     def __init__(self) -> None:
         self.users: dict[UUID, User] = {}
+        self.overrides: dict[UUID, int | None] = {}
+
+    async def get_quota_override(self, user_id: UUID) -> int | None:
+        return self.overrides.get(user_id)
+
+    async def set_quota_override(self, user_id: UUID, value: int | None) -> int | None:
+        if user_id not in self.users:
+            raise UserNotFoundError("Usuario inexistente")
+        previous = self.overrides.get(user_id)
+        self.overrides[user_id] = value
+        return previous
 
     async def add(self, user: User) -> None:
         if any(u.email == user.email for u in self.users.values()):
@@ -81,6 +92,7 @@ class InMemoryUserRepository(UserRepository):
         return next((u for u in self.users.values() if u.email == email), None)
 
     async def delete(self, user_id: UUID) -> bool:
+        self.overrides.pop(user_id, None)
         return self.users.pop(user_id, None) is not None
 
 
@@ -136,22 +148,43 @@ class InMemoryUsageQuotaRepository(UsageQuotaRepository):
     def __init__(self) -> None:
         self.counts: dict[tuple[UUID, str, date], int] = {}
         self.known_users: set[UUID] | None = None  # None = cualquier usuario existe
-
-    async def reserve(self, user_id: UUID, kind: str, day: date, limit: int) -> int | None:
-        if self.known_users is not None and user_id not in self.known_users:
-            raise UserNotFoundError("Usuario inexistente")
-        key = (user_id, kind, day)
-        if limit <= 0 or self.counts.get(key, 0) >= limit:
-            return None
-        self.counts[key] = self.counts.get(key, 0) + 1
-        return self.counts[key]
-
-    async def release(self, user_id: UUID, kind: str, day: date) -> None:
-        key = (user_id, kind, day)
-        self.counts[key] = max(0, self.counts.get(key, 0) - 1)
+        self.global_counts: dict[tuple[str, date], int] = {}
+        self.calls: list[str] = []  # trazas para comprobar qué se tocó
 
     async def used(self, user_id: UUID, kind: str, day: date) -> int:
         return self.counts.get((user_id, kind, day), 0)
+
+    async def reserve_with_global_cap(
+        self, user_id: UUID, kind: str, day: date, user_limit: int, global_cap: int | None
+    ) -> ReservationOutcome:
+        self.calls.append("reserve")
+        if user_limit <= 0:
+            return ReservationOutcome.USER_EXHAUSTED
+        if global_cap is not None and (
+            global_cap <= 0 or self.global_counts.get((kind, day), 0) >= global_cap
+        ):
+            return ReservationOutcome.GLOBAL_EXHAUSTED
+        if self.known_users is not None and user_id not in self.known_users:
+            raise UserNotFoundError("Usuario inexistente")
+        key = (user_id, kind, day)
+        if self.counts.get(key, 0) >= user_limit:
+            return ReservationOutcome.USER_EXHAUSTED
+        self.counts[key] = self.counts.get(key, 0) + 1
+        if global_cap is not None:
+            self.global_counts[(kind, day)] = self.global_counts.get((kind, day), 0) + 1
+        return ReservationOutcome.GRANTED
+
+    async def release_with_global_cap(
+        self, user_id: UUID, kind: str, day: date, *, release_global: bool
+    ) -> None:
+        self.calls.append("release")
+        key = (user_id, kind, day)
+        self.counts[key] = max(0, self.counts.get(key, 0) - 1)
+        if release_global:
+            self.global_counts[(kind, day)] = max(0, self.global_counts.get((kind, day), 0) - 1)
+
+    async def global_used(self, kind: str, day: date) -> int:
+        return self.global_counts.get((kind, day), 0)
 
 
 class FakeTokenService(TokenService):

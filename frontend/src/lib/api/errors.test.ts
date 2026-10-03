@@ -21,6 +21,8 @@ const KNOWN_CODES = [
   "EMAIL_ALREADY_REGISTERED",
   "RATE_LIMITED",
   "QUOTA_EXCEEDED",
+  "ANALYSIS_NOT_ENABLED",
+  "ANALYSIS_CAPACITY_REACHED",
   "INVALID_IMAGE",
   "IMAGE_TOO_LARGE",
   "PAYLOAD_TOO_LARGE",
@@ -52,6 +54,13 @@ describe("messageFor", () => {
       expect(message.length).toBeGreaterThan(10);
       expect(message).toMatch(/[a-záéíóúñ]/i);
     }
+  });
+
+  it("test_frontend_maps_new_error_codes: textos de la spec 03b (RN-13)", () => {
+    expect(messageFor("ANALYSIS_NOT_ENABLED")).toBe("El análisis no está habilitado para tu cuenta");
+    expect(messageFor("ANALYSIS_CAPACITY_REACHED")).toBe(
+      "El servicio de análisis está al máximo por hoy, vuelve mañana",
+    );
   });
 
   it("test_unknown_error_code_shows_generic_message", () => {
@@ -95,6 +104,19 @@ describe("toApiError", () => {
     expect(quota.details).toEqual({ limit: 20, used: 20, resets_at: "2026-10-04T00:00:00Z" });
     const other = await toApiError(json(422, { error: { code: "VALIDATION_ERROR", message: "m", details } }));
     expect(other.details).toBeUndefined();
+  });
+
+  it("ANALYSIS_CAPACITY_REACHED (429) y ANALYSIS_NOT_ENABLED (403) no llevan `details`", async () => {
+    const details = { limit: 4321, used: 4321, resets_at: "2026-10-04T00:00:00Z" };
+    const capacity = await toApiError(
+      json(429, { error: { code: "ANALYSIS_CAPACITY_REACHED", message: "m", details } }, { "retry-after": "900" }),
+    );
+    expect(capacity.status).toBe(429);
+    expect(capacity.details).toBeUndefined(); // nunca se muestra el tope
+    expect(capacity.retryAfterSeconds).toBe(900);
+    const disabled = await toApiError(json(403, { error: { code: "ANALYSIS_NOT_ENABLED", message: "m" } }));
+    expect(disabled.details).toBeUndefined();
+    expect(disabled.userMessage).toBe(messageFor("ANALYSIS_NOT_ENABLED"));
   });
 
   it("ignora un `details` de cuota mal formado", async () => {

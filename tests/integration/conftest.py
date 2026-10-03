@@ -77,6 +77,7 @@ async def engine(database_url: str) -> AsyncIterator[AsyncEngine]:
     eng = create_engine(database_url, poolclass=NullPool)
     async with eng.begin() as conn:
         await conn.execute(text("TRUNCATE moveeasy.users CASCADE"))
+        await conn.execute(text("TRUNCATE moveeasy.global_usage_counters"))  # no cuelga de users
     try:
         yield eng
     finally:

@@ -14,6 +14,8 @@ const MESSAGES: Record<string, string> = {
   EMAIL_ALREADY_REGISTERED: "Ya existe una cuenta con ese email.",
   RATE_LIMITED: "Demasiados intentos. Espera un poco antes de volver a probar.",
   QUOTA_EXCEEDED: "Has agotado tu cuota diaria de análisis.",
+  ANALYSIS_NOT_ENABLED: "El análisis no está habilitado para tu cuenta",
+  ANALYSIS_CAPACITY_REACHED: "El servicio de análisis está al máximo por hoy, vuelve mañana",
   INVALID_IMAGE: "La imagen no es válida o está dañada.",
   IMAGE_TOO_LARGE: "La imagen es demasiado grande (máximo 10 MB).",
   PAYLOAD_TOO_LARGE: "Los datos enviados son demasiado grandes.",

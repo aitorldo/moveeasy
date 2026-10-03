@@ -23,6 +23,8 @@ _ORIGIN = re.compile(
 
 
 MIN_JWT_SECRET_BYTES = 32
+DEV_DAILY_QUOTA_PER_USER = 20
+DEV_GLOBAL_DAILY_CAP = 10000
 
 
 def _check_postgres_url(value: SecretStr | None) -> SecretStr | None:
@@ -83,8 +85,13 @@ class Settings(BaseSettings):
     rate_limit_register: str = "5/hour"
     rate_limit_refresh: str = "30/minute"
     rate_limit_analyze_user: str = "20/minute"
-    # Cuota diaria de análisis por usuario (día UTC, RN-17)
-    analysis_daily_quota_per_user: int = Field(default=20, gt=0)
+    # Controles de coste (spec 03b). Obligatorias en `pro` (olvidarlas no puede dejar el gasto sin
+    # límite); en dev, si faltan, se usan valores holgados. 0 es válido (modo emergencia). El
+    # caso de uso lee `daily_quota_limit` y `global_cap_limit`, que nunca devuelven None.
+    # Cuota diaria de análisis por usuario sin override (día UTC, RN-17 de la spec 03)
+    analysis_daily_quota_per_user: int | None = Field(default=None, ge=0)
+    # Tope global diario; lo consumen solo los usuarios sin override
+    analysis_global_daily_cap: int | None = Field(default=None, ge=0)
     max_body_bytes_auth: int = Field(default=16 * 1024, gt=0)
     # Path de la cookie de refresh: el que ve el navegador (si Next.js reenviara la API bajo
     # otra ruta, se ajusta aquí).
@@ -95,6 +102,20 @@ class Settings(BaseSettings):
     argon2_parallelism: int = Field(default=4, gt=0)
 
     _jwt_secret_is_ephemeral: bool = PrivateAttr(default=False)
+
+    @property
+    def daily_quota_limit(self) -> int:
+        """Cuota diaria por defecto, siempre entero (validado al arrancar)."""
+        if self.analysis_daily_quota_per_user is None:
+            raise ConfigurationError("ANALYSIS_DAILY_QUOTA_PER_USER: sin validar")
+        return self.analysis_daily_quota_per_user
+
+    @property
+    def global_cap_limit(self) -> int:
+        """Tope global diario, siempre entero (validado al arrancar)."""
+        if self.analysis_global_daily_cap is None:
+            raise ConfigurationError("ANALYSIS_GLOBAL_DAILY_CAP: sin validar")
+        return self.analysis_global_daily_cap
 
     @property
     def demo_seed_allowed(self) -> bool:
@@ -175,12 +196,18 @@ class Settings(BaseSettings):
             if self.jwt_secret is None:  # dev: efímera; con varios procesos los tokens no valdrían
                 self.jwt_secret = SecretStr(secrets.token_urlsafe(48))
                 self._jwt_secret_is_ephemeral = True
+            if self.analysis_daily_quota_per_user is None:
+                self.analysis_daily_quota_per_user = DEV_DAILY_QUOTA_PER_USER
+            if self.analysis_global_daily_cap is None:
+                self.analysis_global_daily_cap = DEV_GLOBAL_DAILY_CAP
             return self
         present = {
             "DATABASE_URL": self.database_url is not None,
             "GEMINI_API_KEY": self.gemini_api_key is not None,
             "ALLOWED_ORIGINS": bool(self.allowed_origins),
             "JWT_SECRET": self.jwt_secret is not None,
+            "ANALYSIS_DAILY_QUOTA_PER_USER": self.analysis_daily_quota_per_user is not None,
+            "ANALYSIS_GLOBAL_DAILY_CAP": self.analysis_global_daily_cap is not None,
         }
         missing = [name for name, ok in present.items() if not ok]
         if missing:
@@ -211,6 +238,26 @@ class MigrationSettings(BaseSettings):
                 "Configuración inválida: MIGRATION_DATABASE_URL o DATABASE_URL: falta (obligatoria)"
             )
         return chosen
+
+
+class AdminSettings(BaseSettings):
+    """Lo único que necesita el comando de administración (mínimo privilegio): la URL de la BD.
+    No exige JWT_SECRET, la clave de Gemini ni APP_ENV: el Job de administración no los recibe."""
+
+    model_config = SettingsConfigDict(env_ignore_empty=True, extra="ignore")
+
+    database_url: SecretStr | None = None
+
+    @field_validator("database_url")
+    @classmethod
+    def _postgres_url(cls, value: SecretStr | None) -> SecretStr | None:
+        return _check_postgres_url(value)
+
+    @property
+    def url(self) -> SecretStr:
+        if self.database_url is None:
+            raise ConfigurationError("Configuración inválida: DATABASE_URL: falta (obligatoria)")
+        return self.database_url
 
 
 def _describe(exc: ValidationError) -> str:
@@ -248,5 +295,12 @@ def get_settings() -> Settings:
 def get_migration_settings() -> MigrationSettings:
     try:
         return MigrationSettings()
+    except ValidationError as exc:
+        raise ConfigurationError(_describe(exc)) from None
+
+
+def get_admin_settings() -> AdminSettings:
+    try:
+        return AdminSettings()
     except ValidationError as exc:
         raise ConfigurationError(_describe(exc)) from None

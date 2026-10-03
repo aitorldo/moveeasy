@@ -169,3 +169,16 @@ def test_dockerignore_never_re_includes_env_files(dockerignore):
 def test_dependabot_watches_docker():
     text = (ROOT / ".github" / "dependabot.yml").read_text("utf-8")
     assert "package-ecosystem: docker" in text
+
+
+# --- Smoke de la imagen runtime con las variables de coste (spec 03b, CA-6) ---------------------
+
+
+def test_smoke_pro_runs_pass_the_cost_variables_and_ca6_checks_they_are_required():
+    text = (ROOT / "scripts" / "docker_smoke.sh").read_text("utf-8")
+    # el arranque "con valores falsos" y el de CA-4 incluyen las dos variables (el de CA-6, no)
+    assert text.count("-e ANALYSIS_DAILY_QUOTA_PER_USER=") == 2
+    assert text.count("-e ANALYSIS_GLOBAL_DAILY_CAP=") == 2
+    # ...y hay un paso que prueba que sin ellas pro no arranca y las nombra
+    assert "pro sin ANALYSIS_DAILY_QUOTA_PER_USER y ANALYSIS_GLOBAL_DAILY_CAP" in text
+    assert 'grep -q "ANALYSIS_GLOBAL_DAILY_CAP"' in text

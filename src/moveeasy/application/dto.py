@@ -2,6 +2,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import datetime
 from decimal import Decimal
+from enum import StrEnum
 from uuid import UUID
 
 from moveeasy.domain.analysis import DetectedItem, RoomAnalysis
@@ -135,3 +136,11 @@ class QuotaStatus:
     limit: int
     used: int
     resets_at: datetime  # próxima medianoche UTC
+
+
+class ReservationOutcome(StrEnum):
+    """Resultado de reservar una unidad de análisis (spec 03b, RN-3)."""
+
+    GRANTED = "granted"
+    USER_EXHAUSTED = "user_exhausted"  # cuota del usuario agotada (RN-6)
+    GLOBAL_EXHAUSTED = "global_exhausted"  # tope global agotado (RN-4)

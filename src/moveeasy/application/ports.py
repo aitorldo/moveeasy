@@ -3,7 +3,7 @@ from collections.abc import Callable
 from datetime import date, datetime
 from uuid import UUID
 
-from moveeasy.application.dto import AccessToken, SanitizedImage
+from moveeasy.application.dto import AccessToken, ReservationOutcome, SanitizedImage
 from moveeasy.domain.analysis import RawDetection
 from moveeasy.domain.catalog import Catalog
 from moveeasy.domain.enums import RoomType
@@ -57,6 +57,17 @@ class UserRepository(ABC):
     async def get_by_email(self, email: Email) -> User | None: ...
 
     @abstractmethod
+    async def get_quota_override(self, user_id: UUID) -> int | None:
+        """Cuota diaria personalizada del usuario (spec 03b, RN-1). None = usa la de por defecto
+        (o el usuario no existe)."""
+
+    @abstractmethod
+    async def set_quota_override(self, user_id: UUID, value: int | None) -> int | None:
+        """Fija (o con None elimina) el override y devuelve el valor ANTERIOR, de forma atómica
+        (el valor anterior y el nuevo se leen y escriben bajo el mismo bloqueo de fila).
+        `UserNotFoundError` si el usuario no existe."""
+
+    @abstractmethod
     async def delete(self, user_id: UUID) -> bool:
         """Borra el usuario y, en cascada, sus refresh tokens y contadores. False si no existía."""
 
@@ -100,18 +111,36 @@ class RefreshTokenRepository(ABC):
 
 class UsageQuotaRepository(ABC):
     @abstractmethod
-    async def reserve(self, user_id: UUID, kind: str, day: date, limit: int) -> int | None:
-        """Reserva una unidad de forma atómica. Devuelve el contador nuevo, o None si se agotó.
+    async def used(self, user_id: UUID, kind: str, day: date) -> int: ...
 
-        `UserNotFoundError` si el usuario ya no existe.
+    @abstractmethod
+    async def reserve_with_global_cap(
+        self, user_id: UUID, kind: str, day: date, user_limit: int, global_cap: int | None
+    ) -> ReservationOutcome:
+        """Reserva una unidad del usuario y, si `global_cap` no es None, otra del contador global,
+        en UNA transacción: si cualquiera falla no queda nada reservado (spec 03b, RN-3).
+
+        Orden: global primero, usuario después. `global_cap=None` = usuario con override: solo su
+        contador. Un límite o un tope <= 0 se rechaza sin tocar la BD. `UserNotFoundError` si el
+        usuario ya no existe (y entonces tampoco se consume el global).
         """
 
     @abstractmethod
-    async def release(self, user_id: UUID, kind: str, day: date) -> None:
-        """Devuelve una unidad (el contador nunca baja de 0)."""
+    async def release_with_global_cap(
+        self, user_id: UUID, kind: str, day: date, *, release_global: bool
+    ) -> None:
+        """Devuelve la unidad del usuario y, si `release_global`, la global, en el `day` de la
+        reserva (no el actual). Nunca baja de 0 ni falla si el usuario ya no existe."""
 
     @abstractmethod
-    async def used(self, user_id: UUID, kind: str, day: date) -> int: ...
+    async def global_used(self, kind: str, day: date) -> int: ...
+
+
+class QuotaAuditLog(ABC):
+    @abstractmethod
+    def quota_override_changed(self, user_id: UUID, previous: int | None, new: int | None) -> None:
+        """Evento de seguridad por cada cambio de override (spec 03b, RN-9): solo `user_id` y los
+        valores, nunca el email ni datos de la cuenta."""
 
 
 class PasswordHasher(ABC):

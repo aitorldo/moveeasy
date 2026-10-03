@@ -301,6 +301,42 @@ describe("errores por código", () => {
     expect(screen.getByText(/has agotado/i)).toBeInTheDocument();
   });
 
+  it("ANALYSIS_NOT_ENABLED (403): mensaje de la spec y acción deshabilitada, sin cuenta atrás (RN-13)", async () => {
+    await submitWith(() => HttpResponse.json(errorBody("ANALYSIS_NOT_ENABLED"), { status: 403 }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("El análisis no está habilitado para tu cuenta");
+    const button = screen.getByRole("button", { name: /análisis no habilitado/i });
+    expect(button).toBeDisabled();
+    expect(screen.queryByRole("button", { name: /espera/i })).not.toBeInTheDocument();
+  });
+
+  it("ANALYSIS_CAPACITY_REACHED (429): mensaje de la spec, acción deshabilitada y sin cuenta atrás", async () => {
+    await submitWith(() =>
+      HttpResponse.json(errorBody("ANALYSIS_CAPACITY_REACHED"), { status: 429, headers: { "retry-after": "900" } }),
+    );
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "El servicio de análisis está al máximo por hoy, vuelve mañana",
+    );
+    expect(screen.getByRole("button", { name: /no disponible hoy/i })).toBeDisabled();
+    expect(screen.queryByRole("button", { name: /espera/i })).not.toBeInTheDocument();
+  });
+
+  it("límite efectivo 0 al entrar: 'no habilitado' desde el principio y no se llama a la API", async () => {
+    let called = false;
+    server.use(
+      http.get(ME, () => HttpResponse.json(profile(0, 0))),
+      http.post(ANALYZE, () => ((called = true), HttpResponse.json(analysis()))),
+    );
+    const u = user();
+    renderPage();
+    const button = await screen.findByRole("button", { name: /análisis no habilitado/i });
+    expect(button).toBeDisabled();
+    expect(screen.getAllByText(/el análisis no está habilitado para tu cuenta/i).length).toBeGreaterThan(0);
+    expect(screen.queryByText(/cuota agotada|has agotado/i)).not.toBeInTheDocument();
+    await u.upload(await screen.findByLabelText(/foto de la habitación/i), jpeg());
+    await u.click(button).catch(() => undefined);
+    expect(called).toBe(false);
+  });
+
   it("RATE_LIMITED (límite por minuto): cuenta atrás con Retry-After", async () => {
     await submitWith(() => HttpResponse.json(errorBody("RATE_LIMITED"), { status: 429, headers: { "retry-after": "7" } }));
     const button = await screen.findByRole("button", { name: /espera 7 s/i });

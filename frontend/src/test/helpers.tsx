@@ -1,20 +1,14 @@
 import { render } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import type { ReactElement } from "react";
-import { vi } from "vitest";
 
 import { createApp, type App } from "@/lib/app";
 import { AppProvider } from "@/features/auth/session-context";
 import { ORIGIN, server } from "./server";
 
-export const router = { push: vi.fn(), replace: vi.fn(), back: vi.fn(), refresh: vi.fn(), prefetch: vi.fn() };
-export const nav = { pathname: "/", search: "" };
+import { nav, router } from "./nav-mock";
 
-vi.mock("next/navigation", () => ({
-  useRouter: () => router,
-  usePathname: () => nav.pathname,
-  useSearchParams: () => new URLSearchParams(nav.search),
-}));
+export { nav, router };
 
 export const TOKEN = { access_token: "tok-1", token_type: "bearer", expires_in: 900 };
 export const errorBody = (code: string) => ({ error: { code, message: "texto crudo del servidor" } });

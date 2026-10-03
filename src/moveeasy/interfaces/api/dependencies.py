@@ -8,6 +8,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from moveeasy.application.analyze_room import AnalyzeRoom
 from moveeasy.application.authenticate_user import AuthenticateUser
+from moveeasy.application.delete_account import DeleteAccount
 from moveeasy.application.errors import InvalidAccessTokenError
 from moveeasy.application.estimate_packing import EstimatePacking
 from moveeasy.application.get_current_user import GetCurrentUser
@@ -181,3 +182,8 @@ def get_analysis_quota(
     return GetAnalysisQuota(
         state.usage_quota_repository, state.clock, limit=settings.analysis_daily_quota_per_user
     )
+
+
+def get_delete_account(request: Request) -> DeleteAccount:
+    s = request.app.state
+    return DeleteAccount(s.user_repository, s.refresh_token_repository, s.password_hasher, s.clock)

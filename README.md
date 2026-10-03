@@ -3,13 +3,14 @@
 Planificador inteligente de mudanzas. TFM del Máster de Desarrollo con IA (Big School).
 Estado: plataforma (spec `specs/00-platform.md`), análisis de habitaciones por foto
 (`specs/01-room-analysis.md`), cálculo de cajas y materiales (`specs/02-box-calculation.md`) y entornos
-dev/pro en local con Docker (`specs/deployment.md`, Fase A). API FastAPI con `/health/live`, `/health/ready`,
-`POST /api/v1/rooms/analyze` y `POST /api/v1/packing/estimate`. El despliegue a Cloud Run (Fase B) llegará tras
-la spec 03.
+dev/pro en local con Docker (`specs/deployment.md`, Fase A) y autenticación y control de acceso
+(`specs/03-auth.md`). API FastAPI con `/health/live`, `/health/ready`, registro/login/sesiones
+(`/api/v1/auth/*`, `/api/v1/users/me`), `POST /api/v1/rooms/analyze` y `POST /api/v1/packing/estimate` (estos dos,
+solo con usuario autenticado). El despliegue a Cloud Run (Fase B) es lo siguiente.
 
 ## Stack
 Python 3.11, FastAPI, pydantic-settings, Uvicorn, Pillow, google-genai (Gemini vía Google AI Studio),
-asyncpg, limits, pytest, hypothesis, ruff, mypy, import-linter, pip-audit, Docker + Compose, GitHub Actions.
+SQLAlchemy 2 (async) + Alembic + asyncpg, argon2-cffi, PyJWT, limits, pytest, hypothesis, ruff, mypy, import-linter, pip-audit, Docker + Compose, GitHub Actions.
 PostgreSQL con pgvector (en producción, Supabase).
 Clean Architecture: `domain` ← `application` ← `infrastructure` / `interfaces/api`.
 
@@ -22,14 +23,16 @@ evitan las construcciones solo-GNU (`sed -i`, `stat -c`...) para que deberían f
 
 ```bash
 git clone <repo> && cd moveeasy
-make dev                                  # API en http://localhost:8000 con recarga
+make dev                                  # API en http://localhost:8000 con recarga (aplica las migraciones)
+make seed-demo                            # usuario de prueba (solo dev): demo@moveeasy.dev
 curl http://localhost:8000/health/ready   # 200 cuando la API y Postgres están listos
 make test                                 # pytest + cobertura dentro del contenedor
 make lint                                 # ruff, formato, contratos de arquitectura y mypy
 make down                                 # para los contenedores (NO borra los datos)
 ```
 `make dev` crea `.env.dev` la primera vez (a partir de `.env.example`, con una contraseña de Postgres
-aleatoria y permisos 600) y levanta la API y Postgres + pgvector. En `dev` el análisis de fotos usa un
+aleatoria, un `JWT_SECRET` aleatorio y permisos 600), aplica las migraciones de Alembic (un servicio de un
+solo uso antes de la API) y levanta la API y Postgres + pgvector. En `dev` el análisis de fotos usa un
 **fake** (respuestas fijas): no hace falta clave de Gemini ni conexión a internet.
 
 ### Entornos dev y pro
@@ -53,7 +56,7 @@ sistema de ficheros es de solo lectura y sin capacidades de Linux.
 ### Probar `pro` en local
 ```bash
 cp .env.example .env.pro && chmod 600 .env.pro
-# rellena en .env.pro: POSTGRES_PASSWORD, DATABASE_URL, GEMINI_API_KEY y ALLOWED_ORIGINS
+# rellena en .env.pro: POSTGRES_PASSWORD, DATABASE_URL, GEMINI_API_KEY, ALLOWED_ORIGINS y JWT_SECRET
 make pro                                  # http://localhost:8080
 ```
 `make pro` **nunca** genera `.env.pro` (contiene claves reales) y comprueba que las variables obligatorias
@@ -65,7 +68,8 @@ Supabase (con `?sslmode=require`). `GEMINI_API_KEY` es la clave de Google AI Stu
 | Comando | Qué hace |
 |---|---|
 | `make help` | Lista los comandos (objetivo por defecto) |
-| `make dev` | Levanta dev. Crea `.env.dev` si falta |
+| `make dev` | Levanta dev. Crea `.env.dev` si falta (con contraseña de Postgres y `JWT_SECRET` aleatorios) y aplica las migraciones |
+| `make seed-demo` | Crea el usuario de prueba `demo@moveeasy.dev` en la BD de dev. **Solo dev**: en pro el comando se niega y el usuario no existe nunca |
 | `make pro` | Levanta pro en local con tu `.env.pro` |
 | `make down` | Para y elimina los contenedores del entorno activo (`ENV=dev` o `ENV=pro`). **No borra volúmenes** |
 | `make logs` | Sigue los logs del entorno activo (`ENV=...` si hay los dos) |
@@ -235,9 +239,75 @@ reproducible. Ajustar un coeficiente es un cambio de datos (un PR) sin tocar có
 valida estrictamente al arrancar. **Seguridad:** las etiquetas de habitación son texto del usuario y se
 devuelven tal cual (p. ej. `<script>` no se altera): quien las pinte (frontend, PDF) debe escaparlas.
 
-Limitaciones conocidas: el contador del rate limit es **en memoria por instancia** (con N instancias
-en Cloud Run el límite efectivo es N veces mayor) y el endpoint **no tiene autenticación** todavía
-(riesgo R-01 de la spec 01, pendiente de la spec de auth).
+Requiere autenticación (`Authorization: Bearer <access_token>`, ver abajo). Limitación conocida: el
+contador del rate limit es **en memoria por instancia** (con N instancias en Cloud Run el límite efectivo es
+N veces mayor).
+
+## Autenticación (spec 03)
+Autenticación propia con email y contraseña (Argon2id). El **access token** es un JWT HS256 de 15 minutos
+(se envía como `Authorization: Bearer ...`; el frontend lo guarda en memoria). El **refresh token** es opaco,
+rotatorio y se guarda hasheado en la BD; viaja en una cookie `HttpOnly` (`Secure` en pro, `SameSite=Lax`,
+`Path=/api/v1/auth`, configurable con `REFRESH_COOKIE_PATH`). Todo `/api/v1/auth/*` y `/api/v1/users/*`
+responde con `Cache-Control: no-store`. **Todo endpoint es privado salvo los públicos**: `/api/v1/auth/*` y
+`/health*` (y `/docs` en dev); un test recorre las rutas de la app y falla si aparece una privada sin autenticar.
+
+| Método y ruta | Auth | Éxito | Errores |
+|---|---|---|---|
+| `POST /api/v1/auth/register` `{email, password}` | No | `201` `{id, email}` | `409 EMAIL_ALREADY_REGISTERED`, `422`, `429` |
+| `POST /api/v1/auth/login` `{email, password}` | No | `200` `{access_token, token_type, expires_in}` + cookie de refresh | `401 INVALID_CREDENTIALS` (mensaje único), `429` |
+| `POST /api/v1/auth/refresh` | Cookie | `200` nuevo access + cookie rotada | `401 INVALID_REFRESH_TOKEN` (caducado, revocado o **reutilizado**), `403` (`Origin` no permitido), `429` |
+| `POST /api/v1/auth/logout` | Cookie | `204` (idempotente; borra la cookie y revoca la sesión) | `403` (`Origin` no permitido) |
+| `GET /api/v1/users/me` | Bearer | `200` `{id, email, created_at, analysis_quota: {limit, used, resets_at}}` | `401` |
+| `DELETE /api/v1/users/me` `{password}` | Bearer | `204` (borra la cuenta y sus datos) | `401`, `403` (contraseña incorrecta), `429` |
+
+```bash
+curl -s -X POST localhost:8000/api/v1/auth/register -H 'Content-Type: application/json' \
+  -d '{"email": "yo@example.com", "password": "una-contraseña-larga"}'
+curl -s -c cookies.txt -X POST localhost:8000/api/v1/auth/login -H 'Content-Type: application/json' \
+  -d '{"email": "yo@example.com", "password": "una-contraseña-larga"}'     # -> access_token
+curl -s -H "Authorization: Bearer $ACCESS" localhost:8000/api/v1/users/me
+```
+- **Contraseña:** 12-128 caracteres, sin reglas de composición; se rechazan una lista corta de contraseñas
+  comunes, las formadas solo por espacios y la que coincide con el email.
+- **Reutilización de refresh estricta:** presentar un refresh ya usado (o dos refresh simultáneos con el mismo
+  token) revoca toda la familia y obliga a iniciar sesión de nuevo. El frontend debe mantener **una sola
+  petición de refresh en vuelo**, compartida entre pestañas.
+- **Límites** (en memoria por instancia): 5 fallos de login por (email, IP) y 30 por IP cada 15 min (el
+  siguiente intento recibe `429` con `Retry-After`, aunque la contraseña sea correcta), 5 registros/hora y
+  30 refresh/min por IP, y 20 análisis/min por usuario. `X-Forwarded-For` solo se usa si `TRUSTED_PROXY_HOPS > 0`.
+- **Cuota diaria de análisis:** `ANALYSIS_DAILY_QUOTA_PER_USER` (20) por usuario y día UTC, reservada de forma
+  atómica antes de llamar a Gemini. Solo se devuelve si el proveedor no está disponible (un *timeout* o una
+  respuesta inválida **consumen** cuota: pudieron costar). Al agotarse: `429 QUOTA_EXCEEDED` con
+  `error.details` `{limit, used, resets_at}` y `Retry-After` hasta la medianoche UTC.
+- **Logs de seguridad:** registro, login (correcto, fallido o limitado), reutilización de refresh, logout y
+  borrado de cuenta, con `user_id` o el email **hasheado** (HMAC) y la IP. Nunca contraseñas, tokens ni la
+  cabecera `Authorization`.
+
+### Usuario de prueba (solo dev)
+`make seed-demo` crea (si no existe) el usuario **`demo@moveeasy.dev`** con la contraseña
+**`Demo-Mudanza-2026`** en la BD de dev. Es público a propósito y protege solo una BD local. **Nunca existe en
+pro**: el comando se niega a ejecutarse con `APP_ENV=pro`, y `make seed-demo ENV=pro` falla sin tocar nada.
+
+### Riesgos aceptados (spec 03 §10)
+- **Enumeración de emails en `/auth/register`** (`409`): sin verificación por correo no se evita sin romper la
+  usabilidad; se mitiga con el límite de registro por IP.
+- **Rate limiting en memoria por instancia:** con varias instancias el límite efectivo se multiplica. Se
+  mitigará fijando un máximo de instancias bajo en la Fase B, o con contadores en Postgres.
+- **El límite por IP depende de `TRUSTED_PROXY_HOPS`:** si con Next.js delante queda mal configurado, todos los
+  usuarios compartirán la IP del frontend y el límite por IP los frenará a todos a la vez (a fijar en la Fase B).
+- **Access token no revocable** durante sus 15 minutos de vida (tras logout, borrado o desactivación).
+  `/users/me` y la cuota sí comprueban en BD que la cuenta sigue activa.
+- **Sin verificación de email:** cualquiera puede registrar cuentas con correos ajenos y la cuota es por
+  cuenta, no por persona; se mitiga con el límite de registro por IP.
+- **Reutilización estricta del refresh:** varias pestañas pueden cerrar la sesión si refrescan a la vez; se
+  resuelve en el frontend.
+- **IDOR sin recurso real que probar:** hoy no existe ningún recurso persistido por usuario (el análisis no se
+  guarda y el cálculo de cajas no tiene estado), así que el control de propiedad (RN-8) se cumple por
+  construcción (`/users/me` solo opera sobre el `sub` del token y ninguna ruta recibe un id de usuario). **Toda
+  spec futura que persista recursos por usuario debe traer su test IDOR** (usuario B no accede al recurso de A,
+  `404`) como criterio de aceptación.
+- **Mensaje de `409` y cuota por cuenta** (ver arriba) y **RLS en Supabase**: las tablas viven en el esquema
+  `moveeasy` con RLS activado y sin políticas; se verifica a mano en Supabase antes de la Fase B (CA-13).
 
 ## Tests y calidad
 ```bash
@@ -247,7 +317,9 @@ pip-audit -r requirements.txt
 pytest -m external --no-cov   # opcional: llama a Gemini de verdad (necesita GEMINI_API_KEY)
 ```
 (Sin Docker: `pytest`, `ruff check . && ruff format --check .`, `PYTHONPATH=src lint-imports` y `mypy`.)
-Los tests nunca llaman a la API real de Gemini: el test marcado `external` está excluido por defecto. Fijan
+Los tests de integración usan **Postgres real** (no SQLite): crean y borran su propia base `moveeasy_test` en el
+servidor de `TEST_DATABASE_URL`, que `make test` fija siempre (en el CI es obligatoria; en local, sin ella, esos
+tests se saltan). Los tests nunca llaman a la API real de Gemini: el test marcado `external` está excluido por defecto. Fijan
 `APP_ENV=dev` ellos mismos, no leen ningún `.env*` y se niegan a ejecutarse con `APP_ENV=pro` heredado.
 El CI (GitHub Actions) ejecuta lint, tests, `pip-audit` y un job `docker` que construye ambos stages, valida
 el compose, escanea la imagen de producción con **Trivy** (bloquea en CRITICAL/HIGH con parche disponible; las
@@ -257,13 +329,13 @@ excepciones, solo en `.trivyignore` y justificadas) y hace un *smoke test* de la
 `sqlalchemy`, `asyncpg`, el SDK de Gemini u otras librerías de infraestructura, y que `infrastructure`
 importe `interfaces`.
 
-**Puerta de la Fase B:** no se despliega a Cloud Run hasta que la autenticación y el rate limiting global cubran
+**Puerta de la Fase B:** no se despliega a Cloud Run hasta que la autenticación y el rate limiting cubran
 los endpoints de análisis (RN-15 de `specs/deployment.md`): llaman a Gemini con tu API key, y un despliegue
 público sin auth ni rate limiting dejaría que cualquiera gaste tu cuota o tu dinero. En local no hay problema.
 
-**Deuda abierta:** el endpoint `/api/v1/rooms/analyze` y `/api/v1/packing/estimate` no tienen autenticación
-(riesgo R-01 de las specs 01 y 02), pendiente de la spec 03; por ahora los acotan el rate limit y los
-límites de tamaño. Las etiquetas de habitación son texto del usuario y se devuelven tal cual: quien las pinte
+**Riesgo R-01 (specs 01 y 02) cerrado por la spec 03:** `/api/v1/rooms/analyze` y `/api/v1/packing/estimate`
+exigen autenticación, con límites por IP y por usuario y cuota diaria de análisis. Sigue pendiente de la Fase B
+fijar `TRUSTED_PROXY_HOPS` y un máximo de instancias bajo (los límites son en memoria por instancia). Las etiquetas de habitación son texto del usuario y se devuelven tal cual: quien las pinte
 (frontend, PDF) debe escaparlas.
 
 ## Estructura
@@ -271,14 +343,16 @@ límites de tamaño. Las etiquetas de habitación son texto del usuario y se dev
 src/moveeasy/
   domain/          # reglas de negocio puras
   application/     # casos de uso y puertos
-  infrastructure/  # adaptadores (config, logging, catálogo y reglas JSON, Pillow, Gemini, Postgres)
-  interfaces/api/  # FastAPI: routers, schemas, errores, guardia de tamaño y rate limit
+  infrastructure/  # adaptadores (config, logging, catálogo y reglas JSON, Pillow, Gemini, Postgres,
+                   #  persistence/ SQLAlchemy + Alembic, security/ Argon2 y JWT)
+  interfaces/api/  # FastAPI: routers, schemas, errores, guardia de tamaño, rate limit y auth
+  interfaces/cli/  # seed_demo (usuario de prueba, solo dev)
   main.py          # construye la app; los adaptadores los elige interfaces/api/composition.py
 data/              # catálogo de volúmenes y reglas de embalaje versionados
 specs/             # especificaciones SDD
 scripts/           # docker_smoke.sh (smoke de la imagen runtime, usado por el CI)
 Dockerfile         # stages dev y runtime
 docker-compose.yml # perfiles dev y pro
-Makefile           # make dev | pro | down | logs | test | lint | clean
+Makefile           # make dev | pro | seed-demo | down | logs | test | lint | clean
 tests/unit, tests/integration, tests/architecture
 ```

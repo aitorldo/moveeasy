@@ -10,7 +10,7 @@ from pathlib import Path
 from alembic import command
 from alembic.config import Config
 
-from moveeasy.infrastructure.config import get_settings
+from moveeasy.infrastructure.config import get_migration_settings
 
 MIGRATIONS_DIR = Path(__file__).parent / "migrations"
 logger = logging.getLogger("moveeasy.migrate")
@@ -25,11 +25,7 @@ def upgrade_to_head(database_url: str) -> None:
 
 def main() -> None:
     logging.basicConfig(level=logging.INFO)
-    settings = get_settings()
-    url = settings.migration_database_url or settings.database_url
-    if url is None:
-        raise SystemExit("Configuración inválida: DATABASE_URL: falta (obligatoria)")
-    upgrade_to_head(url.get_secret_value())
+    upgrade_to_head(get_migration_settings().url.get_secret_value())
     logger.info("migrations_applied")
 
 

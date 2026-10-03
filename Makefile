@@ -8,7 +8,7 @@ SHELL := /bin/bash
 .SHELLFLAGS := -eu -o pipefail -c
 
 .DEFAULT_GOAL := help
-.PHONY: help dev pro down logs test lint clean deploy check-docker check-env check-env-pro
+.PHONY: help dev pro seed-demo down logs test lint clean deploy check-docker check-env check-env-pro dev-env no-seed-in-pro
 
 DOCKER ?= docker
 ENV    ?=
@@ -24,9 +24,12 @@ help: ## Muestra esta ayuda (objetivo por defecto)
 	@echo "MoveEasy - comandos:"
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  make %-7s %s\n", $$1, $$2}'
 
-dev: check-docker .env.dev ## Levanta dev (API :8000 con recarga + Postgres/pgvector, adaptadores fake). Crea .env.dev si falta
+dev: check-docker dev-env ## Levanta dev (API :8000 con recarga + Postgres/pgvector, adaptadores fake). Crea .env.dev (con JWT_SECRET) y aplica las migraciones
 	@$(DEV) up -d --build --wait || { echo "dev no arrancó. Mira los logs: make logs ENV=dev"; exit 1; }
 	@echo "dev listo -> API http://localhost:8000 (docs: /docs, salud: /health/ready). Postgres solo en 127.0.0.1."
+
+seed-demo: no-seed-in-pro check-docker dev-env ## Crea el usuario de prueba (demo@moveeasy.dev, solo en dev; en pro no existe)
+	@$(DEV) run --rm --build -T api-dev python -m moveeasy.interfaces.cli.seed_demo
 
 pro: check-docker check-env-pro ## Levanta pro en local (API :8080, imagen runtime, sin /docs). Exige .env.pro relleno por ti
 	@$(PRO) up -d --build --wait || { echo "pro no arrancó. Mira los logs: make logs ENV=pro"; exit 1; }
@@ -54,10 +57,10 @@ logs: check-docker check-env ## Sigue los logs del entorno activo (ENV=dev|pro s
 	fi; \
 	$(DOCKER) compose -p moveeasy-$$target logs -f --tail=100
 
-test: check-docker .env.dev ## Ejecuta pytest en el contenedor dev (levanta db-dev: tests con Postgres real). Falla si la cobertura de domain+application < umbral (pyproject). ARGS="..." para filtrar
+test: check-docker dev-env ## Ejecuta pytest en el contenedor dev (levanta db-dev: tests con Postgres real). Falla si la cobertura de domain+application < umbral (pyproject). ARGS="..." para filtrar
 	@$(DEV) run --rm --build -T api-dev pytest $(ARGS)
 
-lint: check-docker .env.dev ## Ejecuta ruff, ruff format --check, lint-imports (Clean Architecture) y mypy en el contenedor dev
+lint: check-docker dev-env ## Ejecuta ruff, ruff format --check, lint-imports (Clean Architecture) y mypy en el contenedor dev
 	@$(DEV) run --rm --build --no-deps -T api-dev sh -c "ruff check . && ruff format --check . && lint-imports --cache-dir /tmp/import_linter_cache && mypy"
 
 clean: check-docker check-env ## Borra el volumen de Postgres y .env.dev (dev). Con ENV=pro solo su volumen. FORCE=1 sin preguntar
@@ -79,6 +82,9 @@ deploy: ## (Fase B) Despliegue a Cloud Run: aún no disponible
 check-docker:
 	@command -v $(DOCKER) >/dev/null 2>&1 || { echo "Docker no está instalado o no está en el PATH (DOCKER=$(DOCKER))."; exit 1; }
 
+no-seed-in-pro:
+	@[ "$(ENV)" != pro ] || { echo "seed-demo solo existe en dev: el usuario de prueba nunca se crea en pro."; exit 1; }
+
 check-env:
 	@case "$(ENV)" in ""|dev|pro) ;; *) echo "ENV debe ser dev o pro."; exit 1;; esac
 
@@ -94,6 +100,23 @@ check-env:
 	PW="$$pw" awk '/^POSTGRES_PASSWORD=/ { print "POSTGRES_PASSWORD=" ENVIRON["PW"]; next } { print }' .env.example > .env.dev; \
 	chmod 600 .env.dev; \
 	echo "Creado .env.dev con una contraseña de Postgres aleatoria (permisos 600). No lo subas a git."
+
+# JWT_SECRET (spec 03, RN-11): se genera una vez, aleatorio (64 caracteres), junto a la contraseña de
+# Postgres. Si .env.dev ya existía sin él (o con la línea vacía) se completa SIN tocar lo demás:
+# cambiar la contraseña de Postgres rompería el volumen, pero un JWT_SECRET nuevo solo cierra sesiones.
+dev-env: .env.dev
+	@if grep -Eq '^JWT_SECRET=.+' .env.dev; then exit 0; fi; \
+	umask 077; \
+	secret=$$(LC_ALL=C tr -dc 'A-Za-z0-9' < /dev/urandom | head -c 64 || true); \
+	[ "$${#secret}" -eq 64 ] || { echo "No se pudo generar JWT_SECRET."; exit 1; }; \
+	if grep -q '^JWT_SECRET=' .env.dev; then \
+	  JW="$$secret" awk '/^JWT_SECRET=/ { print "JWT_SECRET=" ENVIRON["JW"]; next } { print }' .env.dev > .env.dev.tmp && mv .env.dev.tmp .env.dev; \
+	else \
+	  tail -c1 .env.dev | od -An -c | grep -q '\\n' || echo >> .env.dev; \
+	  printf 'JWT_SECRET=%s\n' "$$secret" >> .env.dev; \
+	fi; \
+	chmod 600 .env.dev; \
+	echo "Añadido JWT_SECRET aleatorio a .env.dev (permisos 600)."
 
 # .env.pro NUNCA se genera: lo rellenas tú (claves reales). Se comprueban los nombres, jamás los valores.
 check-env-pro:

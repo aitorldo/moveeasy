@@ -21,6 +21,7 @@ from moveeasy.application.errors import (
     UserNotFoundError,
     VisionProviderTimeoutError,
     VisionProviderUnavailableError,
+    WrongPasswordError,
 )
 from moveeasy.domain.enums import InvalidImageReason
 from moveeasy.domain.exceptions import (
@@ -182,6 +183,9 @@ def register_exception_handlers(app: FastAPI) -> None:
         _vision_handler(401, "INVALID_CREDENTIALS", "Email o contraseña incorrectos."),
     )
     app.add_exception_handler(UserNotFoundError, user_not_found_handler)
+    app.add_exception_handler(
+        WrongPasswordError, _vision_handler(403, "FORBIDDEN", "Contraseña incorrecta.")
+    )
     app.add_exception_handler(RateLimitExceededError, rate_limit_handler)
     app.add_exception_handler(QuotaExceededError, quota_exceeded_handler)
     app.add_exception_handler(

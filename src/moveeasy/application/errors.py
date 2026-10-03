@@ -84,3 +84,10 @@ class QuotaExceededError(ApplicationError):
     def __init__(self, status: "QuotaStatus") -> None:
         self.status = status
         super().__init__("Cuota diaria agotada")
+
+
+class WrongPasswordError(ApplicationError):
+    """La contraseña actual no coincide (acciones sensibles como borrar la cuenta)."""
+
+    def __init__(self) -> None:
+        super().__init__("Contraseña incorrecta")

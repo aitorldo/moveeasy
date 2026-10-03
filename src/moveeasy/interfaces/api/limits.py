@@ -56,6 +56,7 @@ class RequestGuardMiddleware:
         app: ASGIApp,
         *,
         path: str,
+        method: str = "POST",
         max_body_bytes: int,
         rate_limit: str | None,
         trusted_proxy_hops: int = 0,
@@ -65,12 +66,13 @@ class RequestGuardMiddleware:
         self.too_large_error = too_large_error
         self.trusted_proxy_hops = trusted_proxy_hops
         self.path = path
+        self.method = method
         self.max_body_bytes = max_body_bytes
         self._rate = parse_rate_limit(rate_limit) if rate_limit else None
         self._limiter = MovingWindowRateLimiter(MemoryStorage())
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
-        if scope["type"] != "http" or scope["method"] != "POST" or scope["path"] != self.path:
+        if scope["type"] != "http" or scope["method"] != self.method or scope["path"] != self.path:
             await self.app(scope, receive, send)
             return
 

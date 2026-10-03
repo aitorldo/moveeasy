@@ -55,3 +55,7 @@ class UserResponse(BaseModel):
                 limit=quota.limit, used=quota.used, resets_at=quota.resets_at
             ),
         )
+
+
+class DeleteAccountRequest(BaseModel):
+    password: str = Field(max_length=256)

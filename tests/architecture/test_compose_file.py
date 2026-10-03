@@ -11,7 +11,7 @@ COMPOSE_TEXT = (ROOT / "docker-compose.yml").read_text("utf-8")
 COMPOSE = yaml.safe_load(COMPOSE_TEXT)
 SERVICES = COMPOSE["services"]
 ENVS = {"dev": ("db-dev", "api-dev"), "pro": ("db-pro", "api-pro")}
-SECRET_VARS = {"POSTGRES_PASSWORD", "DATABASE_URL", "GEMINI_API_KEY"}
+SECRET_VARS = {"POSTGRES_PASSWORD", "DATABASE_URL", "GEMINI_API_KEY", "JWT_SECRET"}
 
 
 def env_of(service: str) -> dict[str, str]:
@@ -26,7 +26,14 @@ def ports_of(service: str) -> list[str]:
 
 
 def test_every_service_belongs_to_exactly_one_profile_so_a_bare_up_starts_nothing():
-    assert set(SERVICES) == {"db-dev", "api-dev", "db-pro", "api-pro"}
+    assert set(SERVICES) == {
+        "db-dev",
+        "api-dev",
+        "migrate-dev",
+        "db-pro",
+        "api-pro",
+        "migrate-pro",
+    }
     for name, service in SERVICES.items():
         assert len(service["profiles"]) == 1, name
     for env, names in ENVS.items():
@@ -128,7 +135,7 @@ def test_pro_variables_are_passed_through_and_validated_by_the_app_not_by_compos
     # Compose interpola todos los servicios aunque su perfil no esté activo: un `:?` en api-pro
     # rompería `make dev`. El fallo rápido (RN-4) lo da la app, nombrando la variable.
     environment = env_of("api-pro")
-    for name in ("DATABASE_URL", "GEMINI_API_KEY", "ALLOWED_ORIGINS"):
+    for name in ("DATABASE_URL", "GEMINI_API_KEY", "ALLOWED_ORIGINS", "JWT_SECRET"):
         assert environment[name] == "${" + name + ":-}", name
 
 
@@ -186,3 +193,29 @@ def test_dev_tools_do_not_write_caches_into_the_bind_mount():
 def test_dependabot_watches_docker_compose():
     text = (ROOT / ".github" / "dependabot.yml").read_text("utf-8")
     assert "package-ecosystem: docker-compose" in text
+
+
+# --- Migraciones automáticas (spec 03, CA-11) ----------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "migrate,api,db", [("migrate-dev", "api-dev", "db-dev"), ("migrate-pro", "api-pro", "db-pro")]
+)
+def test_migrations_run_before_the_api_as_a_one_shot_service(migrate, api, db):
+    services = SERVICES
+    service = services[migrate]
+    assert service["command"] == ["python", "-m", "moveeasy.infrastructure.persistence.migrate"]
+    assert service["restart"] == "no"
+    assert service["depends_on"][db]["condition"] == "service_healthy"
+    assert services[api]["depends_on"][migrate]["condition"] == "service_completed_successfully"
+    assert service["profiles"] == services[api]["profiles"]
+    assert service["image"] == services[api]["image"]  # misma imagen que la API
+
+
+def test_migration_services_see_the_database_but_no_other_secret():
+    services = SERVICES
+    for name in ("migrate-dev", "migrate-pro"):
+        env = services[name]["environment"]
+        assert "DATABASE_URL" in env
+        assert not ({"GEMINI_API_KEY", "JWT_SECRET", "POSTGRES_PASSWORD"} & set(env)), name
+    assert "MIGRATION_DATABASE_URL" in services["migrate-pro"]["environment"]

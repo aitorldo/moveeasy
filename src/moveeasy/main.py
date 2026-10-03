@@ -72,6 +72,8 @@ def create_app(
     # Límites y registro de seguridad (spec 03). En memoria por instancia: riesgo aceptado.
     app.state.login_email_throttle = FailureThrottle(settings.rate_limit_login)
     app.state.login_ip_throttle = FailureThrottle(settings.rate_limit_login_ip)
+    # Adivinar la contraseña al borrar la cuenta cuenta como un fallo de login (por usuario)
+    app.state.delete_account_throttle = FailureThrottle(settings.rate_limit_login)
     app.state.analyze_user_limiter = HitLimiter(settings.rate_limit_analyze_user)
     secret = settings.jwt_secret
     if secret is None:  # Settings lo garantiza (en dev, efímero); defensa
@@ -111,6 +113,15 @@ def create_app(
             trusted_proxy_hops=settings.trusted_proxy_hops,
             too_large_error=PAYLOAD_TOO_LARGE,
         )
+    app.add_middleware(  # DELETE /users/me lleva la contraseña en el cuerpo
+        RequestGuardMiddleware,
+        path="/api/v1/users/me",
+        method="DELETE",
+        max_body_bytes=settings.max_body_bytes_auth,
+        rate_limit=None,
+        trusted_proxy_hops=settings.trusted_proxy_hops,
+        too_large_error=PAYLOAD_TOO_LARGE,
+    )
     app.middleware("http")(security_headers_middleware)
     app.add_middleware(
         CORSMiddleware,

@@ -25,6 +25,16 @@ _ORIGIN = re.compile(
 MIN_JWT_SECRET_BYTES = 32
 
 
+def _check_postgres_url(value: SecretStr | None) -> SecretStr | None:
+    if value is not None and not value.get_secret_value().startswith(
+        ("postgresql://", "postgres://")
+    ):
+        raise ValueError(
+            "DATABASE_URL/MIGRATION_DATABASE_URL: deben empezar por postgresql:// o postgres://"
+        )
+    return value
+
+
 class ConfigurationError(Exception):
     """La configuración es inválida. El mensaje nombra variables, nunca sus valores."""
 
@@ -87,6 +97,11 @@ class Settings(BaseSettings):
     _jwt_secret_is_ephemeral: bool = PrivateAttr(default=False)
 
     @property
+    def demo_seed_allowed(self) -> bool:
+        """`make seed-demo` solo siembra el usuario de prueba en dev; nunca existe en pro."""
+        return self.app_env == "dev"
+
+    @property
     def secure_cookies(self) -> bool:
         """Cookie `Secure` obligatoria en pro (RN-13); en dev se sirve por http://localhost."""
         return self.app_env == "pro"
@@ -124,13 +139,7 @@ class Settings(BaseSettings):
     @field_validator("database_url", "migration_database_url")
     @classmethod
     def _postgres_url(cls, value: SecretStr | None) -> SecretStr | None:
-        if value is not None and not value.get_secret_value().startswith(
-            ("postgresql://", "postgres://")
-        ):
-            raise ValueError(
-                "DATABASE_URL/MIGRATION_DATABASE_URL: deben empezar por postgresql:// o postgres://"
-            )
-        return value
+        return _check_postgres_url(value)
 
     @field_validator("refresh_cookie_path")
     @classmethod
@@ -179,6 +188,31 @@ class Settings(BaseSettings):
         return self
 
 
+class MigrationSettings(BaseSettings):
+    """Lo único que necesita el contenedor de migraciones (mínimo privilegio): las URLs de BD.
+    No exige las demás variables de `pro` (clave de Gemini, JWT...): ese contenedor no las ve."""
+
+    model_config = SettingsConfigDict(env_ignore_empty=True, extra="ignore")
+
+    database_url: SecretStr | None = None
+    # Conexión DIRECTA (nunca el pooler de transacciones de Supabase); si falta, DATABASE_URL
+    migration_database_url: SecretStr | None = None
+
+    @field_validator("database_url", "migration_database_url")
+    @classmethod
+    def _postgres_url(cls, value: SecretStr | None) -> SecretStr | None:
+        return _check_postgres_url(value)
+
+    @property
+    def url(self) -> SecretStr:
+        chosen = self.migration_database_url or self.database_url
+        if chosen is None:
+            raise ConfigurationError(
+                "Configuración inválida: MIGRATION_DATABASE_URL o DATABASE_URL: falta (obligatoria)"
+            )
+        return chosen
+
+
 def _describe(exc: ValidationError) -> str:
     """Qué variables fallan y por qué, sin ningún valor.
 
@@ -209,3 +243,10 @@ def get_settings() -> Settings:
         return Settings()  # type: ignore[call-arg]
     except ValidationError as exc:
         raise ConfigurationError(_describe(exc)) from None  # sin encadenar el original
+
+
+def get_migration_settings() -> MigrationSettings:
+    try:
+        return MigrationSettings()
+    except ValidationError as exc:
+        raise ConfigurationError(_describe(exc)) from None

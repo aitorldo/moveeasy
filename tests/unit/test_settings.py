@@ -528,3 +528,40 @@ def test_refresh_cookie_path_default_and_validation(monkeypatch):
         monkeypatch.setenv("REFRESH_COOKIE_PATH", bad)
         with pytest.raises(ValidationError, match="refresh_cookie_path"):
             make()
+
+
+# --- MigrationSettings (contenedor de migraciones: mínimo privilegio) ----------------------------
+
+
+def test_migration_settings_prefer_the_direct_url_and_fall_back_to_database_url(monkeypatch):
+    from moveeasy.infrastructure.config import get_migration_settings
+
+    monkeypatch.setenv("DATABASE_URL", "postgresql://u:pw@pooler:6543/db")
+    assert get_migration_settings().url.get_secret_value().endswith("@pooler:6543/db")
+    monkeypatch.setenv("MIGRATION_DATABASE_URL", "postgresql://u:pw@direct:5432/db")
+    assert get_migration_settings().url.get_secret_value().endswith("@direct:5432/db")
+
+
+def test_migration_settings_do_not_require_the_other_pro_variables(monkeypatch):
+    from moveeasy.infrastructure.config import get_migration_settings
+
+    monkeypatch.setenv("APP_ENV", "pro")  # y sin GEMINI_API_KEY, ALLOWED_ORIGINS ni JWT_SECRET
+    monkeypatch.setenv("DATABASE_URL", FAKE_DATABASE_URL)
+    assert get_migration_settings().url is not None
+
+
+def test_migration_settings_name_the_variable_and_never_the_value(monkeypatch):
+    from moveeasy.infrastructure.config import get_migration_settings
+
+    with pytest.raises(ConfigurationError, match="DATABASE_URL"):
+        get_migration_settings().url  # noqa: B018 - sin ninguna URL
+    monkeypatch.setenv("DATABASE_URL", "mysql://u:super-secret-pw@h/db")
+    with pytest.raises(ConfigurationError) as info:
+        get_migration_settings()
+    assert "super-secret-pw" not in str(info.value)
+
+
+def test_demo_seed_is_only_allowed_in_dev(monkeypatch):
+    assert make().demo_seed_allowed is True
+    set_pro_env(monkeypatch)
+    assert make().demo_seed_allowed is False

@@ -190,9 +190,9 @@ async def test_unknown_user_propagates_user_not_found():
 async def test_get_analysis_quota_reports_limit_used_and_reset():
     p = Parts(limit=5)
     await p.call()
-    status = await GetAnalysisQuota(p.quota, p.clock, limit=5).execute(USER)
+    status = await GetAnalysisQuota(p.quota, p.users, p.clock, default_limit=5).execute(USER)
     assert status == QuotaStatus(limit=5, used=1, resets_at=datetime(2026, 10, 6, tzinfo=UTC))
-    other = await GetAnalysisQuota(p.quota, p.clock, limit=5).execute(OTHER)
+    other = await GetAnalysisQuota(p.quota, p.users, p.clock, default_limit=5).execute(OTHER)
     assert other.used == 0  # CA-15: no afecta a otro usuario
 
 
@@ -364,3 +364,13 @@ async def test_concurrent_calls_cannot_exceed_the_global_cap():
     results = await asyncio.gather(*(p.call() for p in parts), return_exceptions=True)
     assert sum(isinstance(r, AnalysisCapacityReachedError) for r in results) == 6
     assert sum(len(p.inner.calls) for p in parts) == 4
+
+
+async def test_get_analysis_quota_reports_the_effective_limit():
+    """RN-11: override si existe, si no el valor por defecto; el override 0 se informa como 0."""
+    p = Parts(limit=5, override=9)
+    use_case = GetAnalysisQuota(p.quota, p.users, p.clock, default_limit=5)
+    assert (await use_case.execute(USER)).limit == 9
+    assert (await use_case.execute(OTHER)).limit == 5
+    p.users.overrides[OTHER] = 0
+    assert (await use_case.execute(OTHER)).limit == 0

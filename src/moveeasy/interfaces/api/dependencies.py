@@ -182,7 +182,10 @@ def get_analysis_quota(
 ) -> GetAnalysisQuota:
     state = request.app.state
     return GetAnalysisQuota(
-        state.usage_quota_repository, state.clock, limit=settings.analysis_daily_quota_per_user
+        state.usage_quota_repository,
+        state.user_repository,
+        state.clock,
+        default_limit=settings.analysis_daily_quota_per_user,
     )
 
 

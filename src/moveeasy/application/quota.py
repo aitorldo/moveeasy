@@ -102,12 +102,23 @@ class QuotaMeteredVisionAnalyzer(VisionAnalyzer):
 
 
 class GetAnalysisQuota:
-    def __init__(self, quota: UsageQuotaRepository, clock: Clock, *, limit: int) -> None:
+    """Estado de la cuota efectiva del usuario (RN-11). No expone el tope global ni el override."""
+
+    def __init__(
+        self,
+        quota: UsageQuotaRepository,
+        users: UserRepository,
+        clock: Clock,
+        *,
+        default_limit: int,
+    ) -> None:
         self._quota = quota
+        self._users = users
         self._clock = clock
-        self._limit = limit
+        self._default_limit = default_limit
 
     async def execute(self, user_id: UUID) -> QuotaStatus:
         now, resets_at = _utc_day(self._clock.now())
+        effective = await resolve_effective_quota(self._users, user_id, self._default_limit)
         used = await self._quota.used(user_id, ANALYSIS_KIND, now.date())
-        return QuotaStatus(self._limit, used, resets_at)
+        return QuotaStatus(effective.limit, used, resets_at)

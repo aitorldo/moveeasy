@@ -1,6 +1,6 @@
 # Spec 00 — Platform (esqueleto, configuración, CI/CD)
 
-**Estado:** cerrada v1.2 (formato común de errores, §6; `APP_ENV` = `dev` | `pro`, obligatoria, §5) · **Sesión:** 1 y 2 oct 2026 · **Proveedor LLM:** Google AI Studio (Gemini API con API key), no Vertex AI
+**Estado:** cerrada v1.3 (códigos `ANALYSIS_NOT_ENABLED` y `ANALYSIS_CAPACITY_REACHED`, spec 03b; formato común de errores, §6; `APP_ENV` = `dev` | `pro`, obligatoria, §5) · **Sesión:** 1 y 2 oct 2026 · **Proveedor LLM:** Google AI Studio (Gemini API con API key), no Vertex AI
 
 ## 1. Objetivo
 
@@ -67,7 +67,8 @@ Reglas:
 - Logs en JSON a stdout; nunca se registran cabeceras `Authorization`, cuerpos con datos personales ni secretos.
 - Errores no controlados devuelven `500` genérico, sin traza.
 - **Formato común de errores** (fijado al implementar la spec 01, fase 4): toda respuesta de error de la API es `{"error": {"code": "...", "message": "..."}}`, incluidos 404, 405, 422 y 500 (`code`: `NOT_FOUND`, `METHOD_NOT_ALLOWED`, `VALIDATION_ERROR`, `INTERNAL_ERROR`). Sin trazas, nombres de clase ni mensajes de proveedores.
-  Códigos añadidos por la spec 03: `UNAUTHORIZED`, `FORBIDDEN`, `INVALID_CREDENTIALS`, `INVALID_REFRESH_TOKEN`, `EMAIL_ALREADY_REGISTERED`, `QUOTA_EXCEEDED`, `SERVICE_UNAVAILABLE`. El objeto `error` admite un campo opcional `details`, **solo con datos de cuota** (`limit`, `used`, `resets_at`) en `QUOTA_EXCEEDED`; nunca información interna.
+  Códigos añadidos por la spec 03: `UNAUTHORIZED`, `FORBIDDEN`, `INVALID_CREDENTIALS`, `INVALID_REFRESH_TOKEN`, `EMAIL_ALREADY_REGISTERED`, `QUOTA_EXCEEDED`, `SERVICE_UNAVAILABLE`.
+  Códigos añadidos por la spec 03b: `ANALYSIS_NOT_ENABLED` (`403`, cuota efectiva 0: sin `details` ni `Retry-After`) y `ANALYSIS_CAPACITY_REACHED` (`429`, tope global diario agotado: con `Retry-After` hasta la medianoche UTC y sin `details`, para no revelar el valor del tope). El objeto `error` admite un campo opcional `details`, **solo con datos de cuota** (`limit`, `used`, `resets_at`) en `QUOTA_EXCEEDED`; nunca información interna.
 - Con `APP_ENV=pro` también es obligatoria `JWT_SECRET` (spec 03, RN-11).
 
 ## 7. CI (GitHub Actions, en cada push y PR)

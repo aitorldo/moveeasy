@@ -55,7 +55,7 @@ Migración compatible con la revisión anterior (columna nula y tabla nueva; *ex
 
 ## 7. Comando de administración
 
-`python -m moveeasy.cli set-quota --email <email> --limit <n>` y `--clear`; `make set-quota EMAIL=... LIMIT=...` en local. En producción se ejecuta como Cloud Run Job de administración (misma imagen y mismos secretos de BD que la API). Falla con mensaje claro si el email no existe. Es idempotente.
+`python -m moveeasy.interfaces.cli.set_quota --email <email> --limit <n>` y `--clear`; `make set-quota EMAIL=... LIMIT=...` en local. En producción se ejecuta como Cloud Run Job de administración (misma imagen y mismos secretos de BD que la API). Falla con mensaje claro si el email no existe. Es idempotente.
 
 ## 8. Casos límite
 

@@ -17,6 +17,9 @@ vi.mock("next/navigation", async () => {
     useRouter: () => m.router,
     usePathname: () => m.nav.pathname,
     useSearchParams: () => new URLSearchParams(m.nav.search),
+    notFound: () => {
+      throw new Error("NEXT_HTTP_ERROR_FALLBACK;404");
+    },
   };
 });
 

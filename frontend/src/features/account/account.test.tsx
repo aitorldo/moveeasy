@@ -49,8 +49,8 @@ describe("QuotaPanel", () => {
     render(<QuotaPanel quota={{ limit: 20, used: 3, resets_at: "2026-10-04T00:00:00Z" }} />);
     expect(screen.getByText(/3 de 20/)).toBeInTheDocument();
     expect(screen.getByText(/quedan 17/i)).toBeInTheDocument();
-    expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "3");
-    expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuemax", "20");
+    expect(screen.getByRole("progressbar")).toHaveAttribute("value", "3");
+    expect(screen.getByRole("progressbar")).toHaveAttribute("max", "20");
   });
 
   it("agotada: lo dice y muestra la hora de reinicio (medianoche UTC)", () => {

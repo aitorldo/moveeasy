@@ -4,6 +4,9 @@ import "./globals.css";
 import { AppShell } from "@/components/app-shell";
 import { AppProvider } from "@/features/auth/session-context";
 
+// El nonce de la CSP es por petición: las páginas se renderizan en cada petición (spec 04, RN-10)
+export const dynamic = "force-dynamic";
+
 export const metadata: Metadata = {
   title: { default: "MoveEasy", template: "%s · MoveEasy" },
   description: "Planificador inteligente de mudanzas",

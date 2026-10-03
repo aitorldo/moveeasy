@@ -97,3 +97,26 @@ class UsageQuotaRepository(ABC):
 
     @abstractmethod
     async def used(self, user_id: UUID, kind: str, day: date) -> int: ...
+
+
+class PasswordHasher(ABC):
+    @abstractmethod
+    async def hash(self, password: str) -> str: ...
+
+    @abstractmethod
+    async def verify(self, password: str, password_hash: str) -> bool: ...
+
+    @abstractmethod
+    async def verify_dummy(self, password: str) -> None:
+        """Verifica contra un hash ficticio, con el mismo coste que `verify` (RN-3)."""
+
+
+class Clock(ABC):
+    @abstractmethod
+    def now(self) -> datetime:
+        """Instante actual en UTC (con zona horaria)."""
+
+
+class IdGenerator(ABC):
+    @abstractmethod
+    def new_id(self) -> UUID: ...

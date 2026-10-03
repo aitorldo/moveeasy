@@ -87,3 +87,11 @@ class PackingWarning(StrEnum):
     EMPTY_PLAN = "EMPTY_PLAN"
     ESTIMATED_ITEMS_INCLUDED = "ESTIMATED_ITEMS_INCLUDED"
     ROOM_WITHOUT_BOXES = "ROOM_WITHOUT_BOXES"
+
+
+class WeakPasswordReason(StrEnum):
+    TOO_SHORT = "too_short"
+    TOO_LONG = "too_long"
+    BLANK = "blank"
+    COMMON = "common"
+    EQUALS_EMAIL = "equals_email"

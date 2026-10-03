@@ -36,3 +36,10 @@ class EmailAlreadyRegisteredError(ApplicationError):
 
 class UserNotFoundError(ApplicationError):
     """El usuario no existe (p. ej. borrado mientras su access token seguía vivo)."""
+
+
+class InvalidCredentialsError(ApplicationError):
+    """Email o contraseña incorrectos (o cuenta inactiva). Mensaje único: no revela cuál falló."""
+
+    def __init__(self) -> None:
+        super().__init__("Credenciales inválidas")

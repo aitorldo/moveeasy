@@ -60,7 +60,7 @@ async def test_delete_removes_user_and_cascades(session_factory, users, make_use
     await users.add(other)
     await tokens.add(make_token(user.id, "h-user"))
     await tokens.add(make_token(other.id, "h-other"))
-    await quota.reserve(user.id, "analysis", NOW.date(), limit=5)
+    await quota.reserve_with_global_cap(user.id, "analysis", NOW.date(), 5, None)
 
     assert await users.delete(user.id) is True
 

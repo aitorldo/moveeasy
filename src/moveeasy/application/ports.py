@@ -111,17 +111,6 @@ class RefreshTokenRepository(ABC):
 
 class UsageQuotaRepository(ABC):
     @abstractmethod
-    async def reserve(self, user_id: UUID, kind: str, day: date, limit: int) -> int | None:
-        """Reserva una unidad de forma atómica. Devuelve el contador nuevo, o None si se agotó.
-
-        `UserNotFoundError` si el usuario ya no existe.
-        """
-
-    @abstractmethod
-    async def release(self, user_id: UUID, kind: str, day: date) -> None:
-        """Devuelve una unidad (el contador nunca baja de 0)."""
-
-    @abstractmethod
     async def used(self, user_id: UUID, kind: str, day: date) -> int: ...
 
     @abstractmethod

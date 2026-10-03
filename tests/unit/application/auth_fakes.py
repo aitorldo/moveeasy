@@ -151,19 +151,6 @@ class InMemoryUsageQuotaRepository(UsageQuotaRepository):
         self.global_counts: dict[tuple[str, date], int] = {}
         self.calls: list[str] = []  # trazas para comprobar qué se tocó
 
-    async def reserve(self, user_id: UUID, kind: str, day: date, limit: int) -> int | None:
-        if self.known_users is not None and user_id not in self.known_users:
-            raise UserNotFoundError("Usuario inexistente")
-        key = (user_id, kind, day)
-        if limit <= 0 or self.counts.get(key, 0) >= limit:
-            return None
-        self.counts[key] = self.counts.get(key, 0) + 1
-        return self.counts[key]
-
-    async def release(self, user_id: UUID, kind: str, day: date) -> None:
-        key = (user_id, kind, day)
-        self.counts[key] = max(0, self.counts.get(key, 0) - 1)
-
     async def used(self, user_id: UUID, kind: str, day: date) -> int:
         return self.counts.get((user_id, kind, day), 0)
 

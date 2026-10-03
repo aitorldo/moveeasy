@@ -1,3 +1,4 @@
+from datetime import datetime
 from typing import TYPE_CHECKING
 from uuid import UUID
 
@@ -84,6 +85,21 @@ class QuotaExceededError(ApplicationError):
     def __init__(self, status: "QuotaStatus") -> None:
         self.status = status
         super().__init__("Cuota diaria agotada")
+
+
+class AnalysisNotEnabledError(ApplicationError):
+    """La cuota efectiva del usuario es 0: el análisis no está habilitado para su cuenta."""
+
+    def __init__(self) -> None:
+        super().__init__("Análisis no habilitado")
+
+
+class AnalysisCapacityReachedError(ApplicationError):
+    """Se agotó el tope global diario. No lleva el valor del tope: nunca se revela (spec 03b)."""
+
+    def __init__(self, resets_at: datetime) -> None:
+        self.resets_at = resets_at  # próxima medianoche UTC
+        super().__init__("Capacidad diaria de análisis agotada")
 
 
 class WrongPasswordError(ApplicationError):

@@ -57,9 +57,11 @@ def get_metered_vision_analyzer(
     return QuotaMeteredVisionAnalyzer(
         analyzer,
         state.usage_quota_repository,
+        state.user_repository,
         state.clock,
         user_id=user_id,
-        limit=settings.analysis_daily_quota_per_user,
+        default_limit=settings.analysis_daily_quota_per_user,
+        global_cap=settings.analysis_global_daily_cap,
     )
 
 

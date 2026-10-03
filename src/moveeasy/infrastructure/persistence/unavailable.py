@@ -58,12 +58,6 @@ class UnavailableRefreshTokenRepository(RefreshTokenRepository):
 
 
 class UnavailableUsageQuotaRepository(UsageQuotaRepository):
-    async def reserve(self, user_id: UUID, kind: str, day: date, limit: int) -> Any:
-        await _down()
-
-    async def release(self, user_id: UUID, kind: str, day: date) -> None:
-        await _down()
-
     async def used(self, user_id: UUID, kind: str, day: date) -> int:
         await _down()
         return 0

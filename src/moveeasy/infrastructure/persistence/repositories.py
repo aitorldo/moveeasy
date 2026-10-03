@@ -254,41 +254,6 @@ class SqlUsageQuotaRepository(UsageQuotaRepository):
     def __init__(self, session_factory: SessionFactory) -> None:
         self._sessions = session_factory
 
-    async def reserve(self, user_id: UUID, kind: str, day: date, limit: int) -> int | None:
-        if limit <= 0:
-            return None
-        # INSERT ... ON CONFLICT DO UPDATE ... WHERE count < límite RETURNING: atómico, sin
-        # lectura previa; si el contador ya está en el límite no devuelve fila (RN-17).
-        stmt = (
-            pg_insert(UsageCounterModel)
-            .values(user_id=user_id, usage_date=day, kind=kind, count=1)
-            .on_conflict_do_update(
-                index_elements=["user_id", "usage_date", "kind"],
-                set_={"count": UsageCounterModel.count + 1},
-                where=UsageCounterModel.count < limit,
-            )
-            .returning(UsageCounterModel.count)
-        )
-        try:
-            async with self._sessions() as session, session.begin():
-                return (await session.execute(stmt)).scalar_one_or_none()
-        except IntegrityError as exc:
-            if _sqlstate(exc) == _FOREIGN_KEY_VIOLATION:
-                raise UserNotFoundError("Usuario inexistente") from None
-            raise
-
-    async def release(self, user_id: UUID, kind: str, day: date) -> None:
-        async with self._sessions() as session, session.begin():
-            await session.execute(
-                update(UsageCounterModel)
-                .where(
-                    UsageCounterModel.user_id == user_id,
-                    UsageCounterModel.usage_date == day,
-                    UsageCounterModel.kind == kind,
-                )
-                .values(count=func.greatest(UsageCounterModel.count - 1, 0))
-            )
-
     async def used(self, user_id: UUID, kind: str, day: date) -> int:
         async with self._sessions() as session:
             value = (

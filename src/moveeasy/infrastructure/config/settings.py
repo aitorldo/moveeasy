@@ -66,12 +66,25 @@ class Settings(BaseSettings):
     jwt_audience: str = "moveeasy-api"
     access_token_ttl_minutes: int = Field(default=15, gt=0)
     refresh_token_ttl_days: int = Field(default=7, gt=0)
+    # Path de la cookie de refresh: el que ve el navegador (si Next.js reenviara la API bajo
+    # otra ruta, se ajusta aquí).
+    refresh_cookie_path: str = "/api/v1/auth"
     # Argon2id: por defecto el perfil de RFC 9106 con poca memoria; reducibles en tests
     argon2_time_cost: int = Field(default=3, gt=0)
     argon2_memory_cost_kib: int = Field(default=65536, gt=0)
     argon2_parallelism: int = Field(default=4, gt=0)
 
     _jwt_secret_is_ephemeral: bool = PrivateAttr(default=False)
+
+    @property
+    def secure_cookies(self) -> bool:
+        """Cookie `Secure` obligatoria en pro (RN-13); en dev se sirve por http://localhost."""
+        return self.app_env == "pro"
+
+    @property
+    def allow_dev_origins(self) -> bool:
+        """En dev, además de ALLOWED_ORIGINS, se admite localhost en cualquier puerto."""
+        return self.app_env != "pro"
 
     @property
     def jwt_secret_is_ephemeral(self) -> bool:
@@ -107,6 +120,13 @@ class Settings(BaseSettings):
             raise ValueError(
                 "DATABASE_URL/MIGRATION_DATABASE_URL: deben empezar por postgresql:// o postgres://"
             )
+        return value
+
+    @field_validator("refresh_cookie_path")
+    @classmethod
+    def _cookie_path(cls, value: str) -> str:
+        if not re.fullmatch(r"/[A-Za-z0-9/_.-]*", value):
+            raise ValueError("REFRESH_COOKIE_PATH: debe ser una ruta absoluta, p. ej. /api/v1/auth")
         return value
 
     @field_validator("jwt_secret")

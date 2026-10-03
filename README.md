@@ -111,6 +111,7 @@ ve `POSTGRES_PASSWORD`, la de `dev` no ve `GEMINI_API_KEY`).
 | `MIGRATION_DATABASE_URL` | — | Conexión **directa** a Postgres solo para migraciones Alembic (con Supabase, nunca el pooler en modo transacción). Si falta se usa `DATABASE_URL` |
 | `JWT_SECRET` | — (**obligatoria en pro**, ≥ 32 bytes) | Firma de los access token (HS256). `make dev` la genera en `.env.dev`; si falta en dev se usa una efímera (solo válida para un proceso) |
 | `JWT_ISSUER`, `JWT_AUDIENCE` | `moveeasy`, `moveeasy-api` | Se comprueban al validar el token |
+| `REFRESH_COOKIE_PATH` | `/api/v1/auth` | `Path` de la cookie de refresh: la ruta que ve el navegador |
 | `ACCESS_TOKEN_TTL_MINUTES`, `REFRESH_TOKEN_TTL_DAYS` | `15`, `7` | Vida del access token y del refresh token |
 | `ARGON2_TIME_COST`, `ARGON2_MEMORY_COST_KIB`, `ARGON2_PARALLELISM` | `3`, `65536`, `4` | Parámetros de Argon2id (reducibles solo en tests) |
 | `TRUSTED_PROXY_HOPS` | `0` | Proxies de confianza delante de la app. `0` ignora `X-Forwarded-For` (IP del socket). En Cloud Run con URL directa, `1` |

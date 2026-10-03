@@ -1,17 +1,25 @@
 """Repositorios SQLAlchemy. Cada operación es una transacción corta y atómica: la atomicidad
 (consumo de refresh, reserva de cuota, índice único del email) la decide Postgres, no el código."""
 
+import asyncio
+import functools
+import logging
 from collections.abc import Callable
 from datetime import date, datetime
-from typing import Any
+from typing import Any, TypeVar
 from uuid import UUID
 
+import asyncpg
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from moveeasy.application.errors import EmailAlreadyRegisteredError, UserNotFoundError
+from moveeasy.application.errors import (
+    EmailAlreadyRegisteredError,
+    StorageUnavailableError,
+    UserNotFoundError,
+)
 from moveeasy.application.ports import RefreshTokenRepository, UsageQuotaRepository, UserRepository
 from moveeasy.domain.session import RefreshToken
 from moveeasy.domain.user import Email, User
@@ -22,9 +30,38 @@ from moveeasy.infrastructure.persistence.models import (
 )
 
 SessionFactory = async_sessionmaker[AsyncSession]
+logger = logging.getLogger("moveeasy.persistence")
+C = TypeVar("C", bound=type)
 
 _UNIQUE_VIOLATION = "23505"
 _FOREIGN_KEY_VIOLATION = "23503"
+
+
+def _translate_db_errors(cls: C) -> C:
+    """Todo fallo de conexión o de BD sale como `StorageUnavailableError` (503 sin detalles).
+
+    Solo se registra el tipo del error: el mensaje puede llevar host, usuario o datos. Los
+    `IntegrityError` no se tocan: cada método decide si son un caso conocido (email duplicado,
+    FK) y, si no lo son, acaban en un 500 genérico.
+    """
+
+    def wrap(method: Any) -> Any:
+        @functools.wraps(method)
+        async def wrapper(*args: Any, **kwargs: Any) -> Any:
+            try:
+                return await method(*args, **kwargs)
+            except IntegrityError:
+                raise
+            except (TimeoutError, SQLAlchemyError, OSError, asyncpg.PostgresError) as exc:
+                logger.warning("storage_unavailable reason=%s", type(exc).__name__)
+                raise StorageUnavailableError from None
+
+        return wrapper
+
+    for name, value in list(vars(cls).items()):
+        if asyncio.iscoroutinefunction(value) and not name.startswith("_"):
+            setattr(cls, name, wrap(value))
+    return cls
 
 
 def _sqlstate(exc: IntegrityError) -> str | None:
@@ -55,6 +92,7 @@ def _to_token(row: RefreshTokenModel) -> RefreshToken:
     )
 
 
+@_translate_db_errors
 class SqlUserRepository(UserRepository):
     def __init__(self, session_factory: SessionFactory) -> None:
         self._sessions = session_factory
@@ -96,6 +134,7 @@ class SqlUserRepository(UserRepository):
             return result.first() is not None
 
 
+@_translate_db_errors
 class SqlRefreshTokenRepository(RefreshTokenRepository):
     def __init__(self, session_factory: SessionFactory) -> None:
         self._sessions = session_factory
@@ -185,6 +224,7 @@ class SqlRefreshTokenRepository(RefreshTokenRepository):
             )
 
 
+@_translate_db_errors
 class SqlUsageQuotaRepository(UsageQuotaRepository):
     def __init__(self, session_factory: SessionFactory) -> None:
         self._sessions = session_factory

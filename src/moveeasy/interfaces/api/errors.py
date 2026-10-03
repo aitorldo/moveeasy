@@ -8,14 +8,23 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from moveeasy.application.errors import (
     DuplicateRoomLabelError,
+    EmailAlreadyRegisteredError,
+    InvalidCredentialsError,
     InvalidEstimatedVolumeError,
     InvalidVisionResponseError,
+    StorageUnavailableError,
     UnknownCatalogKeyError,
+    UserNotFoundError,
     VisionProviderTimeoutError,
     VisionProviderUnavailableError,
 )
 from moveeasy.domain.enums import InvalidImageReason
-from moveeasy.domain.exceptions import InvalidImageError, InvalidInventoryError
+from moveeasy.domain.exceptions import (
+    InvalidEmailError,
+    InvalidImageError,
+    InvalidInventoryError,
+    WeakPasswordError,
+)
 from moveeasy.interfaces.api.security import SECURITY_HEADERS
 
 logger = logging.getLogger("moveeasy.api")
@@ -42,6 +51,8 @@ _IMAGE_REASON_TO_ERROR = {
 }
 
 _HTTP_ERRORS = {
+    401: ("UNAUTHORIZED", "Autenticación requerida."),
+    403: ("FORBIDDEN", "Acceso denegado."),
     404: ("NOT_FOUND", "Recurso no encontrado."),
     405: ("METHOD_NOT_ALLOWED", "Método no permitido."),
     413: IMAGE_TOO_LARGE,
@@ -74,6 +85,11 @@ def _vision_handler(status: int, code: str, message: str):
 
 async def validation_error_handler(request: Request, exc: Exception) -> JSONResponse:
     return error_response(422, "VALIDATION_ERROR", "La solicitud no es válida.")
+
+
+async def user_not_found_handler(request: Request, exc: Exception) -> JSONResponse:
+    """Token válido de un usuario que ya no existe (o inactivo): 401, nunca un 500 (spec 03)."""
+    return error_response(401, *_HTTP_ERRORS[401], headers={"WWW-Authenticate": "Bearer"})
 
 
 async def http_exception_handler(request: Request, exc: Exception) -> JSONResponse:
@@ -114,7 +130,26 @@ def register_exception_handlers(app: FastAPI) -> None:
         DuplicateRoomLabelError,
         _vision_handler(422, "DUPLICATE_ROOM_LABEL", "Hay habitaciones con la misma etiqueta."),
     )
-    for error_type in (InvalidEstimatedVolumeError, InvalidInventoryError):
+    # Autenticación (spec 03). Mensajes genéricos: no revelan si el email existe ni qué falló.
+    app.add_exception_handler(
+        EmailAlreadyRegisteredError,
+        _vision_handler(409, "EMAIL_ALREADY_REGISTERED", "El email ya está registrado."),
+    )
+    app.add_exception_handler(
+        InvalidCredentialsError,
+        _vision_handler(401, "INVALID_CREDENTIALS", "Email o contraseña incorrectos."),
+    )
+    app.add_exception_handler(UserNotFoundError, user_not_found_handler)
+    app.add_exception_handler(
+        StorageUnavailableError,
+        _vision_handler(503, "SERVICE_UNAVAILABLE", "Servicio no disponible. Inténtalo más tarde."),
+    )
+    for error_type in (
+        InvalidEstimatedVolumeError,
+        InvalidInventoryError,
+        InvalidEmailError,
+        WeakPasswordError,
+    ):
         app.add_exception_handler(error_type, validation_error_handler)
     app.add_exception_handler(RequestValidationError, validation_error_handler)
     app.add_exception_handler(StarletteHTTPException, http_exception_handler)

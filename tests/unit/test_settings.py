@@ -518,3 +518,13 @@ def test_migration_database_url_validates_like_database_url(monkeypatch):
     monkeypatch.setenv("MIGRATION_DATABASE_URL", "mysql://x")
     with pytest.raises(ValidationError, match="MIGRATION_DATABASE_URL|DATABASE_URL"):
         make()
+
+
+def test_refresh_cookie_path_default_and_validation(monkeypatch):
+    assert make().refresh_cookie_path == "/api/v1/auth"
+    monkeypatch.setenv("REFRESH_COOKIE_PATH", "/api/auth")
+    assert make().refresh_cookie_path == "/api/auth"
+    for bad in ("api/auth", "/a;b", "/a b", "https://x/y", "/a\r\nSet-Cookie: x=y"):
+        monkeypatch.setenv("REFRESH_COOKIE_PATH", bad)
+        with pytest.raises(ValidationError, match="refresh_cookie_path"):
+            make()

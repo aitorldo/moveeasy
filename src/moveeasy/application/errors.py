@@ -65,3 +65,10 @@ class InvalidRefreshTokenError(ApplicationError):
         self.reused = reused
         self.user_id = user_id
         super().__init__("Refresh token inválido")
+
+
+class StorageUnavailableError(ApplicationError):
+    """La base de datos no está disponible. Sin detalles (host, usuario, mensaje del servidor)."""
+
+    def __init__(self) -> None:
+        super().__init__("Almacenamiento no disponible")

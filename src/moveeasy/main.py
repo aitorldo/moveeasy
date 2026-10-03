@@ -1,3 +1,5 @@
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI
@@ -8,13 +10,12 @@ from moveeasy.infrastructure.logging import configure_logging
 from moveeasy.interfaces.api.composition import build_adapters
 from moveeasy.interfaces.api.errors import PAYLOAD_TOO_LARGE, register_exception_handlers
 from moveeasy.interfaces.api.limits import RequestGuardMiddleware
-from moveeasy.interfaces.api.routers import health, packing, rooms
+from moveeasy.interfaces.api.origins import DEV_ORIGIN_REGEX
+from moveeasy.interfaces.api.routers import auth, health, packing, rooms, users
 from moveeasy.interfaces.api.security import security_headers_middleware
 
 ANALYZE_PATH = "/api/v1/rooms/analyze"
 PACKING_PATH = "/api/v1/packing/estimate"
-# En dev, además de ALLOWED_ORIGINS, se admite localhost en cualquier puerto (y nada más).
-DEV_ORIGIN_REGEX = r"https?://(localhost|127\.0\.0\.1)(:\d{1,5})?"
 
 
 def create_app(
@@ -32,7 +33,13 @@ def create_app(
     pro = settings.app_env == "pro"
     configure_logging(settings.effective_log_level, json_format=pro)
 
+    @asynccontextmanager
+    async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+        yield
+        await adapters.dispose()  # cierra el motor de BD
+
     app = FastAPI(
+        lifespan=lifespan,
         title="MoveEasy",
         version=settings.app_version,
         docs_url=None if pro else "/docs",
@@ -50,6 +57,15 @@ def create_app(
     app.state.image_sanitizer = adapters.image_sanitizer
     app.state.vision_analyzer = adapters.vision_analyzer
     app.state.readiness_probe = adapters.readiness_probe
+    app.state.clock = adapters.clock
+    app.state.id_generator = adapters.id_generator
+    app.state.password_hasher = adapters.password_hasher
+    app.state.token_service = adapters.token_service
+    app.state.user_repository = adapters.user_repository
+    app.state.refresh_token_repository = adapters.refresh_token_repository
+    app.state.usage_quota_repository = adapters.usage_quota_repository
+    app.state.session_issuer = adapters.session_issuer
+    app.state.dispose = adapters.dispose
 
     # Orden: lo último que se añade es lo más externo. La guardia va dentro de las cabeceras
     # de seguridad y de CORS, para que sus 413/429 también las lleven.
@@ -73,11 +89,14 @@ def create_app(
         CORSMiddleware,
         allow_origins=settings.allowed_origins,
         allow_origin_regex=None if pro else DEV_ORIGIN_REGEX,
-        allow_methods=["GET", "POST"],
+        allow_methods=["GET", "POST", "DELETE"],
         allow_headers=["Authorization", "Content-Type"],
+        allow_credentials=True,  # cookie de refresh (los orígenes son una lista explícita)
     )
     register_exception_handlers(app)
     app.include_router(health.router)
+    app.include_router(auth.router)
+    app.include_router(users.router)
     app.include_router(rooms.router)
     app.include_router(packing.router)
     return app

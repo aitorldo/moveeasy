@@ -3,7 +3,7 @@
 | Campo | Valor |
 |---|---|
 | ID | 02-box-calculation |
-| Versión | 1.0 |
+| Versión | 1.1 (cálculo compartido con la spec 06; ver §15) |
 | Estado | Lista para revisión |
 | Depende de | 00-platform (v1.0), 01-room-analysis (v1.1) |
 | La usan | 04-moves, 05-budget, 08-pdf-export (previstas) |
@@ -503,3 +503,19 @@ Cada paso es una rama y un PR independiente con el CI en verde.
 | Versión | Cambios |
 |---|---|
 | 1.0 | Versión inicial: contenido suelto por perfiles y contenido base, cajas por (tamaño, fragilidad), margen solo en compra, materiales, volumen total, contrato de API y OWASP. |
+
+## 15. Extensión por la spec 06 (inventario y plan de cajas)
+
+La spec 06 reutiliza este cálculo para el plan de cajas detallado de una mudanza. Cambios que afectan a esta spec:
+
+- **Un solo cálculo en el dominio.** El reparto en cajas lo hace una función pura que combina dos fuentes: (a) objetos `boxable` del inventario (first-fit decreasing, spec 06 RN-16 y RN-17) y (b) el contenido estimado de §5.1 (perfiles de mueble y contenido base) como líneas sintéticas. Para cada tipo de contenido y habitación, los objetos reales de ese tipo **sustituyen** a la línea estimada (sin doble contabilización).
+- **`/packing/estimate` no cambia de contrato.** No recibe objetos `boxable`, así que solo usa la fuente (b), pero ahora la fuente (b) se reparte con el mismo algoritmo (por habitación, separando frágiles) y las cifras pueden diferir de las de §5.6 en la v1.0.0. **Las diferencias, con su explicación, se documentan en esta sección cuando se apliquen (spec 06, Paso 6) y las aprueba el responsable antes de cambiar nada.** Los tests de esta spec no se relajan: se actualizan indicando la diferencia respecto a la v1.0.
+- **Las líneas sintéticas heredan la fragilidad** de su tipo de contenido (`kind_packing`).
+- **Cantidades:** `InventoryItem` y el contrato de `/packing/estimate` mantienen el máximo de 50 unidades por objeto. El máximo de 1000 de la spec 06 solo se aplica a las entradas `bulk` del inventario.
+- **Catálogo:** `catalog_version` sigue siendo semver y los nuevos campos del catálogo (spec 06 §6) son aditivos.
+
+## 16. Historial (ampliación)
+
+| Versión | Cambios |
+|---|---|
+| 1.1 | Cálculo compartido con la spec 06 (§15). Las cifras de §5.6 se revisarán en el Paso 6 de la spec 06 con aprobación previa. |

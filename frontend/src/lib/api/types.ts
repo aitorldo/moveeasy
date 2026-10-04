@@ -30,6 +30,12 @@ export type ImportResult = S["ImportResponse"];
 export type ImportMode = S["ImportMode"];
 export type ProposalItemBody = S["ProposalItemIn"];
 export type DimensionsBody = S["DimensionsIn"];
+export type PackingPlan = S["PackingPlanResponse"];
+export type RoomPlan = S["RoomPlanResponse"];
+export type PlanBox = S["BoxResponse"];
+export type BoxContent = S["BoxContentResponse"];
+export type OutsideItem = S["OutsideItemResponse"];
+export type EstimatedLine = S["EstimatedLineResponse"];
 export type HealthLive = S["HealthResponse"];
 export type HealthReady = S["ReadyResponse"];
 

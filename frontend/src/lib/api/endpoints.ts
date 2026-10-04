@@ -7,9 +7,11 @@ import type {
   ImportBody,
   ImportResult,
   Item,
+  PackingPlan,
   RoomDetail,
   UpdateItemBody,
   UpdateRoomBody,
+  ContentLevel,
   CreateRoomBody,
   HealthLive,
   Move,
@@ -74,6 +76,13 @@ export function createEndpoints(client: Pick<ApiClient, "request">) {
     /** Catálogo (con búsqueda). El navegador revalida con ETag/If-None-Match por su cuenta. */
     catalog: (q?: string, signal?: AbortSignal) =>
       client.request<Catalog>(`/api/v1/catalog${q ? `?q=${encodeURIComponent(q)}` : ""}`, { signal }),
+
+    /** Plan de cajas con detalle: se calcula bajo demanda y no se guarda. */
+    packingPlan: (moveId: string, contentLevel: ContentLevel, signal?: AbortSignal) =>
+      client.request<PackingPlan>(
+        `/api/v1/moves/${id(moveId)}/packing-plan?content_level=${encodeURIComponent(contentLevel)}`,
+        { signal },
+      ),
 
     // Solo en dev (el proxy reenvía /health/*); sin autenticación
     healthLive: () => client.request<HealthLive>("/health/live", { auth: false }),

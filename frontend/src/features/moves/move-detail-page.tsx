@@ -1,10 +1,10 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
 import { LiveStatus } from "@/components/live-status";
+import { GuardedLink as Link } from "@/features/navigation/navigation-guard";
 import { useApp } from "@/features/auth/session-context";
 import { useResource } from "@/features/common/use-resource";
 import { ROOM_TYPES, type RoomCard, type RoomType } from "@/lib/api/types";
@@ -97,6 +97,13 @@ export function MoveDetailPage({ moveId }: { moveId: string }) {
           <h2 id="habitaciones-titulo" className="text-xl font-bold">
             Habitaciones
           </h2>
+          <div className="flex flex-wrap gap-2">
+          <Link
+            href={`/moves/${encodeURIComponent(moveId)}/packing`}
+            className="rounded border border-blue-800 px-4 py-2 font-medium text-blue-900 hover:bg-blue-50"
+          >
+            Estimar cajas
+          </Link>
           <button
             type="button"
             onClick={() => setAdding(true)}
@@ -104,6 +111,7 @@ export function MoveDetailPage({ moveId }: { moveId: string }) {
           >
             Añadir habitación
           </button>
+          </div>
         </div>
         {data.rooms.length === 0 ? (
           <p>Esta mudanza aún no tiene habitaciones. Añade la primera.</p>

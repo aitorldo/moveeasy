@@ -190,7 +190,7 @@ Variables no secretas de la API: `APP_ENV=pro`, `ALLOWED_ORIGINS` (URL pública 
 - [ ] **CA-12** Las migraciones se aplican desde el Job y una migración que falla detiene el despliegue.
 - [ ] **CA-13** El interruptor de emergencia (RN-18) corta el análisis sin redeploy de código (probado).
 - [ ] **CA-14** Existen la alerta de presupuesto, las alertas de errores y un *uptime check*; la clave de Gemini está restringida.
-- [ ] **CA-15** Los casos de `docs/pruebas-manuales.md` marcados `[prod]` se ejecutan en la URL pública sin hallazgos de gravedad alta.
+- [ ] **CA-15** Los casos de `docs/pruebas-manuales.md` marcados `[prod]` se ejecutan en la URL pública sin hallazgos de gravedad alta. Incluyen los bloques O (inventario), P (plan de cajas) y Q (control de acceso) de la spec 06, además del smoke test que comprueba el `401` de las rutas nuevas.
 - [ ] **CA-16** Con una BD de Supabase en pausa, `/health/ready` da 503 y el runbook explica cómo recuperarla.
 - [ ] **CA-17** El README incluye URL pública, credenciales del usuario demo, arquitectura de despliegue y riesgos aceptados.
 - [ ] **CA-18** `docs/despliegue-gcp.md` permite a otra persona reproducir el despliegue desde cero.

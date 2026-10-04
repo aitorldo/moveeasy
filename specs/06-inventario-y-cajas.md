@@ -189,16 +189,16 @@ Comportamientos comunes:
 
 ## 12. Pruebas y guía manual
 
-Se **amplía `docs/pruebas-manuales.md`** con los bloques siguientes. Cada caso se redacta con pasos exactos y **se ejecuta antes de incluirlo**:
+Se **amplía `docs/pruebas-manuales.md`** con los bloques siguientes. Cada caso se redacta con pasos exactos y **se ejecuta antes de incluirlo**. *Nota (v0.6): la guía ya usaba la letra L para los controles de coste de la spec 03b (PM-L01 a PM-L06), así que los bloques de esta spec son **M a R** (en la v0.1 a v0.5 eran L a Q) y sus casos se numeran `PM-M01`, `PM-N01`, etc.:*
 
 | Bloque | Qué debe cubrir |
 |---|---|
-| L. Análisis ampliado | Con el proveedor fake: aparecen libros a granel, cuadro, ropa de armario y un objeto sin catalogar; con Gemini real: fotos propias con objetos pequeños; nombres mostrados como texto |
-| M. Revisión de sin catalogar | Asignar a catálogo, aceptar como personalizado, descartar; volumen provisional frente a confirmado; pendientes visibles en la tarjeta de la habitación |
-| N. Inventario | Crear mudanza y habitaciones, añadir objeto del catálogo y personalizado, editar cantidad y delicado, borrar, límites (mensaje al alcanzarlos), guardar propuesta en modo añadir y reemplazar |
-| O. Plan de cajas | Resumen, filtros, detalle de caja, delicadas, "fuera de cajas", provisionales, cambio de delicado y efecto en el plan, determinismo (recalcular da lo mismo) |
-| P. Control de acceso | Con dos usuarios, probar con `curl` el acceso cruzado a cada endpoint (`404`) y sin token (`401`); borrado de cuenta elimina el inventario |
-| Q. Accesibilidad | Recorrido por teclado del flujo de revisión y del plan de cajas, diálogos, lector de pantalla en la lista de objetos |
+| M. Análisis ampliado | Con el proveedor fake: aparecen libros a granel, cuadro, ropa de armario y un objeto sin catalogar; con Gemini real: fotos propias con objetos pequeños; nombres mostrados como texto |
+| N. Revisión de sin catalogar | Asignar a catálogo, aceptar como personalizado, descartar; volumen provisional frente a confirmado; pendientes visibles en la tarjeta de la habitación |
+| O. Inventario | Crear mudanza y habitaciones, añadir objeto del catálogo y personalizado, editar cantidad y delicado, borrar, límites (mensaje al alcanzarlos), guardar propuesta en modo añadir y reemplazar |
+| P. Plan de cajas | Resumen, filtros, detalle de caja, delicadas, "fuera de cajas", provisionales, cambio de delicado y efecto en el plan, determinismo (recalcular da lo mismo) |
+| Q. Control de acceso | Con dos usuarios, probar con `curl` el acceso cruzado a cada endpoint (`404`) y sin token (`401`); borrado de cuenta elimina el inventario |
+| R. Accesibilidad | Recorrido por teclado del flujo de revisión y del plan de cajas, diálogos, lector de pantalla en la lista de objetos |
 
 **Evaluación de calidad de detección (para la memoria del TFM):** plantilla en la guía para 3-5 fotos propias de habitaciones distintas: objetos relevantes reales, detectados correctamente, omitidos, falsos positivos, sin catalogar, y, en objetos a granel, si la estimación cae dentro de la tolerancia (misma franja de llenado o ±30 % aproximado). No se exige exactitud. Se resume como tabla de recuperación y precisión aproximadas. Las fotos propias **no se suben al repositorio**; los tests e2e usan imágenes sintéticas.
 
@@ -222,7 +222,7 @@ Se **amplía `docs/pruebas-manuales.md`** con los bloques siguientes. Cada caso 
 - [ ] **CA-14** Los contratos existentes (`/rooms/analyze`, `/packing/estimate`) solo cambian de forma aditiva y los tests de las specs 01, 02 y 04 siguen en verde.
 - [ ] **CA-15** `domain` y `application` no importan infraestructura (`lint-imports`), cobertura ≥ 90 % en esas capas (umbral actual del repo) y CI en verde.
 - [ ] **CA-16** Cero violaciones axe *serious* o *critical* en las pantallas nuevas y flujo completo operable con teclado.
-- [ ] **CA-17** La guía manual incluye los bloques L a Q, con todos los casos ejecutados, la tabla de trazabilidad actualizada y la plantilla de evaluación de calidad rellenada con fotos reales.
+- [ ] **CA-17** La guía manual incluye los bloques M a R, con todos los casos ejecutados (salvo los que requieren Gemini real, que quedan redactados y marcados como pendientes de ejecución por el autor), la tabla de trazabilidad actualizada y la plantilla de evaluación de calidad rellenada con fotos reales.
 - [ ] **CA-18** El README documenta el inventario, el catálogo ampliado y las limitaciones conocidas.
 
 ## 14. Plan de tests derivados
@@ -286,7 +286,7 @@ Se **amplía `docs/pruebas-manuales.md`** con los bloques siguientes. Cada caso 
 9. Frontend: análisis integrado, propuesta y revisión de sin catalogar.
 10. Frontend: plan de cajas y detalle de caja.
 11. e2e, accesibilidad y `make seed-demo` ampliado.
-12. Guía manual (bloques L a Q), evaluación de calidad con fotos reales y README.
+12. Guía manual (bloques M a R), evaluación de calidad con fotos reales y README.
 13. Recalibración de cuota y tope de la 03b con el coste medido.
 
 ## 16. Impacto en otras specs
@@ -294,7 +294,7 @@ Se **amplía `docs/pruebas-manuales.md`** con los bloques siguientes. Cada caso 
 - **Spec 00:** §6 sube a v1.4 con los códigos `RESOURCE_LIMIT_REACHED`, `CATALOG_KEY_UNKNOWN` e `ITEM_NOT_RESOLVABLE`.
 - **Spec 01:** no se reescribe. Las ampliaciones (campos opcionales de detección, categorías nuevas, límite de 1000 solo para entradas `bulk`) son aditivas y se describen aquí; RN-03 y CA-07 de la 01 siguen valiendo para entradas no `bulk`.
 
-- **Spec 05 (Fase B):** añade esta spec a las puertas de entrada; la migración es aditiva y el smoke test debe comprobar que las rutas nuevas devuelven `401` sin token. Los casos `[prod]` de la guía incluyen los bloques N a P.
+- **Spec 05 (Fase B):** añade esta spec a las puertas de entrada; la migración es aditiva y el smoke test debe comprobar que las rutas nuevas devuelven `401` sin token. Los casos `[prod]` de la guía incluyen los bloques O a Q (inventario, plan de cajas y control de acceso).
 - **Spec 03b:** recalibrar `ANALYSIS_DAILY_QUOTA_PER_USER` y `ANALYSIS_GLOBAL_DAILY_CAP` con el coste medido del análisis ampliado.
 - **Spec 02:** documentar que el reparto detallado y el estimador comparten cálculo y las diferencias de cifras.
 - **Spec 04:** las pantallas `/analyze` y `/packing` siguen disponibles; se evaluará retirarlas cuando los flujos nuevos estén validados.
@@ -314,3 +314,4 @@ Se **amplía `docs/pruebas-manuales.md`** con los bloques siguientes. Cada caso 
 | 0.3 | Pasos 3 a 5 de la parte backend. Columna `user_edited` (RN-10) y claves foráneas compuestas por propietario. Las detecciones del modelo **sin `label`** conservan la semántica de la spec 01 (un `otro` sin volumen se descarta, RN-06); las que traen `label` (esquema ampliado) siguen la RN-2: un objeto sin catalogar sin dimensiones se conserva como `needs_review` sin volumen. Avisos nuevos del análisis (aditivos): `UNCATALOGED_WITHOUT_VOLUME` y `UNCATALOGED_VOLUME_CLAMPED`. Los campos desconocidos de la respuesta del modelo se descartan (RN-3); los valores fuera de un enum cerrado (`category`, `fill_level`) o unas dimensiones mal formadas se ignoran sin romper el análisis. Los identificadores de ruta son UUID (`/{id:uuid}`): uno mal formado es un `404`. |
 | 0.4 | Decisiones del Paso 6: el contenido estimado se **descuenta** (resta, mínimo 0) en vez de sustituirse; el plan muestra el remanente y avisa si el inventario supera la estimación; añadir un objeto nunca baja el volumen total; `rules_version` 1.1.0 con el mismo guardarraíl que el catálogo (semver + hash de referencia). |
 | 0.5 | `ImportResponse.item_ids` (aditivo): ids creados en el orden de la propuesta, para encadenar `accept_custom` desde el frontend. |
+| 0.6 | Cierre de la documentación (pasos 12 y 13): los bloques de la guía manual pasan de **L a Q** a **M a R** porque la letra L ya la ocupaban los controles de coste de la spec 03b (PM-L01 a PM-L06); los casos `[prod]` son los bloques **O a Q**. CA-17 y §16 actualizados. |

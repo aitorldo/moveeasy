@@ -45,4 +45,28 @@ describe("endpoints tipados", () => {
     expect(request).toHaveBeenNthCalledWith(1, "/health/live", { auth: false });
     expect(request).toHaveBeenNthCalledWith(2, "/health/ready", { auth: false });
   });
+
+  it("endpoints de mudanzas: rutas, métodos y cuerpos", async () => {
+    const { api, request } = setup();
+    await api.listMoves();
+    await api.createMove({ name: "Madrid", move_date: null });
+    await api.getMove("abc");
+    await api.updateMove("abc", { name: "Nuevo" });
+    await api.deleteMove("abc");
+    await api.createRoom("abc", { name: "Salón", room_type: "salon" });
+    expect(request.mock.calls.map((c) => [c[0], (c[1] as { method?: string } | undefined)?.method])).toEqual([
+      ["/api/v1/moves", undefined],
+      ["/api/v1/moves", "POST"],
+      ["/api/v1/moves/abc", undefined],
+      ["/api/v1/moves/abc", "PATCH"],
+      ["/api/v1/moves/abc", "DELETE"],
+      ["/api/v1/moves/abc/rooms", "POST"],
+    ]);
+  });
+
+  it("los ids de la URL se codifican: no se puede salir de la ruta", async () => {
+    const { api, request } = setup();
+    await api.getMove("../users/me?x=1#");
+    expect(request.mock.calls[0]?.[0]).toBe("/api/v1/moves/..%2Fusers%2Fme%3Fx%3D1%23");
+  });
 });

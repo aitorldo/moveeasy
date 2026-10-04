@@ -4,6 +4,7 @@ import type { ReactElement } from "react";
 
 import { createApp, type App } from "@/lib/app";
 import { AppProvider } from "@/features/auth/session-context";
+import { RequireAuth } from "@/features/auth/require-auth";
 import { ORIGIN, server } from "./server";
 
 import { nav, router } from "./nav-mock";
@@ -39,3 +40,19 @@ export function renderWithApp(ui: ReactElement, app: App = createApp()) {
   apps.push(app);
   return { app, ...render(<AppProvider app={app}>{ui}</AppProvider>) };
 }
+
+/** Pantalla privada con la guardia de rutas real y sesión viva (el refresh del arranque da token). */
+export function renderPrivate(ui: ReactElement, app: App = createApp()) {
+  loggedIn();
+  apps.push(app);
+  return {
+    app,
+    ...render(
+      <AppProvider app={app}>
+        <RequireAuth>{ui}</RequireAuth>
+      </AppProvider>,
+    ),
+  };
+}
+
+export const API = `${ORIGIN}/api/v1`;

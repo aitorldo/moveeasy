@@ -10,6 +10,7 @@ const DIAGNOSTICS = process.env.NEXT_PUBLIC_ENABLE_DIAGNOSTICS === "true";
 
 const LINKS = [
   { href: "/", label: "Inicio" },
+  { href: "/moves", label: "Mudanzas" },
   { href: "/analyze", label: "Analizar habitación" },
   { href: "/packing", label: "Cajas y materiales" },
   { href: "/account", label: "Cuenta" },

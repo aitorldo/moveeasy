@@ -13,11 +13,13 @@ export function ItemGroups({
   catalog,
   onEdit,
   onDelete,
+  onResolve,
 }: {
   groups: readonly ItemGroup[];
   catalog: ReadonlyMap<string, CatalogEntry>;
   onEdit: (item: Item) => void;
   onDelete: (item: Item) => void;
+  onResolve: (item: Item, action: "assign" | "custom" | "discard") => void;
 }) {
   return (
     <div className="space-y-6">
@@ -64,7 +66,20 @@ export function ItemGroups({
                         </ul>
                       </td>
                       <td className="py-2">
-                        <div className="flex gap-2">
+                        <div className="flex flex-wrap gap-2">
+                          {item.status === "needs_review" ? (
+                            <>
+                              <button type="button" onClick={() => onResolve(item, "assign")} aria-label={`Asignar ${item.name} al catálogo`} className="rounded border border-amber-800 px-2 py-1 hover:bg-amber-50">
+                                Asignar al catálogo
+                              </button>
+                              <button type="button" onClick={() => onResolve(item, "custom")} aria-label={`Aceptar ${item.name} como personalizado`} className="rounded border border-amber-800 px-2 py-1 hover:bg-amber-50">
+                                Aceptar como personalizado
+                              </button>
+                              <button type="button" onClick={() => onResolve(item, "discard")} aria-label={`Descartar ${item.name}`} className="rounded border border-red-800 px-2 py-1 text-red-900 hover:bg-red-50">
+                                Descartar
+                              </button>
+                            </>
+                          ) : null}
                           <button
                             type="button"
                             onClick={() => onEdit(item)}

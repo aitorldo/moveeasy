@@ -178,13 +178,15 @@ describe("análisis", () => {
     expect(screen.getByText(/"catalog_version": "1\.0\.0"/)).toBeInTheDocument();
   });
 
-  it("avisos del análisis se muestran", async () => {
-    server.use(http.post(ANALYZE, () => HttpResponse.json({ ...analysis(), warnings: ["no_items_detected"] })));
+  it("avisos del análisis se muestran traducidos (código conocido) o con mensaje genérico (desconocido)", async () => {
+    server.use(http.post(ANALYZE, () => HttpResponse.json({ ...analysis(), warnings: ["NO_ITEMS_DETECTED", "AVISO_NUEVO"] })));
     const u = user();
     renderPage();
     await choose(u, jpeg());
     await u.click(screen.getByRole("button", { name: /analizar/i }));
-    expect(await screen.findByText(/aviso: no_items_detected/i)).toBeInTheDocument();
+    expect(await screen.findByText(/aviso: no se ha detectado ningún objeto en la foto/i)).toBeInTheDocument();
+    expect(screen.getByText(/aviso: hay un aviso del servidor/i)).toBeInTheDocument();
+    expect(screen.queryByText(/^Aviso: NO_ITEMS_DETECTED/)).toBeNull(); // el JSON crudo sí lo lleva
   });
 
   it("test_submit_buttons_ignore_double_click: dos clics = una petición", async () => {

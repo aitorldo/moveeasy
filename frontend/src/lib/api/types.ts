@@ -25,6 +25,11 @@ export type UpdateItemBody = S["UpdateItemRequest"];
 export type UpdateRoomBody = S["UpdateRoomRequest"];
 export type Catalog = S["CatalogResponse"];
 export type CatalogEntry = S["CatalogItemResponse"];
+export type ImportBody = S["ImportItemsRequest"];
+export type ImportResult = S["ImportResponse"];
+export type ImportMode = S["ImportMode"];
+export type ProposalItemBody = S["ProposalItemIn"];
+export type DimensionsBody = S["DimensionsIn"];
 export type HealthLive = S["HealthResponse"];
 export type HealthReady = S["ReadyResponse"];
 

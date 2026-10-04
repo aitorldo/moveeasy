@@ -6,7 +6,7 @@ import { useRef, useState, type FormEvent } from "react";
 import { Alert, Field } from "@/components/form";
 import { usePlan } from "@/features/plan/plan-context";
 import type { RoomAnalysis } from "@/lib/api/types";
-import { itemsFromAnalysis, LABEL_MESSAGES, MAX_ROOMS, suggestLabel, validateLabel } from "@/lib/plan";
+import { EXCLUDED_MESSAGES, LABEL_MESSAGES, MAX_ROOMS, splitForPacking, suggestLabel, validateLabel } from "@/lib/plan";
 
 /** Añade el resultado a las habitaciones de la mudanza (en memoria) para estimar las cajas. */
 export function AddToPlan({ analysis }: { analysis: RoomAnalysis }) {
@@ -15,6 +15,7 @@ export function AddToPlan({ analysis }: { analysis: RoomAnalysis }) {
   const [error, setError] = useState<string | null>(null);
   const [added, setAdded] = useState<string | null>(null);
   const input = useRef<HTMLInputElement>(null);
+  const split = splitForPacking(analysis);
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -25,7 +26,7 @@ export function AddToPlan({ analysis }: { analysis: RoomAnalysis }) {
       input.current?.focus();
       return;
     }
-    addRoom({ label: label.trim(), roomType: analysis.room_type, items: itemsFromAnalysis(analysis) });
+    addRoom({ label: label.trim(), roomType: analysis.room_type, items: split.items });
     setError(null);
     setAdded(label.trim());
   }
@@ -50,6 +51,18 @@ export function AddToPlan({ analysis }: { analysis: RoomAnalysis }) {
         hint="Debe ser único entre tus habitaciones."
         maxLength={200}
       />
+      {split.excluded.length > 0 ? (
+        <div role="note" className="rounded border border-amber-800 bg-amber-50 p-3 text-sm">
+          <p className="font-medium">Estos objetos no se enviarán a esta herramienta:</p>
+          <ul className="list-disc pl-5">
+            {split.excluded.map((e, i) => (
+              <li key={`${e.name}-${i}`}>
+                {e.name}: {EXCLUDED_MESSAGES[e.reason]}
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
       <Alert>{error}</Alert>
       <button
         type="submit"

@@ -132,7 +132,7 @@ afterEach(() => {
   apps.splice(0).forEach((a) => a.session.dispose());
 });
 
-const view = () => renderPrivate(<RoomPage moveId="m1" roomId="r1" />);
+const view = () => renderPrivate(<RoomPage moveId="m1" roomId="r1" />, { profile: true });
 
 describe("detalle de habitación", () => {
   it("agrupa los objetos por categoría en tablas con cabeceras y etiquetas con texto", async () => {

@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 
@@ -8,9 +7,11 @@ import { ConfirmDialog } from "@/components/confirm-dialog";
 import { LiveStatus } from "@/components/live-status";
 import { useApp } from "@/features/auth/session-context";
 import { useResource } from "@/features/common/use-resource";
+import { GuardedLink as Link, useUnsavedGuard } from "@/features/navigation/navigation-guard";
 import { NameDialog } from "@/features/moves/name-dialog";
+import { useProposals } from "@/features/proposals/proposal-context";
 import { ApiError, GENERIC_MESSAGE } from "@/lib/api/errors";
-import { ROOM_TYPES, type CatalogEntry, type Item, type ItemCategory, type RoomType } from "@/lib/api/types";
+import { ROOM_TYPES, type UpdateItemBody, type CatalogEntry, type Item, type ItemCategory, type RoomAnalysis, type RoomType } from "@/lib/api/types";
 import {
   categoryLabel,
   FILTER_LABELS,
@@ -18,11 +19,17 @@ import {
   NO_FILTERS,
   type ItemFilter,
 } from "@/lib/inventory/items";
+import { proposalFromAnalysis, type Custom } from "@/lib/inventory/proposal";
+import type { SaveResult } from "@/lib/inventory/save";
 import { plural, volumeLabel } from "@/lib/inventory/text";
+import { warningMessage } from "@/lib/inventory/warnings";
 import { ROOM_LABELS } from "@/lib/plan";
 import { AddItemDialog } from "./add-item-dialog";
+import { AnalyzeRoomPanel } from "./analyze-room-panel";
 import { EditItemDialog } from "./edit-item-dialog";
 import { ItemGroups } from "./item-table";
+import { ProposalPanel } from "./proposal-panel";
+import { AssignDialog, CustomDialog } from "./resolve-dialogs";
 
 /** Detalle de una habitación: objetos por categoría, filtros, alta, edición y borrado. */
 export function RoomPage({ moveId, roomId }: { moveId: string; roomId: string }) {
@@ -40,6 +47,12 @@ export function RoomPage({ moveId, roomId }: { moveId: string; roomId: string })
   const [deletingRoom, setDeletingRoom] = useState(false);
   const [pending, setPending] = useState(false);
   const [dialogError, setDialogError] = useState<string | null>(null);
+  const proposals = useProposals();
+  const proposal = proposals.get(roomId);
+  const [analyzing, setAnalyzing] = useState(false);
+  const [report, setReport] = useState<SaveResult | null>(null);
+  const [resolving, setResolving] = useState<{ item: Item; action: "assign" | "custom" } | null>(null);
+  useUnsavedGuard(proposal.entries.length > 0); // aviso al salir con la propuesta sin guardar
 
   const gone = room.error?.code === "NOT_FOUND";
   useEffect(() => {
@@ -113,6 +126,18 @@ export function RoomPage({ moveId, roomId }: { moveId: string; roomId: string })
     router.push(`/moves/${encodeURIComponent(moveId)}`);
   }
 
+  async function resolveItem(item: Item, body: UpdateItemBody, done: string) {
+    try {
+      await api.updateItem(item.id, body);
+      setStatus(done);
+      setResolving(null);
+      room.reload();
+    } catch (e) {
+      if (e instanceof ApiError && e.code === "NOT_FOUND") room.reload();
+      throw e;
+    }
+  }
+
   return (
     <div className="space-y-6">
       <p>
@@ -146,6 +171,14 @@ export function RoomPage({ moveId, roomId }: { moveId: string; roomId: string })
           </button>
           <button
             type="button"
+            onClick={() => setAnalyzing((open) => !open)}
+            aria-expanded={analyzing}
+            className="rounded border border-blue-800 px-3 py-2 font-medium text-blue-900 hover:bg-blue-50"
+          >
+            Analizar fotos
+          </button>
+          <button
+            type="button"
             onClick={() => {
               setRoomType(data.room_type);
               setRenaming(true);
@@ -167,6 +200,65 @@ export function RoomPage({ moveId, roomId }: { moveId: string; roomId: string })
         </div>
       </header>
       <LiveStatus message={status} />
+
+      {analyzing ? (
+        <AnalyzeRoomPanel
+          roomType={data.room_type}
+          onAnalysis={(analysis: RoomAnalysis) => {
+            proposals.append(roomId, proposalFromAnalysis(analysis, () => crypto.randomUUID()), analysis.warnings);
+            setReport(null);
+            setStatus(`Foto analizada: ${plural(analysis.items.length, "objeto añadido", "objetos añadidos")} a la propuesta (sin guardar).`);
+          }}
+        />
+      ) : null}
+
+      {proposal.entries.length > 0 ? (
+        <ProposalPanel
+          roomId={roomId}
+          entries={proposal.entries}
+          warnings={proposal.warnings}
+          catalog={catalog}
+          onChange={(change) => proposals.update(roomId, change)}
+          onDiscardAll={() => {
+            proposals.clear(roomId);
+            setStatus("Propuesta descartada.");
+          }}
+          onSaved={(saved) => {
+            proposals.clear(roomId);
+            setReport(saved);
+            setStatus("Propuesta guardada en la habitación.");
+            room.reload();
+          }}
+        />
+      ) : null}
+
+      {report ? (
+        <section aria-labelledby="informe-titulo" className="space-y-2 rounded border border-green-800 bg-green-50 p-4 text-sm">
+          <h2 id="informe-titulo" className="font-semibold">
+            Resultado del guardado
+          </h2>
+          <p>
+            {plural(report.result.added, "objeto guardado", "objetos guardados")}
+            {report.result.replaced > 0 ? `, ${plural(report.result.replaced, "objeto de la IA reemplazado", "objetos de la IA reemplazados")}` : ""}
+            {report.result.kept_edited > 0 ? `, ${plural(report.result.kept_edited, "objeto editado respetado", "objetos editados respetados")}` : ""}.
+          </p>
+          {report.result.warnings.length > 0 ? (
+            <ul className="list-disc pl-5 text-amber-900">
+              {report.result.warnings.map((w) => (
+                <li key={w}>Aviso: {warningMessage(w)}</li>
+              ))}
+            </ul>
+          ) : null}
+          {report.failed.length > 0 ? (
+            <div role="alert" className="font-medium text-red-900">
+              <p>
+                No se pudo marcar como personalizado: {report.failed.map((f) => f.name).join(", ")}. Se han guardado y siguen
+                en «sin catalogar»: resuélvelos desde la lista.
+              </p>
+            </div>
+          ) : null}
+        </section>
+      ) : null}
 
       <form role="search" aria-label="Filtrar objetos" onSubmit={(e) => e.preventDefault()} className="grid gap-3 sm:grid-cols-3">
         <div className="space-y-1">
@@ -226,7 +318,19 @@ export function RoomPage({ moveId, roomId }: { moveId: string; roomId: string })
       ) : shown === 0 ? (
         <p>Ningún objeto coincide con el filtro.</p>
       ) : (
-        <ItemGroups groups={visible} catalog={catalog} onEdit={setEditing} onDelete={(i) => { setDialogError(null); setDeleting(i); }} />
+        <ItemGroups
+          groups={visible}
+          catalog={catalog}
+          onEdit={setEditing}
+          onDelete={(i) => {
+            setDialogError(null);
+            setDeleting(i);
+          }}
+          onResolve={(item, action) => {
+            if (action === "discard") void resolveItem(item, { action: "discard" }, `Objeto «${item.name}» descartado.`);
+            else setResolving({ item, action });
+          }}
+        />
       )}
 
       {adding ? (
@@ -265,6 +369,34 @@ export function RoomPage({ moveId, roomId }: { moveId: string; roomId: string })
             Se borrará <strong>{deleting.name}</strong> de esta habitación.
           </p>
         </ConfirmDialog>
+      ) : null}
+      {resolving?.action === "assign" ? (
+        <AssignDialog
+          name={resolving.item.name}
+          onClose={() => setResolving(null)}
+          onAssign={(cat) =>
+            resolveItem(resolving.item, { action: "assign_catalog", catalog_key: cat.key }, `Objeto «${cat.name}» asignado al catálogo.`)
+          }
+        />
+      ) : null}
+      {resolving?.action === "custom" ? (
+        <CustomDialog
+          initialName={resolving.item.name}
+          onClose={() => setResolving(null)}
+          onAccept={(c: Custom) =>
+            resolveItem(
+              resolving.item,
+              {
+                action: "accept_custom",
+                name: c.name,
+                fragile: c.fragile,
+                boxable: c.boxable,
+                ...(c.dimensions ? { dimensions_cm: c.dimensions } : { unit_volume_m3: c.unitVolume }),
+              },
+              `Objeto «${c.name}» aceptado como personalizado.`,
+            )
+          }
+        />
       ) : null}
       {renaming ? (
         <NameDialog

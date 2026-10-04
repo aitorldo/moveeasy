@@ -4,6 +4,8 @@ import type {
   AddItemBody,
   Catalog,
   CreateMoveBody,
+  ImportBody,
+  ImportResult,
   Item,
   RoomDetail,
   UpdateItemBody,
@@ -63,6 +65,9 @@ export function createEndpoints(client: Pick<ApiClient, "request">) {
     deleteRoom: (roomId: string) => client.request<void>(`/api/v1/rooms/${id(roomId)}`, { method: "DELETE" }),
     addItem: (roomId: string, body: AddItemBody) =>
       client.request<Item>(`/api/v1/rooms/${id(roomId)}/items`, { method: "POST", json: body }),
+    /** Guarda una propuesta de análisis en la habitación (atómico en el servidor). */
+    importItems: (roomId: string, body: ImportBody) =>
+      client.request<ImportResult>(`/api/v1/rooms/${id(roomId)}/items/import`, { method: "POST", json: body }),
     updateItem: (itemId: string, body: UpdateItemBody) =>
       client.request<Item>(`/api/v1/items/${id(itemId)}`, { method: "PATCH", json: body }),
     deleteItem: (itemId: string) => client.request<void>(`/api/v1/items/${id(itemId)}`, { method: "DELETE" }),

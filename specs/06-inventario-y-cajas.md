@@ -1,6 +1,6 @@
 # SPEC-06: Inventario por habitación, análisis ampliado y detalle de cajas
 
-- **Estado:** Borrador v0.2 (v0.2: decisiones del Paso 0 de la parte backend: cajas con dos fuentes, cantidades bulk, `fill_levels`, `content_hash`, códigos de error, historial en §18)
+- **Estado:** Borrador v0.3 (v0.3: pasos 3 a 5, ver §18; v0.2: decisiones del Paso 0 de la parte backend: cajas con dos fuentes, cantidades bulk, `fill_levels`, `content_hash`, códigos de error, historial en §18)
 - **Depende de:** 00, 01 (análisis de habitación), 02 (packing), 03 (auth), 03b (costes), 04 (frontend), deployment (Fase A)
 - **Se ejecuta antes de:** 05 (Fase B). Esta spec añade tablas y endpoints, así que entra en las puertas de la Fase B
 - **Cierra:** la limitación de la spec 03 (RN-8 y CA-3): por primera vez hay recursos persistidos por usuario sobre los que probar el control de acceso (IDOR)
@@ -53,7 +53,7 @@ Reglas: `domain` y `application` no importan FastAPI, SQLAlchemy ni el SDK de Ge
 
 **`moves`**: `id` (UUID), `owner_id` (FK a `users`, borrado en cascada), `name`, `move_date` (nulo), `created_at`, `updated_at`.
 **`rooms`**: `id`, `move_id` (FK, cascada), `owner_id`, `name`, `room_type`, `position`, `created_at`, `updated_at`.
-**`room_items`**: `id`, `room_id` (FK, cascada), `owner_id`, `catalog_key` (nulo), `name`, `category`, `quantity` (≥ 1), `approximate` (bool), `unit_volume_m3`, `volume_source` (`catalog` | `model_estimate` | `user`), `width_cm`, `depth_cm`, `height_cm` (nulos), `fragile` (bool), `boxable` (bool), `source` (`ai` | `manual`), `status` (`confirmed` | `needs_review`), `notes`, `catalog_snapshot_version`, `created_at`, `updated_at`.
+**`room_items`**: `id`, `room_id` (FK, cascada), `owner_id`, `catalog_key` (nulo), `name`, `category`, `quantity` (≥ 1), `approximate` (bool), `unit_volume_m3`, `volume_source` (`catalog` | `model_estimate` | `user`), `width_cm`, `depth_cm`, `height_cm` (nulos), `fragile` (bool), `boxable` (bool), `source` (`ai` | `manual`), `status` (`confirmed` | `needs_review`), `notes`, `catalog_snapshot_version`, `user_edited` (bool), `created_at`, `updated_at`. `user_edited` implementa la RN-10 (un objeto editado por el usuario no lo reemplaza `replace_ai`). `unit_volume_m3` es nulo solo en objetos `needs_review` sin dimensiones (RN-2). Las claves foráneas de habitaciones y objetos son **compuestas** (`id`, `owner_id`): la base de datos no admite un hijo de un propietario colgando del padre de otro.
 
 `owner_id` se repite en habitaciones y objetos para que **toda consulta filtre por propietario** sin depender de uniones. Tablas en el esquema `moveeasy`, con RLS activo y sin políticas (como en la spec 03). Migración solo aditiva (compatible con la revisión anterior).
 
@@ -307,3 +307,4 @@ Se **amplía `docs/pruebas-manuales.md`** con los bloques siguientes. Cada caso 
 |---|---|
 | 0.1 | Borrador inicial. |
 | 0.2 | Decisiones del Paso 0 de la parte backend: plan con dos fuentes (objetos `boxable` y contenido estimado sustituible, RN-19), cantidades `bulk` hasta 1000 con tope de volumen por objeto (RN-12), reparto por bloques sin expandir unidades (RN-17), `fill_levels` y `fill_level` prioritario (RN-1), `catalog_version` semver más `content_hash` para el `ETag`, códigos de error con estado HTTP y regla de mensaje común para las dos claves desconocidas. |
+| 0.3 | Pasos 3 a 5 de la parte backend. Columna `user_edited` (RN-10) y claves foráneas compuestas por propietario. Las detecciones del modelo **sin `label`** conservan la semántica de la spec 01 (un `otro` sin volumen se descarta, RN-06); las que traen `label` (esquema ampliado) siguen la RN-2: un objeto sin catalogar sin dimensiones se conserva como `needs_review` sin volumen. Avisos nuevos del análisis (aditivos): `UNCATALOGED_WITHOUT_VOLUME` y `UNCATALOGED_VOLUME_CLAMPED`. Los campos desconocidos de la respuesta del modelo se descartan (RN-3); los valores fuera de un enum cerrado (`category`, `fill_level`) o unas dimensiones mal formadas se ignoran sin romper el análisis. Los identificadores de ruta son UUID (`/{id:uuid}`): uno mal formado es un `404`. |

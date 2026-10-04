@@ -333,7 +333,7 @@ def test_enums_match_spec_values():
     # Las cuatro de la spec 01 no cambian; la spec 06 §6 añade categorías (solo valores nuevos)
     assert {"mueble", "electrodomestico", "voluminoso", "otro"} <= {c.value for c in ItemCategory}
     assert {c.value for c in ConfidenceLevel} == {"alta", "media"}
-    assert {w.value for w in W} == {
+    legacy_warnings = {
         "NO_ITEMS_DETECTED",
         "LOW_CONFIDENCE_DISCARDED",
         "UNKNOWN_KEY_RECLASSIFIED",
@@ -341,4 +341,10 @@ def test_enums_match_spec_values():
         "QUANTITY_CLAMPED",
         "TOO_MANY_ITEMS",
         "UNUSUAL_VOLUME",
+    }
+    # Los siete de la spec 01 no cambian; la spec 06 (RN-2) añade dos, de forma aditiva
+    assert legacy_warnings <= {w.value for w in W}
+    assert {w.value for w in W} - legacy_warnings == {
+        "UNCATALOGED_WITHOUT_VOLUME",
+        "UNCATALOGED_VOLUME_CLAMPED",
     }

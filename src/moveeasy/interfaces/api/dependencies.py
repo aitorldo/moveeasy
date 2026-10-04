@@ -43,6 +43,7 @@ from moveeasy.application.ports import (
 from moveeasy.application.quota import GetAnalysisQuota, QuotaMeteredVisionAnalyzer
 from moveeasy.application.refresh_session import RefreshSession
 from moveeasy.application.register_user import RegisterUser
+from moveeasy.domain.services import RoomAnalysisBuilder
 from moveeasy.domain.volume import VolumePolicy
 from moveeasy.infrastructure.config import Settings, get_settings
 from moveeasy.interfaces.api.client_ip import resolve_client_ip
@@ -87,8 +88,10 @@ def get_analyze_room(
     sanitizer: Annotated[ImageSanitizer, Depends(get_image_sanitizer)],
     analyzer: Annotated[VisionAnalyzer, Depends(get_metered_vision_analyzer)],
     catalog_repository: Annotated[CatalogRepository, Depends(get_catalog_repository)],
+    settings: Annotated[Settings, Depends(get_settings)],
 ) -> AnalyzeRoom:
-    return AnalyzeRoom(sanitizer, analyzer, catalog_repository)
+    builder = RoomAnalysisBuilder(_policy(settings))  # cotas de volumen configurables (RN-2)
+    return AnalyzeRoom(sanitizer, analyzer, catalog_repository, builder)
 
 
 def get_list_catalog(

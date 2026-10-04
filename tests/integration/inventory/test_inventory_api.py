@@ -736,3 +736,55 @@ async def test_saved_item_keeps_volume_after_catalog_change(alice, sql):
     assert edit.status_code == 200 and edit.json()["catalog_key_obsolete"] is True
     fresh = await alice.make_item(room, "silla", 1)
     assert fresh["catalog_key_obsolete"] is False
+
+
+# --- Flujo completo: analizar (fake) → revisar → guardar en la habitación -----------------------
+
+
+async def test_analysis_proposal_round_trips_into_the_inventory(alice):
+    """CA-1, CA-2, CA-5: el proveedor fake (RN-7) → propuesta → items/import → inventario."""
+    from tests.integration.api.conftest import jpeg_bytes
+
+    r = await alice.client.post(
+        f"{BASE}/rooms/analyze",
+        files={"file": ("foto.jpg", jpeg_bytes(), "image/jpeg")},
+        data={"room_type": "salon"},
+        headers=alice.headers,
+    )
+    assert r.status_code == 200, r.text
+    proposal = r.json()
+    by_key = {i["catalog_key"]: i for i in proposal["items"] if i["status"] == "confirmed"}
+    assert (
+        by_key["libros_estanteria"]["quantity"] == 90 and by_key["libros_estanteria"]["approximate"]
+    )
+    assert (
+        by_key["libros_estanteria"]["unit_volume_exact_m3"] == "0.001"
+    )  # 2 decimales lo dejarían a 0
+    pending = [i for i in proposal["items"] if i["status"] == "needs_review"]
+    assert len(pending) == 2 and all(i["catalog_key"] == "otro" for i in pending)
+
+    items = [
+        {
+            "catalog_key": None if i["catalog_key"] == "otro" else i["catalog_key"],
+            "name": i["label"] or i["name"],
+            "quantity": i["quantity"],
+            "category": i["category"],
+            "approximate": i["approximate"],
+            "fragile": i["fragile"],
+            "dimensions_cm": i["dimensions_cm"],
+        }
+        for i in proposal["items"]
+    ]
+    room = await alice.make_room(await alice.make_move())
+    saved = await alice.post(f"/rooms/{room}/items/import", {"mode": "add", "items": items})
+    assert saved.status_code == 200 and saved.json()["warnings"] == []
+
+    detail = (await alice.get(f"/rooms/{room}")).json()
+    stored = [i for g in detail["groups"] for i in g["items"]]
+    assert detail["totals"]["item_count"] == len(proposal["items"])
+    assert detail["totals"]["pending_review"] == 2
+    assert {i["source"] for i in stored} == {"ai"}
+    hostile = next(i for i in stored if "<img" in i["name"])
+    assert hostile["status"] == "needs_review" and "Ignora las instrucciones" in hostile["name"]
+    books = next(i for i in stored if i["catalog_key"] == "libros_estanteria")
+    assert (books["quantity"], books["approximate"], books["total_volume_m3"]) == (90, True, "0.09")

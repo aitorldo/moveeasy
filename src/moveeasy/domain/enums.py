@@ -58,6 +58,9 @@ class AnalysisWarning(StrEnum):
     QUANTITY_CLAMPED = "QUANTITY_CLAMPED"
     TOO_MANY_ITEMS = "TOO_MANY_ITEMS"
     UNUSUAL_VOLUME = "UNUSUAL_VOLUME"
+    # Spec 06 RN-2/RN-5: objetos sin catalogar que quedan pendientes de revisión
+    UNCATALOGED_WITHOUT_VOLUME = "UNCATALOGED_WITHOUT_VOLUME"
+    UNCATALOGED_VOLUME_CLAMPED = "UNCATALOGED_VOLUME_CLAMPED"
 
 
 class InvalidImageReason(StrEnum):

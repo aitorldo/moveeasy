@@ -113,7 +113,7 @@ def _load_data(
     return catalog_repository, rules_repository
 
 
-def _vision_analyzer(settings: Settings) -> VisionAnalyzer:
+def _vision_analyzer(settings: Settings, catalog: CatalogRepository) -> VisionAnalyzer:
     if settings.app_env != "pro":
         return FakeVisionAnalyzer()
     key = settings.gemini_api_key
@@ -123,6 +123,7 @@ def _vision_analyzer(settings: Settings) -> VisionAnalyzer:
         create_gemini_client(key.get_secret_value()),
         settings.gemini_vision_model,
         thinking_level=settings.gemini_thinking_level,
+        catalog=catalog.get_catalog(),
     )
 
 
@@ -194,7 +195,7 @@ def build_adapters(
         catalog_repository=catalog_repository,
         packing_rules_repository=rules_repository,
         image_sanitizer=PillowImageSanitizer(),
-        vision_analyzer=_vision_analyzer(settings),
+        vision_analyzer=_vision_analyzer(settings, catalog_repository),
         readiness_probe=_readiness_probe(settings),
         clock=clock,
         id_generator=ids,

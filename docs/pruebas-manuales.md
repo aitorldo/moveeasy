@@ -1455,3 +1455,68 @@ Suma las filas de **un mismo modelo y configuración** (ΣR, ΣTP, ΣFP, ΣU, Σ
 
 > Con 3 a 5 fotos son cifras orientativas, no estadísticas: en la memoria preséntalas así y cita las confusiones
 > concretas de *Notas*. **Estado: plantilla sin rellenar (pendiente de ejecución por el autor con fotos reales).**
+
+## 8. Medir el coste real de un análisis y recalibrar la cuota y el tope (spec 03b §13, spec 06 RN-6)
+
+**Para qué:** `ANALYSIS_DAILY_QUOTA_PER_USER` y `ANALYSIS_GLOBAL_DAILY_CAP` limitan el gasto en Gemini. Sus valores
+iniciales eran una estimación; el análisis ampliado (más texto en la respuesta, objetos pequeños) puede costar más por
+análisis. Aquí se mide el coste real y se deriva de él el tope, **con la fórmula de la spec 03b (RN-12)**:
+
+> **Presupuesto máximo diario = (`ANALYSIS_GLOBAL_DAILY_CAP` + suma de overrides de cuota) × coste por análisis**
+
+**No cambies ningún valor hasta tener tus mediciones.** Esta sección solo describe cómo obtenerlas y cómo calcular.
+
+### 8.1 Medición
+
+1. **Preparación.** `make pro` con tu `GEMINI_API_KEY` (P-07). Anota `GEMINI_VISION_MODEL` y `GEMINI_THINKING_LEVEL` (el
+   coste depende de ambos: el razonamiento se factura como tokens de salida). En `.env.pro` sube temporalmente las
+   dos variables de coste (por ejemplo a `40`) para no toparte con el tope durante la prueba y **anota los valores
+   que tenías para restaurarlos**. Usa un usuario nuevo solo para esto.
+2. **Muestra.** Lanza **entre 20 y 30 análisis** (es una cantidad pequeña, de coste mínimo) con fotos *representativas*
+   y variadas: algunas habitaciones sencillas, otras muy cargadas de objetos pequeños, tamaños de imagen distintos
+   (la API reduce a 2048 px, pero la foto influye en los tokens de entrada). Mejor 10 fotos distintas dos veces cada
+   una que la misma 30 veces. Anota el momento de inicio y de fin (hora UTC).
+3. **Cuántos hiciste.** El log de la API registra cada análisis correcto sin contenido del usuario:
+   `docker logs moveeasy-pro-api-pro-1 2>&1 | grep -c vision_ok` (cada línea trae `model`, `latency_ms` e `items`; **no**
+   trae tokens ni coste). Usa también `grep vision_` para contar los fallidos, que también cuestan si llegaron al modelo.
+4. **Tokens y coste.** Abre Google AI Studio (<https://aistudio.google.com>) → **Dashboard / Usage and billing** del
+   proyecto de tu clave, filtra por el modelo y por la franja horaria de la prueba y anota: nº de peticiones, **tokens
+   de entrada** y **tokens de salida** (incluidos los de razonamiento). Si la clave está en el nivel gratuito, el
+   panel no cobra; calcula entonces el coste *teórico* con los precios de la página oficial de precios de Gemini API
+   para ese modelo (consúltala el día de la medición: cambian) y con la cuenta de facturación de Google Cloud si el
+   proyecto la tiene (**Billing → Reports**, filtrando por servicio *Generative Language API* y por SKU).
+5. **Cálculo.**
+   - Tokens medios: `tokens_entrada_total / N` y `tokens_salida_total / N`.
+   - **Coste medio por análisis** `c_med` = `(tokens_entrada_total × precio_entrada + tokens_salida_total × precio_salida) / N`
+     (precios por token = precio por millón / 1 000 000). Si tienes el coste total de la factura: `coste_total / N`.
+   - **Coste de cálculo** `c`: no uses solo la media si quieres un *techo*. Usa el **percentil 90** de tus análisis (o
+     el máximo si son pocos): con tokens por petición del panel, o repitiendo la medición por foto. Guarda la media
+     para estimar el gasto *esperado*.
+6. **Registra** la medición:
+
+| Fecha | Modelo | Nivel de razonamiento | N análisis | Tokens entrada (total / medio) | Tokens salida (total / medio) | Coste total | `c_med` | `c` (p90 o máx.) | Notas |
+|---|---|---|---|---|---|---|---|---|---|
+| ____-__-__ | | | | | | | | | |
+
+7. **Restaura** `.env.pro` (los valores de antes) y `make pro`.
+
+### 8.2 Recalibración con la fórmula de la 03b
+
+1. Decide el **presupuesto máximo diario `B`** que estás dispuesto a gastar (por ejemplo, el de la cuenta de facturación).
+2. Despeja el tope global: **`ANALYSIS_GLOBAL_DAILY_CAP` = ⌊ B / c ⌋ − Σ overrides**, donde `Σ overrides` es la suma de
+   las cuotas propias que hayas dado a cuentas de confianza (cada una se suma entera porque no consume el tope global).
+   Si da ≤ 0, baja los overrides o sube `B`.
+3. Elige la **cuota por usuario** `ANALYSIS_DAILY_QUOTA_PER_USER` según cuántas personas esperas por día: lo razonable es
+   que `usuarios_esperados × cuota` no supere con mucho el tope (la cuota evita que una cuenta se lo gaste todo; el
+   tope protege el presupuesto). Mínimo útil: 1; el valor sugerido hasta ahora es 3.
+4. **Ejemplo ilustrativo con números inventados (no son una medición):** si `B` = 1 €/día, `c` = 0,01 € y dos cuentas
+   de confianza con 50 y 20 → `CAP = ⌊1 / 0,01⌋ − 70 = 30`; con 10 usuarios previstos, una cuota de 3 los acota a 30.
+5. **Aplica** los valores nuevos: en local, `.env.pro` y `make pro`; en la nube, las dos variables del servicio de Cloud
+   Run (Fase B). Comprueba con PM-L06 (que pro no arranca sin ellas), PM-L01 (cuota por defecto) y PM-L03 (tope global).
+6. **Deja constancia:** anota la medición en la tabla de 8.1, cierra la pregunta abierta de la spec 03b §13 y la línea
+   «pendiente: spec 03b §13» del README (sección *Controles de coste del análisis*).
+7. **Si el gasto se dispara** mientras tanto: modo de emergencia (`ANALYSIS_DAILY_QUOTA_PER_USER=0` y
+   `ANALYSIS_GLOBAL_DAILY_CAP=0`, PM-L04).
+
+**Estado: medición pendiente de ejecución por el autor** (requiere una `GEMINI_API_KEY` válida). No se ha cambiado
+ningún valor de cuota ni de tope.

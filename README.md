@@ -4,10 +4,11 @@ Planificador inteligente de mudanzas. TFM del Máster de Desarrollo con IA (Big 
 Estado: plataforma (spec `specs/00-platform.md`), análisis de habitaciones por foto
 (`specs/01-room-analysis.md`), cálculo de cajas y materiales (`specs/02-box-calculation.md`) y entornos
 dev/pro en local con Docker (`specs/deployment.md`, Fase A) y autenticación y control de acceso
-(`specs/03-auth.md`) y un frontend de validación (`specs/04-frontend.md`, Next.js; guía de pruebas manuales en
-[`docs/pruebas-manuales.md`](docs/pruebas-manuales.md)). API FastAPI con `/health/live`, `/health/ready`, registro/login/sesiones
-(`/api/v1/auth/*`, `/api/v1/users/me`), `POST /api/v1/rooms/analyze` y `POST /api/v1/packing/estimate` (estos dos,
-solo con usuario autenticado). El despliegue a Cloud Run (Fase B) es lo siguiente.
+(`specs/03-auth.md`), un frontend (`specs/04-frontend.md`, Next.js; guía de pruebas manuales en
+[`docs/pruebas-manuales.md`](docs/pruebas-manuales.md)) y el **inventario por habitación con análisis ampliado y plan de
+cajas detallado** (`specs/06-inventario-y-cajas.md`, ver [Inventario por habitación](#inventario-por-habitación-análisis-ampliado-y-plan-de-cajas-spec-06)). API FastAPI con `/health/live`, `/health/ready`, registro/login/sesiones
+(`/api/v1/auth/*`, `/api/v1/users/me`), `POST /api/v1/rooms/analyze`, `POST /api/v1/packing/estimate`, el inventario
+(`/api/v1/moves`, `/rooms`, `/items`, `/packing-plan`) y `GET /api/v1/catalog` (todos con usuario autenticado). El despliegue a Cloud Run (Fase B) es lo siguiente.
 
 ## Stack
 Python 3.11, FastAPI, pydantic-settings, Uvicorn, Pillow, google-genai (Gemini vía Google AI Studio),
@@ -312,8 +313,9 @@ Con el registro abierto, el gasto en Gemini está acotado por tres mandos, sin t
 
 **Presupuesto máximo diario** = `(ANALYSIS_GLOBAL_DAILY_CAP + suma de overrides) × coste por análisis`. Ejemplo:
 tope 100 y dos cuentas de confianza con 50 y 20 → `(100 + 70) × coste` por análisis. El coste por análisis se
-mide con Gemini real en `make pro` (pendiente: spec 03b §13); hasta entonces los valores iniciales son una
-estimación.
+mide con Gemini real en `make pro` (pendiente: spec 03b §13; procedimiento y recalibración en
+[`docs/pruebas-manuales.md` §8](docs/pruebas-manuales.md)); hasta entonces los valores iniciales son una
+estimación, y el análisis ampliado de la spec 06 puede costar más por análisis.
 
 Cada análisis reserva, en una sola transacción, una unidad del usuario y (si no tiene override) otra global; si
 falla cualquiera no queda nada reservado. Solo `VISION_UNAVAILABLE` devuelve las dos. Errores nuevos:
@@ -370,7 +372,7 @@ make dev        # http://localhost:3000 (frontend) y :8000 (API); make seed-demo
 make pro        # http://localhost:3001 (frontend de producción) y :8080 (API); exige .env.pro relleno
 make web-lint   # ESLint (sin dangerouslySetInnerHTML) y tsc --noEmit, en el contenedor
 make web-test   # Vitest + Testing Library + MSW + axe, cobertura >= 80 % en src/lib
-make e2e        # Playwright contra dev (relaja los límites por IP de la API y deja la cuota en 3; luego make dev)
+make e2e        # Playwright contra dev (relaja los límites de la API y deja la cuota en 3; luego make dev)
 npx playwright test --project=pro   # (en frontend/) contra make pro: 404 de /diagnostics, cabeceras y CSP
 make api-types  # regenera frontend/src/lib/api/schema.d.ts desde el OpenAPI de dev (versionado)
 make catalog-types   # regenera el catálogo del frontend desde data/volume_catalog.json (versionado)
@@ -401,7 +403,8 @@ proveedor *fake* y pro con Gemini real): [`docs/pruebas-manuales.md`](docs/prueb
   `/diagnostics` solo existe si se construye con `NEXT_PUBLIC_ENABLE_DIAGNOSTICS=true` (dev); en la imagen de pro es un 404 real.
 - **Catálogo (solución temporal):** la entrada manual de packing usa una copia generada y versionada de
   `data/volume_catalog.json` (la imagen web se construye con el contexto `frontend/`). Es solo una ayuda de validación:
-  el servidor es la autoridad. Candidato tras la Fase B: `GET /api/v1/catalog` (mini-spec propia).
+  el servidor es la autoridad. La spec 06 ya expone `GET /api/v1/catalog`, que usan las pantallas de inventario (buscador
+  del catálogo); la copia generada solo la siguen usando las herramientas de la spec 04 (`make catalog-types`).
 
 **Variables nuevas** (`.env.example`): `ALLOWED_ORIGINS` incluye `http://localhost:3000` y `:3001` (la API comprueba el
 `Origin` en refresh y logout); `WEB_TRUSTED_PROXY_HOPS` (proxies de confianza **delante de Next**; `0` en local);
@@ -428,6 +431,101 @@ de Google añade una entrada más antes de Next, y otra si Next llama a la API p
 - `npm audit` marca `braces` (solo herramientas de lint, vía `eslint-config-next`) en todas sus versiones y no hay parche: el CI
   bloquea por dependencias de **producción** (0 vulnerabilidades) y audita las de desarrollo sin bloquear.
 - `make e2e` deja la API de dev con los límites relajados hasta el siguiente `make dev`.
+
+## Inventario por habitación, análisis ampliado y plan de cajas (spec 06)
+
+Una **mudanza** tiene **habitaciones** y cada habitación tiene **objetos**. El usuario construye su inventario a mano o
+a partir del análisis de una foto, lo revisa y obtiene un **plan de cajas detallado** (qué va en cada caja, cuánto
+se llena, cuáles son delicadas). Todo es **privado por usuario**: toda consulta filtra por `owner_id` y un recurso
+ajeno responde `404` (nunca `403`), en cada endpoint.
+
+| Ruta del frontend | Qué hace |
+|---|---|
+| `/moves` | Lista de mudanzas: crear, renombrar y borrar (con confirmación) |
+| `/moves/[id]` | Tarjetas de habitaciones (objetos, volumen y **pendientes de revisión**), «Añadir habitación» y «Estimar cajas» |
+| `/moves/[id]/rooms/[roomId]` | Objetos por categoría con filtros, alta (del catálogo o personalizado), edición, borrado y **«Analizar fotos»** con panel de propuesta |
+| `/moves/[id]/packing` | **Plan de cajas**: resumen, materiales, filtros, detalle de cada caja, «fuera de cajas» y avisos de provisionales |
+| `/analyze`, `/packing` (spec 04) | Herramientas de validación que se mantienen con el contrato ampliado |
+
+**API** (todas con autenticación; errores en el sobre de la spec 00 §6; esquemas con `extra="forbid"`, así que no se
+puede asignar `owner_id`, `source` ni `status`):
+
+| Método y ruta | Para qué |
+|---|---|
+| `GET/POST /api/v1/moves`, `GET/PATCH/DELETE /api/v1/moves/{id}` | Mudanzas (el detalle trae las tarjetas de habitación) |
+| `POST /api/v1/moves/{id}/rooms`, `GET/PATCH/DELETE /api/v1/rooms/{id}` | Habitaciones (el detalle agrupa los objetos por categoría) |
+| `POST /api/v1/rooms/{id}/items`, `PATCH/DELETE /api/v1/items/{id}` | Objetos; `PATCH` con `action` resuelve un objeto sin catalogar (`assign_catalog`, `accept_custom`, `discard`) |
+| `POST /api/v1/rooms/{id}/items/import` | Guarda una propuesta de forma **atómica**: `mode` `add` o `replace_ai` (devuelve `item_ids` en el orden de la propuesta) |
+| `GET /api/v1/moves/{id}/packing-plan?content_level=` | Plan de cajas, calculado en cada petición a partir del inventario (no se guarda) |
+| `GET /api/v1/catalog?q=` | Catálogo con búsqueda; `ETag` = hash del contenido, `304` con `If-None-Match` |
+
+Códigos nuevos: `RESOURCE_LIMIT_REACHED` (409, límite de mudanzas, habitaciones, objetos o cajas del plan, sin guardado
+parcial), `CATALOG_KEY_UNKNOWN` (422, clave inexistente; el frontend muestra el mismo mensaje que `UNKNOWN_CATALOG_KEY`)
+e `ITEM_NOT_RESOLVABLE` (422). Los límites (`MAX_MOVES_PER_USER`, `MAX_ROOMS_PER_MOVE`, `MAX_ITEMS_PER_ROOM`, volumen por
+línea, escrituras por minuto...) están en la tabla de configuración.
+
+### Catálogo ampliado
+`data/volume_catalog.json` pasa a la versión **2.0.0** con **71 entradas**: además de muebles y electrodomésticos, libros,
+ropa, textil, calzado, cuadros, espejos, menaje, cristalería, electrónica, juguetes, decoración, plantas y oficina.
+Cada entrada lleva su volumen unitario (nunca lo decide el modelo), si es **delicada** por defecto, si **va en caja**
+(`boxable`) y, en los objetos **a granel** (libros, ropa), las **franjas de llenado** (`fill_levels`: bajo, medio, alto)
+con las que el backend traduce «estantería con llenado medio» a una cantidad representativa (p. ej. 90 libros o 20
+fardos de ropa). Se valida al arrancar (claves únicas, rangos de volumen) y un fichero `volume_catalog.lock.json` junto
+con un test de arquitectura obliga a **subir la versión semántica cuando cambia el contenido**. Los objetos guardados
+conservan el volumen y la versión del catálogo con la que se crearon (RN-15).
+
+### Análisis ampliado y revisión
+- El análisis devuelve, además de muebles, objetos pequeños y a granel con `label`, `category`, `approximate`,
+  `status` y `volume_source`. **El modelo propone claves, cantidades o franjas de llenado y, para lo que no encaja,
+  medidas; el volumen siempre lo calcula el backend.** Su salida se trata como dato no confiable: esquema estricto, tope de
+  detecciones, cantidades y volúmenes recortados con aviso, campos desconocidos descartados y todo texto mostrado como texto.
+- Lo que no está en el catálogo queda **sin catalogar** (`needs_review`) y entra en las estimaciones como **provisional**.
+  El usuario lo **asigna** a una entrada del catálogo, lo **acepta como personalizado** o lo **descarta**.
+- La **propuesta vive solo en memoria** del navegador hasta «Guardar en la habitación» (se avisa al salir; no se guarda ni
+  la foto ni el resultado en el almacenamiento). Modos: **añadir** o **reemplazar** lo detectado por IA que no se haya editado.
+- Con `make dev` el proveedor *fake* devuelve un conjunto fijo (libros, ropa, cuadro, copas, dos objetos sin catalogar, uno
+  de ellos con un nombre que parece HTML) para probarlo todo sin Gemini.
+
+### Plan de cajas
+Se reparte **por habitación**, separando delicados de no delicados, con *first-fit decreasing* y la capacidad útil de la
+spec 02; los objetos idénticos se colocan por bloques (no se expanden unidad a unidad) y el resultado es **determinista**.
+Lo que no cabe en la caja mayor, o no tiene volumen, aparece en **«Objetos fuera de cajas»**. El plan combina los objetos
+inventariados con el **contenido estimado** de la spec 02, que se **descuenta** (nunca por debajo de 0) en lo ya
+inventariado, y lo muestra como «contenido estimado» o «restante tras descontar tu inventario». `/packing/estimate` usa
+el mismo cálculo (`rules_version` 1.1.0): las cifras no cambian con objetos de la spec 01 y las diferencias con objetos
+nuevos están en la tabla de la spec 02 §15.
+
+### Datos de ejemplo
+`make seed-demo` (solo dev, idempotente por usuario) crea `demo@moveeasy.dev` con una mudanza de ejemplo (dos
+habitaciones, objetos delicados y uno por revisar) y `demo2@moveeasy.dev` con otra mudanza, para probar el acceso cruzado.
+
+### Limitaciones conocidas
+- **Las cantidades a granel son estimaciones aproximadas** (franjas de llenado y recuentos redondeados): se muestran con
+  «≈», el usuario las corrige y, al editarlas, dejan de ser aproximadas. No se exige exactitud.
+- **Sin deduplicación entre fotos:** un mismo objeto visible en dos fotos se propone dos veces; lo revisa el usuario.
+  Con «reemplazar», lo editado se conserva y la nueva propuesta puede duplicar ese objeto.
+- **Última escritura gana:** dos pestañas que editan el mismo objeto no se avisan entre sí.
+- El **plan no se guarda**: se recalcula cada vez que se abre (si cambias el inventario cambia el plan).
+- El botón **«Atrás» del navegador no está protegido** contra perder una propuesta sin guardar; recargar, cerrar la
+  pestaña, los enlaces internos y cerrar sesión sí avisan o la descartan.
+- Los **sin catalogar sin medidas** se guardan sin volumen y no suman hasta que se revisan.
+- **Gemini real** no se ha evaluado todavía con fotos propias ni se ha medido su coste: están pendientes las plantillas de
+  [`docs/pruebas-manuales.md`](docs/pruebas-manuales.md) (§7 y §8), y la cuota y el tope de la spec 03b son aún estimaciones.
+- La etiqueta de las líneas de contenido estimado del detalle de caja sale en crudo («libros», «electronica»).
+- No hay peso por caja (decisión de la spec 06: queda fuera).
+
+### Riesgos aceptados (spec 06 §11)
+- **El descuento puede quedarse corto** cuando el usuario inventaría un volumen muy parcial de un tipo: el remanente sigue
+  siendo una estimación genérica.
+- **Última escritura gana** en ediciones concurrentes y **sin deduplicación** entre fotos (arriba).
+- Las **estimaciones por llenado** de armarios y libros son aproximadas por naturaleza; por eso hay revisión del usuario.
+- El **contenido del inventario puede incluir datos personales** que el usuario escriba en nombres o notas: es privado por
+  usuario, se borra con la cuenta y no se escribe en logs (los logs no llevan fotos ni textos del modelo).
+- La guardia de salida de la propuesta es **comodidad del cliente, no seguridad** (la autoridad es la API).
+- **OWASP:** A01 `owner_id` en todas las consultas y `404`; A03 SQL parametrizado, salida del modelo validada y texto sin
+  interpretar; A04 límites, tamaños acotados, escrituras con *rate limiting* y transacciones atómicas; A05 catálogo
+  validado al arrancar; A08 `extra="forbid"` y migraciones aditivas; A09 eventos sin contenido de usuario; LLM01 la salida
+  del modelo no puede alterar límites, cuotas ni esquema.
 
 ## Tests y calidad
 ```bash
@@ -469,15 +567,15 @@ src/moveeasy/
   infrastructure/  # adaptadores (config, logging, catálogo y reglas JSON, Pillow, Gemini, Postgres,
                    #  persistence/ SQLAlchemy + Alembic, security/ Argon2 y JWT)
   interfaces/api/  # FastAPI: routers, schemas, errores, guardia de tamaño, rate limit y auth
-  interfaces/cli/  # seed_demo (usuario de prueba, solo dev)
+  interfaces/cli/  # seed_demo (usuarios y mudanzas de ejemplo, solo dev) y set_quota
   main.py          # construye la app; los adaptadores los elige interfaces/api/composition.py
-data/              # catálogo de volúmenes y reglas de embalaje versionados
+data/              # catálogo de volúmenes y reglas de embalaje versionados (con sus ficheros .lock.json)
 specs/             # especificaciones SDD
 scripts/           # docker_smoke.sh (smoke de la imagen runtime, usado por el CI)
 Dockerfile         # stages dev y runtime
 docker-compose.yml # perfiles dev y pro
 Makefile           # make dev | pro | seed-demo | down | logs | test | lint | clean
 tests/unit, tests/integration, tests/architecture
-frontend/          # Next.js (src/app, src/features, src/lib), e2e/ (Playwright), Dockerfile
+frontend/          # Next.js (src/app, src/features: auth, analysis, packing, moves, rooms…), src/lib, e2e/ (Playwright), Dockerfile
 docs/              # pruebas-manuales.md y ejemplos/ (imágenes de prueba)
 ```

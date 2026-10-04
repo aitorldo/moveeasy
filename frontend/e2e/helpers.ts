@@ -45,3 +45,32 @@ export async function quotaOf(page: Page): Promise<{ used: number; limit: number
 export function alertOf(scope: Page | Locator): Locator {
   return scope.getByRole("alert").filter({ hasText: /\S/ });
 }
+
+/** Crea una mudanza con una habitación por la UI y devuelve los ids de la URL. */
+export async function createMoveAndRoom(page: Page, moveName = "Mudanza e2e", roomName = "Salón") {
+  await page.goto("/moves");
+  await page.getByLabel("Nombre", { exact: true }).fill(moveName);
+  await page.getByRole("button", { name: "Crear mudanza" }).click();
+  await page.getByRole("link", { name: moveName }).click();
+  await expect(page.getByRole("heading", { level: 1, name: moveName })).toBeVisible();
+  const moveId = /\/moves\/([^/]+)/.exec(new URL(page.url()).pathname)?.[1] ?? "";
+  await page.getByRole("button", { name: "Añadir habitación" }).click();
+  const dialog = page.getByRole("dialog", { name: "Añadir habitación" });
+  await dialog.getByLabel("Nombre de la habitación").fill(roomName);
+  await dialog.getByRole("button", { name: "Añadir" }).click();
+  await expect(page.getByRole("heading", { level: 3 }).filter({ hasText: roomName })).toBeVisible();
+  await page.getByRole("link", { name: roomName }).click();
+  await expect(page.getByRole("heading", { level: 1, name: roomName })).toBeVisible();
+  const roomId = /\/rooms\/([^/]+)/.exec(new URL(page.url()).pathname)?.[1] ?? "";
+  return { moveId, roomId };
+}
+
+/** Falla el test si la página abre un `alert()` (señal de XSS) y devuelve cuántos se abrieron. */
+export function failOnDialogs(page: Page): { count: () => number } {
+  let n = 0;
+  page.on("dialog", (d) => {
+    n++;
+    void d.dismiss();
+  });
+  return { count: () => n };
+}

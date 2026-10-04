@@ -1387,3 +1387,71 @@ Leyenda: **PM-xx** = caso manual de esta guía; **Auto** = lo cubren los tests a
 GitHub Actions y Trivy (CI); despliegue a Cloud Run, Workload Identity Federation y regiones (deployment
 CA-7, CA-8, CA-11); Gemini real (PM-E07, deployment CA-13); lector de pantalla (PM-J03); y los
 `TRUSTED_PROXY_HOPS`/`WEB_TRUSTED_PROXY_HOPS` reales de la cadena de proxies de Cloud Run (H-03).
+
+## 7. Evaluación de calidad de detección (spec 06 §12, para la memoria del TFM)
+
+**Qué es:** una medición *aproximada* de cuánto del contenido de una habitación encuentra el análisis con Gemini real.
+No se exige exactitud (spec 06, RN-1): sirve para contar en la memoria qué se recupera, qué se inventa y qué queda
+para revisión. Se hace **a mano, una vez por modelo**, con 3 a 5 fotos propias de habitaciones distintas (por ejemplo
+un salón, un dormitorio, una cocina, un despacho y un trastero).
+
+**Reglas:**
+- **Las fotos no se suben al repositorio** ni a ningún sitio público (los tests usan imágenes sintéticas). Guárdalas
+  fuera del árbol del proyecto y no pongas datos personales en la tabla (nada de direcciones ni personas).
+- Precondición: **P-07** (Gemini real, `make pro`) y un usuario con cuota suficiente (sube
+  `ANALYSIS_DAILY_QUOTA_PER_USER` en `.env.pro` mientras dure la prueba). Anota el modelo (`GEMINI_VISION_MODEL`) y el
+  nivel de razonamiento (`GEMINI_THINKING_LEVEL`, vacío = el del modelo) con los que ejecutas.
+- Analiza cada foto **una sola vez** por modelo (la variabilidad entre ejecuciones es parte del resultado; si quieres
+  medirla, repite y anótalo como otra fila).
+
+**Definiciones** (cuenta por objeto distinto, no por unidad):
+
+| Término | Significado |
+|---|---|
+| **Relevantes (R)** | Objetos visibles que un mudancero embalaría o movería: muebles, electrodomésticos y objetos pequeños o a granel claramente identificables. Haz esta lista **antes** de ver el análisis |
+| **Detectados correctamente (TP)** | Detecciones que corresponden a un objeto relevante real (aunque el nombre difiera o esté sin catalogar). Un objeto real cuenta una sola vez |
+| **Omitidos (FN)** | R − TP: objetos relevantes que el análisis no devuelve |
+| **Falsos positivos (FP)** | Detecciones que no corresponden a nada relevante visible (o duplicados del mismo objeto) |
+| **Sin catalogar (U)** | Detecciones en «Sin catalogar» (`needs_review`), sean TP o FP |
+| **A granel evaluados (G)** | Objetos a granel visibles con un recuento o llenado que puedes estimar tú (libros de una estantería, ropa de un armario...) |
+| **Dentro de tolerancia (Gok)** | De los G, los que caen en **la misma franja de llenado** (bajo/medio/alto) o a **±30 %** de tu recuento aproximado |
+
+### 7.1 Plantilla por foto
+
+Una fila por foto **y por modelo/configuración**. Para repetir las mismas fotos con otro modelo (o con otro nivel de
+razonamiento), añade filas nuevas con las mismas fotos y los nuevos datos de modelo; no sobrescribas.
+
+| Foto (alias) | Habitación | Modelo | Nivel de razonamiento | Fecha | R | TP | FN | FP | U | G | Gok | Notas |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| F1 | | | | ____-__-__ | | | | | | | | |
+| F2 | | | | ____-__-__ | | | | | | | | |
+| F3 | | | | ____-__-__ | | | | | | | | |
+| F4 | | | | ____-__-__ | | | | | | | | |
+| F5 | | | | ____-__-__ | | | | | | | | |
+| F1 (2.º modelo) | | | | ____-__-__ | | | | | | | | |
+| F2 (2.º modelo) | | | | ____-__-__ | | | | | | | | |
+| F3 (2.º modelo) | | | | ____-__-__ | | | | | | | | |
+
+**Cómo rellenarla:** 1. Lista R de la foto. 2. Analiza con **Analizar fotos** (o `POST /rooms/analyze`) y, sin guardar,
+cuenta TP, FP y U. 3. FN = R − TP. 4. Para los G, compara tu recuento con la cantidad `≈` que muestra la propuesta.
+5. En *Notas* apunta confusiones típicas (p. ej. «silla de oficina detectada como silla»), objetos pequeños omitidos
+o nombres raros.
+
+### 7.2 Resumen para la memoria
+
+Suma las filas de **un mismo modelo y configuración** (ΣR, ΣTP, ΣFP, ΣU, ΣG, ΣGok y D = nº de detecciones = ΣTP + ΣFP):
+
+| Métrica | Fórmula | Resultado |
+|---|---|---|
+| Recuperación aproximada | ΣTP / ΣR | ____ % |
+| Precisión aproximada | ΣTP / (ΣTP + ΣFP) | ____ % |
+| Proporción de sin catalogar | ΣU / D | ____ % |
+| Acierto a granel (tolerancia) | ΣGok / ΣG | ____ % |
+
+| Modelo | Nivel de razonamiento | Fotos | Recuperación | Precisión | Sin catalogar | A granel |
+|---|---|---|---|---|---|---|
+| | | | | | | |
+| | | | | | | |
+
+> Con 3 a 5 fotos son cifras orientativas, no estadísticas: en la memoria preséntalas así y cita las confusiones
+> concretas de *Notas*. **Estado: plantilla sin rellenar (pendiente de ejecución por el autor con fotos reales).**

@@ -119,3 +119,21 @@ class WeakPasswordReason(StrEnum):
     BLANK = "blank"
     COMMON = "common"
     EQUALS_EMAIL = "equals_email"
+
+
+class VolumeSource(StrEnum):
+    """De dónde sale el volumen unitario de un objeto del inventario (spec 06 §5)."""
+
+    CATALOG = "catalog"
+    MODEL_ESTIMATE = "model_estimate"
+    USER = "user"
+
+
+class ItemStatus(StrEnum):
+    CONFIRMED = "confirmed"
+    NEEDS_REVIEW = "needs_review"  # sin catalogar: pendiente de que el usuario lo resuelva
+
+
+class ItemSource(StrEnum):
+    AI = "ai"
+    MANUAL = "manual"

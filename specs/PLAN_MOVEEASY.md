@@ -154,7 +154,7 @@ Supuesto de horas: **lun–jue 1,5 h**, **sáb 3 h**, viernes y domingos libres 
 
 - [x] Paso 0: reconciliar la spec con el repo (hecho, decisiones en la spec 06 v0.2)
 - [x] Paso 1: catálogo ampliado, validación al arranque y `GET /catalog`
-- [ ] Paso 2: dominio (entidades, volumen, reparto en cajas con tests de propiedades)
+- [x] Paso 2: dominio (entidades, volumen, reparto en cajas con tests de propiedades)
 - [ ] Paso 3: persistencia (migración aditiva, repositorios, control de acceso)
 - [ ] Paso 4: API de mudanzas, habitaciones y objetos (importación atómica, límites, rate limiting)
 - [ ] Paso 5: visión (esquema ampliado, validación hostil, proveedor fake RN-7)

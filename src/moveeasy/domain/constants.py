@@ -48,3 +48,18 @@ CATALOG_VOLUME_MAX_M3 = Decimal("5")
 MAX_BULK_QUANTITY = 1000
 MAX_UNIT_LENGTH = 30  # texto de la unidad ("pieza", "libro", "fardo"...)
 MAX_ALIAS_LENGTH = 40
+
+# Valores por defecto de los límites del inventario (spec 06 §5). Los de recuento son
+# configurables (Settings) y los valida la capa de aplicación; estos son los de serie.
+MAX_NAME_LENGTH = 80  # mudanza, habitación y objeto
+MAX_NOTES_LENGTH = 200
+MAX_DIMENSION_CM = Decimal("1000")  # 10 m: más es un error de entrada
+DEFAULT_MAX_MOVES_PER_USER = 5
+DEFAULT_MAX_ROOMS_PER_MOVE = 30
+DEFAULT_MAX_ITEMS_PER_ROOM = 300
+# RN-12: tope del volumen TOTAL de una línea (cantidad × volumen unitario). Es configurable y no
+# puede bajar de CATALOG_VOLUME_MAX_M3, para que siempre quepa al menos una unidad de catálogo.
+DEFAULT_MAX_OBJECT_VOLUME_M3 = Decimal("25")
+# Máximo de cajas de un plan: acota el trabajo y el tamaño de la respuesta (una casa real ronda
+# las cientos de cajas). Configurable; se rechaza con un error de límite de recursos.
+DEFAULT_MAX_PLAN_BOXES = 5000

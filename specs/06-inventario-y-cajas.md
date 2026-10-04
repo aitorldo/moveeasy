@@ -1,6 +1,6 @@
 # SPEC-06: Inventario por habitación, análisis ampliado y detalle de cajas
 
-- **Estado:** Borrador v0.4 (v0.4: descuento en lugar de sustitución, RN-16 a RN-20; v0.3: pasos 3 a 5, ver §18; v0.2: decisiones del Paso 0 de la parte backend: cajas con dos fuentes, cantidades bulk, `fill_levels`, `content_hash`, códigos de error, historial en §18)
+- **Estado:** Borrador v0.5 (v0.5: `item_ids` en el import; v0.4: descuento en lugar de sustitución, RN-16 a RN-20; v0.3: pasos 3 a 5, ver §18; v0.2: decisiones del Paso 0 de la parte backend: cajas con dos fuentes, cantidades bulk, `fill_levels`, `content_hash`, códigos de error, historial en §18)
 - **Depende de:** 00, 01 (análisis de habitación), 02 (packing), 03 (auth), 03b (costes), 04 (frontend), deployment (Fase A)
 - **Se ejecuta antes de:** 05 (Fase B). Esta spec añade tablas y endpoints, así que entra en las puertas de la Fase B
 - **Cierra:** la limitación de la spec 03 (RN-8 y CA-3): por primera vez hay recursos persistidos por usuario sobre los que probar el control de acceso (IDOR)
@@ -84,7 +84,7 @@ Todos bajo `/api/v1`, con Bearer. Acceder al recurso de otro usuario devuelve `4
 | `GET /rooms/{id}` | Detalle: objetos agrupados por categoría y totales | `404` |
 | `PATCH /rooms/{id}`, `DELETE /rooms/{id}` | Editar o borrar habitación | `404`, `422` |
 | `POST /rooms/{id}/items` | Añadir objeto a mano (del catálogo o personalizado) | `404`, `409`, `422` |
-| `POST /rooms/{id}/items/import` | Guardar una propuesta de análisis (modo `add` o `replace_ai`) | `404`, `409`, `422` |
+| `POST /rooms/{id}/items/import` | Guardar una propuesta de análisis (modo `add` o `replace_ai`). La respuesta incluye `item_ids`: los ids creados, **alineados 1:1 con la propuesta** (`item_ids[i]` es `items[i]`), para resolver después los sin catalogar con `PATCH /items/{id}` sin emparejar por nombre | `404`, `409`, `422` |
 | `PATCH /items/{id}`, `DELETE /items/{id}` | Editar, resolver un objeto sin catalogar o borrarlo | `404`, `422` |
 | `GET /moves/{id}/packing-plan` | Plan de cajas con detalle; `?room_id=` para una sola habitación | `404`, `422` |
 | `POST /rooms/analyze` (existente) | Sigue sin estado; devuelve la propuesta ampliada (campos nuevos **aditivos**) | Como hoy, más `429` de cuota (03b) |
@@ -313,3 +313,4 @@ Se **amplía `docs/pruebas-manuales.md`** con los bloques siguientes. Cada caso 
 | 0.2 | Decisiones del Paso 0 de la parte backend: plan con dos fuentes (objetos `boxable` y contenido estimado sustituible, RN-19), cantidades `bulk` hasta 1000 con tope de volumen por objeto (RN-12), reparto por bloques sin expandir unidades (RN-17), `fill_levels` y `fill_level` prioritario (RN-1), `catalog_version` semver más `content_hash` para el `ETag`, códigos de error con estado HTTP y regla de mensaje común para las dos claves desconocidas. |
 | 0.3 | Pasos 3 a 5 de la parte backend. Columna `user_edited` (RN-10) y claves foráneas compuestas por propietario. Las detecciones del modelo **sin `label`** conservan la semántica de la spec 01 (un `otro` sin volumen se descarta, RN-06); las que traen `label` (esquema ampliado) siguen la RN-2: un objeto sin catalogar sin dimensiones se conserva como `needs_review` sin volumen. Avisos nuevos del análisis (aditivos): `UNCATALOGED_WITHOUT_VOLUME` y `UNCATALOGED_VOLUME_CLAMPED`. Los campos desconocidos de la respuesta del modelo se descartan (RN-3); los valores fuera de un enum cerrado (`category`, `fill_level`) o unas dimensiones mal formadas se ignoran sin romper el análisis. Los identificadores de ruta son UUID (`/{id:uuid}`): uno mal formado es un `404`. |
 | 0.4 | Decisiones del Paso 6: el contenido estimado se **descuenta** (resta, mínimo 0) en vez de sustituirse; el plan muestra el remanente y avisa si el inventario supera la estimación; añadir un objeto nunca baja el volumen total; `rules_version` 1.1.0 con el mismo guardarraíl que el catálogo (semver + hash de referencia). |
+| 0.5 | `ImportResponse.item_ids` (aditivo): ids creados en el orden de la propuesta, para encadenar `accept_custom` desde el frontend. |

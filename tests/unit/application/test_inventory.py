@@ -612,3 +612,20 @@ async def test_import_into_a_foreign_room_is_404(w):
     with pytest.raises(ResourceNotFoundError):
         await w.importer().execute(BOB, room.id, ImportMode.ADD, [ProposalItem("silla", "x", 1)])
     assert w.db.items == {}
+
+
+async def test_import_result_ids_are_aligned_with_the_proposal_even_with_repeated_names(w):
+    _, room = await w.setup()
+    result = await w.importer().execute(
+        ALICE,
+        room.id,
+        ImportMode.ADD,
+        [
+            ProposalItem(None, "Igual", 1),
+            ProposalItem("silla", "Igual", 2),
+            ProposalItem(None, "Igual", 3),
+        ],
+    )
+    stored = {i.id: i for i in await w.items.list_by_room(ALICE, room.id)}
+    assert len(result.item_ids) == 3 and set(result.item_ids) == set(stored)
+    assert [stored[i].quantity.value for i in result.item_ids] == [1, 2, 3]

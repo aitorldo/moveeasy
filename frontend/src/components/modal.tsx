@@ -8,7 +8,17 @@ const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), selec
  * Diálogo modal accesible (RN-13): `role="dialog"`/`aria-modal`, foco inicial dentro, el foco no
  * escapa con Tab, Escape cierra y el foco vuelve al elemento que lo abrió.
  */
-export function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+export function Modal({
+  title,
+  onClose,
+  children,
+  wide,
+}: {
+  title: string;
+  onClose: () => void;
+  children: ReactNode;
+  wide?: boolean;
+}) {
   const titleId = useId();
   const ref = useRef<HTMLDivElement>(null);
   const onCloseRef = useRef(onClose);
@@ -58,7 +68,7 @@ export function Modal({ title, onClose, children }: { title: string; onClose: ()
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className="w-full max-w-md space-y-4 rounded bg-white p-6 shadow-lg"
+        className={`max-h-[90vh] w-full space-y-4 overflow-y-auto rounded bg-white p-6 shadow-lg ${wide ? "max-w-2xl" : "max-w-md"}`}
       >
         <h2 id={titleId} className="text-xl font-bold">
           {title}

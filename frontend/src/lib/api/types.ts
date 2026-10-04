@@ -16,6 +16,15 @@ export type Room = S["RoomResponse"];
 export type CreateMoveBody = S["CreateMoveRequest"];
 export type UpdateMoveBody = S["UpdateMoveRequest"];
 export type CreateRoomBody = S["CreateRoomRequest"];
+export type RoomDetail = S["RoomDetailResponse"];
+export type ItemGroup = S["CategoryGroupResponse"];
+export type Item = S["ItemResponse"];
+export type ItemCategory = S["ItemCategory"];
+export type AddItemBody = S["AddItemRequest"];
+export type UpdateItemBody = S["UpdateItemRequest"];
+export type UpdateRoomBody = S["UpdateRoomRequest"];
+export type Catalog = S["CatalogResponse"];
+export type CatalogEntry = S["CatalogItemResponse"];
 export type HealthLive = S["HealthResponse"];
 export type HealthReady = S["ReadyResponse"];
 

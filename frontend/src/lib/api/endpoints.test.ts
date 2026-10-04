@@ -69,4 +69,29 @@ describe("endpoints tipados", () => {
     await api.getMove("../users/me?x=1#");
     expect(request.mock.calls[0]?.[0]).toBe("/api/v1/moves/..%2Fusers%2Fme%3Fx%3D1%23");
   });
+
+  it("catálogo: la búsqueda se codifica y sin texto no hay query", async () => {
+    const { api, request } = setup();
+    await api.catalog();
+    await api.catalog("sofá & más?");
+    expect(request.mock.calls.map((c) => c[0])).toEqual(["/api/v1/catalog", "/api/v1/catalog?q=sof%C3%A1%20%26%20m%C3%A1s%3F"]);
+  });
+
+  it("habitaciones y objetos: rutas y métodos", async () => {
+    const { api, request } = setup();
+    await api.getRoom("r");
+    await api.updateRoom("r", { name: "X" });
+    await api.deleteRoom("r");
+    await api.addItem("r", { quantity: 1, notes: "", catalog_key: "silla" });
+    await api.updateItem("i", { quantity: 2 });
+    await api.deleteItem("i");
+    expect(request.mock.calls.map((c) => [c[0], (c[1] as { method?: string } | undefined)?.method])).toEqual([
+      ["/api/v1/rooms/r", undefined],
+      ["/api/v1/rooms/r", "PATCH"],
+      ["/api/v1/rooms/r", "DELETE"],
+      ["/api/v1/rooms/r/items", "POST"],
+      ["/api/v1/items/i", "PATCH"],
+      ["/api/v1/items/i", "DELETE"],
+    ]);
+  });
 });

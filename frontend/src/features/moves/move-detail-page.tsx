@@ -13,10 +13,14 @@ import { ROOM_LABELS } from "@/lib/plan";
 import { NameDialog } from "./name-dialog";
 
 /** Tarjeta de habitación: nº de objetos, volumen y pendientes de revisión (con texto, no solo color). */
-function RoomCardView({ room }: { room: RoomCard }) {
+function RoomCardView({ room, moveId }: { room: RoomCard; moveId: string }) {
   return (
     <li className="space-y-1 rounded border border-slate-300 bg-white p-4">
-      <h3 className="font-semibold">{room.name}</h3>
+      <h3 className="font-semibold">
+        <Link href={`/moves/${encodeURIComponent(moveId)}/rooms/${room.id}`} className="text-blue-900 underline">
+          {room.name}
+        </Link>
+      </h3>
       <p className="text-sm text-slate-700">{ROOM_LABELS[room.room_type]}</p>
       <p>{plural(room.item_count, "objeto", "objetos")}</p>
       <p>Volumen: {volumeLabel(room.total_volume_m3)}</p>
@@ -106,7 +110,7 @@ export function MoveDetailPage({ moveId }: { moveId: string }) {
         ) : (
           <ul className="grid gap-3 sm:grid-cols-2">
             {data.rooms.map((room) => (
-              <RoomCardView key={room.id} room={room} />
+              <RoomCardView key={room.id} room={room} moveId={moveId} />
             ))}
           </ul>
         )}

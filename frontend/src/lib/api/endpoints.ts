@@ -1,7 +1,13 @@
 import type { ApiClient } from "./client";
 import type { components } from "./schema";
 import type {
+  AddItemBody,
+  Catalog,
   CreateMoveBody,
+  Item,
+  RoomDetail,
+  UpdateItemBody,
+  UpdateRoomBody,
   CreateRoomBody,
   HealthLive,
   Move,
@@ -49,6 +55,20 @@ export function createEndpoints(client: Pick<ApiClient, "request">) {
     deleteMove: (moveId: string) => client.request<void>(`/api/v1/moves/${id(moveId)}`, { method: "DELETE" }),
     createRoom: (moveId: string, body: CreateRoomBody) =>
       client.request<Room>(`/api/v1/moves/${id(moveId)}/rooms`, { method: "POST", json: body }),
+
+    getRoom: (roomId: string, signal?: AbortSignal) =>
+      client.request<RoomDetail>(`/api/v1/rooms/${id(roomId)}`, { signal }),
+    updateRoom: (roomId: string, body: UpdateRoomBody) =>
+      client.request<Room>(`/api/v1/rooms/${id(roomId)}`, { method: "PATCH", json: body }),
+    deleteRoom: (roomId: string) => client.request<void>(`/api/v1/rooms/${id(roomId)}`, { method: "DELETE" }),
+    addItem: (roomId: string, body: AddItemBody) =>
+      client.request<Item>(`/api/v1/rooms/${id(roomId)}/items`, { method: "POST", json: body }),
+    updateItem: (itemId: string, body: UpdateItemBody) =>
+      client.request<Item>(`/api/v1/items/${id(itemId)}`, { method: "PATCH", json: body }),
+    deleteItem: (itemId: string) => client.request<void>(`/api/v1/items/${id(itemId)}`, { method: "DELETE" }),
+    /** Catálogo (con búsqueda). El navegador revalida con ETag/If-None-Match por su cuenta. */
+    catalog: (q?: string, signal?: AbortSignal) =>
+      client.request<Catalog>(`/api/v1/catalog${q ? `?q=${encodeURIComponent(q)}` : ""}`, { signal }),
 
     // Solo en dev (el proxy reenvía /health/*); sin autenticación
     healthLive: () => client.request<HealthLive>("/health/live", { auth: false }),

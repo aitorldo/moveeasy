@@ -8,10 +8,28 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from moveeasy.application.analyze_room import AnalyzeRoom
 from moveeasy.application.authenticate_user import AuthenticateUser
+from moveeasy.application.build_packing_plan import BuildPackingPlan
 from moveeasy.application.delete_account import DeleteAccount
 from moveeasy.application.errors import InvalidAccessTokenError
 from moveeasy.application.estimate_packing import EstimatePacking
 from moveeasy.application.get_current_user import GetCurrentUser
+from moveeasy.application.inventory import (
+    AddItem,
+    CreateMove,
+    CreateRoom,
+    DeleteItem,
+    DeleteMove,
+    DeleteRoom,
+    GetMove,
+    GetRoomDetail,
+    ImportAnalysisProposal,
+    InventoryLimits,
+    ListMoves,
+    UpdateItem,
+    UpdateMove,
+    UpdateRoom,
+)
+from moveeasy.application.list_catalog import ListCatalog
 from moveeasy.application.login_user import LoginUser
 from moveeasy.application.logout import Logout
 from moveeasy.application.ports import (
@@ -26,6 +44,8 @@ from moveeasy.application.ports import (
 from moveeasy.application.quota import GetAnalysisQuota, QuotaMeteredVisionAnalyzer
 from moveeasy.application.refresh_session import RefreshSession
 from moveeasy.application.register_user import RegisterUser
+from moveeasy.domain.services import PackingCalculator, RoomAnalysisBuilder
+from moveeasy.domain.volume import VolumePolicy
 from moveeasy.infrastructure.config import Settings, get_settings
 from moveeasy.interfaces.api.client_ip import resolve_client_ip
 from moveeasy.interfaces.api.origins import is_origin_allowed
@@ -69,8 +89,16 @@ def get_analyze_room(
     sanitizer: Annotated[ImageSanitizer, Depends(get_image_sanitizer)],
     analyzer: Annotated[VisionAnalyzer, Depends(get_metered_vision_analyzer)],
     catalog_repository: Annotated[CatalogRepository, Depends(get_catalog_repository)],
+    settings: Annotated[Settings, Depends(get_settings)],
 ) -> AnalyzeRoom:
-    return AnalyzeRoom(sanitizer, analyzer, catalog_repository)
+    builder = RoomAnalysisBuilder(_policy(settings))  # cotas de volumen configurables (RN-2)
+    return AnalyzeRoom(sanitizer, analyzer, catalog_repository, builder)
+
+
+def get_list_catalog(
+    catalog_repository: Annotated[CatalogRepository, Depends(get_catalog_repository)],
+) -> ListCatalog:
+    return ListCatalog(catalog_repository)
 
 
 def get_packing_rules_repository(request: Request) -> PackingRulesRepository:
@@ -81,8 +109,10 @@ def get_packing_rules_repository(request: Request) -> PackingRulesRepository:
 def get_estimate_packing(
     rules_repository: Annotated[PackingRulesRepository, Depends(get_packing_rules_repository)],
     catalog_repository: Annotated[CatalogRepository, Depends(get_catalog_repository)],
+    settings: Annotated[Settings, Depends(get_settings)],
 ) -> EstimatePacking:
-    return EstimatePacking(rules_repository, catalog_repository)
+    calculator = PackingCalculator(max_boxes=settings.max_plan_boxes)
+    return EstimatePacking(rules_repository, catalog_repository, calculator)
 
 
 def get_readiness_probe(request: Request) -> ReadinessProbe:
@@ -192,3 +222,105 @@ def get_analysis_quota(
 def get_delete_account(request: Request) -> DeleteAccount:
     s = request.app.state
     return DeleteAccount(s.user_repository, s.refresh_token_repository, s.password_hasher, s.clock)
+
+
+# --- Inventario (spec 06) -------------------------------------------------------------------
+
+
+def enforce_write_user_limit(user_id: CurrentUserId, request: Request) -> None:
+    """RN-13: límite de escrituras por usuario (después de autenticar), además del de IP."""
+    request.app.state.write_user_limiter.check(str(user_id))
+
+
+def _limits(settings: Settings) -> InventoryLimits:
+    return InventoryLimits(
+        max_moves=settings.max_moves_per_user,
+        max_rooms_per_move=settings.max_rooms_per_move,
+        max_items_per_room=settings.max_items_per_room,
+    )
+
+
+def _policy(settings: Settings) -> VolumePolicy:
+    return VolumePolicy(
+        uncataloged_min_m3=settings.uncataloged_volume_min_m3,
+        uncataloged_max_m3=settings.uncataloged_volume_max_m3,
+        max_object_volume_m3=settings.max_object_volume_m3,
+    )
+
+
+SettingsDep = Annotated[Settings, Depends(get_settings)]
+
+
+def get_create_move(request: Request, settings: SettingsDep) -> CreateMove:
+    s = request.app.state
+    return CreateMove(s.move_repository, s.clock, s.id_generator, _limits(settings))
+
+
+def get_list_moves(request: Request) -> ListMoves:
+    return ListMoves(request.app.state.move_repository)
+
+
+def get_get_move(request: Request) -> GetMove:
+    s = request.app.state
+    return GetMove(s.move_repository, s.room_repository)
+
+
+def get_update_move(request: Request) -> UpdateMove:
+    s = request.app.state
+    return UpdateMove(s.move_repository, s.clock)
+
+
+def get_delete_move(request: Request) -> DeleteMove:
+    return DeleteMove(request.app.state.move_repository)
+
+
+def get_create_room(request: Request, settings: SettingsDep) -> CreateRoom:
+    s = request.app.state
+    return CreateRoom(s.room_repository, s.clock, s.id_generator, _limits(settings))
+
+
+def get_update_room(request: Request) -> UpdateRoom:
+    s = request.app.state
+    return UpdateRoom(s.room_repository, s.clock)
+
+
+def get_delete_room(request: Request) -> DeleteRoom:
+    return DeleteRoom(request.app.state.room_repository)
+
+
+def get_get_room_detail(request: Request) -> GetRoomDetail:
+    s = request.app.state
+    return GetRoomDetail(s.room_repository, s.item_repository, s.catalog_repository)
+
+
+def get_add_item(request: Request, settings: SettingsDep) -> AddItem:
+    s = request.app.state
+    return AddItem(
+        s.item_repository, s.catalog_repository, s.clock, s.id_generator,
+        _limits(settings), _policy(settings),
+    )  # fmt: skip
+
+
+def get_update_item(request: Request, settings: SettingsDep) -> UpdateItem:
+    s = request.app.state
+    return UpdateItem(s.item_repository, s.catalog_repository, s.clock, _policy(settings))
+
+
+def get_delete_item(request: Request) -> DeleteItem:
+    return DeleteItem(request.app.state.item_repository)
+
+
+def get_import_proposal(request: Request, settings: SettingsDep) -> ImportAnalysisProposal:
+    s = request.app.state
+    return ImportAnalysisProposal(
+        s.item_repository, s.catalog_repository, s.clock, s.id_generator,
+        _limits(settings), _policy(settings),
+    )  # fmt: skip
+
+
+def get_build_packing_plan(request: Request, settings: SettingsDep) -> BuildPackingPlan:
+    s = request.app.state
+    return BuildPackingPlan(
+        s.move_repository, s.room_repository, s.item_repository,
+        s.catalog_repository, s.packing_rules_repository, max_boxes=settings.max_plan_boxes,
+    )  # fmt: skip

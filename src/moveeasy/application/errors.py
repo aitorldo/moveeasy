@@ -111,3 +111,32 @@ class WrongPasswordError(ApplicationError):
 
     def __init__(self) -> None:
         super().__init__("Contraseña incorrecta")
+
+
+class ResourceNotFoundError(ApplicationError):
+    """El recurso no existe o es de otro usuario (spec 06 RN-11: siempre `404`, nunca `403`)."""
+
+
+class ResourceLimitReachedError(ApplicationError):
+    """Se alcanzó un límite por usuario (mudanzas, habitaciones u objetos). Nada se guardó."""
+
+    def __init__(self, resource: str) -> None:
+        self.resource = resource  # "moves" | "rooms" | "items": no sale en el mensaje de la API
+        super().__init__("Límite de recursos alcanzado")
+
+
+class CatalogKeyUnknownError(ApplicationError):
+    """Un endpoint de inventario recibió una `catalog_key` que no existe (spec 06 §7).
+
+    Como `UnknownCatalogKeyError` (spec 02) pero para el inventario: el frontend muestra el mismo
+    mensaje para ambos. La clave recibida no se incluye en el mensaje.
+    """
+
+    def __init__(self, catalog_key: str) -> None:
+        self.catalog_key = catalog_key
+        super().__init__("Clave de catálogo desconocida")
+
+
+class ItemNotResolvableError(ApplicationError):
+    """La acción pedida no se puede aplicar al objeto (no está pendiente de revisión o faltan
+    los datos que la acción necesita)."""

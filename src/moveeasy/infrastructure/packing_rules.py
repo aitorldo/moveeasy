@@ -15,7 +15,7 @@ from pydantic import (
 
 from moveeasy.application.ports import PackingRulesRepository
 from moveeasy.domain.catalog import Catalog
-from moveeasy.domain.enums import BoxSize, ContentKind, ContentLevel, RoomType
+from moveeasy.domain.enums import BoxSize, ContentKind, ContentLevel, ItemCategory, RoomType
 from moveeasy.domain.exceptions import InvalidPackingRulesError
 from moveeasy.domain.packing import (
     BoxSpec,
@@ -90,6 +90,8 @@ class _RulesFileModel(_Strict):
     item_contents: dict[str, list[_ContentModel]]
     room_base_contents: dict[RoomType, list[_ContentModel]]
     materials: _MaterialsModel
+    # Spec 06 RN-19 (opcional: las reglas de la spec 02 v1.0.0 no lo llevan)
+    category_content_kinds: dict[ItemCategory, ContentKind] = Field(default_factory=dict)
 
 
 def _no_duplicate_keys(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
@@ -122,6 +124,7 @@ def _to_domain(file: _RulesFileModel) -> PackingRules:
             room: tuple(ContentRule(c.kind, c.volume_m3) for c in rules)
             for room, rules in file.room_base_contents.items()
         },
+        category_content_kinds=dict(file.category_content_kinds),
         material_rules=MaterialRules(
             cinta_boxes_per_roll=m.cinta_adhesiva_boxes_per_roll,
             rotulador_boxes_per_unit=m.rotulador_boxes_per_unit,

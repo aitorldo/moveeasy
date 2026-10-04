@@ -66,7 +66,7 @@ def test_result_reuses_domain_entities_and_carries_versions():
     assert result.boxes_to_buy == plan.boxes_to_buy
     assert result.fragile_boxes == plan.fragile_boxes
     assert result.content_level is ContentLevel.NORMAL
-    assert (result.rules_version, result.catalog_version) == ("1.0.0", "1.0.0")
+    assert (result.rules_version, result.catalog_version) == ("1.1.0", "1.0.0")
     assert result.warnings == plan.warnings
 
 

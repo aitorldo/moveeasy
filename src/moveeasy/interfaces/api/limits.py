@@ -5,7 +5,9 @@ rechazada no llega a subir el fichero a memoria.
 """
 
 import math
+import re
 import time
+from collections.abc import Sequence
 from typing import Any
 
 from limits import parse as parse_rate_limit
@@ -57,6 +59,8 @@ class RequestGuardMiddleware:
         *,
         path: str,
         method: str = "POST",
+        methods: Sequence[str] | None = None,
+        path_pattern: str | None = None,
         max_body_bytes: int,
         rate_limit: str | None,
         trusted_proxy_hops: int = 0,
@@ -67,12 +71,25 @@ class RequestGuardMiddleware:
         self.trusted_proxy_hops = trusted_proxy_hops
         self.path = path
         self.method = method
+        # Varios métodos y/o una expresión regular de ruta (inventario: /moves/{id}/rooms...). Todas
+        # las rutas que casan comparten el contador por IP.
+        self.methods = tuple(methods) if methods else (method,)
+        self._pattern = re.compile(path_pattern) if path_pattern else None
         self.max_body_bytes = max_body_bytes
         self._rate = parse_rate_limit(rate_limit) if rate_limit else None
         self._limiter = MovingWindowRateLimiter(MemoryStorage())
 
+    def _matches(self, scope: Scope) -> bool:
+        if self._pattern:
+            return self._pattern.fullmatch(scope["path"]) is not None
+        return bool(scope["path"] == self.path)
+
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
-        if scope["type"] != "http" or scope["method"] != self.method or scope["path"] != self.path:
+        if (
+            scope["type"] != "http"
+            or scope["method"] not in self.methods
+            or not self._matches(scope)
+        ):
             await self.app(scope, receive, send)
             return
 

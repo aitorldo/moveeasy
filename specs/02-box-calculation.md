@@ -3,7 +3,7 @@
 | Campo | Valor |
 |---|---|
 | ID | 02-box-calculation |
-| Versión | 1.0 |
+| Versión | 1.1 (cálculo compartido con la spec 06 y reglas 1.1.0; ver §15) |
 | Estado | Lista para revisión |
 | Depende de | 00-platform (v1.0), 01-room-analysis (v1.1) |
 | La usan | 04-moves, 05-budget, 08-pdf-export (previstas) |
@@ -503,3 +503,37 @@ Cada paso es una rama y un PR independiente con el CI en verde.
 | Versión | Cambios |
 |---|---|
 | 1.0 | Versión inicial: contenido suelto por perfiles y contenido base, cajas por (tamaño, fragilidad), margen solo en compra, materiales, volumen total, contrato de API y OWASP. |
+
+## 15. Extensión por la spec 06 (inventario y plan de cajas)
+
+La spec 06 reutiliza este cálculo para el plan de cajas detallado de una mudanza, y `/packing/estimate` pasa a usar **el mismo cálculo de dominio** (spec 06 RN-19, CA-13). Cambios que afectan a esta spec:
+
+- **Un solo cálculo en el dominio.** El reparto en cajas lo hace una función pura que combina dos fuentes: (a) objetos `boxable` del inventario (first-fit decreasing, spec 06 RN-16 y RN-17) y (b) el contenido estimado de §5.1 (perfiles de mueble y contenido base) como líneas sintéticas. Para cada tipo de contenido y habitación, el volumen **inventariado** de ese tipo se **descuenta** del estimado (`máx(0, estimado − inventariado)`); solo descuentan los objetos que entran en caja, tienen volumen y se empaquetan en el mismo grupo (tamaño de caja y delicadeza) que el estimado de su tipo. Las líneas sintéticas restantes heredan la fragilidad de su tipo (`kind_packing`).
+- **Con objetos de la spec 01 el resultado no cambia.** Ningún objeto de la spec 01 es `boxable`, así que todo el contenido sigue siendo estimado y las cifras (incluidos los ejemplos A y B de §5.6) son **idénticas** a las de la v1.0.0; lo comprueba un test con inventarios aleatorios frente al algoritmo original de la v1.0.0 conservado como oráculo en los tests. Ningún caso con solo contenido estimado da menos cajas que antes.
+- **Los tests de esta spec no se relajan.** Los tests de dominio y de aplicación de §12 siguen pasando sin cambios sobre el cálculo compartido; solo cambian las comprobaciones de `rules_version` (1.0.0 → 1.1.0).
+- **Contrato de `/packing/estimate`:** sin cambios de campos. El catálogo ampliado (spec 06 §6) incorpora claves `boxable` (libros, menaje, cuadros pequeños...): enviadas a este endpoint se empaquetan y se descuentan del estimado. Se añade un tope de cajas por petición (`MAX_PLAN_BOXES`): superarlo es `409 RESOURCE_LIMIT_REACHED`.
+- **Cantidades:** `InventoryItem` y el contrato de `/packing/estimate` mantienen el máximo de 50 unidades por objeto. El máximo de 1000 de la spec 06 solo se aplica a las entradas `bulk` del inventario.
+- **Materiales (§5.4):** los objetos que van en caja no piden cantoneras ni mantas (RN-16, RN-19 y RN-20 solo cuentan los objetos que quedan fuera de cajas); su protección es la caja delicada (burbuja y papel).
+- **Versión de las reglas:** `data/packing_rules.json` pasa a **1.1.0** (añade `category_content_kinds`). Los resultados de la 1.0.0 y la 1.1.0 **pueden diferir** porque el algoritmo cambia cuando hay objetos `boxable`; con las claves de la spec 01 coinciden. Las reglas llevan el mismo guardarraíl que el catálogo: `data/packing_rules.lock.json` guarda el semver y el hash de contenido de la última versión publicada y un test falla si el contenido cambia sin subir el semver.
+
+### Cifras de `/packing/estimate`: v1.0.0 frente a 1.1.0 (aprobadas en el Paso 6 de la spec 06)
+
+"Antes" = algoritmo de la v1.0.0 tratando las claves nuevas como mobiliario. Cajas a comprar = pequeñas/medianas/grandes (total).
+
+| Caso | Antes | Ahora | Diferencia |
+|---|---|---|---|
+| A. Ejemplo A de §5.6 | 0/3/6 (9) | 0/3/6 (9) | 0 % |
+| B. Ejemplo B de §5.6 | 0/11/0 (11) | 0/11/0 (11) | 0 % |
+| C. Salón con objetos de la spec 01 | 16/6/2 (24) | 16/6/2 (24) | 0 % |
+| D. Piso de 4 habitaciones, nivel abundante | 20/21/15 (56) | 20/21/15 (56) | 0 % |
+| E. Dormitorio con 30 fardos de ropa inventariados | 0/0/8 (8) | 0/0/8 (8) | 0 %; el volumen total baja de 5,32 a 4,87 m³ porque la ropa ya no cuenta además como mobiliario |
+| F. Despacho con 50 libros inventariados | 14/2/0 (16) | 14/2/0 (16) | 0 %; el volumen total baja de 1,94 a 1,89 m³ por el mismo motivo |
+| G. Cocina con vajilla, batería, 2 cajones de menaje y 12 copas inventariados | 0/11/0 (11) | 0/14/0 (14) | **+27 %**: los objetos inventariados son indivisibles y los no delicados (batería, cajones) ya no se mezclan con los delicados, así que quedan huecos sin rellenar; las cantoneras bajan de 52 a 0 porque los objetos embalados no las piden |
+| H. Cocina con 6 copas inventariadas | 0/11/0 (11) | 0/11/0 (11) | 0 % |
+| I. Salón con cuadros, espejo y 50 libros | 0/3/2 (5) | 4/3/2 (9) | **+80 %**: cuadros pequeños, espejo pequeño y libros pasan a ir en cajas (antes solo sumaban volumen de mobiliario); aparece una caja delicada |
+
+## 16. Historial (ampliación)
+
+| Versión | Cambios |
+|---|---|
+| 1.1 | Cálculo compartido con la spec 06 (§15) y reglas `1.1.0`. Con objetos de la spec 01 las cifras de §5.6 no cambian; con objetos `boxable` pueden diferir (tabla de §15). |

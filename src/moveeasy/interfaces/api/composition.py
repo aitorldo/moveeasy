@@ -17,10 +17,13 @@ from moveeasy.application.ports import (
     Clock,
     IdGenerator,
     ImageSanitizer,
+    ItemRepository,
+    MoveRepository,
     PackingRulesRepository,
     PasswordHasher,
     ReadinessProbe,
     RefreshTokenRepository,
+    RoomRepository,
     TokenService,
     UsageQuotaRepository,
     UserRepository,
@@ -44,12 +47,18 @@ from moveeasy.infrastructure.packing_rules import (
 )
 from moveeasy.infrastructure.persistence.engine import create_engine
 from moveeasy.infrastructure.persistence.repositories import (
+    SqlItemRepository,
+    SqlMoveRepository,
     SqlRefreshTokenRepository,
+    SqlRoomRepository,
     SqlUsageQuotaRepository,
     SqlUserRepository,
 )
 from moveeasy.infrastructure.persistence.unavailable import (
+    UnavailableItemRepository,
+    UnavailableMoveRepository,
     UnavailableRefreshTokenRepository,
+    UnavailableRoomRepository,
     UnavailableUsageQuotaRepository,
     UnavailableUserRepository,
 )
@@ -79,6 +88,10 @@ class Adapters:
     refresh_token_repository: RefreshTokenRepository
     usage_quota_repository: UsageQuotaRepository
     session_issuer: SessionIssuer
+    # --- Inventario (spec 06) ---
+    move_repository: MoveRepository
+    room_repository: RoomRepository
+    item_repository: ItemRepository
     dispose: Callable[[], Awaitable[None]]  # libera el motor de BD al apagar
 
 
@@ -100,14 +113,17 @@ def _load_data(
     return catalog_repository, rules_repository
 
 
-def _vision_analyzer(settings: Settings) -> VisionAnalyzer:
+def _vision_analyzer(settings: Settings, catalog: CatalogRepository) -> VisionAnalyzer:
     if settings.app_env != "pro":
         return FakeVisionAnalyzer()
     key = settings.gemini_api_key
     if key is None:  # Settings ya lo exige en pro; defensa por si se construye a mano
         raise ConfigurationError("Configuración inválida: GEMINI_API_KEY: falta (obligatoria)")
     return GeminiVisionAnalyzer(
-        create_gemini_client(key.get_secret_value()), settings.gemini_vision_model
+        create_gemini_client(key.get_secret_value()),
+        settings.gemini_vision_model,
+        thinking_level=settings.gemini_thinking_level,
+        catalog=catalog.get_catalog(),
     )
 
 
@@ -151,11 +167,17 @@ def build_adapters(
     users: UserRepository
     tokens: RefreshTokenRepository
     quota: UsageQuotaRepository
+    moves: MoveRepository
+    rooms: RoomRepository
+    inventory_items: ItemRepository
     dispose: Callable[[], Awaitable[None]]
     if settings.database_url is None:  # dev sin BD (tests de la API): auth responde 503
         users = UnavailableUserRepository()
         tokens = UnavailableRefreshTokenRepository()
         quota = UnavailableUsageQuotaRepository()
+        moves = UnavailableMoveRepository()
+        rooms = UnavailableRoomRepository()
+        inventory_items = UnavailableItemRepository()
 
         async def dispose() -> None:
             return None
@@ -165,12 +187,15 @@ def build_adapters(
         users = SqlUserRepository(sessions)
         tokens = SqlRefreshTokenRepository(sessions)
         quota = SqlUsageQuotaRepository(sessions)
+        moves = SqlMoveRepository(sessions)
+        rooms = SqlRoomRepository(sessions)
+        inventory_items = SqlItemRepository(sessions)
         dispose = engine.dispose
     return Adapters(
         catalog_repository=catalog_repository,
         packing_rules_repository=rules_repository,
         image_sanitizer=PillowImageSanitizer(),
-        vision_analyzer=_vision_analyzer(settings),
+        vision_analyzer=_vision_analyzer(settings, catalog_repository),
         readiness_probe=_readiness_probe(settings),
         clock=clock,
         id_generator=ids,
@@ -186,5 +211,8 @@ def build_adapters(
         session_issuer=SessionIssuer(
             tokens, token_service, clock, ids, timedelta(days=settings.refresh_token_ttl_days)
         ),
+        move_repository=moves,
+        room_repository=rooms,
+        item_repository=inventory_items,
         dispose=dispose,
     )

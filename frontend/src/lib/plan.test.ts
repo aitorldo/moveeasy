@@ -18,6 +18,11 @@ const analysis = (items: Partial<RoomAnalysis["items"][number]>[]): RoomAnalysis
     confidence_level: "alta",
     is_estimated: false,
     fragile: false,
+    // campos añadidos por la spec 06 (aditivos); el análisis antiguo no los usa
+    approximate: false,
+    status: "confirmed",
+    unit_volume_known: true,
+    boxable: false,
     ...i,
   })),
 });

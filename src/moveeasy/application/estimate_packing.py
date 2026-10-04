@@ -85,6 +85,8 @@ class EstimatePacking:
             category=ref.category,
             fragile=ref.fragile,
             is_estimated=False,
+            boxable=ref.boxable,  # spec 06: los objetos embalables van en cajas
+            preferred_box=ref.preferred_box,
         )
 
     @staticmethod

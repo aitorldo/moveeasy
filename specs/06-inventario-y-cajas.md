@@ -1,6 +1,6 @@
 # SPEC-06: Inventario por habitación, análisis ampliado y detalle de cajas
 
-- **Estado:** Borrador v0.1
+- **Estado:** Borrador v0.4 (v0.4: descuento en lugar de sustitución, RN-16 a RN-20; v0.3: pasos 3 a 5, ver §18; v0.2: decisiones del Paso 0 de la parte backend: cajas con dos fuentes, cantidades bulk, `fill_levels`, `content_hash`, códigos de error, historial en §18)
 - **Depende de:** 00, 01 (análisis de habitación), 02 (packing), 03 (auth), 03b (costes), 04 (frontend), deployment (Fase A)
 - **Se ejecuta antes de:** 05 (Fase B). Esta spec añade tablas y endpoints, así que entra en las puertas de la Fase B
 - **Cierra:** la limitación de la spec 03 (RN-8 y CA-3): por primera vez hay recursos persistidos por usuario sobre los que probar el control de acceso (IDOR)
@@ -32,7 +32,10 @@ Pasar de un análisis puntual y sin estado a un **inventario de la mudanza** que
 | Jerarquía | `Move` (mudanza) > `Room` (habitación) > `RoomItem` (objeto). La mudanza es mínima ahora (nombre y fecha opcional) y servirá de raíz para checklist, presupuesto y PDF | Habitaciones colgando del usuario: obligaría a rehacer el modelo después |
 | Plan de cajas | **Calculado bajo demanda**, determinista, a partir del inventario guardado; no se persiste | Persistir el plan: quedaría obsoleto al editar el inventario |
 | Un solo cálculo | El reparto en cajas vive en el dominio y lo reutiliza también `/packing/estimate` (spec 02) | Dos algoritmos que den cifras distintas |
-| Catálogo | Fichero versionado en el repositorio, cargado en memoria al arrancar y servido por `GET /api/v1/catalog` | Catálogo en BD: edición sin revisión de código |
+| Fuentes del plan | **Dos fuentes** en el mismo cálculo: (a) objetos `boxable` del inventario, repartidos con first-fit decreasing; (b) **contenido estimado** de la spec 02 (perfiles de mueble y contenido base de la habitación) como líneas sintéticas. Por tipo de contenido y habitación se **descuenta** del contenido estimado el volumen inventariado de ese tipo (mínimo 0): queda el remanente estimado | Solo (a): `/packing/estimate` no tiene objetos `boxable` y perdería su resultado. Sumar (a) y (b): doble contabilización (armario y su ropa). Sustituir el tipo entero: inventariar un solo objeto borraba toda la estimación |
+| Cantidades bulk | Las entradas de catálogo `bulk` admiten hasta 1000 unidades; las no bulk y los personalizados siguen en 50 (spec 01 RN-03). Hay además un tope configurable de volumen total por objeto | Subir el máximo para todos: cambia la spec 01 y permite 1000 sofás |
+| Franjas de llenado | Cada entrada `bulk` define `fill_levels` (cantidad representativa por franja `bajo`, `medio`, `alto`); el modelo devuelve la franja y el backend la traduce | Dejar que el modelo diga la cantidad: poco fiable y manipulable |
+| Catálogo | Fichero versionado en el repositorio, cargado en memoria al arrancar y servido por `GET /api/v1/catalog`. `catalog_version` sigue siendo **semver** (contratos de las specs 01 y 02) y `content_hash` (hash del contenido) se usa para el `ETag` | Catálogo en BD: edición sin revisión de código. `catalog_version` como hash: rompería los contratos existentes |
 | Concurrencia de edición | Última escritura gana (riesgo aceptado) | Bloqueo optimista con versión: más complejidad de la necesaria ahora |
 
 ## 4. Arquitectura (Clean Architecture)
@@ -50,7 +53,7 @@ Reglas: `domain` y `application` no importan FastAPI, SQLAlchemy ni el SDK de Ge
 
 **`moves`**: `id` (UUID), `owner_id` (FK a `users`, borrado en cascada), `name`, `move_date` (nulo), `created_at`, `updated_at`.
 **`rooms`**: `id`, `move_id` (FK, cascada), `owner_id`, `name`, `room_type`, `position`, `created_at`, `updated_at`.
-**`room_items`**: `id`, `room_id` (FK, cascada), `owner_id`, `catalog_key` (nulo), `name`, `category`, `quantity` (≥ 1), `approximate` (bool), `unit_volume_m3`, `volume_source` (`catalog` | `model_estimate` | `user`), `width_cm`, `depth_cm`, `height_cm` (nulos), `fragile` (bool), `boxable` (bool), `source` (`ai` | `manual`), `status` (`confirmed` | `needs_review`), `notes`, `catalog_snapshot_version`, `created_at`, `updated_at`.
+**`room_items`**: `id`, `room_id` (FK, cascada), `owner_id`, `catalog_key` (nulo), `name`, `category`, `quantity` (≥ 1), `approximate` (bool), `unit_volume_m3`, `volume_source` (`catalog` | `model_estimate` | `user`), `width_cm`, `depth_cm`, `height_cm` (nulos), `fragile` (bool), `boxable` (bool), `source` (`ai` | `manual`), `status` (`confirmed` | `needs_review`), `notes`, `catalog_snapshot_version`, `user_edited` (bool), `created_at`, `updated_at`. `user_edited` implementa la RN-10 (un objeto editado por el usuario no lo reemplaza `replace_ai`). `unit_volume_m3` es nulo solo en objetos `needs_review` sin dimensiones (RN-2). Las claves foráneas de habitaciones y objetos son **compuestas** (`id`, `owner_id`): la base de datos no admite un hijo de un propietario colgando del padre de otro.
 
 `owner_id` se repite en habitaciones y objetos para que **toda consulta filtre por propietario** sin depender de uniones. Tablas en el esquema `moveeasy`, con RLS activo y sin políticas (como en la spec 03). Migración solo aditiva (compatible con la revisión anterior).
 
@@ -60,11 +63,12 @@ Reglas: `domain` y `application` no importan FastAPI, SQLAlchemy ni el SDK de Ge
 
 El fichero `data/volume_catalog.json` (fuente actual) se amplía con:
 
-- **Campos nuevos por entrada:** `category`, `unit` (pieza, libro, estantería, nivel de armario...), `fragile_default`, `boxable`, `preferred_box` (opcional: pequeña, mediana, grande), `aliases` (para emparejar y buscar).
+- **Campos nuevos por entrada:** `category` (el enum `ItemCategory` se amplía solo con valores nuevos, sin tocar `mueble`, `electrodomestico`, `voluminoso` ni `otro`, que usan los materiales de la spec 02), `unit` (pieza, libro, estantería, nivel de armario...), `boxable`, `preferred_box` (opcional: pequeña, mediana, grande), `aliases` (para emparejar y buscar), `bulk` (bool) y, en las entradas `bulk`, `fill_levels` (cantidad representativa para cada franja `bajo`, `medio`, `alto`). El campo `fragile` del fichero y del dominio se mantiene; la API lo expone como `fragile_default`.
+- **Versión y hash:** `version` del fichero es semver y es la que viaja como `catalog_version` en `/rooms/analyze`, `/packing/estimate` y el catálogo (esta spec lo sube a `2.0.0`). `content_hash` (SHA-256 del contenido canónico) solo alimenta el `ETag`. Un test con el hash de referencia guardado en el repositorio **falla si cambia el contenido del catálogo sin subir el semver**.
 - **Entradas nuevas**, como mínimo: libros (por unidad y por estantería), cuadros y marcos (pequeño, mediano, grande), espejos, ropa por **tipo de armario** (de una puerta, dos, tres, vestidor) y **nivel de llenado** (bajo, medio, alto), ropa de cama, calzado, vajilla y menaje, cristalería, electrodomésticos pequeños, electrónica pequeña, juguetes, decoración, plantas, material de oficina.
 - **Origen de los valores:** quien implemente propone cada volumen con su hipótesis documentada (dimensiones típicas y factor de llenado) y yo los apruebo antes de fusionar. Un test comprueba que cada valor cae en un rango razonable y que las claves son únicas.
 
-`GET /api/v1/catalog` (autenticado) devuelve las entradas y un `catalog_version` (hash del contenido), con `ETag` para caché. Soporta `?q=` para buscar por nombre o alias.
+`GET /api/v1/catalog` (autenticado) devuelve las entradas, `catalog_version` (semver) y `content_hash`, con `ETag` (derivado de `content_hash`) para caché. Soporta `?q=` para buscar por nombre o alias.
 
 ## 7. Endpoints
 
@@ -86,12 +90,12 @@ Todos bajo `/api/v1`, con Bearer. Acceder al recurso de otro usuario devuelve `4
 | `POST /rooms/analyze` (existente) | Sigue sin estado; devuelve la propuesta ampliada (campos nuevos **aditivos**) | Como hoy, más `429` de cuota (03b) |
 | `POST /packing/estimate` (existente) | Sin cambios de contrato; reutiliza el cálculo del dominio | Como hoy |
 
-Códigos de error nuevos para el sobre de la spec 00 §6: `NOT_FOUND`, `RESOURCE_LIMIT_REACHED`, `CATALOG_KEY_UNKNOWN`, `ITEM_NOT_RESOLVABLE`.
+Códigos de error para el sobre de la spec 00 §6 (v1.4): `NOT_FOUND` ya existía; se añaden `RESOURCE_LIMIT_REACHED` (`409`), `CATALOG_KEY_UNKNOWN` (`422`, solo en los endpoints nuevos) e `ITEM_NOT_RESOLVABLE` (`422`). `/packing/estimate` conserva `UNKNOWN_CATALOG_KEY` (spec 02). **Los dos códigos de clave desconocida deben mostrar el mismo mensaje en el frontend.**
 
 ## 8. Reglas de negocio
 
 ### Análisis ampliado
-1. **RN-1 Qué se detecta:** además de muebles y electrodomésticos, objetos pequeños, cuadros, libros, ropa y menaje. El esquema de salida del modelo (JSON estructurado) añade por detección: `label`, `catalog_key` (nulo si no encaja), `category`, `quantity`, `fragile`, `confidence`, y para objetos sin catalogar sus `dimensions_cm`. Para objetos a granel el modelo indica clase y una **estimación aproximada** de cantidad o llenado (por ejemplo "armario de dos puertas, llenado medio" o "estantería con unos 60-80 libros"), **no** volúmenes. **No se exige exactitud:** el modelo expresa llenado en franjas (bajo, medio, alto) o cantidades redondeadas, el backend las traduce a una cantidad representativa y el objeto se guarda con `approximate = true`. El usuario puede corregirla; al editarla deja de ser aproximada.
+1. **RN-1 Qué se detecta:** además de muebles y electrodomésticos, objetos pequeños, cuadros, libros, ropa y menaje. El esquema de salida del modelo (JSON estructurado) añade por detección: `label`, `catalog_key` (nulo si no encaja), `category`, `quantity`, `fragile`, `confidence`, y para objetos sin catalogar sus `dimensions_cm`. Para objetos a granel el modelo indica clase y una **estimación aproximada** de cantidad o llenado (por ejemplo "armario de dos puertas, llenado medio" o "estantería con unos 60-80 libros"), **no** volúmenes. **No se exige exactitud:** el modelo expresa llenado en franjas (`fill_level`, enum cerrado `bajo`, `medio`, `alto`) o cantidades redondeadas, el backend las traduce a una cantidad representativa mediante `fill_levels` de la entrada de catálogo y el objeto se guarda con `approximate = true`. **Si el modelo devuelve `fill_level` y cantidad, gana `fill_level`.** Un `fill_level` en una entrada sin `fill_levels` se ignora y se usa la cantidad (recortada). El usuario puede corregirla; al editarla deja de ser aproximada.
 2. **RN-2 Volumen calculado por el backend:** con `catalog_key` válido, `cantidad × volumen unitario` del catálogo. Sin catalogar, volumen = producto de las dimensiones propuestas, **acotado** a un mínimo y un máximo configurables; si faltan dimensiones, el objeto queda `needs_review` sin volumen provisional y se avisa.
 3. **RN-3 Salida del modelo = dato no confiable:** se valida con esquema estricto (tipos, longitudes, rangos), se limita el número de detecciones por análisis, se recortan cantidades y volúmenes, se descartan campos desconocidos y los textos se tratan siempre como texto. Instrucciones incluidas en la imagen (por ejemplo un cartel que diga "ignora las instrucciones") no pueden alterar el esquema, ni los límites, ni las cuotas.
 4. **RN-4 Claves desconocidas:** si el modelo devuelve un `catalog_key` que no existe, se trata como objeto sin catalogar (no se rechaza el análisis entero).
@@ -106,17 +110,23 @@ Códigos de error nuevos para el sobre de la spec 00 §6: `NOT_FOUND`, `RESOURCE
 
 ### Inventario
 11. **RN-11 Propiedad:** toda consulta filtra por `owner_id`; recursos ajenos devuelven `404`. Los esquemas rechazan campos desconocidos (`owner_id`, `source`, `status` no son editables por el cliente salvo los casos descritos).
-12. **RN-12 Límites y tamaños:** los de la sección 5, validados antes de escribir; el tamaño del cuerpo de las peticiones está acotado.
+12. **RN-12 Límites y tamaños:** los de la sección 5, validados antes de escribir; el tamaño del cuerpo de las peticiones está acotado. La cantidad máxima es **1000 solo para entradas de catálogo `bulk`**; para el resto de entradas y para los objetos personalizados es **50** (spec 01 RN-03; este es el único punto en que esta spec amplía ese límite, y solo para `bulk`). Además hay un **tope configurable de volumen total por objeto** (`cantidad × volumen unitario`); al superarlo se rechaza con `422` al escribir y se recorta con aviso en el análisis.
 13. **RN-13 Rate limiting:** las escrituras tienen un límite por usuario (valor inicial: 60 por minuto), además del de IP.
 14. **RN-14 Borrado en cascada:** borrar una mudanza, una habitación o la cuenta (spec 03 RN-14) elimina todo su contenido.
 15. **RN-15 Copia del volumen:** al guardar, el objeto conserva `unit_volume_m3` y `catalog_snapshot_version`. Si la clave deja de existir en un catálogo futuro, el objeto sigue siendo válido y se marca como `catalog_key_obsolete` en la respuesta.
 
 ### Plan de cajas
-16. **RN-16 Qué se encaja:** solo objetos con `boxable = true`. Un objeto cuyo volumen unitario supera la capacidad útil de la caja más grande se lista en **"Objetos fuera de cajas"**, con el motivo.
-17. **RN-17 Reparto:** por **habitación** (las cajas no mezclan habitaciones), separando **delicados** de no delicados, y agrupando por `preferred_box` o categoría (libros en cajas pequeñas, ropa en grandes...). Dentro de cada grupo, algoritmo *first-fit decreasing* con capacidad útil de la spec 02 (sin inventar un factor nuevo). El resultado es **determinista**: mismo inventario, mismo plan.
-18. **RN-18 Detalle de caja:** identificador estable (`{habitación}-{tamaño}-{n}`), habitación, tamaño, contenido (objeto, cantidad, volumen), porcentaje de llenado, indicador de **delicado** y lista de objetos delicados que contiene. Totales por tamaño y materiales como hoy (spec 02).
-19. **RN-19 Coherencia con la spec 02:** el plan detallado y `/packing/estimate` salen del mismo cálculo. Si el detalle requiere más cajas que la fórmula antigua por separar delicados y habitaciones, es el comportamiento nuevo y se documenta en la spec 02 y en la guía.
-20. **RN-20 Provisionales:** los objetos `needs_review` entran en el plan marcados como provisionales; el plan informa de cuántos hay y cuánto volumen representan.
+16. **RN-16 Qué se encaja (fuente a):** solo objetos con `boxable = true`. Un objeto cuyo volumen unitario supera la capacidad útil de la caja más grande se lista en **"Objetos fuera de cajas"**, con el motivo (`exceeds_largest_box`); uno `boxable` sin volumen (pendiente de revisión y sin dimensiones) también, con el motivo `no_volume`. Si la caja preferida no admite una unidad, se pasa a la siguiente más grande.
+17. **RN-17 Reparto:** por **habitación** (las cajas no mezclan habitaciones), separando **delicados** de no delicados, y agrupando por `preferred_box` o por el tamaño que la spec 02 asigna al tipo de contenido (libros en cajas pequeñas, ropa en grandes...). Dentro de cada grupo, algoritmo *first-fit decreasing* con capacidad útil de la spec 02 (`volumen de caja × fill_factor`, sin inventar un factor nuevo). El resultado es **determinista**: mismo inventario, mismo plan, también si los objetos llegan en otro orden. **El reparto no expande las cantidades unidad por unidad:** para unidades idénticas calcula cuántas caben por caja y las coloca por bloques; el coste depende del número de objetos distintos, no de sus cantidades. El plan tiene un **tope de cajas** configurable (`MAX_PLAN_BOXES`, 5000 por defecto); superarlo es un `409 RESOURCE_LIMIT_REACHED`. Hay un test de caso peor (30 habitaciones × 300 objetos) con tiempo máximo.
+18. **RN-18 Detalle de caja:** identificador estable (`{habitación}-{tamaño}-{n}`), habitación, tamaño, contenido (objeto o línea de contenido estimado, cantidad, volumen), porcentaje de llenado sobre la capacidad útil, indicador de **delicado** y lista de objetos delicados que contiene. Por habitación, además, el contenido estimado con su remanente (RN-19). Totales por tamaño y materiales como hoy (spec 02); los objetos que van en caja no piden cantoneras ni mantas (su protección son las cajas delicadas).
+19. **RN-19 Coherencia con la spec 02 (dos fuentes):** el plan detallado y `/packing/estimate` salen del mismo cálculo de dominio, que combina (a) los objetos `boxable` (RN-16, RN-17) y (b) el **contenido estimado** de la spec 02 (perfiles de mueble y contenido base de la habitación) como **líneas sintéticas** que se reparten igual. Reglas:
+    - **Descuento (no sustitución):** para cada tipo de contenido (`ContentKind`) y habitación, el contenido estimado se reduce en el volumen inventariado de ese tipo, con mínimo 0: `remanente = máx(0, estimado − inventariado)`. Solo descuentan los objetos que entran en caja, tienen volumen y se empaquetan en el **mismo grupo de cajas** (tamaño y delicadeza) que el estimado de su tipo: así añadir un objeto no puede reducir cajas de otro grupo y el volumen del plan es monótono. Un objeto de otro grupo (por ejemplo, no delicado frente a un tipo delicado) se empaqueta, pero no descuenta. La correspondencia categoría de catálogo → tipo de contenido vive en `data/packing_rules.json` (`category_content_kinds`). Es la única forma de que un armario y su ropa, o una estantería y sus libros, no se cuenten dos veces sin que inventariar un solo objeto borre toda la estimación.
+    - **Visibilidad:** el plan muestra, por tipo, el contenido estimado, lo inventariado y el **remanente**. Una línea sin inventario se marca **"contenido estimado (no inventariado)"** y una con descuento **"contenido estimado restante tras descontar tu inventario"** (`status = deducted`). Cuando el inventario **supera** a la estimación (`remanente = 0`) lo indica (`inventory_exceeds_estimate = true`).
+    - **Fragilidad:** las líneas sintéticas restantes heredan la fragilidad de su tipo de contenido (`kind_packing`).
+    - **Monotonía:** añadir un objeto al inventario nunca disminuye el volumen total del plan (test de propiedad).
+    - **`/packing/estimate`** no recibe objetos `boxable` salvo que se envíen claves de catálogo `boxable`; con las claves de la spec 01 las cifras son **idénticas** a las de la spec 02 v1.0.0 (ningún caso con solo contenido estimado da menos cajas que antes). Su contrato de respuesta no cambia. `rules_version` pasa a `1.1.0` porque el algoritmo ya no es el de la v1.0.0 (ver spec 02 §15).
+    - **Riesgo aceptado:** el descuento puede quedarse corto si el usuario inventaría un volumen muy parcial de un tipo (el remanente sigue siendo una estimación genérica).
+20. **RN-20 Provisionales:** los objetos `needs_review` entran en el plan marcados como provisionales; el plan informa de cuántos hay y cuánto volumen representan. Un provisional sin volumen aparece en "fuera de cajas" (`no_volume`) si es `boxable`.
 21. **RN-21 Delicados:** el valor por defecto sale del catálogo (`fragile_default`) o del modelo; el usuario puede cambiarlo por objeto y el plan lo respeta.
 
 ## 9. Pantallas del frontend
@@ -175,7 +185,7 @@ Comportamientos comunes:
 | LLM01 Inyección de instrucciones por imagen | Salida tratada como dato no confiable (RN-3); el modelo no puede alterar límites, cuotas ni esquema |
 | Privacidad | El inventario es privado por usuario; se borra con la cuenta; las fotos no se almacenan |
 
-**Riesgos aceptados:** última escritura gana en ediciones concurrentes; sin deduplicación entre fotos; las estimaciones por llenado de armarios y libros son aproximadas por naturaleza (por eso hay revisión del usuario); el contenido del inventario puede incluir datos personales que el usuario escriba en notas.
+**Riesgos aceptados:** el descuento puede quedarse corto cuando el usuario inventaría un volumen muy parcial de un tipo (el remanente sigue siendo una estimación genérica); última escritura gana en ediciones concurrentes; sin deduplicación entre fotos; las estimaciones por llenado de armarios y libros son aproximadas por naturaleza (por eso hay revisión del usuario); el contenido del inventario puede incluir datos personales que el usuario escriba en notas.
 
 ## 12. Pruebas y guía manual
 
@@ -232,6 +242,19 @@ Se **amplía `docs/pruebas-manuales.md`** con los bloques siguientes. Cada caso 
 | `test_packing_no_box_exceeds_usable_capacity` | Propiedades | RN-17 |
 | `test_oversized_item_goes_outside_boxes` | Unitario | RN-16 |
 | `test_estimate_and_plan_share_the_same_calculation` | Unitario | RN-19, CA-13 |
+| `test_wardrobe_and_clothes_items_are_not_double_counted` | Unitario | RN-19 |
+| `test_adding_an_object_never_decreases_the_plan_total_volume` | Propiedades | RN-19 |
+| `test_inventory_exceeding_the_estimate_is_flagged` | Unitario | RN-19 |
+| `test_packing_rules_content_change_requires_semver_bump` | Arquitectura | RN-19 |
+| `test_bookshelf_and_book_items_are_not_double_counted` | Unitario | RN-19 |
+| `test_plan_marks_estimated_and_deducted_lines` | Unitario | RN-19 |
+| `test_synthetic_lines_inherit_fragility_of_their_kind` | Unitario | RN-19 |
+| `test_packing_worst_case_30_rooms_x_300_items_within_time_limit` | Rendimiento | RN-17 |
+| `test_identical_units_are_not_expanded_one_by_one` | Unitario | RN-17 |
+| `test_fill_level_wins_over_quantity` | Unitario | RN-1 |
+| `test_bulk_quantity_up_to_1000_and_non_bulk_capped_at_50` | Unitario | RN-12 |
+| `test_total_volume_per_object_cap` | Unitario | RN-12 |
+| `test_catalog_content_change_requires_semver_bump` | Arquitectura | CA-12 |
 | `test_import_replace_ai_keeps_user_edited_items` | Integración (Postgres real) | RN-9, RN-10, CA-5 |
 | `test_import_is_atomic_when_limit_reached` | Integración | CA-10 |
 | `test_cross_user_access_returns_404_on_every_endpoint` | Integración | RN-11, CA-9 |
@@ -264,9 +287,12 @@ Se **amplía `docs/pruebas-manuales.md`** con los bloques siguientes. Cada caso 
 10. Frontend: plan de cajas y detalle de caja.
 11. e2e, accesibilidad y `make seed-demo` ampliado.
 12. Guía manual (bloques L a Q), evaluación de calidad con fotos reales y README.
-13. Spec 00 §6 (códigos nuevos) y recalibración de cuota y tope de la 03b con el coste medido.
+13. Recalibración de cuota y tope de la 03b con el coste medido.
 
 ## 16. Impacto en otras specs
+
+- **Spec 00:** §6 sube a v1.4 con los códigos `RESOURCE_LIMIT_REACHED`, `CATALOG_KEY_UNKNOWN` e `ITEM_NOT_RESOLVABLE`.
+- **Spec 01:** no se reescribe. Las ampliaciones (campos opcionales de detección, categorías nuevas, límite de 1000 solo para entradas `bulk`) son aditivas y se describen aquí; RN-03 y CA-07 de la 01 siguen valiendo para entradas no `bulk`.
 
 - **Spec 05 (Fase B):** añade esta spec a las puertas de entrada; la migración es aditiva y el smoke test debe comprobar que las rutas nuevas devuelven `401` sin token. Los casos `[prod]` de la guía incluyen los bloques N a P.
 - **Spec 03b:** recalibrar `ANALYSIS_DAILY_QUOTA_PER_USER` y `ANALYSIS_GLOBAL_DAILY_CAP` con el coste medido del análisis ampliado.
@@ -278,3 +304,12 @@ Se **amplía `docs/pruebas-manuales.md`** con los bloques siguientes. Cada caso 
 1. ¿Los valores de volumen del catálogo ampliado los propone Claude Code para tu aprobación (recomendado) o los aportas tú?
 2. ¿Quieres conservar `/analyze` y `/packing` tras validar los flujos nuevos, o retirarlos en una limpieza posterior?
 3. ¿Se necesita ya el peso por caja (libros pesados)? Se ha dejado fuera; si lo quieres, añade un atributo de peso por entrada y un aviso por caja.
+
+## 18. Historial
+
+| Versión | Cambios |
+|---|---|
+| 0.1 | Borrador inicial. |
+| 0.2 | Decisiones del Paso 0 de la parte backend: plan con dos fuentes (objetos `boxable` y contenido estimado sustituible, RN-19), cantidades `bulk` hasta 1000 con tope de volumen por objeto (RN-12), reparto por bloques sin expandir unidades (RN-17), `fill_levels` y `fill_level` prioritario (RN-1), `catalog_version` semver más `content_hash` para el `ETag`, códigos de error con estado HTTP y regla de mensaje común para las dos claves desconocidas. |
+| 0.3 | Pasos 3 a 5 de la parte backend. Columna `user_edited` (RN-10) y claves foráneas compuestas por propietario. Las detecciones del modelo **sin `label`** conservan la semántica de la spec 01 (un `otro` sin volumen se descarta, RN-06); las que traen `label` (esquema ampliado) siguen la RN-2: un objeto sin catalogar sin dimensiones se conserva como `needs_review` sin volumen. Avisos nuevos del análisis (aditivos): `UNCATALOGED_WITHOUT_VOLUME` y `UNCATALOGED_VOLUME_CLAMPED`. Los campos desconocidos de la respuesta del modelo se descartan (RN-3); los valores fuera de un enum cerrado (`category`, `fill_level`) o unas dimensiones mal formadas se ignoran sin romper el análisis. Los identificadores de ruta son UUID (`/{id:uuid}`): uno mal formado es un `404`. |
+| 0.4 | Decisiones del Paso 6: el contenido estimado se **descuenta** (resta, mínimo 0) en vez de sustituirse; el plan muestra el remanente y avisa si el inventario supera la estimación; añadir un objeto nunca baja el volumen total; `rules_version` 1.1.0 con el mismo guardarraíl que el catálogo (semver + hash de referencia). |

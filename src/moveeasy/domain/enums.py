@@ -19,6 +19,30 @@ class ItemCategory(StrEnum):
     ELECTRODOMESTICO = "electrodomestico"
     VOLUMINOSO = "voluminoso"
     OTRO = "otro"
+    # Spec 06 §6: categorías del catálogo ampliado. Las cuatro anteriores no cambian (los
+    # materiales de la spec 02 dependen de MUEBLE y ELECTRODOMESTICO).
+    LIBROS = "libros"
+    ROPA = "ropa"
+    TEXTIL = "textil"
+    CALZADO = "calzado"
+    CUADROS = "cuadros"
+    ESPEJOS = "espejos"
+    MENAJE = "menaje"
+    CRISTALERIA = "cristaleria"
+    ELECTRODOMESTICO_PEQUENO = "electrodomestico_pequeno"
+    ELECTRONICA = "electronica"
+    JUGUETES = "juguetes"
+    DECORACION = "decoracion"
+    PLANTAS = "plantas"
+    OFICINA = "oficina"
+
+
+class FillLevel(StrEnum):
+    """Franja de llenado de un contenedor a granel (spec 06 RN-1). Enum cerrado."""
+
+    BAJO = "bajo"
+    MEDIO = "medio"
+    ALTO = "alto"
 
 
 class ConfidenceLevel(StrEnum):
@@ -34,6 +58,9 @@ class AnalysisWarning(StrEnum):
     QUANTITY_CLAMPED = "QUANTITY_CLAMPED"
     TOO_MANY_ITEMS = "TOO_MANY_ITEMS"
     UNUSUAL_VOLUME = "UNUSUAL_VOLUME"
+    # Spec 06 RN-2/RN-5: objetos sin catalogar que quedan pendientes de revisión
+    UNCATALOGED_WITHOUT_VOLUME = "UNCATALOGED_WITHOUT_VOLUME"
+    UNCATALOGED_VOLUME_CLAMPED = "UNCATALOGED_VOLUME_CLAMPED"
 
 
 class InvalidImageReason(StrEnum):
@@ -95,3 +122,28 @@ class WeakPasswordReason(StrEnum):
     BLANK = "blank"
     COMMON = "common"
     EQUALS_EMAIL = "equals_email"
+
+
+class VolumeSource(StrEnum):
+    """De dónde sale el volumen unitario de un objeto del inventario (spec 06 §5)."""
+
+    CATALOG = "catalog"
+    MODEL_ESTIMATE = "model_estimate"
+    USER = "user"
+
+
+class ItemStatus(StrEnum):
+    CONFIRMED = "confirmed"
+    NEEDS_REVIEW = "needs_review"  # sin catalogar: pendiente de que el usuario lo resuelva
+
+
+class ItemSource(StrEnum):
+    AI = "ai"
+    MANUAL = "manual"
+
+
+class ImportMode(StrEnum):
+    """Cómo se guarda una propuesta de análisis en una habitación (spec 06 RN-9)."""
+
+    ADD = "add"  # solo añade
+    REPLACE_AI = "replace_ai"  # sustituye los objetos de la IA no editados por el usuario

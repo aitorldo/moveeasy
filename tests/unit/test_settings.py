@@ -406,6 +406,28 @@ def test_gemini_vision_model_is_configurable_and_empty_uses_default(monkeypatch)
     assert make().gemini_vision_model == "gemini-2.5-flash"
 
 
+def test_gemini_thinking_level_is_off_by_default_and_empty_means_off(monkeypatch):
+    """chore(vision): sin la variable el comportamiento es el de la spec 01 (no se envía nada)."""
+    assert make().gemini_thinking_level is None
+    monkeypatch.setenv("GEMINI_THINKING_LEVEL", "")
+    assert make().gemini_thinking_level is None
+
+
+@pytest.mark.parametrize("raw", ["minimal", "low", "medium", "high", "HIGH", " Low "])
+def test_gemini_thinking_level_accepts_the_known_levels(monkeypatch, raw):
+    monkeypatch.setenv("GEMINI_THINKING_LEVEL", raw)
+    assert make().gemini_thinking_level == raw.strip().lower()
+
+
+def test_gemini_thinking_level_rejects_unknown_values(monkeypatch):
+    monkeypatch.setenv("GEMINI_THINKING_LEVEL", "enorme")
+    with pytest.raises((ValidationError, ConfigurationError)) as err:
+        make()
+    assert "GEMINI_THINKING_LEVEL" in str(err.value).upper() or "gemini_thinking_level" in str(
+        err.value
+    )
+
+
 def test_api_limits_defaults():
     s = make()
     assert s.rate_limit_analyze == "10/minute"

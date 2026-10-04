@@ -12,13 +12,25 @@ from moveeasy.interfaces.api.errors import PAYLOAD_TOO_LARGE, register_exception
 from moveeasy.interfaces.api.limits import RequestGuardMiddleware
 from moveeasy.interfaces.api.origins import DEV_ORIGIN_REGEX
 from moveeasy.interfaces.api.rate_limiting import FailureThrottle, HitLimiter
-from moveeasy.interfaces.api.routers import auth, health, packing, rooms, users
+from moveeasy.interfaces.api.routers import (
+    auth,
+    catalog,
+    health,
+    inventory_rooms,
+    items,
+    moves,
+    packing,
+    rooms,
+    users,
+)
 from moveeasy.interfaces.api.security import security_headers_middleware
 from moveeasy.interfaces.api.security_log import SecurityLog
 
 AUTH_PREFIX = "/api/v1/auth"
 ANALYZE_PATH = "/api/v1/rooms/analyze"
 PACKING_PATH = "/api/v1/packing/estimate"
+# Escrituras del inventario (spec 06): /moves..., /rooms/{id}... e /items/{id}, salvo el análisis
+INVENTORY_WRITE_PATHS = r"/api/v1/(?:moves|rooms|items)(?:/(?!analyze$).*)?"
 
 
 def create_app(
@@ -68,6 +80,9 @@ def create_app(
     app.state.refresh_token_repository = adapters.refresh_token_repository
     app.state.usage_quota_repository = adapters.usage_quota_repository
     app.state.session_issuer = adapters.session_issuer
+    app.state.move_repository = adapters.move_repository
+    app.state.room_repository = adapters.room_repository
+    app.state.item_repository = adapters.item_repository
     app.state.dispose = adapters.dispose
     # Límites y registro de seguridad (spec 03). En memoria por instancia: riesgo aceptado.
     app.state.login_email_throttle = FailureThrottle(settings.rate_limit_login)
@@ -75,6 +90,7 @@ def create_app(
     # Adivinar la contraseña al borrar la cuenta cuenta como un fallo de login (por usuario)
     app.state.delete_account_throttle = FailureThrottle(settings.rate_limit_login)
     app.state.analyze_user_limiter = HitLimiter(settings.rate_limit_analyze_user)
+    app.state.write_user_limiter = HitLimiter(settings.rate_limit_write_user)  # RN-13
     secret = settings.jwt_secret
     if secret is None:  # Settings lo garantiza (en dev, efímero); defensa
         raise ConfigurationError("Configuración inválida: JWT_SECRET: falta (obligatoria)")
@@ -113,6 +129,16 @@ def create_app(
             trusted_proxy_hops=settings.trusted_proxy_hops,
             too_large_error=PAYLOAD_TOO_LARGE,
         )
+    app.add_middleware(  # escrituras del inventario: tope de cuerpo y límite por IP (RN-12, RN-13)
+        RequestGuardMiddleware,
+        path="/api/v1/(inventario)",
+        path_pattern=INVENTORY_WRITE_PATHS,
+        methods=("POST", "PATCH", "DELETE"),
+        max_body_bytes=settings.max_body_bytes_inventory,
+        rate_limit=settings.rate_limit_write_ip,
+        trusted_proxy_hops=settings.trusted_proxy_hops,
+        too_large_error=PAYLOAD_TOO_LARGE,
+    )
     app.add_middleware(  # DELETE /users/me lleva la contraseña en el cuerpo
         RequestGuardMiddleware,
         path="/api/v1/users/me",
@@ -127,7 +153,7 @@ def create_app(
         CORSMiddleware,
         allow_origins=settings.allowed_origins,
         allow_origin_regex=None if pro else DEV_ORIGIN_REGEX,
-        allow_methods=["GET", "POST", "DELETE"],
+        allow_methods=["GET", "POST", "PATCH", "DELETE"],
         allow_headers=["Authorization", "Content-Type"],
         allow_credentials=True,  # cookie de refresh (los orígenes son una lista explícita)
     )
@@ -136,6 +162,10 @@ def create_app(
     app.include_router(auth.router)
     app.include_router(users.router)
     app.include_router(rooms.router)
+    app.include_router(catalog.router)
+    app.include_router(moves.router)
+    app.include_router(inventory_rooms.router)
+    app.include_router(items.router)
     app.include_router(packing.router)
     return app
 

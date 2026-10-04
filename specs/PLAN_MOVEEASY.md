@@ -85,7 +85,7 @@ Supuesto de horas: **lun–jue 1,5 h**, **sáb 3 h**, viernes y domingos libres 
 
 **Jue 15 oct (1,5 h) — Presupuesto**
 
-- [ ] Spec `06-budget`; estimación orientativa (volumen, distancia, materiales)
+- [ ] Spec de presupuesto (el número `06` lo ocupa `06-inventario-y-cajas`); estimación orientativa (volumen, distancia, materiales)
 - [ ] Endpoint y tests
 
 **Sáb 17 oct (3 h) — Flujo completo**
@@ -149,3 +149,13 @@ Supuesto de horas: **lun–jue 1,5 h**, **sáb 3 h**, viernes y domingos libres 
 
 - [ ] Repaso final, pruebas completas en producción, demo/memoria
 - [ ] Repo público y limpio
+
+## Spec 06 — Inventario por habitación, análisis ampliado y detalle de cajas (backend)
+
+- [x] Paso 0: reconciliar la spec con el repo (hecho, decisiones en la spec 06 v0.2)
+- [x] Paso 1: catálogo ampliado, validación al arranque y `GET /catalog`
+- [x] Paso 2: dominio (entidades, volumen, reparto en cajas con tests de propiedades)
+- [x] Paso 3: persistencia (migración aditiva, repositorios, control de acceso)
+- [x] Paso 4: API de mudanzas, habitaciones y objetos (importación atómica, límites, rate limiting)
+- [x] Paso 5: visión (esquema ampliado, validación hostil, proveedor fake RN-7)
+- [x] Paso 6: plan de cajas y reutilización del cálculo en `/packing/estimate` (decisión [A])

@@ -9,7 +9,7 @@ export interface CatalogItem {
   volume_m3: string;
 }
 
-export const CATALOG_VERSION = "1.0.0";
+export const CATALOG_VERSION = "2.0.0";
 
 export const CATALOG: readonly CatalogItem[] = [
   {
@@ -235,5 +235,278 @@ export const CATALOG: readonly CatalogItem[] = [
     "category": "otro",
     "fragile": false,
     "volume_m3": "0.10"
+  },
+  {
+    "key": "libro",
+    "name": "Libro",
+    "category": "libros",
+    "fragile": false,
+    "volume_m3": "0.00"
+  },
+  {
+    "key": "libros_estanteria",
+    "name": "Libros en estantería",
+    "category": "libros",
+    "fragile": false,
+    "volume_m3": "0.00"
+  },
+  {
+    "key": "ropa_armario_1_puerta",
+    "name": "Ropa de armario de 1 puerta",
+    "category": "ropa",
+    "fragile": false,
+    "volume_m3": "0.01"
+  },
+  {
+    "key": "ropa_armario_2_puertas",
+    "name": "Ropa de armario de 2 puertas",
+    "category": "ropa",
+    "fragile": false,
+    "volume_m3": "0.01"
+  },
+  {
+    "key": "ropa_armario_3_puertas",
+    "name": "Ropa de armario de 3 puertas",
+    "category": "ropa",
+    "fragile": false,
+    "volume_m3": "0.01"
+  },
+  {
+    "key": "ropa_vestidor",
+    "name": "Ropa de vestidor",
+    "category": "ropa",
+    "fragile": false,
+    "volume_m3": "0.01"
+  },
+  {
+    "key": "ropa_comoda",
+    "name": "Ropa de cómoda",
+    "category": "ropa",
+    "fragile": false,
+    "volume_m3": "0.01"
+  },
+  {
+    "key": "ropa_cama_juego",
+    "name": "Juego de ropa de cama",
+    "category": "textil",
+    "fragile": false,
+    "volume_m3": "0.04"
+  },
+  {
+    "key": "almohada",
+    "name": "Almohada",
+    "category": "textil",
+    "fragile": false,
+    "volume_m3": "0.03"
+  },
+  {
+    "key": "toallas_pila",
+    "name": "Pila de toallas (6)",
+    "category": "textil",
+    "fragile": false,
+    "volume_m3": "0.01"
+  },
+  {
+    "key": "calzado_par",
+    "name": "Par de zapatos",
+    "category": "calzado",
+    "fragile": false,
+    "volume_m3": "0.01"
+  },
+  {
+    "key": "cuadro_pequeno",
+    "name": "Cuadro pequeño",
+    "category": "cuadros",
+    "fragile": true,
+    "volume_m3": "0.00"
+  },
+  {
+    "key": "cuadro_mediano",
+    "name": "Cuadro mediano",
+    "category": "cuadros",
+    "fragile": true,
+    "volume_m3": "0.01"
+  },
+  {
+    "key": "cuadro_grande",
+    "name": "Cuadro grande",
+    "category": "cuadros",
+    "fragile": true,
+    "volume_m3": "0.04"
+  },
+  {
+    "key": "espejo_pequeno",
+    "name": "Espejo pequeño",
+    "category": "espejos",
+    "fragile": true,
+    "volume_m3": "0.00"
+  },
+  {
+    "key": "espejo_mediano",
+    "name": "Espejo mediano",
+    "category": "espejos",
+    "fragile": true,
+    "volume_m3": "0.02"
+  },
+  {
+    "key": "vajilla_juego",
+    "name": "Juego de vajilla (12 servicios)",
+    "category": "menaje",
+    "fragile": true,
+    "volume_m3": "0.03"
+  },
+  {
+    "key": "bateria_cocina",
+    "name": "Batería de cocina",
+    "category": "menaje",
+    "fragile": false,
+    "volume_m3": "0.03"
+  },
+  {
+    "key": "cuberteria_juego",
+    "name": "Juego de cubertería",
+    "category": "menaje",
+    "fragile": false,
+    "volume_m3": "0.00"
+  },
+  {
+    "key": "menaje_cajon",
+    "name": "Cajón de menaje y utensilios",
+    "category": "menaje",
+    "fragile": false,
+    "volume_m3": "0.02"
+  },
+  {
+    "key": "vaso_copa",
+    "name": "Vaso o copa",
+    "category": "cristaleria",
+    "fragile": true,
+    "volume_m3": "0.00"
+  },
+  {
+    "key": "tostadora",
+    "name": "Tostadora",
+    "category": "electrodomestico_pequeno",
+    "fragile": true,
+    "volume_m3": "0.01"
+  },
+  {
+    "key": "cafetera",
+    "name": "Cafetera",
+    "category": "electrodomestico_pequeno",
+    "fragile": true,
+    "volume_m3": "0.02"
+  },
+  {
+    "key": "batidora_robot",
+    "name": "Robot de cocina",
+    "category": "electrodomestico_pequeno",
+    "fragile": true,
+    "volume_m3": "0.04"
+  },
+  {
+    "key": "plancha",
+    "name": "Plancha",
+    "category": "electrodomestico_pequeno",
+    "fragile": false,
+    "volume_m3": "0.01"
+  },
+  {
+    "key": "portatil",
+    "name": "Portátil",
+    "category": "electronica",
+    "fragile": true,
+    "volume_m3": "0.00"
+  },
+  {
+    "key": "monitor",
+    "name": "Monitor (24\")",
+    "category": "electronica",
+    "fragile": true,
+    "volume_m3": "0.03"
+  },
+  {
+    "key": "consola",
+    "name": "Consola de videojuegos",
+    "category": "electronica",
+    "fragile": true,
+    "volume_m3": "0.01"
+  },
+  {
+    "key": "impresora",
+    "name": "Impresora",
+    "category": "electronica",
+    "fragile": true,
+    "volume_m3": "0.04"
+  },
+  {
+    "key": "accesorios_electronicos",
+    "name": "Cables y cargadores (caja)",
+    "category": "electronica",
+    "fragile": false,
+    "volume_m3": "0.01"
+  },
+  {
+    "key": "juguetes_caja",
+    "name": "Caja de juguetes",
+    "category": "juguetes",
+    "fragile": false,
+    "volume_m3": "0.03"
+  },
+  {
+    "key": "juego_mesa",
+    "name": "Juego de mesa",
+    "category": "juguetes",
+    "fragile": false,
+    "volume_m3": "0.01"
+  },
+  {
+    "key": "adorno_pequeno",
+    "name": "Adorno pequeño",
+    "category": "decoracion",
+    "fragile": true,
+    "volume_m3": "0.00"
+  },
+  {
+    "key": "jarron",
+    "name": "Jarrón",
+    "category": "decoracion",
+    "fragile": true,
+    "volume_m3": "0.01"
+  },
+  {
+    "key": "decoracion_caja",
+    "name": "Caja de decoración variada",
+    "category": "decoracion",
+    "fragile": true,
+    "volume_m3": "0.02"
+  },
+  {
+    "key": "planta_pequena",
+    "name": "Planta pequeña",
+    "category": "plantas",
+    "fragile": false,
+    "volume_m3": "0.01"
+  },
+  {
+    "key": "planta_mediana",
+    "name": "Planta mediana",
+    "category": "plantas",
+    "fragile": false,
+    "volume_m3": "0.08"
+  },
+  {
+    "key": "archivador",
+    "name": "Archivador",
+    "category": "oficina",
+    "fragile": false,
+    "volume_m3": "0.01"
+  },
+  {
+    "key": "papeleria_caja",
+    "name": "Papelería y material de oficina",
+    "category": "oficina",
+    "fragile": false,
+    "volume_m3": "0.02"
   }
 ];

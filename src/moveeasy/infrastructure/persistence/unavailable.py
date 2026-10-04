@@ -7,7 +7,14 @@ from uuid import UUID
 
 from moveeasy.application.dto import ReservationOutcome
 from moveeasy.application.errors import StorageUnavailableError
-from moveeasy.application.ports import RefreshTokenRepository, UsageQuotaRepository, UserRepository
+from moveeasy.application.ports import (
+    ItemRepository,
+    MoveRepository,
+    RefreshTokenRepository,
+    RoomRepository,
+    UsageQuotaRepository,
+    UserRepository,
+)
 
 
 async def _down(*args: Any, **kwargs: Any) -> Any:
@@ -76,3 +83,72 @@ class UnavailableUsageQuotaRepository(UsageQuotaRepository):
     async def global_used(self, kind: str, day: date) -> int:
         await _down()
         return 0
+
+
+class UnavailableMoveRepository(MoveRepository):
+    async def add_with_limit(self, move: Any, max_moves: int) -> None:
+        await _down()
+
+    async def list_by_owner(self, owner_id: UUID) -> Any:
+        await _down()
+
+    async def get(self, owner_id: UUID, move_id: UUID) -> Any:
+        await _down()
+
+    async def save(self, move: Any) -> bool:
+        await _down()
+        return False
+
+    async def delete(self, owner_id: UUID, move_id: UUID) -> bool:
+        await _down()
+        return False
+
+
+class UnavailableRoomRepository(RoomRepository):
+    async def add_with_limit(self, room: Any, max_rooms: int) -> Any:
+        await _down()
+
+    async def list_by_move(self, owner_id: UUID, move_id: UUID) -> Any:
+        await _down()
+
+    async def get(self, owner_id: UUID, room_id: UUID) -> Any:
+        await _down()
+
+    async def save(self, room: Any) -> bool:
+        await _down()
+        return False
+
+    async def delete(self, owner_id: UUID, room_id: UUID) -> bool:
+        await _down()
+        return False
+
+    async def summaries(self, owner_id: UUID, move_id: UUID) -> Any:
+        await _down()
+
+
+class UnavailableItemRepository(ItemRepository):
+    async def add_with_limit(self, item: Any, max_items: int) -> bool:
+        await _down()
+        return False
+
+    async def import_items(
+        self, owner_id: UUID, room_id: UUID, items: Any, mode: Any, max_items: int
+    ) -> Any:
+        await _down()
+
+    async def get(self, owner_id: UUID, item_id: UUID) -> Any:
+        await _down()
+
+    async def list_by_room(self, owner_id: UUID, room_id: UUID) -> Any:
+        await _down()
+
+    async def list_by_move(self, owner_id: UUID, move_id: UUID) -> Any:
+        await _down()
+
+    async def save(self, item: Any) -> bool:
+        await _down()
+        return False
+
+    async def delete(self, owner_id: UUID, item_id: UUID) -> bool:
+        await _down()
+        return False

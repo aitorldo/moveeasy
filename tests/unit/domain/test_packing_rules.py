@@ -27,7 +27,7 @@ from .conftest import D, build_rules, rule, v100_material_rules, with_material
 
 
 def test_v100_rules_build(packing_rules):
-    assert packing_rules.version == "1.0.0"
+    assert packing_rules.version == "1.1.0"
     assert set(packing_rules.boxes) == set(BoxSize)
     assert set(packing_rules.kind_packing) == set(ContentKind)
     assert set(packing_rules.room_base_contents) == set(RoomType)

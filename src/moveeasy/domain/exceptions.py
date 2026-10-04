@@ -23,6 +23,10 @@ class InvalidInventoryError(DomainError, ValueError):
     """Un inventario (objeto, habitación o conjunto de habitaciones) incumple sus invariantes."""
 
 
+class PlanTooLargeError(InvalidInventoryError):
+    """El plan de cajas superaría el máximo de cajas (límite de recursos, spec 06 RN-12)."""
+
+
 class InvalidEmailError(DomainError, ValueError):
     """El email no cumple el formato (el mensaje no incluye el valor recibido)."""
 

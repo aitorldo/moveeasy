@@ -33,39 +33,64 @@ def assert_error(response, status, code):
 # --- CA-21 -------------------------------------------------------------------------------------
 
 
-def test_ca21_valid_request_returns_200_with_spec_schema(client, analyzer):
+# Respuesta de la spec 01 §8 (formato anterior a la spec 06): TODOS estos campos deben seguir
+# existiendo con los mismos valores. La spec 06 solo AÑADE campos (CA-14).
+SPEC_01_RESPONSE = {
+    "room_type": "salon",
+    "catalog_version": "2.0.0",  # semver del catálogo ampliado (spec 06); el campo no cambia
+    "total_volume_m3": "1.40",
+    "items": [
+        {
+            "catalog_key": "mesa_comedor",
+            "name": "Mesa de comedor",
+            "quantity": 1,
+            "unit_volume_m3": "0.80",
+            "total_volume_m3": "0.80",
+            "confidence": 0.6,
+            "confidence_level": "media",
+            "is_estimated": False,
+            "fragile": False,
+        },
+        {
+            "catalog_key": "silla",
+            "name": "Silla",
+            "quantity": 3,
+            "unit_volume_m3": "0.60",
+            "total_volume_m3": "0.60",
+            "confidence": 0.9,
+            "confidence_level": "alta",
+            "is_estimated": False,
+            "fragile": False,
+        },
+    ],
+    "warnings": [],
+}
+SPEC_01_RESPONSE["items"][1]["unit_volume_m3"] = "0.20"
+
+
+def test_analyze_response_keeps_existing_fields(client, analyzer):
+    """test_analyze_response_keeps_existing_fields (CA-14): los contratos solo crecen."""
+    body = post(client, jpeg_bytes()).json()
+    for key in ("room_type", "catalog_version", "total_volume_m3", "warnings"):
+        assert body[key] == SPEC_01_RESPONSE[key], key
+    assert set(SPEC_01_RESPONSE) <= set(body)
+    for old, new in zip(SPEC_01_RESPONSE["items"], body["items"], strict=True):
+        assert {k: new[k] for k in old} == old  # cada campo anterior, con su valor
+        assert set(old) < set(new)  # y la respuesta trae campos nuevos
+
+
+def test_ca21_valid_request_returns_200_with_the_spec_06_additions(client, analyzer):
     r = post(client, jpeg_bytes())
     assert r.status_code == 200
-    assert r.json() == {
-        "room_type": "salon",
-        "catalog_version": "1.0.0",
-        "total_volume_m3": "1.40",
-        "items": [
-            {
-                "catalog_key": "mesa_comedor",
-                "name": "Mesa de comedor",
-                "quantity": 1,
-                "unit_volume_m3": "0.80",
-                "total_volume_m3": "0.80",
-                "confidence": 0.6,
-                "confidence_level": "media",
-                "is_estimated": False,
-                "fragile": False,
-            },
-            {
-                "catalog_key": "silla",
-                "name": "Silla",
-                "quantity": 3,
-                "unit_volume_m3": "0.20",
-                "total_volume_m3": "0.60",
-                "confidence": 0.9,
-                "confidence_level": "alta",
-                "is_estimated": False,
-                "fragile": False,
-            },
-        ],
-        "warnings": [],
-    }
+    mesa, silla = r.json()["items"]
+    assert (mesa["label"], mesa["category"], mesa["status"]) == (None, "mueble", "confirmed")
+    assert silla["category"] == "mueble" and silla["approximate"] is False
+    assert (silla["volume_source"], silla["unit_volume_exact_m3"]) == ("catalog", "0.2")
+    assert (silla["unit_volume_known"], silla["boxable"], silla["dimensions_cm"]) == (
+        True,
+        False,
+        None,
+    )
 
 
 def test_ca21_volumes_are_decimal_strings(client):
@@ -79,7 +104,8 @@ def test_ca21_analyzer_gets_sanitized_jpeg_room_type_and_catalog_keys(client, an
     image, room_type, keys = analyzer.calls[0]
     assert image.data.startswith(b"\xff\xd8\xff")
     assert room_type is RoomType.COCINA
-    assert "otro" in keys and "sofa_3_plazas" in keys and len(keys) == 32
+    # 32 entradas de la spec 01 + 39 de la spec 06
+    assert "otro" in keys and "sofa_3_plazas" in keys and len(keys) == 71
 
 
 def test_ca21_warnings_are_listed(analyzer):

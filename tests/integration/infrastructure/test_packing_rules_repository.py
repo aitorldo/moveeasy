@@ -46,7 +46,7 @@ def test_ca20_repo_rules_load_and_version_is_semver():
     rules = JsonPackingRulesRepository(DEFAULT_PACKING_RULES_PATH).get_rules()
     assert isinstance(rules, PackingRules)
     assert SEMVER_PATTERN.fullmatch(rules.version)
-    assert rules.version == "1.0.0"
+    assert rules.version == "1.1.0"
 
 
 def test_ca20_default_path_points_next_to_the_catalog():
@@ -326,7 +326,7 @@ def test_regression_example_a_dormitorio_with_real_rules(real_use_case):
         ("manta_proteccion", 2, "unidad"),
     ]
     assert result.warnings == frozenset()
-    assert (result.rules_version, result.catalog_version) == ("1.0.0", "1.0.0")
+    assert (result.rules_version, result.catalog_version) == ("1.1.0", "2.0.0")
 
 
 def test_regression_example_b_cocina_with_real_rules(real_use_case):

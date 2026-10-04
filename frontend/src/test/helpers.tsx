@@ -4,6 +4,10 @@ import type { ReactElement } from "react";
 
 import { createApp, type App } from "@/lib/app";
 import { AppProvider } from "@/features/auth/session-context";
+import { ProfileProvider } from "@/features/account/profile-context";
+import { RequireAuth } from "@/features/auth/require-auth";
+import { NavigationGuardProvider } from "@/features/navigation/navigation-guard";
+import { ProposalProvider } from "@/features/proposals/proposal-context";
 import { ORIGIN, server } from "./server";
 
 import { nav, router } from "./nav-mock";
@@ -39,3 +43,37 @@ export function renderWithApp(ui: ReactElement, app: App = createApp()) {
   apps.push(app);
   return { app, ...render(<AppProvider app={app}>{ui}</AppProvider>) };
 }
+
+export const PROFILE = {
+  id: "u1",
+  email: "ana@example.com",
+  created_at: "2026-10-01T10:00:00Z",
+  analysis_quota: { limit: 20, used: 3, resets_at: "2026-10-04T00:00:00Z" },
+};
+
+/**
+ * Pantalla privada con la guardia de rutas real, sesión viva (el refresh del arranque da token) y
+ * los proveedores de la app (aviso al salir y propuestas en memoria). `profile` añade el perfil y
+ * la cuota (GET /users/me) para las pantallas que analizan fotos.
+ */
+export function renderPrivate(ui: ReactElement, options: { app?: App; profile?: boolean } = {}) {
+  const app = options.app ?? createApp();
+  loggedIn();
+  if (options.profile) server.use(http.get(`${ORIGIN}/api/v1/users/me`, () => HttpResponse.json(PROFILE)));
+  apps.push(app);
+  const body = options.profile ? <ProfileProvider>{ui}</ProfileProvider> : ui;
+  return {
+    app,
+    ...render(
+      <AppProvider app={app}>
+        <NavigationGuardProvider>
+          <ProposalProvider>
+            <RequireAuth>{body}</RequireAuth>
+          </ProposalProvider>
+        </NavigationGuardProvider>
+      </AppProvider>,
+    ),
+  };
+}
+
+export const API = `${ORIGIN}/api/v1`;

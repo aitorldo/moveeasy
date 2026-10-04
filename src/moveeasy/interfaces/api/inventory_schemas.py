@@ -396,6 +396,9 @@ class ImportResponse(BaseModel):
     replaced: int
     kept_edited: int
     warnings: list[str]
+    # Ids de los objetos creados, en el MISMO orden que la propuesta (`item_ids[i]` es `items[i]`):
+    # así el cliente puede resolver después los sin catalogar (PATCH) sin emparejar por nombre
+    item_ids: list[UUID]
 
     @classmethod
     def from_result(cls, result: ImportResult) -> "ImportResponse":
@@ -409,4 +412,5 @@ class ImportResponse(BaseModel):
             replaced=result.outcome.replaced,
             kept_edited=result.outcome.kept_edited,
             warnings=warnings,
+            item_ids=list(result.item_ids),
         )

@@ -701,6 +701,8 @@ export interface components {
             kept_edited: number;
             /** Warnings */
             warnings: string[];
+            /** Item Ids */
+            item_ids: string[];
         };
         /**
          * ItemAction

@@ -3,6 +3,9 @@
 export const GENERIC_MESSAGE = "Algo ha ido mal. Inténtalo de nuevo en unos instantes.";
 export const DEFAULT_RETRY_AFTER_SECONDS = 30;
 
+// `CATALOG_KEY_UNKNOWN` (inventario) y `UNKNOWN_CATALOG_KEY` (packing, spec 02) se muestran igual
+const UNKNOWN_KEY_MESSAGE = "Hay un objeto que no existe en el catálogo.";
+
 const MESSAGES: Record<string, string> = {
   UNAUTHORIZED: "Tu sesión no es válida o ha caducado. Inicia sesión de nuevo.",
   FORBIDDEN: "No tienes permiso para hacer esto o la contraseña no es correcta.",
@@ -23,7 +26,10 @@ const MESSAGES: Record<string, string> = {
   VISION_UNAVAILABLE: "El servicio de análisis no está disponible ahora mismo. Inténtalo más tarde.",
   VISION_TIMEOUT: "El análisis ha tardado demasiado. Inténtalo de nuevo.",
   VISION_BAD_RESPONSE: "El servicio de análisis ha devuelto una respuesta inesperada.",
-  UNKNOWN_CATALOG_KEY: "Hay un objeto que no existe en el catálogo.",
+  UNKNOWN_CATALOG_KEY: UNKNOWN_KEY_MESSAGE,
+  CATALOG_KEY_UNKNOWN: UNKNOWN_KEY_MESSAGE,
+  RESOURCE_LIMIT_REACHED: "Has alcanzado el límite permitido. Borra algo para poder añadir más.",
+  ITEM_NOT_RESOLVABLE: "Este objeto no se puede resolver así. Revisa los datos.",
   DUPLICATE_ROOM_LABEL: "Hay dos habitaciones con el mismo nombre. Cada una debe tener uno distinto.",
   SERVICE_UNAVAILABLE: "El servicio no está disponible ahora mismo. Inténtalo más tarde.",
   GATEWAY_TIMEOUT: "El servidor ha tardado demasiado en responder. Inténtalo de nuevo.",

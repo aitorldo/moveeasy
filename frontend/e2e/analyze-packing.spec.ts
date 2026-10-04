@@ -15,7 +15,7 @@ test.describe("análisis de habitación (CA-7) y packing (CA-8)", () => {
 
     const table = page.getByRole("table", { name: "Objetos detectados" });
     await expect(table).toBeVisible();
-    await expect(table.getByRole("cell", { name: /Sofá 3 plazas/ }).or(table.getByRole("rowheader", { name: /Sofá 3 plazas/ }))).toBeVisible();
+    await expect(table.getByRole("cell", { name: /Sof[aá] 3 plazas/ }).or(table.getByRole("rowheader", { name: /Sof[aá] 3 plazas/ }))).toBeVisible();
     await expect(page.getByText(/Volumen total estimado/)).toBeVisible();
 
     await page.getByText("Ver respuesta cruda (JSON)").click();

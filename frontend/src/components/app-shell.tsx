@@ -1,15 +1,16 @@
 "use client";
 
-import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, type ReactNode } from "react";
 
 import { useSession } from "@/features/auth/session-context";
+import { GuardedLink as Link, useNavigationGuard } from "@/features/navigation/navigation-guard";
 
 const DIAGNOSTICS = process.env.NEXT_PUBLIC_ENABLE_DIAGNOSTICS === "true";
 
 const LINKS = [
   { href: "/", label: "Inicio" },
+  { href: "/moves", label: "Mudanzas" },
   { href: "/analyze", label: "Analizar habitación" },
   { href: "/packing", label: "Cajas y materiales" },
   { href: "/account", label: "Cuenta" },
@@ -18,6 +19,7 @@ const LINKS = [
 
 export function AppShell({ children }: { children: ReactNode }) {
   const { state, session } = useSession();
+  const { confirmLeave } = useNavigationGuard();
   const pathname = usePathname();
   const main = useRef<HTMLElement>(null);
   const lastPath = useRef(pathname);
@@ -58,7 +60,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               ))}
               <button
                 type="button"
-                onClick={() => void session.logout()}
+                onClick={() => confirmLeave(() => void session.logout())}
                 className="rounded border border-slate-600 px-3 py-1 text-slate-900 hover:bg-slate-100"
               >
                 Cerrar sesión

@@ -494,6 +494,8 @@ def test_e2e_relaxes_only_the_api_limits_that_a_suite_would_exhaust_and_runs_pla
         "RATE_LIMIT_REGISTER",
         "RATE_LIMIT_REFRESH",
         "RATE_LIMIT_ANALYZE_USER",
+        "RATE_LIMIT_WRITE_USER",  # spec 06: las escrituras del inventario también se relajan
+        "RATE_LIMIT_WRITE_IP",
         "ANALYSIS_DAILY_QUOTA_PER_USER=3",
     ):
         assert name in block
@@ -732,3 +734,14 @@ def test_set_quota_does_not_let_the_email_inject_shell_commands(project, tmp_pat
     marker = tmp_path / "pwned"
     result, calls = set_quota_call(project, f"EMAIL=a@b.c; touch {marker}", "LIMIT=1")
     assert not marker.exists()
+
+
+def test_e2e_write_limit_relaxation_is_only_in_the_e2e_target():
+    """Las relajaciones de límites de escritura solo viven en el target e2e."""
+    text = (ROOT / "Makefile").read_text("utf-8")
+    start = text.index("\ne2e:")
+    end = text.index("\n\n", start)
+    outside = text[:start] + text[end:]
+    assert "RATE_LIMIT_WRITE_USER" not in outside and "RATE_LIMIT_WRITE_IP" not in outside
+    compose = (ROOT / "docker-compose.yml").read_text("utf-8")
+    assert "1000/minute" not in compose

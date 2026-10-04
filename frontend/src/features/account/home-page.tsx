@@ -6,6 +6,7 @@ import { ProfileGate } from "./profile-gate";
 import { QuotaPanel } from "./quota-panel";
 
 const SECTIONS = [
+  { href: "/moves", title: "Mis mudanzas", text: "Organiza habitaciones y objetos y calcula las cajas." },
   { href: "/analyze", title: "Analizar habitación", text: "Sube una foto y obtén los objetos y el volumen." },
   { href: "/packing", title: "Cajas y materiales", text: "Calcula cuántas cajas y materiales necesitas." },
   { href: "/account", title: "Cuenta", text: "Tu perfil, tu cuota y el cierre de sesión." },
@@ -25,7 +26,7 @@ export function HomePage() {
           </>
         )}
       </ProfileGate>
-      <ul className="grid gap-3 sm:grid-cols-3">
+      <ul className="grid gap-3 sm:grid-cols-2">
         {SECTIONS.map((s) => (
           <li key={s.href} className="rounded border border-slate-300 bg-white p-4">
             <Link href={s.href} className="font-semibold text-blue-900 underline">

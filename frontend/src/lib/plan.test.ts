@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { RoomAnalysis } from "./api/types";
-import { itemsFromAnalysis, MAX_ROOMS, roomsToPackingRequest, suggestLabel, validateLabel } from "./plan";
+import { itemsFromAnalysis, MAX_ROOMS, splitForPacking, roomsToPackingRequest, suggestLabel, validateLabel } from "./plan";
 
 const analysis = (items: Partial<RoomAnalysis["items"][number]>[]): RoomAnalysis => ({
   room_type: "salon",
@@ -90,5 +90,29 @@ describe("roomsToPackingRequest", () => {
   });
   it("el máximo de habitaciones coincide con el backend (30)", () => {
     expect(MAX_ROOMS).toBe(30);
+  });
+});
+
+describe("puente análisis → /packing con el contrato ampliado (spec 06)", () => {
+  it("excluye, con su motivo, lo que /packing/estimate no admite: más de 50 unidades y sin volumen", () => {
+    const a = analysis([
+      { catalog_key: "silla", name: "Silla", quantity: 4 },
+      { catalog_key: "libros_estanteria", name: "Libros en estantería", label: "Libros del salón", quantity: 90, approximate: true },
+      { catalog_key: "otro", name: "Otro objeto", label: "Cosa rara", quantity: 1, status: "needs_review", unit_volume_known: false },
+      { catalog_key: "otro", name: "Otro objeto", quantity: 1, status: "needs_review", unit_volume_m3: "0.03", unit_volume_exact_m3: "0.025" },
+    ]);
+    const { items, excluded } = splitForPacking(a);
+    expect(items).toEqual([
+      { catalog_key: "silla", quantity: 4 },
+      { catalog_key: "otro", quantity: 1, estimated_volume_m3: "0.025" },
+    ]);
+    expect(excluded).toEqual([
+      { name: "Libros del salón", reason: "OVER_LIMIT" },
+      { name: "Cosa rara", reason: "NO_VOLUME" },
+    ]);
+    expect(itemsFromAnalysis(a)).toEqual(items);
+  });
+  it("50 unidades todavía se envían", () => {
+    expect(splitForPacking(analysis([{ quantity: 50 }])).excluded).toEqual([]);
   });
 });

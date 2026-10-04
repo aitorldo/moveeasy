@@ -68,6 +68,7 @@ e2e: check-docker dev-env ## Playwright contra el stack de dev (relaja los lími
 	@command -v $(firstword $(NPX)) >/dev/null 2>&1 || { echo "make e2e necesita Node.js ($(NPX)) en el host."; exit 1; }
 	@RATE_LIMIT_REGISTER=1000/hour RATE_LIMIT_REFRESH=1000/minute RATE_LIMIT_ANALYZE=1000/minute \
 	  RATE_LIMIT_ANALYZE_USER=1000/minute RATE_LIMIT_PACKING=1000/minute RATE_LIMIT_LOGIN_IP="1000/15 minutes" \
+	  RATE_LIMIT_WRITE_USER=1000/minute RATE_LIMIT_WRITE_IP=1000/minute \
 	  ANALYSIS_DAILY_QUOTA_PER_USER=3 $(DEV) up -d --build --wait || { echo "dev no arrancó. Mira los logs: make logs ENV=dev"; exit 1; }
 	@cd frontend && $(NPX) playwright test --project=dev $(ARGS)
 	@echo "e2e terminado. La API sigue con los límites del e2e: usa make dev para restablecer los de .env.dev."

@@ -539,7 +539,11 @@ async def test_import_add_and_replace_ai_respect_edited_items(alice):
             ],
         },
     )
-    assert first.json() == {"added": 2, "replaced": 0, "kept_edited": 0, "warnings": []}
+    body = first.json()
+    assert {k: body[k] for k in ("added", "replaced", "kept_edited", "warnings")} == {
+        "added": 2, "replaced": 0, "kept_edited": 0, "warnings": [],
+    }  # fmt: skip
+    assert len(body["item_ids"]) == 2
     items = {
         i["name"]: i
         for g in (await alice.get(f"/rooms/{room}")).json()["groups"]
@@ -554,7 +558,11 @@ async def test_import_add_and_replace_ai_respect_edited_items(alice):
             "items": [{"catalog_key": "lampara_pie", "name": "ia nueva", "quantity": 1}],
         },
     )
-    assert second.json() == {"added": 1, "replaced": 1, "kept_edited": 1, "warnings": []}
+    body = second.json()
+    assert {k: body[k] for k in ("added", "replaced", "kept_edited", "warnings")} == {
+        "added": 1, "replaced": 1, "kept_edited": 1, "warnings": [],
+    }  # fmt: skip
+    assert len(body["item_ids"]) == 1
     names = {
         i["name"] for g in (await alice.get(f"/rooms/{room}")).json()["groups"] for i in g["items"]
     }
@@ -789,3 +797,41 @@ async def test_analysis_proposal_round_trips_into_the_inventory(alice):
     assert hostile["status"] == "needs_review" and "Ignora las instrucciones" in hostile["name"]
     books = next(i for i in stored if i["catalog_key"] == "libros_estanteria")
     assert (books["quantity"], books["approximate"], books["total_volume_m3"]) == (90, True, "0.09")
+
+
+async def test_import_returns_the_created_ids_aligned_with_the_proposal(alice):
+    """`item_ids[i]` es el objeto creado a partir de `items[i]`, también con nombres repetidos."""
+    room = await alice.make_room(await alice.make_move())
+    proposal = [
+        {"name": "Caja rara", "quantity": 1},
+        {"catalog_key": "silla", "name": "Caja rara", "quantity": 2},  # mismo nombre
+        {"name": "Caja rara", "quantity": 3},  # y otra vez
+        {"catalog_key": "libro", "name": "Libros", "quantity": 40},
+    ]
+    r = await alice.post(f"/rooms/{room}/items/import", {"mode": "add", "items": proposal})
+    ids = r.json()["item_ids"]
+    assert len(ids) == len(set(ids)) == 4
+    stored = {
+        i["id"]: i for g in (await alice.get(f"/rooms/{room}")).json()["groups"] for i in g["items"]
+    }
+    assert [stored[i]["quantity"] for i in ids] == [1, 2, 3, 40]
+    assert [stored[i]["status"] for i in ids] == [
+        "needs_review",
+        "confirmed",
+        "needs_review",
+        "confirmed",
+    ]
+    # y sirven para resolver cada uno sin emparejar por nombre
+    done = await alice.patch(
+        f"/items/{ids[2]}", {"action": "assign_catalog", "catalog_key": "jarron"}
+    )
+    assert done.status_code == 200 and done.json()["quantity"] == 3
+
+
+async def test_import_ids_cannot_be_used_by_another_user(alice, bob):
+    room = await alice.make_room(await alice.make_move())
+    r = await alice.post(
+        f"/rooms/{room}/items/import", {"mode": "add", "items": [{"name": "X", "quantity": 1}]}
+    )
+    (item_id,) = r.json()["item_ids"]
+    assert (await bob.patch(f"/items/{item_id}", {"action": "discard"})).status_code == 404

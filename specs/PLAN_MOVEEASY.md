@@ -159,3 +159,12 @@ Supuesto de horas: **lun–jue 1,5 h**, **sáb 3 h**, viernes y domingos libres 
 - [x] Paso 4: API de mudanzas, habitaciones y objetos (importación atómica, límites, rate limiting)
 - [x] Paso 5: visión (esquema ampliado, validación hostil, proveedor fake RN-7)
 - [x] Paso 6: plan de cajas y reutilización del cálculo en `/packing/estimate` (decisión [A])
+
+## Spec 06 — Inventario por habitación (frontend)
+
+- [x] Paso 0: reconciliación del frontend con la spec 06 (decisiones aprobadas)
+- [x] Paso 7: mudanzas y habitaciones (lista, alta, renombrar, borrar, tarjetas)
+- [x] Paso 8: detalle de habitación (objetos por categoría, filtros, alta, edición, borrado)
+- [x] Paso 9: análisis integrado, propuesta en memoria, «sin catalogar» y guardado añadir/reemplazar
+- [x] Paso 10: plan de cajas (resumen, materiales, filtros, detalle, fuera de cajas)
+- [x] Paso 11: e2e, accesibilidad y `make seed-demo` ampliado

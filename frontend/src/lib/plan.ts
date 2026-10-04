@@ -50,14 +50,37 @@ export function suggestLabel(roomType: RoomType, existing: readonly string[]): s
   }
 }
 
-/** Solo el objeto `otro` admite un volumen del cliente (spec 02): el resto sale del catálogo. */
-export function itemsFromAnalysis(analysis: RoomAnalysis): RoomRequest["items"] {
-  return analysis.items.map((item) =>
-    item.catalog_key === "otro"
-      ? { catalog_key: item.catalog_key, quantity: item.quantity, estimated_volume_m3: item.unit_volume_m3 }
-      : { catalog_key: item.catalog_key, quantity: item.quantity },
-  );
+/** Máximo de unidades por objeto que admite `/packing/estimate` (spec 02). */
+export const PACKING_MAX_QUANTITY = 50;
+
+export interface ExcludedItem {
+  name: string;
+  reason: "OVER_LIMIT" | "NO_VOLUME";
 }
+export const EXCLUDED_MESSAGES: Record<ExcludedItem["reason"], string> = {
+  OVER_LIMIT: "supera las 50 unidades que admite esta herramienta (los objetos a granel se gestionan en Mudanzas)",
+  NO_VOLUME: "no tiene volumen conocido (revísalo en Mudanzas)",
+};
+
+/**
+ * Objetos del análisis que el puente antiguo puede enviar a `/packing/estimate`, y los EXCLUIDOS
+ * con su motivo. Solo `otro` admite un volumen del cliente (spec 02): el resto sale del catálogo.
+ */
+export function splitForPacking(analysis: RoomAnalysis): { items: RoomRequest["items"]; excluded: ExcludedItem[] } {
+  const items: RoomRequest["items"] = [];
+  const excluded: ExcludedItem[] = [];
+  for (const item of analysis.items) {
+    const name = item.label?.trim() || item.name;
+    if (item.quantity > PACKING_MAX_QUANTITY) excluded.push({ name, reason: "OVER_LIMIT" });
+    else if (item.catalog_key === "otro") {
+      if (item.unit_volume_known === false) excluded.push({ name, reason: "NO_VOLUME" });
+      else items.push({ catalog_key: "otro", quantity: item.quantity, estimated_volume_m3: item.unit_volume_exact_m3 ?? item.unit_volume_m3 });
+    } else items.push({ catalog_key: item.catalog_key, quantity: item.quantity });
+  }
+  return { items, excluded };
+}
+
+export const itemsFromAnalysis = (analysis: RoomAnalysis): RoomRequest["items"] => splitForPacking(analysis).items;
 
 export function roomsToPackingRequest(rooms: readonly PlanRoom[], level: ContentLevel): PackingRequest {
   return {

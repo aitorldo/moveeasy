@@ -1,8 +1,10 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { StrictMode } from "react";
 import { describe, expect, it } from "vitest";
 
 import { AppProvider } from "@/features/auth/session-context";
+import { NavigationGuardProvider, useUnsavedGuard } from "@/features/navigation/navigation-guard";
 import { createApp } from "@/lib/app";
 import { anonymous, nav } from "@/test/helpers";
 import { http, HttpResponse } from "msw";
@@ -62,5 +64,63 @@ describe("AppShell (RN-13)", () => {
       </AppProvider>,
     );
     expect(screen.getByRole("main")).toHaveFocus();
+  });
+
+  it("con cambios sin guardar, cerrar sesión y los enlaces del menú piden confirmación (spec 06 §9)", async () => {
+    let logouts = 0;
+    server.use(
+      http.post(`${ORIGIN}/api/v1/auth/refresh`, () => HttpResponse.json({ access_token: "t", token_type: "bearer", expires_in: 900 })),
+      http.post(`${ORIGIN}/api/v1/auth/logout`, () => {
+        logouts++;
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    function Dirty() {
+      useUnsavedGuard(true);
+      return <p>propuesta sin guardar</p>;
+    }
+    const app = createApp();
+    render(
+      <AppProvider app={app}>
+        <NavigationGuardProvider>
+          <AppShell>
+            <Dirty />
+          </AppShell>
+        </NavigationGuardProvider>
+      </AppProvider>,
+    );
+    const user = userEvent.setup();
+    const logout = await screen.findByRole("button", { name: "Cerrar sesión" });
+    await user.click(logout);
+    const dialog = await screen.findByRole("dialog", { name: "Tienes cambios sin guardar" });
+    expect(logouts).toBe(0);
+    await user.click(within(dialog).getByRole("button", { name: "Cancelar" }));
+    expect(logouts).toBe(0);
+    await user.click(screen.getByRole("button", { name: "Cerrar sesión" }));
+    await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Salir sin guardar" }));
+    await waitFor(() => expect(logouts).toBe(1));
+  });
+
+  it("sin cambios, cerrar sesión no pregunta nada", async () => {
+    let logouts = 0;
+    server.use(
+      http.post(`${ORIGIN}/api/v1/auth/refresh`, () => HttpResponse.json({ access_token: "t", token_type: "bearer", expires_in: 900 })),
+      http.post(`${ORIGIN}/api/v1/auth/logout`, () => {
+        logouts++;
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    render(
+      <AppProvider app={createApp()}>
+        <NavigationGuardProvider>
+          <AppShell>
+            <p>hola</p>
+          </AppShell>
+        </NavigationGuardProvider>
+      </AppProvider>,
+    );
+    await userEvent.click(await screen.findByRole("button", { name: "Cerrar sesión" }));
+    await waitFor(() => expect(logouts).toBe(1));
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 });

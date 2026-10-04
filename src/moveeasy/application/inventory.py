@@ -531,6 +531,7 @@ class ImportResult:
     outcome: ImportOutcome
     items_without_volume: int  # sin catalogar y sin dimensiones: se guardan sin volumen (aviso)
     volume_clamped: int  # sin catalogar cuyo volumen por dimensiones se acotó (aviso)
+    item_ids: tuple[UUID, ...] = ()  # ids creados, alineados 1:1 con la propuesta (mismo orden)
 
 
 class ImportAnalysisProposal:
@@ -561,6 +562,7 @@ class ImportAnalysisProposal:
             outcome,
             items_without_volume=sum(1 for item, _ in built if item.unit_volume_m3 is None),
             volume_clamped=sum(1 for _, clamped in built if clamped),
+            item_ids=tuple(item.id for item, _ in built),
         )
 
     def _build(self, owner_id: UUID, room_id: UUID, p: ProposalItem) -> tuple[RoomItem, bool]:

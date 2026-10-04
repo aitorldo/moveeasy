@@ -166,3 +166,30 @@ describe("networkError", () => {
     expect(err.userMessage).toBe(messageFor("NETWORK_ERROR"));
   });
 });
+
+describe("mensajes por código (spec 00 §6, 03b y 06)", () => {
+  // Todos los códigos que el backend puede devolver (spec 00 §6 v1.4) y los del proxy
+  const BACKEND_CODES = [
+    "UNAUTHORIZED", "FORBIDDEN", "NOT_FOUND", "METHOD_NOT_ALLOWED", "VALIDATION_ERROR",
+    "INVALID_CREDENTIALS", "INVALID_REFRESH_TOKEN", "EMAIL_ALREADY_REGISTERED", "RATE_LIMITED",
+    "QUOTA_EXCEEDED", "ANALYSIS_NOT_ENABLED", "ANALYSIS_CAPACITY_REACHED", "SERVICE_UNAVAILABLE",
+    "INVALID_IMAGE", "IMAGE_TOO_LARGE", "PAYLOAD_TOO_LARGE", "UNSUPPORTED_MEDIA_TYPE",
+    "VISION_UNAVAILABLE", "VISION_TIMEOUT", "VISION_BAD_RESPONSE", "UNKNOWN_CATALOG_KEY",
+    "DUPLICATE_ROOM_LABEL", "INTERNAL_ERROR", "RESOURCE_LIMIT_REACHED", "CATALOG_KEY_UNKNOWN",
+    "ITEM_NOT_RESOLVABLE", "GATEWAY_TIMEOUT", "NOT_READY", "NETWORK_ERROR",
+  ];
+
+  it("test_all_known_error_codes_have_a_message", () => {
+    for (const code of BACKEND_CODES) {
+      expect(messageFor(code), code).not.toBe(GENERIC_MESSAGE);
+      expect(messageFor(code).length, code).toBeGreaterThan(10);
+    }
+  });
+  it("un código desconocido muestra el mensaje genérico", () => {
+    expect(messageFor("CODIGO_NUEVO_DEL_FUTURO")).toBe(GENERIC_MESSAGE);
+    expect(messageFor("")).toBe(GENERIC_MESSAGE);
+  });
+  it("CATALOG_KEY_UNKNOWN y UNKNOWN_CATALOG_KEY muestran el mismo mensaje (spec 00 v1.4)", () => {
+    expect(messageFor("CATALOG_KEY_UNKNOWN")).toBe(messageFor("UNKNOWN_CATALOG_KEY"));
+  });
+});

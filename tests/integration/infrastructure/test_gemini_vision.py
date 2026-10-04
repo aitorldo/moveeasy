@@ -96,6 +96,24 @@ async def run(a):
     return await a.analyze(IMAGE, RoomType.SALON, KEYS)
 
 
+# --- chore(vision): nivel de razonamiento configurable ------------------------------------------
+
+
+async def test_no_thinking_config_is_sent_by_default():
+    a, client, _ = analyzer(ok(item()))
+    await run(a)
+    assert client.models.calls[0]["config"].thinking_config is None  # comportamiento de la spec 01
+
+
+@pytest.mark.parametrize("level", ["minimal", "low", "medium", "high"])
+async def test_thinking_level_is_sent_when_configured(level):
+    client = FakeClient([ok(item())])
+    a = GeminiVisionAnalyzer(client, MODEL, thinking_level=level, sleep=Sleeper())
+    await run(a)
+    sent = client.models.calls[0]["config"].thinking_config
+    assert sent.thinking_level == types.ThinkingLevel(level.upper())
+
+
 # --- CA-20: mapeo de respuesta -----------------------------------------------------------------
 
 

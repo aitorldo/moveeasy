@@ -15,6 +15,7 @@ from pydantic import (
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 LogLevel = Literal["CRITICAL", "ERROR", "WARNING", "INFO", "DEBUG"]
+ThinkingLevel = Literal["minimal", "low", "medium", "high"]
 
 # http(s)://host[:puerto]: sin comodines, sin ruta, sin credenciales ni query.
 _ORIGIN = re.compile(
@@ -56,6 +57,9 @@ class Settings(BaseSettings):
     # Secretos: SecretStr para que no salgan en repr, logs ni mensajes de error.
     gemini_api_key: SecretStr | None = None  # obligatoria en `pro`
     gemini_vision_model: str = "gemini-2.5-flash"
+    # Nivel de razonamiento de los modelos Gemini que lo admiten. None (por defecto) = no se envía
+    # nada y el modelo usa el suyo, que es el comportamiento de la spec 01.
+    gemini_thinking_level: ThinkingLevel | None = None
     database_url: SecretStr | None = None  # obligatoria en `pro`
     # Conexión DIRECTA para Alembic (nunca el pooler de transacciones de Supabase). Si falta, se
     # usa DATABASE_URL.
@@ -168,6 +172,11 @@ class Settings(BaseSettings):
         if not re.fullmatch(r"/[A-Za-z0-9/_.-]*", value):
             raise ValueError("REFRESH_COOKIE_PATH: debe ser una ruta absoluta, p. ej. /api/v1/auth")
         return value
+
+    @field_validator("gemini_thinking_level", mode="before")
+    @classmethod
+    def _normalize_thinking_level(cls, value: object) -> object:
+        return value.strip().lower() if isinstance(value, str) else value
 
     @field_validator("jwt_secret")
     @classmethod

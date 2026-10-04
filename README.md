@@ -114,6 +114,7 @@ ve `POSTGRES_PASSWORD`, la de `dev` no ve `GEMINI_API_KEY`).
 | `APP_VERSION` | `0.1.0` | |
 | `GEMINI_API_KEY` | — (**obligatoria en pro**) | Clave de Google AI Studio. En dev no hace falta (se usa un fake) |
 | `GEMINI_VISION_MODEL` | `gemini-2.5-flash` | Modelo de visión |
+| `GEMINI_THINKING_LEVEL` | vacío (no se envía) | Nivel de razonamiento de Gemini: `minimal`, `low`, `medium` o `high`. Vacío = el del modelo |
 | `DATABASE_URL` | — (**obligatoria en pro**) | `postgresql://...`. En dev la construye Compose |
 | `POSTGRES_USER`, `POSTGRES_DB` | `moveeasy` | Solo para el contenedor de Postgres |
 | `POSTGRES_PASSWORD` | — | Contraseña del contenedor de Postgres. `make dev` la genera aleatoria |

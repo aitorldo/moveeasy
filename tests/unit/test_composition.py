@@ -46,6 +46,13 @@ def test_pro_uses_the_configured_gemini_model():
     assert adapters.vision_analyzer._model == "modelo-de-prueba"  # type: ignore[attr-defined]
 
 
+def test_pro_passes_the_thinking_level_to_gemini():
+    adapters = build_adapters(pro_settings(gemini_thinking_level="low"))
+    assert adapters.vision_analyzer._thinking_level == "low"  # type: ignore[attr-defined]
+    default = build_adapters(pro_settings())
+    assert default.vision_analyzer._thinking_level is None  # type: ignore[attr-defined]
+
+
 @pytest.mark.parametrize("settings", [dev_settings(), pro_settings()], ids=["dev", "pro"])
 def test_data_repositories_and_sanitizer_are_the_same_in_both_envs(settings):
     adapters = build_adapters(settings)

@@ -101,11 +101,20 @@ class GeminiVisionAnalyzer(VisionAnalyzer):
         *,
         timeout_s: float = TIMEOUT_SECONDS,
         sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
+        thinking_level: str | None = None,
     ) -> None:
         self._client = client
         self._model = model
+        self._thinking_level = thinking_level
         self._timeout_s = timeout_s
         self._sleep = sleep
+
+    def _thinking_config(self) -> types.ThinkingConfig | None:
+        if self._thinking_level is None:  # sin configurar: se deja el valor del modelo
+            return None
+        return types.ThinkingConfig(
+            thinking_level=types.ThinkingLevel(self._thinking_level.upper())
+        )
 
     async def analyze(
         self, image: SanitizedImage, room_type: RoomType, allowed_keys: list[str]
@@ -117,6 +126,7 @@ class GeminiVisionAnalyzer(VisionAnalyzer):
             ),
             response_mime_type="application/json",
             response_schema=_response_schema(),
+            thinking_config=self._thinking_config(),
         )
         contents = [
             types.Part.from_bytes(data=image.data, mime_type="image/jpeg"),

@@ -107,7 +107,9 @@ def _vision_analyzer(settings: Settings) -> VisionAnalyzer:
     if key is None:  # Settings ya lo exige en pro; defensa por si se construye a mano
         raise ConfigurationError("Configuración inválida: GEMINI_API_KEY: falta (obligatoria)")
     return GeminiVisionAnalyzer(
-        create_gemini_client(key.get_secret_value()), settings.gemini_vision_model
+        create_gemini_client(key.get_secret_value()),
+        settings.gemini_vision_model,
+        thinking_level=settings.gemini_thinking_level,
     )
 
 

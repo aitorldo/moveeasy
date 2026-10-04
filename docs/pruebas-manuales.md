@@ -1264,8 +1264,43 @@ alguien lo haya ejecutado: las casillas son para quien repita la guía.
 
 ## 6. Trazabilidad
 
-Leyenda: **PM-xx** = caso manual de esta guía; **Auto** = lo cubren los tests automáticos del repo (`pytest`,
+Leyenda: **PM-xx** = caso manual de esta guía (los bloques M a R son de la spec 06; la L es de la 03b); **Auto** = lo cubren los tests automáticos del repo (`pytest`,
 `vitest`, `e2e`), sin paso manual útil; **NVL** = no verificable en local (queda para la Fase B).
+
+### Spec 06 — Inventario por habitación, análisis ampliado y plan de cajas
+
+| Criterio | Casos / cobertura |
+|---|---|
+| CA-1 el análisis devuelve objetos pequeños y a granel, volumen calculado por el backend y cantidades aproximadas | PM-M01, PM-M02, PM-M04; Gemini real: PM-M06 (**NVL**: sin clave); Auto (pytest, Vitest) |
+| CA-2 los sin catalogar se marcan, son provisionales y se resuelven (asignar, personalizado, descartar) | PM-N01, PM-N02, PM-N03, PM-N04, PM-N05; Auto |
+| CA-3 salida hostil del modelo: claves desconocidas, cantidades absurdas, texto malicioso | PM-M03; Gemini real: PM-M07 (**NVL**); Auto (pytest: validación hostil, `test_prompt_injection_text_in_label_is_inert`) |
+| CA-4 crear, consultar, editar y borrar mudanzas, habitaciones y objetos; persiste tras recargar y cerrar sesión | PM-O01, PM-O02, PM-O03, PM-O04 |
+| CA-5 guardar en modo `add` y `replace_ai`; `replace_ai` respeta lo editado | PM-O06, PM-O07; Auto (integración con Postgres real) |
+| CA-6 detalle de habitación con origen, estado y delicado; alta manual antes de estimar cajas | PM-O01, PM-O02, PM-O03 |
+| CA-7 plan de cajas: contenido, llenado, delicada, fuera de cajas y provisionales | PM-P01, PM-P02, PM-P03, PM-P05 |
+| CA-8 cambiar «delicado» cambia el plan de forma coherente; el plan es determinista | PM-P04, PM-P07; Auto (propiedades) |
+| CA-9 acceso cruzado (`404`) y sin token (`401`) en cada endpoint | PM-Q01, PM-Q02, PM-Q03, PM-Q05; Auto (un test cruzado por endpoint) |
+| CA-10 límites (mudanzas, habitaciones, objetos, cantidades, tamaños, escrituras) sin guardado parcial | PM-O05, PM-Q06; Auto |
+| CA-11 borrar mudanza, habitación o cuenta elimina todo el contenido | PM-O04, PM-Q04; Auto |
+| CA-12 `GET /catalog` con búsqueda y `ETag`; catálogo validado al arrancar | PM-O10, PM-N06; Auto (`test_catalog_*`) |
+| CA-13 `/packing/estimate` y el plan comparten cálculo; diferencias documentadas | PM-P06, PM-P08; spec 02 §15; Auto |
+| CA-14 contratos existentes (`/rooms/analyze`, `/packing/estimate`) solo cambian de forma aditiva | PM-M05, PM-F01…PM-F05, PM-P08; Auto (contrato) |
+| CA-15 `lint-imports`, cobertura ≥ 90 % en `domain` y `application` y CI en verde | Auto (`make lint`, `make test`); CI: **NVL** (GitHub Actions) |
+| CA-16 cero violaciones axe *serious*/*critical* y flujo completo con teclado | PM-R01, PM-R02, PM-R03, PM-R04; lector de pantalla PM-R05 (**NVL** por el autor) |
+| CA-17 esta guía: bloques M a R, trazabilidad y plantilla de evaluación | **Parcial: 103 de 108 casos ejecutados.** Pendientes del autor: PM-M06, PM-M07 (Gemini real), PM-R05 (lector de pantalla) y, de las specs anteriores, PM-E07 y PM-J03. La plantilla de evaluación (§7) y la medición de coste (§8) están redactadas y **sin rellenar** (requieren fotos y clave reales) |
+| CA-18 README: inventario, catálogo ampliado y limitaciones | README «Inventario por habitación (spec 06)»; Auto (`tests/architecture`) |
+
+### Spec 05 — Fase B, despliegue a Supabase y GCP
+
+Todos los criterios dependen de GCP, Supabase y GitHub Actions: **NVL** en local. Los casos `[prod]` de esta guía son
+la entrada del CA-15.
+
+| Criterio | Casos / cobertura |
+|---|---|
+| CA-1…CA-8, CA-11…CA-14, CA-16…CA-18 (bootstrap, CD, rollback, RLS, interruptor de emergencia, alertas, runbook) | **NVL**: Fase B |
+| CA-9 en nube: `/docs`, `/openapi.json`, `/diagnostics` 404, cabeceras, CSP, HSTS, cookie de refresh | PM-D04, PM-I01, PM-I03, PM-I04 en local (`make pro`); en la URL pública: **NVL** |
+| CA-10 flujo registro, login, análisis con Gemini real, packing, cuota y logout en la URL pública | PM-B01, PM-B04, PM-E07, PM-F01, PM-G01, PM-C03 repetidos en la URL pública: **NVL** |
+| CA-15 casos `[prod]` en la URL pública sin hallazgos de gravedad alta | Casos `[prod]`: PM-O01…PM-O05, PM-O10, PM-P01…PM-P08, PM-Q01…PM-Q03, PM-Q05, PM-Q06; ejecutados en local, **NVL** en la nube |
 
 ### Spec 03b — Controles de coste
 
@@ -1385,8 +1420,12 @@ Leyenda: **PM-xx** = caso manual de esta guía; **Auto** = lo cubren los tests a
 
 **Criterios no verificables en local (para la Fase B):** RLS y esquema no expuesto en Supabase (spec 03 CA-13);
 GitHub Actions y Trivy (CI); despliegue a Cloud Run, Workload Identity Federation y regiones (deployment
-CA-7, CA-8, CA-11); Gemini real (PM-E07, deployment CA-13); lector de pantalla (PM-J03); y los
-`TRUSTED_PROXY_HOPS`/`WEB_TRUSTED_PROXY_HOPS` reales de la cadena de proxies de Cloud Run (H-03).
+CA-7, CA-8, CA-11) y todos los criterios de la spec 05; Gemini real (PM-E07, deployment CA-13, y de la spec 06
+PM-M06 y PM-M07, la evaluación de calidad de §7 y la medición de coste de §8); lector de pantalla (PM-J03 y, de la
+spec 06, PM-R05); y los `TRUSTED_PROXY_HOPS`/`WEB_TRUSTED_PROXY_HOPS` reales de la cadena de proxies de Cloud Run
+(H-03).
+
+**Pendientes de ejecución por el autor (5 casos):** PM-E07, PM-J03, PM-M06, PM-M07 y PM-R05.
 
 ## 7. Evaluación de calidad de detección (spec 06 §12, para la memoria del TFM)
 

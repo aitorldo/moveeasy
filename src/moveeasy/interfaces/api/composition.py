@@ -17,10 +17,13 @@ from moveeasy.application.ports import (
     Clock,
     IdGenerator,
     ImageSanitizer,
+    ItemRepository,
+    MoveRepository,
     PackingRulesRepository,
     PasswordHasher,
     ReadinessProbe,
     RefreshTokenRepository,
+    RoomRepository,
     TokenService,
     UsageQuotaRepository,
     UserRepository,
@@ -44,12 +47,18 @@ from moveeasy.infrastructure.packing_rules import (
 )
 from moveeasy.infrastructure.persistence.engine import create_engine
 from moveeasy.infrastructure.persistence.repositories import (
+    SqlItemRepository,
+    SqlMoveRepository,
     SqlRefreshTokenRepository,
+    SqlRoomRepository,
     SqlUsageQuotaRepository,
     SqlUserRepository,
 )
 from moveeasy.infrastructure.persistence.unavailable import (
+    UnavailableItemRepository,
+    UnavailableMoveRepository,
     UnavailableRefreshTokenRepository,
+    UnavailableRoomRepository,
     UnavailableUsageQuotaRepository,
     UnavailableUserRepository,
 )
@@ -79,6 +88,10 @@ class Adapters:
     refresh_token_repository: RefreshTokenRepository
     usage_quota_repository: UsageQuotaRepository
     session_issuer: SessionIssuer
+    # --- Inventario (spec 06) ---
+    move_repository: MoveRepository
+    room_repository: RoomRepository
+    item_repository: ItemRepository
     dispose: Callable[[], Awaitable[None]]  # libera el motor de BD al apagar
 
 
@@ -153,11 +166,17 @@ def build_adapters(
     users: UserRepository
     tokens: RefreshTokenRepository
     quota: UsageQuotaRepository
+    moves: MoveRepository
+    rooms: RoomRepository
+    inventory_items: ItemRepository
     dispose: Callable[[], Awaitable[None]]
     if settings.database_url is None:  # dev sin BD (tests de la API): auth responde 503
         users = UnavailableUserRepository()
         tokens = UnavailableRefreshTokenRepository()
         quota = UnavailableUsageQuotaRepository()
+        moves = UnavailableMoveRepository()
+        rooms = UnavailableRoomRepository()
+        inventory_items = UnavailableItemRepository()
 
         async def dispose() -> None:
             return None
@@ -167,6 +186,9 @@ def build_adapters(
         users = SqlUserRepository(sessions)
         tokens = SqlRefreshTokenRepository(sessions)
         quota = SqlUsageQuotaRepository(sessions)
+        moves = SqlMoveRepository(sessions)
+        rooms = SqlRoomRepository(sessions)
+        inventory_items = SqlItemRepository(sessions)
         dispose = engine.dispose
     return Adapters(
         catalog_repository=catalog_repository,
@@ -188,5 +210,8 @@ def build_adapters(
         session_issuer=SessionIssuer(
             tokens, token_service, clock, ids, timedelta(days=settings.refresh_token_ttl_days)
         ),
+        move_repository=moves,
+        room_repository=rooms,
+        item_repository=inventory_items,
         dispose=dispose,
     )

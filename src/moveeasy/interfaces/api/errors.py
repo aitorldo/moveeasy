@@ -12,12 +12,16 @@ from moveeasy.application.dto import QuotaStatus
 from moveeasy.application.errors import (
     AnalysisCapacityReachedError,
     AnalysisNotEnabledError,
+    CatalogKeyUnknownError,
     DuplicateRoomLabelError,
     EmailAlreadyRegisteredError,
     InvalidCredentialsError,
     InvalidEstimatedVolumeError,
     InvalidVisionResponseError,
+    ItemNotResolvableError,
     QuotaExceededError,
+    ResourceLimitReachedError,
+    ResourceNotFoundError,
     StorageUnavailableError,
     UnknownCatalogKeyError,
     UserNotFoundError,
@@ -188,6 +192,21 @@ def register_exception_handlers(app: FastAPI) -> None:
     app.add_exception_handler(
         DuplicateRoomLabelError,
         _vision_handler(422, "DUPLICATE_ROOM_LABEL", "Hay habitaciones con la misma etiqueta."),
+    )
+    # Inventario (spec 06). `CATALOG_KEY_UNKNOWN` y `UNKNOWN_CATALOG_KEY` llevan EL MISMO mensaje:
+    # el frontend los muestra igual. Un recurso de otro usuario es un 404 como cualquier otro.
+    app.add_exception_handler(
+        CatalogKeyUnknownError,
+        _vision_handler(422, "CATALOG_KEY_UNKNOWN", "Hay un objeto con una clave desconocida."),
+    )
+    app.add_exception_handler(
+        ItemNotResolvableError,
+        _vision_handler(422, "ITEM_NOT_RESOLVABLE", "No se puede resolver el objeto así."),
+    )
+    app.add_exception_handler(ResourceNotFoundError, _vision_handler(404, *_HTTP_ERRORS[404]))
+    app.add_exception_handler(
+        ResourceLimitReachedError,
+        _vision_handler(409, "RESOURCE_LIMIT_REACHED", "Has alcanzado el límite permitido."),
     )
     # Autenticación (spec 03). Mensajes genéricos: no revelan si el email existe ni qué falló.
     app.add_exception_handler(

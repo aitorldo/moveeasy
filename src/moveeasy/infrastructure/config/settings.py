@@ -1,5 +1,6 @@
 import re
 import secrets
+from decimal import Decimal
 from functools import lru_cache
 from typing import Annotated, Literal
 
@@ -97,6 +98,25 @@ class Settings(BaseSettings):
     # Tope global diario; lo consumen solo los usuarios sin override
     analysis_global_daily_cap: int | None = Field(default=None, ge=0)
     max_body_bytes_auth: int = Field(default=16 * 1024, gt=0)
+    # --- Inventario (spec 06 §5, RN-12, RN-13). Valores de serie seguros; todos configurables. ---
+    max_moves_per_user: int = Field(default=5, ge=1, le=100)
+    max_rooms_per_move: int = Field(default=30, ge=1, le=200)
+    max_items_per_room: int = Field(default=300, ge=1, le=2000)
+    # Tope del volumen TOTAL de una línea de inventario (cantidad × volumen unitario)
+    max_object_volume_m3: Decimal = Field(
+        default=Decimal("25"), ge=Decimal("5"), le=Decimal("1000"), allow_inf_nan=False
+    )
+    # Cota del volumen de un objeto SIN catalogar calculado por dimensiones (RN-2)
+    uncataloged_volume_min_m3: Decimal = Field(
+        default=Decimal("0.01"), gt=Decimal("0"), allow_inf_nan=False
+    )
+    uncataloged_volume_max_m3: Decimal = Field(
+        default=Decimal("3.00"), gt=Decimal("0"), le=Decimal("5"), allow_inf_nan=False
+    )
+    # Escrituras del inventario: por usuario (tras autenticar) y por IP, y tope del cuerpo
+    rate_limit_write_user: str = "60/minute"
+    rate_limit_write_ip: str = "120/minute"
+    max_body_bytes_inventory: int = Field(default=256 * 1024, gt=0)
     # Path de la cookie de refresh: el que ve el navegador (si Next.js reenviara la API bajo
     # otra ruta, se ajusta aquí).
     refresh_cookie_path: str = "/api/v1/auth"
@@ -193,11 +213,21 @@ class Settings(BaseSettings):
         "rate_limit_register",
         "rate_limit_refresh",
         "rate_limit_analyze_user",
+        "rate_limit_write_user",
+        "rate_limit_write_ip",
     )
     @classmethod
     def _valid_rate_limit(cls, value: str) -> str:
         parse_rate_limit(value)  # ValueError si el formato es inválido: la app no arranca
         return value
+
+    @model_validator(mode="after")
+    def _uncataloged_range_is_ordered(self) -> "Settings":
+        if self.uncataloged_volume_min_m3 > self.uncataloged_volume_max_m3:
+            raise ValueError(
+                "UNCATALOGED_VOLUME_MIN_M3 no puede ser mayor que UNCATALOGED_VOLUME_MAX_M3"
+            )
+        return self
 
     @model_validator(mode="after")
     def _pro_requires_its_variables(self) -> "Settings":

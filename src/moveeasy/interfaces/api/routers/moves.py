@@ -1,0 +1,112 @@
+from typing import Annotated, Any
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, Response
+
+from moveeasy.application.inventory import (
+    CreateMove,
+    CreateRoom,
+    DeleteMove,
+    GetMove,
+    ListMoves,
+    UpdateMove,
+)
+from moveeasy.interfaces.api.dependencies import (
+    CurrentUserId,
+    enforce_write_user_limit,
+    get_create_move,
+    get_create_room,
+    get_current_user_id,
+    get_delete_move,
+    get_get_move,
+    get_list_moves,
+    get_update_move,
+)
+from moveeasy.interfaces.api.inventory_schemas import (
+    CreateMoveRequest,
+    CreateRoomRequest,
+    MoveDetailResponse,
+    MoveResponse,
+    RoomResponse,
+    UpdateMoveRequest,
+)
+from moveeasy.interfaces.api.schemas import ErrorResponse
+
+# Privado por defecto (spec 03, RN-7): la autenticación se resuelve ANTES que el cuerpo
+router = APIRouter(
+    prefix="/api/v1/moves", tags=["moves"], dependencies=[Depends(get_current_user_id)]
+)
+_WRITE = [Depends(enforce_write_user_limit)]  # RN-13: 60/min por usuario en las escrituras
+
+_ERRORS: dict[int | str, dict[str, Any]] = {
+    code: {"model": ErrorResponse, "description": text}
+    for code, text in {
+        401: "UNAUTHORIZED",
+        404: "NOT_FOUND (también los recursos de otro usuario)",
+        409: "RESOURCE_LIMIT_REACHED",
+        422: "VALIDATION_ERROR",
+        429: "RATE_LIMITED",
+    }.items()
+}
+
+
+@router.get("", response_model=list[MoveResponse], responses=_ERRORS)
+async def list_moves(
+    user_id: CurrentUserId, use_case: Annotated[ListMoves, Depends(get_list_moves)]
+) -> list[MoveResponse]:
+    return [MoveResponse.from_move(m) for m in await use_case.execute(user_id)]
+
+
+@router.post(
+    "", status_code=201, response_model=MoveResponse, responses=_ERRORS, dependencies=_WRITE
+)
+async def create_move(
+    body: CreateMoveRequest,
+    user_id: CurrentUserId,
+    use_case: Annotated[CreateMove, Depends(get_create_move)],
+) -> MoveResponse:
+    return MoveResponse.from_move(await use_case.execute(user_id, body.name, body.move_date))
+
+
+@router.get("/{move_id:uuid}", response_model=MoveDetailResponse, responses=_ERRORS)
+async def get_move(
+    move_id: UUID, user_id: CurrentUserId, use_case: Annotated[GetMove, Depends(get_get_move)]
+) -> MoveDetailResponse:
+    return MoveDetailResponse.from_detail(await use_case.execute(user_id, move_id))
+
+
+@router.patch(
+    "/{move_id:uuid}", response_model=MoveResponse, responses=_ERRORS, dependencies=_WRITE
+)
+async def update_move(
+    move_id: UUID,
+    body: UpdateMoveRequest,
+    user_id: CurrentUserId,
+    use_case: Annotated[UpdateMove, Depends(get_update_move)],
+) -> MoveResponse:
+    return MoveResponse.from_move(await use_case.execute(user_id, move_id, body.changes()))
+
+
+@router.delete("/{move_id:uuid}", status_code=204, responses=_ERRORS, dependencies=_WRITE)
+async def delete_move(
+    move_id: UUID, user_id: CurrentUserId, use_case: Annotated[DeleteMove, Depends(get_delete_move)]
+) -> Response:
+    await use_case.execute(user_id, move_id)
+    return Response(status_code=204)
+
+
+@router.post(
+    "/{move_id:uuid}/rooms",
+    status_code=201,
+    response_model=RoomResponse,
+    responses=_ERRORS,
+    dependencies=_WRITE,
+)
+async def create_room(
+    move_id: UUID,
+    body: CreateRoomRequest,
+    user_id: CurrentUserId,
+    use_case: Annotated[CreateRoom, Depends(get_create_room)],
+) -> RoomResponse:
+    room = await use_case.execute(user_id, move_id, body.name, body.room_type)
+    return RoomResponse.from_room(room)

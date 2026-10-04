@@ -102,6 +102,8 @@ class Settings(BaseSettings):
     max_moves_per_user: int = Field(default=5, ge=1, le=100)
     max_rooms_per_move: int = Field(default=30, ge=1, le=200)
     max_items_per_room: int = Field(default=300, ge=1, le=2000)
+    # Cajas máximas de un plan (acota el trabajo y la respuesta; RN-12)
+    max_plan_boxes: int = Field(default=5000, ge=1, le=100_000)
     # Tope del volumen TOTAL de una línea de inventario (cantidad × volumen unitario)
     max_object_volume_m3: Decimal = Field(
         default=Decimal("25"), ge=Decimal("5"), le=Decimal("1000"), allow_inf_nan=False

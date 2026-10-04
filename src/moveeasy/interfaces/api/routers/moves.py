@@ -1,8 +1,9 @@
 from typing import Annotated, Any
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Response
+from fastapi import APIRouter, Depends, Query, Response
 
+from moveeasy.application.build_packing_plan import BuildPackingPlan
 from moveeasy.application.inventory import (
     CreateMove,
     CreateRoom,
@@ -11,9 +12,11 @@ from moveeasy.application.inventory import (
     ListMoves,
     UpdateMove,
 )
+from moveeasy.domain.enums import ContentLevel
 from moveeasy.interfaces.api.dependencies import (
     CurrentUserId,
     enforce_write_user_limit,
+    get_build_packing_plan,
     get_create_move,
     get_create_room,
     get_current_user_id,
@@ -30,6 +33,7 @@ from moveeasy.interfaces.api.inventory_schemas import (
     RoomResponse,
     UpdateMoveRequest,
 )
+from moveeasy.interfaces.api.plan_schemas import PackingPlanResponse
 from moveeasy.interfaces.api.schemas import ErrorResponse
 
 # Privado por defecto (spec 03, RN-7): la autenticación se resuelve ANTES que el cuerpo
@@ -110,3 +114,18 @@ async def create_room(
 ) -> RoomResponse:
     room = await use_case.execute(user_id, move_id, body.name, body.room_type)
     return RoomResponse.from_room(room)
+
+
+@router.get("/{move_id:uuid}/packing-plan", response_model=PackingPlanResponse, responses=_ERRORS)
+async def packing_plan(
+    move_id: UUID,
+    user_id: CurrentUserId,
+    use_case: Annotated[BuildPackingPlan, Depends(get_build_packing_plan)],
+    room_id: Annotated[UUID | None, Query()] = None,
+    content_level: Annotated[ContentLevel, Query()] = ContentLevel.NORMAL,
+) -> PackingPlanResponse:
+    """Plan de cajas con detalle. Se calcula bajo demanda (no se guarda); `room_id` lo acota a una
+    habitación y `content_level` ajusta el contenido ESTIMADO (no los objetos inventariados)."""
+    return PackingPlanResponse.from_view(
+        await use_case.execute(user_id, move_id, room_id, content_level)
+    )

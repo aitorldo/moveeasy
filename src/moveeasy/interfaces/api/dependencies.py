@@ -8,6 +8,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from moveeasy.application.analyze_room import AnalyzeRoom
 from moveeasy.application.authenticate_user import AuthenticateUser
+from moveeasy.application.build_packing_plan import BuildPackingPlan
 from moveeasy.application.delete_account import DeleteAccount
 from moveeasy.application.errors import InvalidAccessTokenError
 from moveeasy.application.estimate_packing import EstimatePacking
@@ -312,4 +313,12 @@ def get_import_proposal(request: Request, settings: SettingsDep) -> ImportAnalys
     return ImportAnalysisProposal(
         s.item_repository, s.catalog_repository, s.clock, s.id_generator,
         _limits(settings), _policy(settings),
+    )  # fmt: skip
+
+
+def get_build_packing_plan(request: Request, settings: SettingsDep) -> BuildPackingPlan:
+    s = request.app.state
+    return BuildPackingPlan(
+        s.move_repository, s.room_repository, s.item_repository,
+        s.catalog_repository, s.packing_rules_repository, max_boxes=settings.max_plan_boxes,
     )  # fmt: skip

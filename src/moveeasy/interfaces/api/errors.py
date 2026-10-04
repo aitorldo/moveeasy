@@ -34,6 +34,7 @@ from moveeasy.domain.exceptions import (
     InvalidEmailError,
     InvalidImageError,
     InvalidInventoryError,
+    PlanTooLargeError,
     WeakPasswordError,
 )
 from moveeasy.interfaces.api.rate_limiting import RateLimitExceededError
@@ -206,6 +207,11 @@ def register_exception_handlers(app: FastAPI) -> None:
     app.add_exception_handler(ResourceNotFoundError, _vision_handler(404, *_HTTP_ERRORS[404]))
     app.add_exception_handler(
         ResourceLimitReachedError,
+        _vision_handler(409, "RESOURCE_LIMIT_REACHED", "Has alcanzado el límite permitido."),
+    )
+    # El plan de cajas supera el máximo configurado: límite de recursos, no error de formato
+    app.add_exception_handler(
+        PlanTooLargeError,
         _vision_handler(409, "RESOURCE_LIMIT_REACHED", "Has alcanzado el límite permitido."),
     )
     # Autenticación (spec 03). Mensajes genéricos: no revelan si el email existe ni qué falló.

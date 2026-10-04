@@ -137,6 +137,7 @@ ve `POSTGRES_PASSWORD`, la de `dev` no ve `GEMINI_API_KEY`).
 | `MAX_BODY_BYTES_AUTH` | `16384` (16 KB) | Tope del cuerpo de los endpoints `/auth/*` |
 | `MAX_MOVES_PER_USER`, `MAX_ROOMS_PER_MOVE`, `MAX_ITEMS_PER_ROOM` | `5`, `30`, `300` | Límites del inventario por usuario (spec 06). Al alcanzarlos: 409 `RESOURCE_LIMIT_REACHED`, sin guardado parcial |
 | `MAX_OBJECT_VOLUME_M3` | `25` | Tope del volumen total de una línea de inventario (cantidad × volumen unitario). Mínimo 5 |
+| `MAX_PLAN_BOXES` | `5000` | Máximo de cajas de un plan de cajas; si se supera, 409 `RESOURCE_LIMIT_REACHED` |
 | `UNCATALOGED_VOLUME_MIN_M3`, `UNCATALOGED_VOLUME_MAX_M3` | `0.01`, `3.00` | Cota del volumen de un objeto sin catalogar calculado por dimensiones (RN-2) |
 | `RATE_LIMIT_WRITE_USER`, `RATE_LIMIT_WRITE_IP` | `60/minute`, `120/minute` | Escrituras del inventario (crear, editar, borrar, importar) por usuario y por IP |
 | `MAX_BODY_BYTES_INVENTORY` | `262144` (256 KB) | Tope del cuerpo JSON de las escrituras del inventario |

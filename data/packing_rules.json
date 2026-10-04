@@ -201,5 +201,13 @@
     "manta_proteccion_min_unit_volume_m3": 0.5,
     "manta_proteccion_per_item": 1,
     "cantonera_per_fragile_item": 4
+  },
+  "category_content_kinds": {
+    "libros": "libros",
+    "ropa": "ropa",
+    "textil": "textil",
+    "menaje": "menaje",
+    "cristaleria": "menaje",
+    "electronica": "electronica"
   }
 }

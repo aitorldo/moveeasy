@@ -2,7 +2,7 @@
 
 import unicodedata
 from collections.abc import Mapping
-from dataclasses import dataclass, fields
+from dataclasses import dataclass, field, fields
 from decimal import Decimal
 from enum import Enum
 from types import MappingProxyType
@@ -182,6 +182,9 @@ class PackingRules:
     item_contents: Mapping[str, tuple[ContentRule, ...]]
     room_base_contents: Mapping[RoomType, tuple[ContentRule, ...]]
     material_rules: MaterialRules
+    # Spec 06 RN-19: qué tipo de contenido estimado sustituyen los objetos reales de cada categoría
+    # (sin entrada = no sustituyen nada)
+    category_content_kinds: Mapping[ItemCategory, ContentKind] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
         if not SEMVER_PATTERN.fullmatch(self.version):
@@ -208,6 +211,12 @@ class PackingRules:
             if not CATALOG_KEY_PATTERN.fullmatch(key):
                 raise InvalidPackingRulesError(f"clave de item_contents inválida: {key!r}")
 
+        if any(
+            not isinstance(c, ItemCategory) or not isinstance(k, ContentKind)
+            for c, k in self.category_content_kinds.items()
+        ):
+            raise InvalidPackingRulesError("category_content_kinds: categoría o tipo inválidos")
+        _set(self, "category_content_kinds", _read_only(self.category_content_kinds))
         _set(self, "boxes", _read_only(self.boxes))
         _set(self, "level_multipliers", _read_only(self.level_multipliers))
         _set(self, "kind_packing", _read_only(self.kind_packing))

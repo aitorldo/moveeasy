@@ -21,6 +21,7 @@ EXPECTED = {
     ("PATCH", "/api/v1/moves/{move_id}"),
     ("DELETE", "/api/v1/moves/{move_id}"),
     ("POST", "/api/v1/moves/{move_id}/rooms"),
+    ("GET", "/api/v1/moves/{move_id}/packing-plan"),
     ("GET", "/api/v1/rooms/{room_id}"),
     ("PATCH", "/api/v1/rooms/{room_id}"),
     ("DELETE", "/api/v1/rooms/{room_id}"),

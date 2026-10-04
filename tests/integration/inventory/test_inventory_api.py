@@ -26,6 +26,7 @@ def endpoints(move, room, item):
         ("PATCH", f"/moves/{move}", {"name": "X"}),
         ("DELETE", f"/moves/{move}", None),
         ("POST", f"/moves/{move}/rooms", {"name": "X", "room_type": "salon"}),
+        ("GET", f"/moves/{move}/packing-plan", None),
         ("GET", f"/rooms/{room}", None),
         ("PATCH", f"/rooms/{room}", {"name": "X"}),
         ("DELETE", f"/rooms/{room}", None),

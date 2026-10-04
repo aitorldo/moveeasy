@@ -114,6 +114,15 @@ def build_rules(**overrides) -> PackingRules:
             RoomType.OTRO: (rule(K.VARIOS, "0.05"),),
         },
         "material_rules": v100_material_rules(),
+        # Spec 06 RN-19: lo que sustituyen los objetos reales (en el JSON, `category_content_kinds`)
+        "category_content_kinds": {
+            ItemCategory.LIBROS: K.LIBROS,
+            ItemCategory.ROPA: K.ROPA,
+            ItemCategory.TEXTIL: K.TEXTIL,
+            ItemCategory.MENAJE: K.MENAJE,
+            ItemCategory.CRISTALERIA: K.MENAJE,
+            ItemCategory.ELECTRONICA: K.ELECTRONICA,
+        },
     }
     fields.update(overrides)
     return PackingRules(**fields)

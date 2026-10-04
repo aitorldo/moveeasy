@@ -330,7 +330,8 @@ def test_enums_match_spec_values():
         "terraza",
         "otro",
     }
-    assert {c.value for c in ItemCategory} == {"mueble", "electrodomestico", "voluminoso", "otro"}
+    # Las cuatro de la spec 01 no cambian; la spec 06 §6 añade categorías (solo valores nuevos)
+    assert {"mueble", "electrodomestico", "voluminoso", "otro"} <= {c.value for c in ItemCategory}
     assert {c.value for c in ConfidenceLevel} == {"alta", "media"}
     assert {w.value for w in W} == {
         "NO_ITEMS_DETECTED",

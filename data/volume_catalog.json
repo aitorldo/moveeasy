@@ -1,5 +1,5 @@
 {
-  "version": "1.0.0",
+  "version": "2.0.0",
   "items": [
     {
       "key": "sofa_3_plazas",
@@ -224,6 +224,1151 @@
       "volume_m3": 0.1,
       "category": "otro",
       "fragile": false
+    },
+    {
+      "key": "libro",
+      "name": "Libro",
+      "volume_m3": 0.001,
+      "category": "libros",
+      "fragile": false,
+      "unit": "libro",
+      "boxable": true,
+      "preferred_box": "pequena",
+      "aliases": [
+        "novela",
+        "tomo"
+      ],
+      "bulk": true,
+      "basis": {
+        "parts": [
+          {
+            "dimensions_cm": [
+              22,
+              15,
+              3
+            ]
+          }
+        ],
+        "note": "Libro medio de tapa blanda y dura: 22×15×3 cm."
+      }
+    },
+    {
+      "key": "libros_estanteria",
+      "name": "Libros en estantería",
+      "volume_m3": 0.001,
+      "category": "libros",
+      "fragile": false,
+      "unit": "libro",
+      "boxable": true,
+      "preferred_box": "pequena",
+      "aliases": [
+        "biblioteca",
+        "libreria",
+        "coleccion de libros"
+      ],
+      "bulk": true,
+      "container": "estantería",
+      "fill_levels": {
+        "bajo": 40,
+        "medio": 90,
+        "alto": 140
+      },
+      "basis": {
+        "parts": [
+          {
+            "dimensions_cm": [
+              22,
+              15,
+              3
+            ]
+          }
+        ],
+        "note": "Volumen de cada libro (22×15×3 cm). Estantería de 5-6 baldas × ~27 libros de 3 cm = 135-160 como máximo; franjas 40 / 90 / 140 libros."
+      }
+    },
+    {
+      "key": "ropa_armario_1_puerta",
+      "name": "Ropa de armario de 1 puerta",
+      "volume_m3": 0.015,
+      "category": "ropa",
+      "fragile": false,
+      "unit": "fardo",
+      "boxable": true,
+      "preferred_box": "grande",
+      "aliases": [
+        "armario de una puerta con ropa",
+        "ropa de un armario pequeno"
+      ],
+      "bulk": true,
+      "container": "armario",
+      "fill_levels": {
+        "bajo": 6,
+        "medio": 10,
+        "alto": 15
+      },
+      "basis": {
+        "parts": [
+          {
+            "dimensions_cm": [
+              30,
+              22,
+              2
+            ],
+            "count": 10
+          }
+        ],
+        "note": "Fardo = 10 prendas dobladas (≈ 30×22×2 cm cada una, redondeado hacia arriba por prendas voluminosas). Medio = 10 fardos = 0,15 m³ (mitad del perfil de armario de 2 puertas de la spec 02); franjas 0,6 / 1,0 / 1,5 como los niveles de la spec 02."
+      }
+    },
+    {
+      "key": "ropa_armario_2_puertas",
+      "name": "Ropa de armario de 2 puertas",
+      "volume_m3": 0.015,
+      "category": "ropa",
+      "fragile": false,
+      "unit": "fardo",
+      "boxable": true,
+      "preferred_box": "grande",
+      "aliases": [
+        "armario de dos puertas con ropa",
+        "ropa del armario"
+      ],
+      "bulk": true,
+      "container": "armario",
+      "fill_levels": {
+        "bajo": 12,
+        "medio": 20,
+        "alto": 30
+      },
+      "basis": {
+        "parts": [
+          {
+            "dimensions_cm": [
+              30,
+              22,
+              2
+            ],
+            "count": 10
+          }
+        ],
+        "note": "Fardo = 10 prendas dobladas (≈ 30×22×2 cm cada una, redondeado hacia arriba por prendas voluminosas). Medio = 20 fardos = 0,30 m³ (perfil armario_2_puertas de la spec 02); franjas 0,6 / 1,0 / 1,5."
+      }
+    },
+    {
+      "key": "ropa_armario_3_puertas",
+      "name": "Ropa de armario de 3 puertas",
+      "volume_m3": 0.015,
+      "category": "ropa",
+      "fragile": false,
+      "unit": "fardo",
+      "boxable": true,
+      "preferred_box": "grande",
+      "aliases": [
+        "armario de tres puertas con ropa"
+      ],
+      "bulk": true,
+      "container": "armario",
+      "fill_levels": {
+        "bajo": 18,
+        "medio": 30,
+        "alto": 45
+      },
+      "basis": {
+        "parts": [
+          {
+            "dimensions_cm": [
+              30,
+              22,
+              2
+            ],
+            "count": 10
+          }
+        ],
+        "note": "Fardo = 10 prendas dobladas (≈ 30×22×2 cm cada una, redondeado hacia arriba por prendas voluminosas). Medio = 30 fardos = 0,45 m³ (perfil armario_3_puertas de la spec 02); franjas 0,6 / 1,0 / 1,5."
+      }
+    },
+    {
+      "key": "ropa_vestidor",
+      "name": "Ropa de vestidor",
+      "volume_m3": 0.015,
+      "category": "ropa",
+      "fragile": false,
+      "unit": "fardo",
+      "boxable": true,
+      "preferred_box": "grande",
+      "aliases": [
+        "vestidor con ropa",
+        "ropa del vestidor"
+      ],
+      "bulk": true,
+      "container": "vestidor",
+      "fill_levels": {
+        "bajo": 36,
+        "medio": 60,
+        "alto": 90
+      },
+      "basis": {
+        "parts": [
+          {
+            "dimensions_cm": [
+              30,
+              22,
+              2
+            ],
+            "count": 10
+          }
+        ],
+        "note": "Fardo = 10 prendas dobladas (≈ 30×22×2 cm cada una, redondeado hacia arriba por prendas voluminosas). Medio = 60 fardos = 0,90 m³ (hipótesis: el doble que un armario de 3 puertas); franjas 0,6 / 1,0 / 1,5."
+      }
+    },
+    {
+      "key": "ropa_comoda",
+      "name": "Ropa de cómoda",
+      "volume_m3": 0.015,
+      "category": "ropa",
+      "fragile": false,
+      "unit": "fardo",
+      "boxable": true,
+      "preferred_box": "grande",
+      "aliases": [
+        "ropa de comoda",
+        "comoda con ropa"
+      ],
+      "bulk": true,
+      "container": "cómoda",
+      "fill_levels": {
+        "bajo": 6,
+        "medio": 10,
+        "alto": 15
+      },
+      "basis": {
+        "parts": [
+          {
+            "dimensions_cm": [
+              30,
+              22,
+              2
+            ],
+            "count": 10
+          }
+        ],
+        "note": "Fardo = 10 prendas dobladas (≈ 30×22×2 cm cada una, redondeado hacia arriba por prendas voluminosas). Medio = 10 fardos = 0,15 m³ (perfil comoda de la spec 02); franjas 0,6 / 1,0 / 1,5."
+      }
+    },
+    {
+      "key": "ropa_cama_juego",
+      "name": "Juego de ropa de cama",
+      "volume_m3": 0.04,
+      "category": "textil",
+      "fragile": false,
+      "unit": "juego",
+      "boxable": true,
+      "preferred_box": "grande",
+      "aliases": [
+        "sabanas",
+        "edredon",
+        "nordico",
+        "ropa de cama"
+      ],
+      "basis": {
+        "parts": [
+          {
+            "dimensions_cm": [
+              50,
+              40,
+              15
+            ],
+            "label": "edredón doblado"
+          },
+          {
+            "dimensions_cm": [
+              40,
+              30,
+              8
+            ],
+            "label": "sábanas dobladas"
+          }
+        ],
+        "note": "Edredón doblado 50×40×15 cm más juego de sábanas 40×30×8 cm."
+      }
+    },
+    {
+      "key": "almohada",
+      "name": "Almohada",
+      "volume_m3": 0.03,
+      "category": "textil",
+      "fragile": false,
+      "unit": "pieza",
+      "boxable": true,
+      "preferred_box": "grande",
+      "aliases": [
+        "cojin",
+        "almohadas"
+      ],
+      "basis": {
+        "parts": [
+          {
+            "dimensions_cm": [
+              60,
+              40,
+              12
+            ]
+          }
+        ],
+        "note": "Almohada de 60×40 cm comprimida a 12 cm."
+      }
+    },
+    {
+      "key": "toallas_pila",
+      "name": "Pila de toallas (6)",
+      "volume_m3": 0.015,
+      "category": "textil",
+      "fragile": false,
+      "unit": "pila",
+      "boxable": true,
+      "preferred_box": "grande",
+      "aliases": [
+        "toallas",
+        "toalla"
+      ],
+      "basis": {
+        "parts": [
+          {
+            "dimensions_cm": [
+              35,
+              23,
+              3
+            ],
+            "count": 6
+          }
+        ],
+        "note": "6 toallas dobladas de 35×23×3 cm."
+      }
+    },
+    {
+      "key": "calzado_par",
+      "name": "Par de zapatos",
+      "volume_m3": 0.007,
+      "category": "calzado",
+      "fragile": false,
+      "unit": "par",
+      "boxable": true,
+      "preferred_box": "mediana",
+      "aliases": [
+        "zapatos",
+        "zapatillas",
+        "botas",
+        "calzado"
+      ],
+      "basis": {
+        "parts": [
+          {
+            "dimensions_cm": [
+              30,
+              20,
+              12
+            ]
+          }
+        ],
+        "note": "Par de zapatos de 30×20×12 cm."
+      }
+    },
+    {
+      "key": "cuadro_pequeno",
+      "name": "Cuadro pequeño",
+      "volume_m3": 0.004,
+      "category": "cuadros",
+      "fragile": true,
+      "unit": "pieza",
+      "boxable": true,
+      "preferred_box": "pequena",
+      "aliases": [
+        "marco pequeno",
+        "foto enmarcada",
+        "lamina"
+      ],
+      "basis": {
+        "parts": [
+          {
+            "dimensions_cm": [
+              30,
+              40,
+              3
+            ]
+          }
+        ],
+        "note": "Marco con cristal de 30×40×3 cm (cabe de canto en caja pequeña)."
+      }
+    },
+    {
+      "key": "cuadro_mediano",
+      "name": "Cuadro mediano",
+      "volume_m3": 0.014,
+      "category": "cuadros",
+      "fragile": true,
+      "unit": "pieza",
+      "boxable": false,
+      "aliases": [
+        "marco mediano",
+        "lienzo"
+      ],
+      "basis": {
+        "parts": [
+          {
+            "dimensions_cm": [
+              50,
+              70,
+              4
+            ]
+          }
+        ],
+        "note": "50×70×4 cm: el lado de 70 cm supera el lado largo de la caja grande (60 cm); no es embalable."
+      }
+    },
+    {
+      "key": "cuadro_grande",
+      "name": "Cuadro grande",
+      "volume_m3": 0.04,
+      "category": "cuadros",
+      "fragile": true,
+      "unit": "pieza",
+      "boxable": false,
+      "aliases": [
+        "marco grande",
+        "lienzo grande"
+      ],
+      "basis": {
+        "parts": [
+          {
+            "dimensions_cm": [
+              80,
+              100,
+              5
+            ]
+          }
+        ],
+        "note": "80×100×5 cm: no cabe en ninguna caja."
+      }
+    },
+    {
+      "key": "espejo_pequeno",
+      "name": "Espejo pequeño",
+      "volume_m3": 0.004,
+      "category": "espejos",
+      "fragile": true,
+      "unit": "pieza",
+      "boxable": true,
+      "preferred_box": "pequena",
+      "aliases": [
+        "espejo de pared pequeno",
+        "espejo de bano"
+      ],
+      "basis": {
+        "parts": [
+          {
+            "dimensions_cm": [
+              40,
+              30,
+              3
+            ]
+          }
+        ],
+        "note": "Espejo de 40×30×3 cm."
+      }
+    },
+    {
+      "key": "espejo_mediano",
+      "name": "Espejo mediano",
+      "volume_m3": 0.02,
+      "category": "espejos",
+      "fragile": true,
+      "unit": "pieza",
+      "boxable": false,
+      "aliases": [
+        "espejo de pared",
+        "espejo de recibidor"
+      ],
+      "basis": {
+        "parts": [
+          {
+            "dimensions_cm": [
+              60,
+              80,
+              4
+            ]
+          }
+        ],
+        "note": "60×80×4 cm: el lado de 80 cm supera el lado largo de la caja grande; no es embalable."
+      }
+    },
+    {
+      "key": "vajilla_juego",
+      "name": "Juego de vajilla (12 servicios)",
+      "volume_m3": 0.03,
+      "category": "menaje",
+      "fragile": true,
+      "unit": "juego",
+      "boxable": true,
+      "preferred_box": "mediana",
+      "aliases": [
+        "vajilla",
+        "platos",
+        "juego de platos"
+      ],
+      "basis": {
+        "parts": [
+          {
+            "dimensions_cm": [
+              27,
+              27,
+              24
+            ],
+            "multiplier": 0.785,
+            "label": "platos llanos"
+          },
+          {
+            "dimensions_cm": [
+              20,
+              20,
+              22
+            ],
+            "multiplier": 0.785,
+            "label": "platos de postre"
+          },
+          {
+            "dimensions_cm": [
+              21,
+              21,
+              17
+            ],
+            "multiplier": 0.785,
+            "label": "platos hondos"
+          }
+        ],
+        "note": "Tres pilas cilíndricas (factor π/4 ≈ 0,785): llanos Ø27, postre Ø20, hondos Ø21."
+      }
+    },
+    {
+      "key": "bateria_cocina",
+      "name": "Batería de cocina",
+      "volume_m3": 0.03,
+      "category": "menaje",
+      "fragile": false,
+      "unit": "juego",
+      "boxable": true,
+      "preferred_box": "mediana",
+      "aliases": [
+        "ollas",
+        "sartenes",
+        "cacerolas",
+        "bateria de cocina"
+      ],
+      "basis": {
+        "parts": [
+          {
+            "dimensions_cm": [
+              28,
+              28,
+              18
+            ],
+            "label": "ollas encajadas"
+          },
+          {
+            "dimensions_cm": [
+              30,
+              30,
+              10
+            ],
+            "label": "sartenes"
+          },
+          {
+            "dimensions_cm": [
+              26,
+              26,
+              10
+            ],
+            "label": "tapas"
+          }
+        ],
+        "note": "5 piezas encajadas más tapas."
+      }
+    },
+    {
+      "key": "cuberteria_juego",
+      "name": "Juego de cubertería",
+      "volume_m3": 0.003,
+      "category": "menaje",
+      "fragile": false,
+      "unit": "juego",
+      "boxable": true,
+      "preferred_box": "pequena",
+      "aliases": [
+        "cubiertos",
+        "cuberteria"
+      ],
+      "basis": {
+        "parts": [
+          {
+            "dimensions_cm": [
+              30,
+              20,
+              5
+            ]
+          }
+        ],
+        "note": "24 piezas en estuche de 30×20×5 cm."
+      }
+    },
+    {
+      "key": "menaje_cajon",
+      "name": "Cajón de menaje y utensilios",
+      "volume_m3": 0.02,
+      "category": "menaje",
+      "fragile": false,
+      "unit": "cajon",
+      "boxable": true,
+      "preferred_box": "mediana",
+      "aliases": [
+        "utensilios",
+        "tuppers",
+        "menaje"
+      ],
+      "basis": {
+        "parts": [
+          {
+            "dimensions_cm": [
+              40,
+              30,
+              15
+            ]
+          }
+        ],
+        "note": "Cajón de cocina de 40×30×15 cm."
+      }
+    },
+    {
+      "key": "vaso_copa",
+      "name": "Vaso o copa",
+      "volume_m3": 0.0012,
+      "category": "cristaleria",
+      "fragile": true,
+      "unit": "pieza",
+      "boxable": true,
+      "preferred_box": "mediana",
+      "aliases": [
+        "vasos",
+        "copas",
+        "cristaleria",
+        "vaso"
+      ],
+      "basis": {
+        "parts": [
+          {
+            "dimensions_cm": [
+              8,
+              8,
+              18
+            ]
+          }
+        ],
+        "note": "Vaso o copa media de 8×8×18 cm."
+      }
+    },
+    {
+      "key": "tostadora",
+      "name": "Tostadora",
+      "volume_m3": 0.01,
+      "category": "electrodomestico_pequeno",
+      "fragile": true,
+      "unit": "pieza",
+      "boxable": true,
+      "preferred_box": "mediana",
+      "aliases": [
+        "tostador"
+      ],
+      "basis": {
+        "parts": [
+          {
+            "dimensions_cm": [
+              28,
+              18,
+              18
+            ]
+          }
+        ],
+        "note": "28×18×18 cm."
+      }
+    },
+    {
+      "key": "cafetera",
+      "name": "Cafetera",
+      "volume_m3": 0.02,
+      "category": "electrodomestico_pequeno",
+      "fragile": true,
+      "unit": "pieza",
+      "boxable": true,
+      "preferred_box": "mediana",
+      "aliases": [
+        "maquina de cafe",
+        "cafetera electrica"
+      ],
+      "basis": {
+        "parts": [
+          {
+            "dimensions_cm": [
+              30,
+              20,
+              30
+            ]
+          }
+        ],
+        "note": "30×20×30 cm."
+      }
+    },
+    {
+      "key": "batidora_robot",
+      "name": "Robot de cocina",
+      "volume_m3": 0.035,
+      "category": "electrodomestico_pequeno",
+      "fragile": true,
+      "unit": "pieza",
+      "boxable": true,
+      "preferred_box": "mediana",
+      "aliases": [
+        "robot de cocina",
+        "batidora",
+        "procesador de alimentos"
+      ],
+      "basis": {
+        "parts": [
+          {
+            "dimensions_cm": [
+              40,
+              30,
+              30
+            ]
+          }
+        ],
+        "note": "40×30×30 cm."
+      }
+    },
+    {
+      "key": "plancha",
+      "name": "Plancha",
+      "volume_m3": 0.005,
+      "category": "electrodomestico_pequeno",
+      "fragile": false,
+      "unit": "pieza",
+      "boxable": true,
+      "preferred_box": "mediana",
+      "aliases": [
+        "plancha de ropa"
+      ],
+      "basis": {
+        "parts": [
+          {
+            "dimensions_cm": [
+              30,
+              12,
+              15
+            ]
+          }
+        ],
+        "note": "30×12×15 cm."
+      }
+    },
+    {
+      "key": "portatil",
+      "name": "Portátil",
+      "volume_m3": 0.004,
+      "category": "electronica",
+      "fragile": true,
+      "unit": "pieza",
+      "boxable": true,
+      "preferred_box": "mediana",
+      "aliases": [
+        "ordenador portatil",
+        "laptop",
+        "notebook"
+      ],
+      "basis": {
+        "parts": [
+          {
+            "dimensions_cm": [
+              36,
+              25,
+              3
+            ],
+            "label": "portátil"
+          },
+          {
+            "dimensions_cm": [
+              20,
+              15,
+              5
+            ],
+            "label": "cargador, ratón y funda"
+          }
+        ],
+        "note": "Portátil de 36×25×3 cm más cargador, ratón y funda."
+      }
+    },
+    {
+      "key": "monitor",
+      "name": "Monitor (24\")",
+      "volume_m3": 0.025,
+      "category": "electronica",
+      "fragile": true,
+      "unit": "pieza",
+      "boxable": true,
+      "preferred_box": "grande",
+      "aliases": [
+        "pantalla",
+        "monitor de ordenador"
+      ],
+      "basis": {
+        "parts": [
+          {
+            "dimensions_cm": [
+              55,
+              35,
+              10
+            ],
+            "label": "pantalla"
+          },
+          {
+            "dimensions_cm": [
+              25,
+              20,
+              10
+            ],
+            "label": "base y cables"
+          }
+        ],
+        "note": "Pantalla de 24\" (55×35×10 cm) más base y cables; solo cabe en la caja grande."
+      }
+    },
+    {
+      "key": "consola",
+      "name": "Consola de videojuegos",
+      "volume_m3": 0.008,
+      "category": "electronica",
+      "fragile": true,
+      "unit": "pieza",
+      "boxable": true,
+      "preferred_box": "mediana",
+      "aliases": [
+        "videoconsola",
+        "consola de videojuegos"
+      ],
+      "basis": {
+        "parts": [
+          {
+            "dimensions_cm": [
+              30,
+              25,
+              8
+            ],
+            "label": "consola"
+          },
+          {
+            "dimensions_cm": [
+              20,
+              15,
+              8
+            ],
+            "label": "mandos y cables"
+          }
+        ],
+        "note": "Consola de 30×25×8 cm más mandos y cables."
+      }
+    },
+    {
+      "key": "impresora",
+      "name": "Impresora",
+      "volume_m3": 0.045,
+      "category": "electronica",
+      "fragile": true,
+      "unit": "pieza",
+      "boxable": true,
+      "preferred_box": "grande",
+      "aliases": [
+        "impresora multifuncion"
+      ],
+      "basis": {
+        "parts": [
+          {
+            "dimensions_cm": [
+              45,
+              40,
+              25
+            ]
+          }
+        ],
+        "note": "45×40×25 cm; el lado de 40 cm no cabe en la caja mediana (35 cm): caja grande."
+      }
+    },
+    {
+      "key": "accesorios_electronicos",
+      "name": "Cables y cargadores (caja)",
+      "volume_m3": 0.005,
+      "category": "electronica",
+      "fragile": false,
+      "unit": "caja",
+      "boxable": true,
+      "preferred_box": "mediana",
+      "aliases": [
+        "cables",
+        "cargadores",
+        "cables y cargadores"
+      ],
+      "basis": {
+        "parts": [
+          {
+            "dimensions_cm": [
+              25,
+              20,
+              10
+            ]
+          }
+        ],
+        "note": "Caja pequeña de cables, cargadores y adaptadores."
+      }
+    },
+    {
+      "key": "juguetes_caja",
+      "name": "Caja de juguetes",
+      "volume_m3": 0.03,
+      "category": "juguetes",
+      "fragile": false,
+      "unit": "caja",
+      "boxable": true,
+      "preferred_box": "mediana",
+      "aliases": [
+        "juguetes",
+        "peluches"
+      ],
+      "basis": {
+        "parts": [
+          {
+            "dimensions_cm": [
+              40,
+              30,
+              25
+            ]
+          }
+        ],
+        "note": "Caja de juguetes de 40×30×25 cm."
+      }
+    },
+    {
+      "key": "juego_mesa",
+      "name": "Juego de mesa",
+      "volume_m3": 0.007,
+      "category": "juguetes",
+      "fragile": false,
+      "unit": "pieza",
+      "boxable": true,
+      "preferred_box": "mediana",
+      "aliases": [
+        "juegos de mesa",
+        "puzzle"
+      ],
+      "basis": {
+        "parts": [
+          {
+            "dimensions_cm": [
+              30,
+              30,
+              8
+            ]
+          }
+        ],
+        "note": "Caja de 30×30×8 cm."
+      }
+    },
+    {
+      "key": "adorno_pequeno",
+      "name": "Adorno pequeño",
+      "volume_m3": 0.002,
+      "category": "decoracion",
+      "fragile": true,
+      "unit": "pieza",
+      "boxable": true,
+      "preferred_box": "mediana",
+      "aliases": [
+        "figurita",
+        "adorno",
+        "bibelot"
+      ],
+      "basis": {
+        "parts": [
+          {
+            "dimensions_cm": [
+              10,
+              10,
+              20
+            ]
+          }
+        ],
+        "note": "Figurita o adorno de 10×10×20 cm."
+      }
+    },
+    {
+      "key": "jarron",
+      "name": "Jarrón",
+      "volume_m3": 0.007,
+      "category": "decoracion",
+      "fragile": true,
+      "unit": "pieza",
+      "boxable": true,
+      "preferred_box": "mediana",
+      "aliases": [
+        "florero",
+        "jarra decorativa"
+      ],
+      "basis": {
+        "parts": [
+          {
+            "dimensions_cm": [
+              15,
+              15,
+              30
+            ]
+          }
+        ],
+        "note": "Jarrón de 15×15×30 cm."
+      }
+    },
+    {
+      "key": "decoracion_caja",
+      "name": "Caja de decoración variada",
+      "volume_m3": 0.02,
+      "category": "decoracion",
+      "fragile": true,
+      "unit": "caja",
+      "boxable": true,
+      "preferred_box": "mediana",
+      "aliases": [
+        "decoracion",
+        "objetos decorativos"
+      ],
+      "basis": {
+        "parts": [
+          {
+            "dimensions_cm": [
+              40,
+              30,
+              15
+            ]
+          }
+        ],
+        "note": "Cajón de objetos decorativos de 40×30×15 cm."
+      }
+    },
+    {
+      "key": "planta_pequena",
+      "name": "Planta pequeña",
+      "volume_m3": 0.012,
+      "category": "plantas",
+      "fragile": false,
+      "unit": "pieza",
+      "boxable": false,
+      "aliases": [
+        "maceta",
+        "planta de interior"
+      ],
+      "basis": {
+        "parts": [
+          {
+            "dimensions_cm": [
+              20,
+              20,
+              35
+            ],
+            "multiplier": 0.785
+          }
+        ],
+        "note": "Maceta de Ø20 cm con planta, 35 cm de alto (cilindro, factor 0,785). Las plantas no van en caja."
+      }
+    },
+    {
+      "key": "planta_mediana",
+      "name": "Planta mediana",
+      "volume_m3": 0.08,
+      "category": "plantas",
+      "fragile": false,
+      "unit": "pieza",
+      "boxable": false,
+      "aliases": [
+        "maceta grande",
+        "planta de salon"
+      ],
+      "basis": {
+        "parts": [
+          {
+            "dimensions_cm": [
+              35,
+              35,
+              65
+            ]
+          }
+        ],
+        "note": "35×35×65 cm. Las plantas no van en caja."
+      }
+    },
+    {
+      "key": "archivador",
+      "name": "Archivador",
+      "volume_m3": 0.0075,
+      "category": "oficina",
+      "fragile": false,
+      "unit": "pieza",
+      "boxable": true,
+      "preferred_box": "pequena",
+      "aliases": [
+        "carpeta",
+        "archivo"
+      ],
+      "basis": {
+        "parts": [
+          {
+            "dimensions_cm": [
+              32,
+              29,
+              8
+            ]
+          }
+        ],
+        "note": "Archivador A4 de lomo ancho: 32×29×8 cm."
+      }
+    },
+    {
+      "key": "papeleria_caja",
+      "name": "Papelería y material de oficina",
+      "volume_m3": 0.02,
+      "category": "oficina",
+      "fragile": false,
+      "unit": "caja",
+      "boxable": true,
+      "preferred_box": "mediana",
+      "aliases": [
+        "material de oficina",
+        "papeles",
+        "papeleria"
+      ],
+      "basis": {
+        "parts": [
+          {
+            "dimensions_cm": [
+              40,
+              30,
+              15
+            ]
+          }
+        ],
+        "note": "Cajón de papelería de 40×30×15 cm."
+      }
     }
   ]
 }

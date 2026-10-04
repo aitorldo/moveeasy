@@ -12,6 +12,7 @@ from moveeasy.application.delete_account import DeleteAccount
 from moveeasy.application.errors import InvalidAccessTokenError
 from moveeasy.application.estimate_packing import EstimatePacking
 from moveeasy.application.get_current_user import GetCurrentUser
+from moveeasy.application.list_catalog import ListCatalog
 from moveeasy.application.login_user import LoginUser
 from moveeasy.application.logout import Logout
 from moveeasy.application.ports import (
@@ -71,6 +72,12 @@ def get_analyze_room(
     catalog_repository: Annotated[CatalogRepository, Depends(get_catalog_repository)],
 ) -> AnalyzeRoom:
     return AnalyzeRoom(sanitizer, analyzer, catalog_repository)
+
+
+def get_list_catalog(
+    catalog_repository: Annotated[CatalogRepository, Depends(get_catalog_repository)],
+) -> ListCatalog:
+    return ListCatalog(catalog_repository)
 
 
 def get_packing_rules_repository(request: Request) -> PackingRulesRepository:

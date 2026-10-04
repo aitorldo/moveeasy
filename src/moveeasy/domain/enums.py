@@ -19,6 +19,30 @@ class ItemCategory(StrEnum):
     ELECTRODOMESTICO = "electrodomestico"
     VOLUMINOSO = "voluminoso"
     OTRO = "otro"
+    # Spec 06 §6: categorías del catálogo ampliado. Las cuatro anteriores no cambian (los
+    # materiales de la spec 02 dependen de MUEBLE y ELECTRODOMESTICO).
+    LIBROS = "libros"
+    ROPA = "ropa"
+    TEXTIL = "textil"
+    CALZADO = "calzado"
+    CUADROS = "cuadros"
+    ESPEJOS = "espejos"
+    MENAJE = "menaje"
+    CRISTALERIA = "cristaleria"
+    ELECTRODOMESTICO_PEQUENO = "electrodomestico_pequeno"
+    ELECTRONICA = "electronica"
+    JUGUETES = "juguetes"
+    DECORACION = "decoracion"
+    PLANTAS = "plantas"
+    OFICINA = "oficina"
+
+
+class FillLevel(StrEnum):
+    """Franja de llenado de un contenedor a granel (spec 06 RN-1). Enum cerrado."""
+
+    BAJO = "bajo"
+    MEDIO = "medio"
+    ALTO = "alto"
 
 
 class ConfidenceLevel(StrEnum):

@@ -39,7 +39,7 @@ def rules_copy(tmp_path, mutate):
 def test_app_starts_with_the_real_data_and_exposes_both_repositories():
     app = create_app(settings())
     assert app.state.packing_rules_repository.get_rules().version == "1.0.0"
-    assert app.state.catalog_repository.get_catalog().version == "1.0.0"
+    assert app.state.catalog_repository.get_catalog().version == "2.0.0"
 
 
 def test_ca21_app_does_not_start_when_rules_reference_an_unknown_catalog_key(tmp_path, capsys):

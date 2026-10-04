@@ -12,7 +12,7 @@ from moveeasy.interfaces.api.errors import PAYLOAD_TOO_LARGE, register_exception
 from moveeasy.interfaces.api.limits import RequestGuardMiddleware
 from moveeasy.interfaces.api.origins import DEV_ORIGIN_REGEX
 from moveeasy.interfaces.api.rate_limiting import FailureThrottle, HitLimiter
-from moveeasy.interfaces.api.routers import auth, health, packing, rooms, users
+from moveeasy.interfaces.api.routers import auth, catalog, health, packing, rooms, users
 from moveeasy.interfaces.api.security import security_headers_middleware
 from moveeasy.interfaces.api.security_log import SecurityLog
 
@@ -136,6 +136,7 @@ def create_app(
     app.include_router(auth.router)
     app.include_router(users.router)
     app.include_router(rooms.router)
+    app.include_router(catalog.router)
     app.include_router(packing.router)
     return app
 

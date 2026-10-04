@@ -38,7 +38,7 @@ def test_ca21_valid_request_returns_200_with_spec_schema(client, analyzer):
     assert r.status_code == 200
     assert r.json() == {
         "room_type": "salon",
-        "catalog_version": "1.0.0",
+        "catalog_version": "2.0.0",  # semver del catálogo ampliado (spec 06); el campo no cambia
         "total_volume_m3": "1.40",
         "items": [
             {
@@ -79,7 +79,8 @@ def test_ca21_analyzer_gets_sanitized_jpeg_room_type_and_catalog_keys(client, an
     image, room_type, keys = analyzer.calls[0]
     assert image.data.startswith(b"\xff\xd8\xff")
     assert room_type is RoomType.COCINA
-    assert "otro" in keys and "sofa_3_plazas" in keys and len(keys) == 32
+    # 32 entradas de la spec 01 + 39 de la spec 06
+    assert "otro" in keys and "sofa_3_plazas" in keys and len(keys) == 71
 
 
 def test_ca21_warnings_are_listed(analyzer):

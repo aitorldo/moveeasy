@@ -37,3 +37,14 @@ SAFETY_MARGIN_MAX = Decimal("0.50")
 # Override de cuota diaria de análisis por usuario (spec 03b, RN-8): rango permitido
 MIN_QUOTA_OVERRIDE = 0
 MAX_QUOTA_OVERRIDE = 1000
+
+# Spec 06 (inventario y catálogo ampliado)
+# Rango del volumen UNITARIO de una entrada de catálogo (se valida al cargar el fichero). El suelo
+# admite un libro de bolsillo (~0,0004 m³). El techo deja margen a un armario grande medido como
+# paralelepípedo envolvente (puede pasar de 3 m³; hoy el máximo del catálogo es 2,8 m³).
+CATALOG_VOLUME_MIN_M3 = Decimal("0.0001")
+CATALOG_VOLUME_MAX_M3 = Decimal("5")
+# RN-12: cantidad máxima de las entradas `bulk` (el resto de objetos, MAX_QUANTITY)
+MAX_BULK_QUANTITY = 1000
+MAX_UNIT_LENGTH = 30  # texto de la unidad ("pieza", "libro", "fardo"...)
+MAX_ALIAS_LENGTH = 40

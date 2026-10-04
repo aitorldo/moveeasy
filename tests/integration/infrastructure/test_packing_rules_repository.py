@@ -326,7 +326,7 @@ def test_regression_example_a_dormitorio_with_real_rules(real_use_case):
         ("manta_proteccion", 2, "unidad"),
     ]
     assert result.warnings == frozenset()
-    assert (result.rules_version, result.catalog_version) == ("1.0.0", "1.0.0")
+    assert (result.rules_version, result.catalog_version) == ("1.0.0", "2.0.0")
 
 
 def test_regression_example_b_cocina_with_real_rules(real_use_case):

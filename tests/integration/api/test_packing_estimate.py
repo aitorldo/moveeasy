@@ -72,7 +72,7 @@ def test_ca22_example_a_matches_the_spec_response_exactly(client):
     assert r.json() == {
         "content_level": "normal",
         "rules_version": "1.0.0",
-        "catalog_version": "1.0.0",
+        "catalog_version": "2.0.0",  # semver del catálogo ampliado (spec 06); el campo no cambia
         "rooms": [
             {
                 "label": "Dormitorio principal",

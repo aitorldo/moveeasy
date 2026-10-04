@@ -532,6 +532,8 @@ La spec 06 reutiliza este cálculo para el plan de cajas detallado de una mudanz
 | H. Cocina con 6 copas inventariadas | 0/11/0 (11) | 0/11/0 (11) | 0 % |
 | I. Salón con cuadros, espejo y 50 libros | 0/3/2 (5) | 4/3/2 (9) | **+80 %**: cuadros pequeños, espejo pequeño y libros pasan a ir en cajas (antes solo sumaban volumen de mobiliario); aparece una caja delicada |
 
+**Origen de las diferencias (RN-19 de la spec 06).** Solo cambian los casos con objetos `boxable` (G e I): los objetos inventariados son indivisibles, no se mezclan delicados con no delicados y los que antes contaban como mobiliario ahora van en caja. Con objetos de la spec 01 (A a D) y con ropa o libros que se descuentan del estimado (E, F, H) las cajas no cambian. Los casos A a D los fija un test frente al algoritmo v1.0.0 conservado como oráculo; G, H e I se **reverificaron el 2026-10-04** con `POST /packing/estimate` (nivel normal: G → 0/14/0, H → 0/11/0, I → 4/3/2) y el caso del salón de cinco muebles se repite en la guía manual (`docs/pruebas-manuales.md`, PM-P08: plan detallado y estimador dan exactamente lo mismo).
+
 ## 16. Historial (ampliación)
 
 | Versión | Cambios |

@@ -168,3 +168,9 @@ Supuesto de horas: **lun–jue 1,5 h**, **sáb 3 h**, viernes y domingos libres 
 - [x] Paso 9: análisis integrado, propuesta en memoria, «sin catalogar» y guardado añadir/reemplazar
 - [x] Paso 10: plan de cajas (resumen, materiales, filtros, detalle, fuera de cajas)
 - [x] Paso 11: e2e, accesibilidad y `make seed-demo` ampliado
+
+## Spec 06 — Cierre de la documentación
+
+- [x] Paso 12: guía manual (bloques M a R, 43 casos nuevos ejecutados salvo 3 pendientes del autor), plantilla de evaluación de calidad, procedimiento de coste, trazabilidad y README
+- [ ] Paso 12 (pendiente del autor): ejecutar PM-M06, PM-M07 y PM-R05 y rellenar la evaluación de calidad con fotos reales (guía §7)
+- [ ] Paso 13: recalibrar `ANALYSIS_DAILY_QUOTA_PER_USER` y `ANALYSIS_GLOBAL_DAILY_CAP` con el coste medido (guía §8)

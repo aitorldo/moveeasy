@@ -158,4 +158,4 @@ Supuesto de horas: **lun–jue 1,5 h**, **sáb 3 h**, viernes y domingos libres 
 - [x] Paso 3: persistencia (migración aditiva, repositorios, control de acceso)
 - [x] Paso 4: API de mudanzas, habitaciones y objetos (importación atómica, límites, rate limiting)
 - [x] Paso 5: visión (esquema ampliado, validación hostil, proveedor fake RN-7)
-- [ ] Paso 6: plan de cajas y reutilización del cálculo en `/packing/estimate` (decisión [A])
+- [x] Paso 6: plan de cajas y reutilización del cálculo en `/packing/estimate` (decisión [A])

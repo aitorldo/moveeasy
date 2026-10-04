@@ -153,6 +153,172 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/catalog": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Catalog */
+        get: operations["get_catalog_api_v1_catalog_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/moves": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Moves */
+        get: operations["list_moves_api_v1_moves_get"];
+        put?: never;
+        /** Create Move */
+        post: operations["create_move_api_v1_moves_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/moves/{move_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Move */
+        get: operations["get_move_api_v1_moves__move_id__get"];
+        put?: never;
+        post?: never;
+        /** Delete Move */
+        delete: operations["delete_move_api_v1_moves__move_id__delete"];
+        options?: never;
+        head?: never;
+        /** Update Move */
+        patch: operations["update_move_api_v1_moves__move_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/moves/{move_id}/rooms": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create Room */
+        post: operations["create_room_api_v1_moves__move_id__rooms_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/moves/{move_id}/packing-plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Packing Plan
+         * @description Plan de cajas con detalle. Se calcula bajo demanda (no se guarda); `room_id` lo acota a una
+         *     habitación y `content_level` ajusta el contenido ESTIMADO (no los objetos inventariados).
+         */
+        get: operations["packing_plan_api_v1_moves__move_id__packing_plan_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/rooms/{room_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Room */
+        get: operations["get_room_api_v1_rooms__room_id__get"];
+        put?: never;
+        post?: never;
+        /** Delete Room */
+        delete: operations["delete_room_api_v1_rooms__room_id__delete"];
+        options?: never;
+        head?: never;
+        /** Update Room */
+        patch: operations["update_room_api_v1_rooms__room_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/rooms/{room_id}/items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add Item */
+        post: operations["add_item_api_v1_rooms__room_id__items_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/rooms/{room_id}/items/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Import Items */
+        post: operations["import_items_api_v1_rooms__room_id__items_import_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/items/{item_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete Item */
+        delete: operations["delete_item_api_v1_items__item_id__delete"];
+        options?: never;
+        head?: never;
+        /**
+         * Update Item
+         * @description Edita un objeto o lo resuelve (`action`): `assign_catalog`, `accept_custom` o `discard`.
+         */
+        patch: operations["update_item_api_v1_items__item_id__patch"];
+        trace?: never;
+    };
     "/api/v1/packing/estimate": {
         parameters: {
             query?: never;
@@ -174,6 +340,28 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AddItemRequest */
+        AddItemRequest: {
+            /** Catalog Key */
+            catalog_key?: string | null;
+            /** Name */
+            name?: string | null;
+            /** Quantity */
+            quantity: number;
+            category?: components["schemas"]["ItemCategory"] | null;
+            /** Fragile */
+            fragile?: boolean | null;
+            /** Boxable */
+            boxable?: boolean | null;
+            /**
+             * Notes
+             * @default
+             */
+            notes: string;
+            /** Unit Volume M3 */
+            unit_volume_m3?: number | string | null;
+            dimensions_cm?: components["schemas"]["DimensionsIn"] | null;
+        };
         /** AnalysisQuotaResponse */
         AnalysisQuotaResponse: {
             /** Limit */
@@ -192,6 +380,23 @@ export interface components {
             file: string;
             room_type: components["schemas"]["RoomType"];
         };
+        /** BoxContentResponse */
+        BoxContentResponse: {
+            /** Item Id */
+            item_id: string | null;
+            /** Name */
+            name: string;
+            /** Quantity */
+            quantity: number;
+            /** Volume M3 */
+            volume_m3: string;
+            /** Estimated */
+            estimated: boolean;
+            /** Provisional */
+            provisional: boolean;
+            /** Fragile */
+            fragile: boolean;
+        };
         /**
          * BoxCounts
          * @description Los tres tamaños siempre presentes, aunque valgan 0.
@@ -204,6 +409,84 @@ export interface components {
             /** Grande */
             grande: number;
         };
+        /** BoxResponse */
+        BoxResponse: {
+            /** Id */
+            id: string;
+            /**
+             * Room Id
+             * Format: uuid
+             */
+            room_id: string;
+            size: components["schemas"]["BoxSize"];
+            /** Fragile */
+            fragile: boolean;
+            /** Fill Percent */
+            fill_percent: string;
+            /** Used Volume M3 */
+            used_volume_m3: string;
+            /** Capacity M3 */
+            capacity_m3: string;
+            /** Has Provisional */
+            has_provisional: boolean;
+            /** Fragile Items */
+            fragile_items: components["schemas"]["FragileItemResponse"][];
+            /** Contents */
+            contents: components["schemas"]["BoxContentResponse"][];
+        };
+        /**
+         * BoxSize
+         * @enum {string}
+         */
+        BoxSize: "pequena" | "mediana" | "grande";
+        /** CatalogItemResponse */
+        CatalogItemResponse: {
+            /** Key */
+            key: string;
+            /** Name */
+            name: string;
+            /** Category */
+            category: string;
+            /** Unit */
+            unit: string;
+            /** Volume M3 */
+            volume_m3: string;
+            /** Fragile Default */
+            fragile_default: boolean;
+            /** Boxable */
+            boxable: boolean;
+            /** Preferred Box */
+            preferred_box: string | null;
+            /** Aliases */
+            aliases: string[];
+            /** Bulk */
+            bulk: boolean;
+            /** Container */
+            container: string | null;
+            /** Fill Levels */
+            fill_levels: {
+                [key: string]: number;
+            } | null;
+        };
+        /** CatalogResponse */
+        CatalogResponse: {
+            /** Catalog Version */
+            catalog_version: string;
+            /** Content Hash */
+            content_hash: string;
+            /** Items */
+            items: components["schemas"]["CatalogItemResponse"][];
+        };
+        /** CategoryGroupResponse */
+        CategoryGroupResponse: {
+            category: components["schemas"]["ItemCategory"];
+            /** Item Count */
+            item_count: number;
+            /** Total Volume M3 */
+            total_volume_m3: string;
+            /** Items */
+            items: components["schemas"]["ItemResponse"][];
+        };
         /**
          * ConfidenceLevel
          * @enum {string}
@@ -214,6 +497,19 @@ export interface components {
          * @enum {string}
          */
         ContentLevel: "minimalista" | "normal" | "abundante";
+        /** CreateMoveRequest */
+        CreateMoveRequest: {
+            /** Name */
+            name: string;
+            /** Move Date */
+            move_date?: string | null;
+        };
+        /** CreateRoomRequest */
+        CreateRoomRequest: {
+            /** Name */
+            name: string;
+            room_type: components["schemas"]["RoomType"];
+        };
         /** DeleteAccountRequest */
         DeleteAccountRequest: {
             /** Password */
@@ -238,6 +534,62 @@ export interface components {
             is_estimated: boolean;
             /** Fragile */
             fragile: boolean;
+            /** Label */
+            label?: string | null;
+            /** Category */
+            category?: string | null;
+            /**
+             * Approximate
+             * @default false
+             */
+            approximate: boolean;
+            /**
+             * Status
+             * @default confirmed
+             */
+            status: string;
+            /** Volume Source */
+            volume_source?: string | null;
+            /** Unit Volume Exact M3 */
+            unit_volume_exact_m3?: string | null;
+            /**
+             * Unit Volume Known
+             * @default true
+             */
+            unit_volume_known: boolean;
+            /**
+             * Boxable
+             * @default false
+             */
+            boxable: boolean;
+            dimensions_cm?: components["schemas"]["DimensionsResponse"] | null;
+        };
+        /** DimensionsIn */
+        DimensionsIn: {
+            /** Width Cm */
+            width_cm: number | string;
+            /** Depth Cm */
+            depth_cm: number | string;
+            /** Height Cm */
+            height_cm: number | string;
+        };
+        /** DimensionsOut */
+        DimensionsOut: {
+            /** Width Cm */
+            width_cm: string;
+            /** Depth Cm */
+            depth_cm: string;
+            /** Height Cm */
+            height_cm: string;
+        };
+        /** DimensionsResponse */
+        DimensionsResponse: {
+            /** Width Cm */
+            width_cm: string;
+            /** Depth Cm */
+            depth_cm: string;
+            /** Height Cm */
+            height_cm: string;
         };
         /** ErrorDetail */
         ErrorDetail: {
@@ -279,6 +631,40 @@ export interface components {
             /** Warnings */
             warnings: string[];
         };
+        /**
+         * EstimateStatus
+         * @enum {string}
+         */
+        EstimateStatus: "estimated" | "deducted";
+        /** EstimatedLineResponse */
+        EstimatedLineResponse: {
+            /** Kind */
+            kind: string;
+            status: components["schemas"]["EstimateStatus"];
+            /** Note */
+            note: string;
+            /** Estimated Volume M3 */
+            estimated_volume_m3: string;
+            /** Inventoried Volume M3 */
+            inventoried_volume_m3: string;
+            /** Remaining Volume M3 */
+            remaining_volume_m3: string;
+            /** Inventory Exceeds Estimate */
+            inventory_exceeds_estimate: boolean;
+            box_size: components["schemas"]["BoxSize"];
+            /** Fragile */
+            fragile: boolean;
+        };
+        /** FragileItemResponse */
+        FragileItemResponse: {
+            /**
+             * Item Id
+             * Format: uuid
+             */
+            item_id: string;
+            /** Name */
+            name: string;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -293,6 +679,40 @@ export interface components {
             /** Environment */
             environment: string;
         };
+        /** ImportItemsRequest */
+        ImportItemsRequest: {
+            mode: components["schemas"]["ImportMode"];
+            /** Items */
+            items: components["schemas"]["ProposalItemIn"][];
+        };
+        /**
+         * ImportMode
+         * @description Cómo se guarda una propuesta de análisis en una habitación (spec 06 RN-9).
+         * @enum {string}
+         */
+        ImportMode: "add" | "replace_ai";
+        /** ImportResponse */
+        ImportResponse: {
+            /** Added */
+            added: number;
+            /** Replaced */
+            replaced: number;
+            /** Kept Edited */
+            kept_edited: number;
+            /** Warnings */
+            warnings: string[];
+        };
+        /**
+         * ItemAction
+         * @description Resolución de un objeto sin catalogar (RN-8).
+         * @enum {string}
+         */
+        ItemAction: "assign_catalog" | "accept_custom" | "discard";
+        /**
+         * ItemCategory
+         * @enum {string}
+         */
+        ItemCategory: "mueble" | "electrodomestico" | "voluminoso" | "otro" | "libros" | "ropa" | "textil" | "calzado" | "cuadros" | "espejos" | "menaje" | "cristaleria" | "electrodomestico_pequeno" | "electronica" | "juguetes" | "decoracion" | "plantas" | "oficina";
         /** ItemRequest */
         ItemRequest: {
             /** Catalog Key */
@@ -301,6 +721,61 @@ export interface components {
             quantity: number;
             /** Estimated Volume M3 */
             estimated_volume_m3?: number | string | null;
+        };
+        /** ItemResponse */
+        ItemResponse: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Room Id
+             * Format: uuid
+             */
+            room_id: string;
+            /** Catalog Key */
+            catalog_key: string | null;
+            /** Catalog Key Obsolete */
+            catalog_key_obsolete: boolean;
+            /** Name */
+            name: string;
+            category: components["schemas"]["ItemCategory"];
+            /** Quantity */
+            quantity: number;
+            /** Approximate */
+            approximate: boolean;
+            /** Unit Volume M3 */
+            unit_volume_m3: string | null;
+            /** Total Volume M3 */
+            total_volume_m3: string | null;
+            /** Volume Source */
+            volume_source: string;
+            dimensions_cm: components["schemas"]["DimensionsOut"] | null;
+            /** Fragile */
+            fragile: boolean;
+            /** Boxable */
+            boxable: boolean;
+            /** Source */
+            source: string;
+            /** Status */
+            status: string;
+            /** Notes */
+            notes: string;
+            /** Catalog Snapshot Version */
+            catalog_snapshot_version: string | null;
+            /** Edited */
+            edited: boolean;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
         };
         /** LoginRequest */
         LoginRequest: {
@@ -326,6 +801,146 @@ export interface components {
          * @enum {string}
          */
         MaterialUnit: "rollo" | "unidad" | "kg";
+        /** MoveDetailResponse */
+        MoveDetailResponse: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Move Date */
+            move_date: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Rooms */
+            rooms: components["schemas"]["RoomCardResponse"][];
+            /** Total Volume M3 */
+            total_volume_m3: string;
+            /** Pending Review */
+            pending_review: number;
+        };
+        /** MoveResponse */
+        MoveResponse: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Move Date */
+            move_date: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** OmittedRoomResponse */
+        OmittedRoomResponse: {
+            /**
+             * Room Id
+             * Format: uuid
+             */
+            room_id: string;
+            /** Name */
+            name: string;
+        };
+        /** OutsideItemResponse */
+        OutsideItemResponse: {
+            /**
+             * Item Id
+             * Format: uuid
+             */
+            item_id: string;
+            /** Name */
+            name: string;
+            /** Quantity */
+            quantity: number;
+            /** Unit Volume M3 */
+            unit_volume_m3: string | null;
+            /** Reason */
+            reason: string;
+            /** Provisional */
+            provisional: boolean;
+        };
+        /** PackingPlanResponse */
+        PackingPlanResponse: {
+            content_level: components["schemas"]["ContentLevel"];
+            /** Rules Version */
+            rules_version: string;
+            /** Catalog Version */
+            catalog_version: string;
+            boxes_to_buy: components["schemas"]["BoxCounts"];
+            boxes_planned: components["schemas"]["BoxCounts"];
+            /** Fragile Boxes */
+            fragile_boxes: number;
+            /** Materials */
+            materials: components["schemas"]["MaterialLineResponse"][];
+            /** Furniture Volume M3 */
+            furniture_volume_m3: string;
+            /** Boxed Volume M3 */
+            boxed_volume_m3: string;
+            /** Total Volume M3 */
+            total_volume_m3: string;
+            provisional: components["schemas"]["ProvisionalResponse"];
+            /** Rooms */
+            rooms: components["schemas"]["RoomPlanResponse"][];
+            /** Omitted Rooms */
+            omitted_rooms: components["schemas"]["OmittedRoomResponse"][];
+            /** Warnings */
+            warnings: string[];
+        };
+        /**
+         * ProposalItemIn
+         * @description Un objeto de la propuesta. Sin volúmenes: los calcula el backend (RN-2).
+         */
+        ProposalItemIn: {
+            /** Catalog Key */
+            catalog_key?: string | null;
+            /** Name */
+            name: string;
+            /** Quantity */
+            quantity: number;
+            category?: components["schemas"]["ItemCategory"] | null;
+            /**
+             * Approximate
+             * @default false
+             */
+            approximate: boolean;
+            /** Fragile */
+            fragile?: boolean | null;
+            /** Boxable */
+            boxable?: boolean | null;
+            dimensions_cm?: components["schemas"]["DimensionsIn"] | null;
+            /**
+             * Notes
+             * @default
+             */
+            notes: string;
+        };
+        /** ProvisionalResponse */
+        ProvisionalResponse: {
+            /** Count */
+            count: number;
+            /** Volume M3 */
+            volume_m3: string;
+        };
         /** ReadyResponse */
         ReadyResponse: {
             /** Status */
@@ -363,6 +978,73 @@ export interface components {
             /** Warnings */
             warnings: string[];
         };
+        /** RoomCardResponse */
+        RoomCardResponse: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Move Id
+             * Format: uuid
+             */
+            move_id: string;
+            /** Name */
+            name: string;
+            room_type: components["schemas"]["RoomType"];
+            /** Position */
+            position: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Item Count */
+            item_count: number;
+            /** Total Volume M3 */
+            total_volume_m3: string;
+            /** Pending Review */
+            pending_review: number;
+        };
+        /** RoomDetailResponse */
+        RoomDetailResponse: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Move Id
+             * Format: uuid
+             */
+            move_id: string;
+            /** Name */
+            name: string;
+            room_type: components["schemas"]["RoomType"];
+            /** Position */
+            position: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Catalog Version */
+            catalog_version: string;
+            /** Groups */
+            groups: components["schemas"]["CategoryGroupResponse"][];
+            totals: components["schemas"]["RoomTotalsResponse"];
+        };
         /** RoomPackingResponse */
         RoomPackingResponse: {
             /** Label */
@@ -376,6 +1058,31 @@ export interface components {
             /** Furniture Volume M3 */
             furniture_volume_m3: string;
         };
+        /** RoomPlanResponse */
+        RoomPlanResponse: {
+            /**
+             * Room Id
+             * Format: uuid
+             */
+            room_id: string;
+            /** Name */
+            name: string;
+            room_type: components["schemas"]["RoomType"];
+            boxes_by_size: components["schemas"]["BoxCounts"];
+            /** Fragile Boxes */
+            fragile_boxes: number;
+            /** Content Volume M3 */
+            content_volume_m3: string;
+            /** Furniture Volume M3 */
+            furniture_volume_m3: string;
+            provisional: components["schemas"]["ProvisionalResponse"];
+            /** Boxes */
+            boxes: components["schemas"]["BoxResponse"][];
+            /** Outside Boxes */
+            outside_boxes: components["schemas"]["OutsideItemResponse"][];
+            /** Estimated Content */
+            estimated_content: components["schemas"]["EstimatedLineResponse"][];
+        };
         /** RoomRequest */
         RoomRequest: {
             /** Label */
@@ -383,6 +1090,45 @@ export interface components {
             room_type: components["schemas"]["RoomType"];
             /** Items */
             items: components["schemas"]["ItemRequest"][];
+        };
+        /** RoomResponse */
+        RoomResponse: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Move Id
+             * Format: uuid
+             */
+            move_id: string;
+            /** Name */
+            name: string;
+            room_type: components["schemas"]["RoomType"];
+            /** Position */
+            position: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** RoomTotalsResponse */
+        RoomTotalsResponse: {
+            /** Item Count */
+            item_count: number;
+            /** Total Volume M3 */
+            total_volume_m3: string;
+            /** Pending Review */
+            pending_review: number;
+            /** Provisional Volume M3 */
+            provisional_volume_m3: string;
         };
         /**
          * RoomType
@@ -400,6 +1146,38 @@ export interface components {
             token_type: string;
             /** Expires In */
             expires_in: number;
+        };
+        /** UpdateItemRequest */
+        UpdateItemRequest: {
+            /** Name */
+            name?: string | null;
+            /** Quantity */
+            quantity?: number | null;
+            /** Fragile */
+            fragile?: boolean | null;
+            /** Boxable */
+            boxable?: boolean | null;
+            /** Notes */
+            notes?: string | null;
+            /** Unit Volume M3 */
+            unit_volume_m3?: number | string | null;
+            dimensions_cm?: components["schemas"]["DimensionsIn"] | null;
+            action?: components["schemas"]["ItemAction"] | null;
+            /** Catalog Key */
+            catalog_key?: string | null;
+        };
+        /** UpdateMoveRequest */
+        UpdateMoveRequest: {
+            /** Name */
+            name?: string | null;
+            /** Move Date */
+            move_date?: string | null;
+        };
+        /** UpdateRoomRequest */
+        UpdateRoomRequest: {
+            /** Name */
+            name?: string | null;
+            room_type?: components["schemas"]["RoomType"] | null;
         };
         /** UserResponse */
         UserResponse: {
@@ -995,6 +1773,994 @@ export interface operations {
             };
             /** @description VISION_TIMEOUT */
             504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_catalog_api_v1_catalog_get: {
+        parameters: {
+            query?: {
+                q?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CatalogResponse"];
+                };
+            };
+            /** @description UNAUTHORIZED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VALIDATION_ERROR */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    list_moves_api_v1_moves_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MoveResponse"][];
+                };
+            };
+            /** @description UNAUTHORIZED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description NOT_FOUND (también los recursos de otro usuario) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description RESOURCE_LIMIT_REACHED */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VALIDATION_ERROR */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description RATE_LIMITED */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    create_move_api_v1_moves_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateMoveRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MoveResponse"];
+                };
+            };
+            /** @description UNAUTHORIZED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description NOT_FOUND (también los recursos de otro usuario) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description RESOURCE_LIMIT_REACHED */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VALIDATION_ERROR */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description RATE_LIMITED */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_move_api_v1_moves__move_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                move_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MoveDetailResponse"];
+                };
+            };
+            /** @description UNAUTHORIZED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description NOT_FOUND (también los recursos de otro usuario) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description RESOURCE_LIMIT_REACHED */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VALIDATION_ERROR */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description RATE_LIMITED */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    delete_move_api_v1_moves__move_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                move_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description UNAUTHORIZED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description NOT_FOUND (también los recursos de otro usuario) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description RESOURCE_LIMIT_REACHED */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VALIDATION_ERROR */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description RATE_LIMITED */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    update_move_api_v1_moves__move_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                move_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateMoveRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MoveResponse"];
+                };
+            };
+            /** @description UNAUTHORIZED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description NOT_FOUND (también los recursos de otro usuario) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description RESOURCE_LIMIT_REACHED */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VALIDATION_ERROR */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description RATE_LIMITED */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    create_room_api_v1_moves__move_id__rooms_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                move_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateRoomRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoomResponse"];
+                };
+            };
+            /** @description UNAUTHORIZED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description NOT_FOUND (también los recursos de otro usuario) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description RESOURCE_LIMIT_REACHED */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VALIDATION_ERROR */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description RATE_LIMITED */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    packing_plan_api_v1_moves__move_id__packing_plan_get: {
+        parameters: {
+            query?: {
+                room_id?: string | null;
+                content_level?: components["schemas"]["ContentLevel"];
+            };
+            header?: never;
+            path: {
+                move_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PackingPlanResponse"];
+                };
+            };
+            /** @description UNAUTHORIZED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description NOT_FOUND (también los recursos de otro usuario) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description RESOURCE_LIMIT_REACHED */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VALIDATION_ERROR */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description RATE_LIMITED */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_room_api_v1_rooms__room_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                room_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoomDetailResponse"];
+                };
+            };
+            /** @description UNAUTHORIZED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description NOT_FOUND (también los recursos de otro usuario) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description RESOURCE_LIMIT_REACHED */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VALIDATION_ERROR o CATALOG_KEY_UNKNOWN */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description RATE_LIMITED */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    delete_room_api_v1_rooms__room_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                room_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description UNAUTHORIZED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description NOT_FOUND (también los recursos de otro usuario) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description RESOURCE_LIMIT_REACHED */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VALIDATION_ERROR o CATALOG_KEY_UNKNOWN */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description RATE_LIMITED */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    update_room_api_v1_rooms__room_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                room_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateRoomRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoomResponse"];
+                };
+            };
+            /** @description UNAUTHORIZED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description NOT_FOUND (también los recursos de otro usuario) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description RESOURCE_LIMIT_REACHED */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VALIDATION_ERROR o CATALOG_KEY_UNKNOWN */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description RATE_LIMITED */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    add_item_api_v1_rooms__room_id__items_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                room_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddItemRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemResponse"];
+                };
+            };
+            /** @description UNAUTHORIZED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description NOT_FOUND (también los recursos de otro usuario) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description RESOURCE_LIMIT_REACHED */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VALIDATION_ERROR o CATALOG_KEY_UNKNOWN */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description RATE_LIMITED */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    import_items_api_v1_rooms__room_id__items_import_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                room_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportItemsRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportResponse"];
+                };
+            };
+            /** @description UNAUTHORIZED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description NOT_FOUND (también los recursos de otro usuario) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description RESOURCE_LIMIT_REACHED */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VALIDATION_ERROR o CATALOG_KEY_UNKNOWN */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description RATE_LIMITED */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    delete_item_api_v1_items__item_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description UNAUTHORIZED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description NOT_FOUND (también los recursos de otro usuario) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VALIDATION_ERROR, CATALOG_KEY_UNKNOWN o ITEM_NOT_RESOLVABLE */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description RATE_LIMITED */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    update_item_api_v1_items__item_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateItemRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemResponse"];
+                };
+            };
+            /** @description Acción `discard`: el objeto se borró */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description UNAUTHORIZED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description NOT_FOUND (también los recursos de otro usuario) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VALIDATION_ERROR, CATALOG_KEY_UNKNOWN o ITEM_NOT_RESOLVABLE */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description RATE_LIMITED */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };

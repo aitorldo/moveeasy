@@ -111,3 +111,15 @@ class WrongPasswordError(ApplicationError):
 
     def __init__(self) -> None:
         super().__init__("Contraseña incorrecta")
+
+
+class ResourceNotFoundError(ApplicationError):
+    """El recurso no existe o es de otro usuario (spec 06 RN-11: siempre `404`, nunca `403`)."""
+
+
+class ResourceLimitReachedError(ApplicationError):
+    """Se alcanzó un límite por usuario (mudanzas, habitaciones u objetos). Nada se guardó."""
+
+    def __init__(self, resource: str) -> None:
+        self.resource = resource  # "moves" | "rooms" | "items": no sale en el mensaje de la API
+        super().__init__("Límite de recursos alcanzado")

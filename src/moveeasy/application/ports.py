@@ -1,12 +1,19 @@
 from abc import ABC, abstractmethod
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from datetime import date, datetime
 from uuid import UUID
 
-from moveeasy.application.dto import AccessToken, ReservationOutcome, SanitizedImage
+from moveeasy.application.dto import (
+    AccessToken,
+    ImportOutcome,
+    ReservationOutcome,
+    RoomSummary,
+    SanitizedImage,
+)
 from moveeasy.domain.analysis import RawDetection
 from moveeasy.domain.catalog import Catalog
-from moveeasy.domain.enums import RoomType
+from moveeasy.domain.enums import ImportMode, RoomType
+from moveeasy.domain.inventory import Move, Room, RoomItem
 from moveeasy.domain.packing import PackingRules
 from moveeasy.domain.session import RefreshToken
 from moveeasy.domain.user import Email, User
@@ -177,3 +184,89 @@ class TokenService(ABC):
     @abstractmethod
     def new_refresh_token(self) -> str:
         """Refresh token opaco: aleatorio criptográfico de 256 bits, en base64url."""
+
+
+# --- Spec 06 (inventario). TODAS las operaciones reciben `owner_id` y filtran por él: un recurso
+# de otro usuario es indistinguible de uno inexistente (None / False), RN-11. ---------------------
+
+
+class MoveRepository(ABC):
+    @abstractmethod
+    async def add_with_limit(self, move: Move, max_moves: int) -> None:
+        """Comprueba el límite y guarda en UNA transacción, serializada por usuario.
+        `ResourceLimitReachedError` si ya tiene `max_moves`."""
+
+    @abstractmethod
+    async def list_by_owner(self, owner_id: UUID) -> list[Move]: ...
+
+    @abstractmethod
+    async def get(self, owner_id: UUID, move_id: UUID) -> Move | None: ...
+
+    @abstractmethod
+    async def save(self, move: Move) -> bool:
+        """Actualiza nombre y fecha de la mudanza de `move.owner_id`. False si no existe."""
+
+    @abstractmethod
+    async def delete(self, owner_id: UUID, move_id: UUID) -> bool:
+        """Borra la mudanza y, en cascada, sus habitaciones y objetos."""
+
+
+class RoomRepository(ABC):
+    @abstractmethod
+    async def add_with_limit(self, room: Room, max_rooms: int) -> Room | None:
+        """None si la mudanza no existe o no es del propietario. `ResourceLimitReachedError` si la
+        mudanza ya tiene `max_rooms`. Asigna la posición (última + 1) y devuelve la habitación."""
+
+    @abstractmethod
+    async def list_by_move(self, owner_id: UUID, move_id: UUID) -> list[Room]: ...
+
+    @abstractmethod
+    async def get(self, owner_id: UUID, room_id: UUID) -> Room | None: ...
+
+    @abstractmethod
+    async def save(self, room: Room) -> bool:
+        """Actualiza nombre y tipo. False si no existe."""
+
+    @abstractmethod
+    async def delete(self, owner_id: UUID, room_id: UUID) -> bool: ...
+
+    @abstractmethod
+    async def summaries(self, owner_id: UUID, move_id: UUID) -> list[RoomSummary]:
+        """Una entrada por habitación de la mudanza (también las vacías)."""
+
+
+class ItemRepository(ABC):
+    @abstractmethod
+    async def add_with_limit(self, item: RoomItem, max_items: int) -> bool:
+        """False si la habitación no existe o no es del propietario. `ResourceLimitReachedError`
+        si ya tiene `max_items` objetos."""
+
+    @abstractmethod
+    async def import_items(
+        self,
+        owner_id: UUID,
+        room_id: UUID,
+        items: Sequence[RoomItem],
+        mode: ImportMode,
+        max_items: int,
+    ) -> ImportOutcome | None:
+        """Guarda una propuesta de forma ATÓMICA: todo o nada. En `replace_ai` sustituye los
+        objetos `source = ai` no editados. None si la habitación no existe.
+        `ResourceLimitReachedError` (sin guardar nada) si el resultado superaría `max_items`."""
+
+    @abstractmethod
+    async def get(self, owner_id: UUID, item_id: UUID) -> RoomItem | None: ...
+
+    @abstractmethod
+    async def list_by_room(self, owner_id: UUID, room_id: UUID) -> list[RoomItem]: ...
+
+    @abstractmethod
+    async def list_by_move(self, owner_id: UUID, move_id: UUID) -> list[RoomItem]:
+        """Todos los objetos de la mudanza (para el plan de cajas)."""
+
+    @abstractmethod
+    async def save(self, item: RoomItem) -> bool:
+        """Sustituye los campos editables del objeto de `item.owner_id`. False si no existe."""
+
+    @abstractmethod
+    async def delete(self, owner_id: UUID, item_id: UUID) -> bool: ...

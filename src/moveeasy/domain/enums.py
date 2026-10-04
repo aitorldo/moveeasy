@@ -137,3 +137,10 @@ class ItemStatus(StrEnum):
 class ItemSource(StrEnum):
     AI = "ai"
     MANUAL = "manual"
+
+
+class ImportMode(StrEnum):
+    """Cómo se guarda una propuesta de análisis en una habitación (spec 06 RN-9)."""
+
+    ADD = "add"  # solo añade
+    REPLACE_AI = "replace_ai"  # sustituye los objetos de la IA no editados por el usuario

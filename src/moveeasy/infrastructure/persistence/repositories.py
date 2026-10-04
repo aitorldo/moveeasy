@@ -4,29 +4,51 @@
 import asyncio
 import functools
 import logging
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
+from dataclasses import replace
 from datetime import date, datetime
+from decimal import Decimal
 from typing import Any, TypeVar
 from uuid import UUID
 
 import asyncpg
-from sqlalchemy import delete, func, select, update
+from sqlalchemy import delete, func, select, text, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from moveeasy.application.dto import ReservationOutcome
+from moveeasy.application.dto import ImportOutcome, ReservationOutcome, RoomSummary
 from moveeasy.application.errors import (
     EmailAlreadyRegisteredError,
+    ResourceLimitReachedError,
     StorageUnavailableError,
     UserNotFoundError,
 )
-from moveeasy.application.ports import RefreshTokenRepository, UsageQuotaRepository, UserRepository
+from moveeasy.application.ports import (
+    ItemRepository,
+    MoveRepository,
+    RefreshTokenRepository,
+    RoomRepository,
+    UsageQuotaRepository,
+    UserRepository,
+)
+from moveeasy.domain.enums import (
+    ImportMode,
+    ItemCategory,
+    ItemSource,
+    ItemStatus,
+    RoomType,
+    VolumeSource,
+)
+from moveeasy.domain.inventory import Dimensions, Move, Quantity, Room, RoomItem
 from moveeasy.domain.session import RefreshToken
 from moveeasy.domain.user import Email, User
 from moveeasy.infrastructure.persistence.models import (
     GlobalUsageCounterModel,
+    MoveModel,
     RefreshTokenModel,
+    RoomItemModel,
+    RoomModel,
     UsageCounterModel,
     UserModel,
 )
@@ -364,3 +386,403 @@ def _reserve_user(user_id: UUID, kind: str, day: date, limit: int) -> Any:
         )
         .returning(UsageCounterModel.count)
     )
+
+
+# --- Spec 06: inventario ------------------------------------------------------------------------
+# Toda consulta lleva `owner_id` en el WHERE (RN-11). Las altas con límite se serializan POR
+# USUARIO con un bloqueo asesor de transacción: dos peticiones simultáneas no pueden pasarse del
+# límite, y el bloqueo (de transacción) es compatible con el pooler de Supabase.
+
+_DIM_PLACES = Decimal("0.1")
+_VOLUME_PLACES = Decimal("0.000001")
+
+
+async def _lock_owner(session: AsyncSession, owner_id: UUID) -> None:
+    await session.execute(
+        text("SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))"),
+        {"key": f"inventory:{owner_id}"},
+    )
+
+
+async def _count(session: AsyncSession, column: Any, *conditions: Any) -> int:
+    return (await session.execute(select(func.count(column)).where(*conditions))).scalar_one()
+
+
+def _to_move(row: MoveModel) -> Move:
+    return Move(
+        id=row.id,
+        owner_id=row.owner_id,
+        name=row.name,
+        move_date=row.move_date,
+        created_at=row.created_at,
+        updated_at=row.updated_at,
+    )
+
+
+def _to_room(row: RoomModel) -> Room:
+    return Room(
+        id=row.id,
+        move_id=row.move_id,
+        owner_id=row.owner_id,
+        name=row.name,
+        room_type=RoomType(row.room_type),
+        position=row.position,
+        created_at=row.created_at,
+        updated_at=row.updated_at,
+    )
+
+
+def _to_item(row: RoomItemModel) -> RoomItem:
+    dims = None
+    if row.width_cm is not None and row.depth_cm is not None and row.height_cm is not None:
+        dims = Dimensions(row.width_cm, row.depth_cm, row.height_cm)
+    return RoomItem(
+        id=row.id,
+        room_id=row.room_id,
+        owner_id=row.owner_id,
+        catalog_key=row.catalog_key,
+        name=row.name,
+        category=ItemCategory(row.category),
+        quantity=Quantity(row.quantity, row.approximate),
+        unit_volume_m3=row.unit_volume_m3,
+        volume_source=VolumeSource(row.volume_source),
+        dimensions=dims,
+        fragile=row.fragile,
+        boxable=row.boxable,
+        source=ItemSource(row.source),
+        status=ItemStatus(row.status),
+        notes=row.notes,
+        catalog_snapshot_version=row.catalog_snapshot_version,
+        user_edited=row.user_edited,
+        created_at=row.created_at,
+        updated_at=row.updated_at,
+    )
+
+
+def _volume(value: Decimal | None) -> Decimal | None:
+    return None if value is None else value.quantize(_VOLUME_PLACES)
+
+
+def _item_values(item: RoomItem) -> dict[str, Any]:
+    """Campos EDITABLES de un objeto. `id`, `owner_id`, `room_id`, `source` y `created_at` no están:
+    ni `save` puede cambiarlos (asignación masiva imposible también en la capa de datos)."""
+    dims = item.dimensions
+    return {
+        "catalog_key": item.catalog_key,
+        "name": item.name,
+        "category": item.category.value,
+        "quantity": item.quantity.value,
+        "approximate": item.quantity.approximate,
+        "unit_volume_m3": _volume(item.unit_volume_m3),
+        "volume_source": item.volume_source.value,
+        "width_cm": dims.width_cm.quantize(_DIM_PLACES) if dims else None,
+        "depth_cm": dims.depth_cm.quantize(_DIM_PLACES) if dims else None,
+        "height_cm": dims.height_cm.quantize(_DIM_PLACES) if dims else None,
+        "fragile": item.fragile,
+        "boxable": item.boxable,
+        "status": item.status.value,
+        "notes": item.notes,
+        "catalog_snapshot_version": item.catalog_snapshot_version,
+        "user_edited": item.user_edited,
+        "updated_at": item.updated_at,
+    }
+
+
+def _new_item_row(item: RoomItem) -> RoomItemModel:
+    return RoomItemModel(
+        id=item.id,
+        room_id=item.room_id,
+        owner_id=item.owner_id,
+        source=item.source.value,
+        created_at=item.created_at,
+        **_item_values(item),
+    )
+
+
+def _owner_must_exist(exc: IntegrityError) -> None:
+    """Una FK rota en el alta solo puede ser el propietario (el padre se comprueba antes)."""
+    if _sqlstate(exc) == _FOREIGN_KEY_VIOLATION:
+        raise UserNotFoundError("Usuario inexistente") from None
+
+
+@_translate_db_errors
+class SqlMoveRepository(MoveRepository):
+    def __init__(self, session_factory: SessionFactory) -> None:
+        self._sessions = session_factory
+
+    async def add_with_limit(self, move: Move, max_moves: int) -> None:
+        try:
+            async with self._sessions() as session, session.begin():
+                await _lock_owner(session, move.owner_id)
+                if await _count(session, MoveModel.id, MoveModel.owner_id == move.owner_id) >= (
+                    max_moves
+                ):
+                    raise ResourceLimitReachedError("moves")
+                session.add(
+                    MoveModel(
+                        id=move.id,
+                        owner_id=move.owner_id,
+                        name=move.name,
+                        move_date=move.move_date,
+                        created_at=move.created_at,
+                        updated_at=move.updated_at,
+                    )
+                )
+        except IntegrityError as exc:
+            _owner_must_exist(exc)
+            raise
+
+    async def list_by_owner(self, owner_id: UUID) -> list[Move]:
+        async with self._sessions() as session:
+            rows = (
+                await session.execute(
+                    select(MoveModel)
+                    .where(MoveModel.owner_id == owner_id)
+                    .order_by(MoveModel.created_at, MoveModel.id)
+                )
+            ).scalars()
+            return [_to_move(r) for r in rows]
+
+    async def get(self, owner_id: UUID, move_id: UUID) -> Move | None:
+        async with self._sessions() as session:
+            row = (
+                await session.execute(
+                    select(MoveModel).where(MoveModel.id == move_id, MoveModel.owner_id == owner_id)
+                )
+            ).scalar_one_or_none()
+            return _to_move(row) if row else None
+
+    async def save(self, move: Move) -> bool:
+        async with self._sessions() as session, session.begin():
+            result = await session.execute(
+                update(MoveModel)
+                .where(MoveModel.id == move.id, MoveModel.owner_id == move.owner_id)
+                .values(name=move.name, move_date=move.move_date, updated_at=move.updated_at)
+                .returning(MoveModel.id)
+            )
+            return result.first() is not None
+
+    async def delete(self, owner_id: UUID, move_id: UUID) -> bool:
+        async with self._sessions() as session, session.begin():
+            result = await session.execute(
+                delete(MoveModel)
+                .where(MoveModel.id == move_id, MoveModel.owner_id == owner_id)
+                .returning(MoveModel.id)
+            )
+            return result.first() is not None
+
+
+@_translate_db_errors
+class SqlRoomRepository(RoomRepository):
+    def __init__(self, session_factory: SessionFactory) -> None:
+        self._sessions = session_factory
+
+    async def add_with_limit(self, room: Room, max_rooms: int) -> Room | None:
+        async with self._sessions() as session, session.begin():
+            await _lock_owner(session, room.owner_id)
+            parent = await _count(
+                session,
+                MoveModel.id,
+                MoveModel.id == room.move_id,
+                MoveModel.owner_id == room.owner_id,
+            )
+            if not parent:
+                return None
+            where = (RoomModel.move_id == room.move_id, RoomModel.owner_id == room.owner_id)
+            if await _count(session, RoomModel.id, *where) >= max_rooms:
+                raise ResourceLimitReachedError("rooms")
+            last = (
+                await session.execute(select(func.max(RoomModel.position)).where(*where))
+            ).scalar_one()
+            stored = replace(room, position=0 if last is None else last + 1)
+            session.add(
+                RoomModel(
+                    id=stored.id,
+                    move_id=stored.move_id,
+                    owner_id=stored.owner_id,
+                    name=stored.name,
+                    room_type=stored.room_type.value,
+                    position=stored.position,
+                    created_at=stored.created_at,
+                    updated_at=stored.updated_at,
+                )
+            )
+            return stored
+
+    async def list_by_move(self, owner_id: UUID, move_id: UUID) -> list[Room]:
+        async with self._sessions() as session:
+            rows = (
+                await session.execute(
+                    select(RoomModel)
+                    .where(RoomModel.move_id == move_id, RoomModel.owner_id == owner_id)
+                    .order_by(RoomModel.position, RoomModel.created_at, RoomModel.id)
+                )
+            ).scalars()
+            return [_to_room(r) for r in rows]
+
+    async def get(self, owner_id: UUID, room_id: UUID) -> Room | None:
+        async with self._sessions() as session:
+            row = (
+                await session.execute(
+                    select(RoomModel).where(RoomModel.id == room_id, RoomModel.owner_id == owner_id)
+                )
+            ).scalar_one_or_none()
+            return _to_room(row) if row else None
+
+    async def save(self, room: Room) -> bool:
+        async with self._sessions() as session, session.begin():
+            result = await session.execute(
+                update(RoomModel)
+                .where(RoomModel.id == room.id, RoomModel.owner_id == room.owner_id)
+                .values(name=room.name, room_type=room.room_type.value, updated_at=room.updated_at)
+                .returning(RoomModel.id)
+            )
+            return result.first() is not None
+
+    async def delete(self, owner_id: UUID, room_id: UUID) -> bool:
+        async with self._sessions() as session, session.begin():
+            result = await session.execute(
+                delete(RoomModel)
+                .where(RoomModel.id == room_id, RoomModel.owner_id == owner_id)
+                .returning(RoomModel.id)
+            )
+            return result.first() is not None
+
+    async def summaries(self, owner_id: UUID, move_id: UUID) -> list[RoomSummary]:
+        pending = func.count(RoomItemModel.id).filter(
+            RoomItemModel.status == ItemStatus.NEEDS_REVIEW.value
+        )
+        volume = func.coalesce(
+            func.sum(RoomItemModel.quantity * RoomItemModel.unit_volume_m3), Decimal(0)
+        )
+        stmt = (
+            select(RoomModel.id, func.count(RoomItemModel.id), volume, pending)
+            .select_from(RoomModel)
+            .outerjoin(
+                RoomItemModel,
+                (RoomItemModel.room_id == RoomModel.id)
+                & (RoomItemModel.owner_id == RoomModel.owner_id),
+            )
+            .where(RoomModel.move_id == move_id, RoomModel.owner_id == owner_id)
+            .group_by(RoomModel.id, RoomModel.position, RoomModel.created_at)
+            .order_by(RoomModel.position, RoomModel.created_at, RoomModel.id)
+        )
+        async with self._sessions() as session:
+            rows = (await session.execute(stmt)).all()
+        return [RoomSummary(r[0], r[1], Decimal(r[2]), r[3]) for r in rows]
+
+
+@_translate_db_errors
+class SqlItemRepository(ItemRepository):
+    def __init__(self, session_factory: SessionFactory) -> None:
+        self._sessions = session_factory
+
+    @staticmethod
+    async def _room_exists(session: AsyncSession, owner_id: UUID, room_id: UUID) -> bool:
+        return bool(
+            await _count(
+                session, RoomModel.id, RoomModel.id == room_id, RoomModel.owner_id == owner_id
+            )
+        )
+
+    async def add_with_limit(self, item: RoomItem, max_items: int) -> bool:
+        async with self._sessions() as session, session.begin():
+            await _lock_owner(session, item.owner_id)
+            if not await self._room_exists(session, item.owner_id, item.room_id):
+                return False
+            where = (RoomItemModel.room_id == item.room_id, RoomItemModel.owner_id == item.owner_id)
+            if await _count(session, RoomItemModel.id, *where) >= max_items:
+                raise ResourceLimitReachedError("items")
+            session.add(_new_item_row(item))
+            return True
+
+    async def import_items(
+        self,
+        owner_id: UUID,
+        room_id: UUID,
+        items: Sequence[RoomItem],
+        mode: ImportMode,
+        max_items: int,
+    ) -> ImportOutcome | None:
+        if any(i.owner_id != owner_id or i.room_id != room_id for i in items):
+            raise ValueError("los objetos a importar no pertenecen a la habitación indicada")
+        async with self._sessions() as session, session.begin():
+            await _lock_owner(session, owner_id)
+            if not await self._room_exists(session, owner_id, room_id):
+                return None
+            where = (RoomItemModel.room_id == room_id, RoomItemModel.owner_id == owner_id)
+            replaced = kept = 0
+            if mode is ImportMode.REPLACE_AI:
+                ai = RoomItemModel.source == ItemSource.AI.value
+                kept = await _count(
+                    session, RoomItemModel.id, *where, ai, RoomItemModel.user_edited.is_(True)
+                )
+                deleted = await session.execute(
+                    delete(RoomItemModel)
+                    .where(*where, ai, RoomItemModel.user_edited.is_(False))
+                    .returning(RoomItemModel.id)
+                )
+                replaced = len(deleted.all())
+            # Se comprueba DESPUÉS de borrar y ANTES de insertar; si falla, la transacción entera
+            # (también el borrado) se revierte: nunca hay guardado parcial.
+            if await _count(session, RoomItemModel.id, *where) + len(items) > max_items:
+                raise ResourceLimitReachedError("items")
+            session.add_all(_new_item_row(i) for i in items)
+            return ImportOutcome(added=len(items), replaced=replaced, kept_edited=kept)
+
+    async def get(self, owner_id: UUID, item_id: UUID) -> RoomItem | None:
+        async with self._sessions() as session:
+            row = (
+                await session.execute(
+                    select(RoomItemModel).where(
+                        RoomItemModel.id == item_id, RoomItemModel.owner_id == owner_id
+                    )
+                )
+            ).scalar_one_or_none()
+            return _to_item(row) if row else None
+
+    async def list_by_room(self, owner_id: UUID, room_id: UUID) -> list[RoomItem]:
+        async with self._sessions() as session:
+            rows = (
+                await session.execute(
+                    select(RoomItemModel)
+                    .where(RoomItemModel.room_id == room_id, RoomItemModel.owner_id == owner_id)
+                    .order_by(RoomItemModel.created_at, RoomItemModel.id)
+                )
+            ).scalars()
+            return [_to_item(r) for r in rows]
+
+    async def list_by_move(self, owner_id: UUID, move_id: UUID) -> list[RoomItem]:
+        async with self._sessions() as session:
+            rows = (
+                await session.execute(
+                    select(RoomItemModel)
+                    .join(
+                        RoomModel,
+                        (RoomModel.id == RoomItemModel.room_id)
+                        & (RoomModel.owner_id == RoomItemModel.owner_id),
+                    )
+                    .where(RoomModel.move_id == move_id, RoomItemModel.owner_id == owner_id)
+                    .order_by(RoomModel.position, RoomItemModel.created_at, RoomItemModel.id)
+                )
+            ).scalars()
+            return [_to_item(r) for r in rows]
+
+    async def save(self, item: RoomItem) -> bool:
+        async with self._sessions() as session, session.begin():
+            result = await session.execute(
+                update(RoomItemModel)
+                .where(RoomItemModel.id == item.id, RoomItemModel.owner_id == item.owner_id)
+                .values(**_item_values(item))
+                .returning(RoomItemModel.id)
+            )
+            return result.first() is not None
+
+    async def delete(self, owner_id: UUID, item_id: UUID) -> bool:
+        async with self._sessions() as session, session.begin():
+            result = await session.execute(
+                delete(RoomItemModel)
+                .where(RoomItemModel.id == item_id, RoomItemModel.owner_id == owner_id)
+                .returning(RoomItemModel.id)
+            )
+            return result.first() is not None

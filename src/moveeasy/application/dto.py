@@ -144,3 +144,23 @@ class ReservationOutcome(StrEnum):
     GRANTED = "granted"
     USER_EXHAUSTED = "user_exhausted"  # cuota del usuario agotada (RN-6)
     GLOBAL_EXHAUSTED = "global_exhausted"  # tope global agotado (RN-4)
+
+
+# --- Spec 06 (inventario) -----------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class RoomSummary:
+    """Resumen de una habitación para la tarjeta de la mudanza (spec 06 §7, GET /moves/{id})."""
+
+    room_id: UUID
+    item_count: int  # objetos (líneas), no unidades
+    total_volume: Decimal  # exacto; redondear al presentar
+    pending_review: int  # objetos `needs_review`
+
+
+@dataclass(frozen=True)
+class ImportOutcome:
+    added: int
+    replaced: int  # objetos de la IA no editados que se sustituyeron (modo `replace_ai`)
+    kept_edited: int  # objetos de la IA editados por el usuario que se respetaron

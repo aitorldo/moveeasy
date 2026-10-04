@@ -185,7 +185,7 @@ Comportamientos comunes:
 | LLM01 Inyección de instrucciones por imagen | Salida tratada como dato no confiable (RN-3); el modelo no puede alterar límites, cuotas ni esquema |
 | Privacidad | El inventario es privado por usuario; se borra con la cuenta; las fotos no se almacenan |
 
-**Riesgos aceptados:** la sustitución de contenido estimado por objetos reales infraestima un tipo cuando el usuario inventaría solo unos pocos objetos de él (RN-19); última escritura gana en ediciones concurrentes; sin deduplicación entre fotos; las estimaciones por llenado de armarios y libros son aproximadas por naturaleza (por eso hay revisión del usuario); el contenido del inventario puede incluir datos personales que el usuario escriba en notas.
+**Riesgos aceptados:** el descuento puede quedarse corto cuando el usuario inventaría un volumen muy parcial de un tipo (el remanente sigue siendo una estimación genérica); última escritura gana en ediciones concurrentes; sin deduplicación entre fotos; las estimaciones por llenado de armarios y libros son aproximadas por naturaleza (por eso hay revisión del usuario); el contenido del inventario puede incluir datos personales que el usuario escriba en notas.
 
 ## 12. Pruebas y guía manual
 

@@ -5,8 +5,8 @@ Combina DOS fuentes de contenido por habitación (RN-19):
 (b) el contenido estimado de la spec 02 (perfiles de mueble y contenido base de la habitación),
     como líneas de volumen divisible que rellenan huecos.
 
-Para cada tipo de contenido y habitación, si hay objetos reales de ese tipo la línea estimada se
-SUSTITUYE por ellos (sin doble contabilización) y el plan lo deja a la vista.
+Para cada tipo de contenido y habitación se DESCUENTA del estimado el volumen inventariado de ese
+tipo (mínimo 0): sin doble contabilización y sin que un solo objeto borre toda la estimación.
 """
 
 from collections.abc import Mapping, Sequence
@@ -23,6 +23,7 @@ from moveeasy.domain.box_allocation import (
     RoomAllocation,
     RoomAllocationInput,
     allocate_rooms,
+    fitting_size,
     usable_capacities,
 )
 from moveeasy.domain.constants import MAX_ROOMS, MIN_ROOMS
@@ -35,8 +36,8 @@ from moveeasy.domain.enums import (
     RoomType,
 )
 from moveeasy.domain.exceptions import InvalidInventoryError
+from moveeasy.domain.materials import MaterialUnits, compute_materials
 from moveeasy.domain.packing import MaterialLine, PackingRules
-from moveeasy.domain.services import MaterialUnits, compute_materials
 
 
 @dataclass(frozen=True)
@@ -70,16 +71,28 @@ class PlanRoom:
 
 class EstimateStatus(StrEnum):
     ESTIMATED = "estimated"  # contenido estimado (no inventariado)
-    REPLACED = "replaced"  # sustituido por el inventario del usuario
+    DEDUCTED = "deducted"  # estimado restante tras descontar el inventario del usuario
 
 
 @dataclass(frozen=True)
 class EstimatedLine:
+    """Contenido estimado de un tipo en una habitación (spec 06 RN-19)."""
+
     kind: ContentKind
-    volume: Decimal
+    estimated: Decimal  # lo que estima la spec 02 (ya con el nivel de contenido)
+    inventoried: Decimal  # volumen inventariado de ese tipo que entra en caja
     status: EstimateStatus
     box: BoxSize
     fragile: bool
+
+    @property
+    def remaining(self) -> Decimal:
+        """Lo que sigue repartiéndose como contenido estimado: máx(0, estimado − inventariado)."""
+        return max(self.estimated - self.inventoried, Decimal(0))
+
+    @property
+    def inventory_exceeds_estimate(self) -> bool:
+        return self.inventoried > self.estimated
 
 
 @dataclass(frozen=True)
@@ -147,9 +160,11 @@ class PlanCalculator:
                 room.key,
                 tuple(self._boxable(i, rules) for i in room.items if i.boxable),
                 tuple(
-                    FluidLine(line.kind.value, line.volume, line.box, line.fragile, line.kind.value)
+                    FluidLine(
+                        line.kind.value, line.remaining, line.box, line.fragile, line.kind.value
+                    )
                     for line in lines
-                    if line.status is EstimateStatus.ESTIMATED
+                    if line.remaining > 0
                 ),
             )
             for room, lines in zip(rooms, estimated, strict=True)
@@ -224,19 +239,29 @@ class PlanCalculator:
         for rule in rules.room_base_contents[room.room_type]:  # RN-01(b)
             content[rule.kind] = content.get(rule.kind, Decimal(0)) + rule.volume_m3
 
-        replaced: set[ContentKind] = set()
-        for item in room.items:  # objetos reales de ese tipo que SÍ entran en caja
+        # Solo descuenta lo que se empaqueta en el MISMO grupo de cajas (tamaño y delicadeza) que
+        # el contenido estimado de su tipo: así quitar volumen estimado de un grupo y añadirlo a
+        # otro no puede reducir cajas, y añadir un objeto nunca baja el volumen del plan.
+        inventoried: dict[ContentKind, Decimal] = {}
+        for item in room.items:
             kind = rules.category_content_kinds.get(item.category)
-            fits = item.unit_volume is not None and 0 < item.unit_volume <= caps[BoxSize.GRANDE]
-            if item.boxable and kind is not None and fits:
-                replaced.add(kind)
+            if not item.boxable or kind is None or item.unit_volume is None:
+                continue
+            desired = PlanCalculator._boxable(item, rules).desired_box
+            size = fitting_size(item.unit_volume, desired, caps) if item.unit_volume > 0 else None
+            packing = rules.kind_packing[kind]
+            if size is packing.box_size and item.fragile == packing.fragile:
+                inventoried[kind] = inventoried.get(kind, Decimal(0)) + item.total_volume
 
         lines = []
-        for kind, volume in content.items():
+        for kind, estimated in content.items():
             packing = rules.kind_packing[kind]
-            status = EstimateStatus.REPLACED if kind in replaced else EstimateStatus.ESTIMATED
+            real = inventoried.get(kind, Decimal(0))
+            status = EstimateStatus.DEDUCTED if real > 0 else EstimateStatus.ESTIMATED
             lines.append(
-                EstimatedLine(kind, volume * multiplier, status, packing.box_size, packing.fragile)
+                EstimatedLine(
+                    kind, estimated * multiplier, real, status, packing.box_size, packing.fragile
+                )
             )
         return sorted(lines, key=lambda line: line.kind.value)
 

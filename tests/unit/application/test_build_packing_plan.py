@@ -47,7 +47,7 @@ async def test_plan_groups_boxable_objects_by_room_and_marks_estimated_content(w
     assert rp.room_key == str(room.id) and rp.label == "Salón"
     statuses = {line.kind.value: line.status for line in rp.estimated_lines}
     assert statuses["ropa"] is EstimateStatus.ESTIMATED  # nada la sustituye
-    assert statuses["libros"] is EstimateStatus.REPLACED  # el estimado de libros se sustituye
+    assert statuses["libros"] is EstimateStatus.DEDUCTED  # el estimado de libros se sustituye
     books = [line for b in rp.boxes for line in b.lines if line.label == "Libro"]
     assert sum(line.quantity for line in books) == 100
     assert view.omitted_rooms == ()

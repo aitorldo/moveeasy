@@ -71,7 +71,7 @@ def test_ca22_example_a_matches_the_spec_response_exactly(client):
     assert r.status_code == 200
     assert r.json() == {
         "content_level": "normal",
-        "rules_version": "1.0.0",
+        "rules_version": "1.1.0",
         "catalog_version": "2.0.0",  # semver del catálogo ampliado (spec 06); el campo no cambia
         "rooms": [
             {
@@ -628,3 +628,77 @@ def test_schema_converts_strings_to_domain_enums():
     assert command.content_level is ContentLevel.ABUNDANTE
     assert command.rooms[0].room_type is RoomType.COCINA
     assert isinstance(command.rooms, tuple) and isinstance(command.rooms[0].items, tuple)
+
+
+# --- Spec 06 RN-19 / CA-13: mismo cálculo que el plan detallado --------------------------------
+
+
+def despacho_con_libros():  # caso F de la comparativa de la spec 02 §15
+    return room(
+        "Despacho",
+        "despacho",
+        item("estanteria"),
+        item("escritorio"),
+        item("libro", 50),
+    )
+
+
+def test_estimate_boxes_the_new_boxable_objects_and_deducts_them_from_the_estimate(client):
+    """50 libros reales (0,05 m³) se descuentan de los 0,36 m³ de libros que estima la spec 02:
+    ni se cuentan dos veces ni se pierde contenido (caso F de la spec 02 §15)."""
+    body = estimate(client, request(despacho_con_libros())).json()
+    assert body["rooms"][0]["boxes"] == {"pequena": 12, "mediana": 1, "grande": 0}
+    assert body["boxes_to_buy"] == {"pequena": 14, "mediana": 2, "grande": 0}
+    assert body["rooms"][0]["content_volume_m3"] == "0.40"  # igual que sin inventariar los libros
+    assert body["furniture_volume_m3"] == "1.40"  # los libros ya no cuentan además como mobiliario
+
+
+def test_estimate_and_plan_share_the_same_calculation(client):
+    """Mismas cifras que el plan detallado para el mismo inventario (CA-13)."""
+    from decimal import Decimal
+
+    from moveeasy.domain.enums import BoxSize, ContentLevel, ItemCategory, RoomType
+    from moveeasy.domain.plan_calculator import PlanCalculator, PlanItem, PlanRoom
+    from moveeasy.infrastructure.catalog import JsonCatalogRepository
+    from moveeasy.infrastructure.packing_rules import JsonPackingRulesRepository
+
+    catalog = JsonCatalogRepository().get_catalog()
+    items = [("estanteria", 1), ("escritorio", 1), ("libro", 50)]
+    plan_items = tuple(
+        PlanItem(
+            k,
+            k,
+            catalog.get(k).name,
+            q,
+            catalog.get(k).volume_m3,
+            catalog.get(k).category,
+            catalog.get(k).fragile,
+            catalog.get(k).boxable,
+            False,
+            False,
+            catalog.get(k).preferred_box,
+        )  # fmt: skip
+        for k, q in items
+    )
+    plan = PlanCalculator().calculate(
+        [PlanRoom("r", "Despacho", RoomType.DESPACHO, plan_items)],
+        ContentLevel.NORMAL,
+        JsonPackingRulesRepository().get_rules(),
+        catalog.version,
+    )
+    body = estimate(client, request(despacho_con_libros())).json()
+    assert body["rooms"][0]["boxes"] == {s.value: plan.rooms[0].boxes_by_size[s] for s in BoxSize}
+    assert body["boxes_to_buy"] == {s.value: plan.boxes_to_buy[s] for s in BoxSize}
+    assert body["total_volume_m3"] == str(plan.total_volume.quantize(Decimal("0.01")))
+    assert ItemCategory.LIBROS is not None
+
+
+def test_estimate_with_spec_01_objects_is_unchanged_by_the_shared_calculation(client):
+    body = estimate(client, request(cocina())).json()
+    assert body["boxes_to_buy"] == {"pequena": 0, "mediana": 11, "grande": 0}  # ejemplo B de §5.6
+
+
+def test_estimate_over_the_box_limit_is_a_resource_limit_error():
+    client = make_client(max_plan_boxes=3)
+    r = estimate(client, request(despacho_con_libros()))
+    assert (r.status_code, r.json()["error"]["code"]) == (409, "RESOURCE_LIMIT_REACHED")

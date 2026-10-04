@@ -1,7 +1,8 @@
 """Spec 06 RN-16..RN-21 (CA-7, CA-8, CA-13): plan de cajas detallado con dos fuentes.
 
 El cálculo unificado debe dar, para entradas de la spec 02 (sin objetos embalables), EXACTAMENTE
-las mismas cifras que `PackingCalculator`; las diferencias solo aparecen con objetos embalables.
+las mismas cifras que el algoritmo original (`Spec02Oracle`); las diferencias solo aparecen con
+objetos embalables. El contenido estimado se DESCUENTA del inventariado, nunca se sustituye.
 """
 
 from decimal import Decimal
@@ -27,9 +28,9 @@ from moveeasy.domain.plan_calculator import (
     PlanItem,
     PlanRoom,
 )
-from moveeasy.domain.services import PackingCalculator
 
 from .conftest import build_rules, inv, room
+from .spec02_oracle import Spec02Oracle
 
 D = Decimal
 RULES = build_rules()
@@ -56,6 +57,13 @@ def furniture(key, qty=1) -> PlanItem:
     legacy = inv(key, qty)
     return PlanItem(
         key, key, legacy.name, qty, legacy.unit_volume.value, legacy.category, legacy.fragile, False
+    )
+
+
+def estanteria() -> PlanItem:
+    """Estantería (mueble, no embalable): su perfil aporta 0,20 m³ de libros estimados."""
+    return PlanItem(
+        "e", "estanteria", "Estantería", 1, D("0.80"), ItemCategory.MUEBLE, False, False
     )
 
 
@@ -94,7 +102,7 @@ def to_plan_room(r: RoomInventory, key: str) -> PlanRoom:
 
 
 def assert_same_as_spec_02(rooms: list[RoomInventory], level=NORMAL):
-    old = PackingCalculator().calculate(rooms, level, RULES, "2.0.0")
+    old = Spec02Oracle().calculate(rooms, level, RULES, "2.0.0")
     new = calc(*(to_plan_room(r, f"h{n}") for n, r in enumerate(rooms)), level=level)
     for o, n in zip(old.rooms, new.rooms, strict=True):
         assert dict(o.boxes) == dict(n.boxes_by_size), o.label
@@ -218,90 +226,138 @@ def test_item_without_volume_is_listed_outside_and_counted_as_provisional():
     assert (plan.provisional_count, plan.provisional_volume) == (1, D(0))
 
 
-# --- RN-19: no hay doble contabilización ---------------------------------------------------------
+# --- RN-19: no hay doble contabilización (el estimado se DESCUENTA) ------------------------------
 
 
 def lines_of(plan, room_index=0):
     return {line.kind.value: line for line in plan.rooms[room_index].estimated_lines}
 
 
-def test_wardrobe_and_clothes_items_are_not_double_counted():
-    """El armario aporta 0,30 m³ de ropa estimada; si se inventaría su ropa, se SUSTITUYE."""
-    armario = furniture("armario_2_puertas")
-    ropa = plan_item("ropa", 20, "0.015", ItemCategory.ROPA, catalog_key="ropa_armario_2_puertas")
-    both = calc(plan_room([armario, ropa], RoomType.OTRO))
-    only_wardrobe = calc(plan_room([armario], RoomType.OTRO))
-    assert lines_of(both)["ropa"].status is EstimateStatus.REPLACED
-    assert lines_of(only_wardrobe)["ropa"].status is EstimateStatus.ESTIMATED
-    # el contenido en cajas es el de los 20 fardos (0,30), no 0,30 + 0,30
-    in_boxes = sum(ln.volume for b in both.rooms[0].boxes for ln in b.lines if not ln.estimated)
-    assert in_boxes == D("0.300")
-    assert both.rooms[0].content_volume == D("0.300") + D("0.05")  # + varios base de la habitación
-    assert not any(
-        ln.estimated and ln.label == "ropa" for b in both.rooms[0].boxes for ln in b.lines
+def real_volume(plan, room_index=0):
+    return sum(
+        ln.volume for b in plan.rooms[room_index].boxes for ln in b.lines if not ln.estimated
     )
 
 
+def estimated_volume(plan, room_index=0):
+    return sum(ln.volume for b in plan.rooms[room_index].boxes for ln in b.lines if ln.estimated)
+
+
+def test_wardrobe_and_clothes_items_are_not_double_counted():
+    """El armario aporta 0,30 m³ de ropa estimada; 0,20 m³ de ropa inventariada se DESCUENTAN."""
+    armario = furniture("armario_2_puertas")
+    ropa = plan_item("ropa", 20, "0.010", ItemCategory.ROPA, catalog_key="ropa_armario_2_puertas")
+    both = calc(plan_room([armario, ropa], RoomType.OTRO))
+    only_wardrobe = calc(plan_room([armario], RoomType.OTRO))
+    line = lines_of(both)["ropa"]
+    assert line.status is EstimateStatus.DEDUCTED
+    assert (line.estimated, line.inventoried, line.remaining) == (D("0.30"), D("0.200"), D("0.100"))
+    assert lines_of(only_wardrobe)["ropa"].status is EstimateStatus.ESTIMATED
+    # en cajas: 0,200 reales + 0,100 de remanente = 0,300 (no 0,200 + 0,300)
+    ropa_total = real_volume(both) + sum(
+        ln.volume
+        for b in both.rooms[0].boxes
+        for ln in b.lines
+        if ln.estimated and ln.label == "ropa"
+    )
+    assert ropa_total == D("0.300")
+
+
 def test_bookshelf_and_book_items_are_not_double_counted():
-    estanteria = furniture("armario_2_puertas")  # sustituto neutro: perfil de ropa
     shelf = PlanItem(
         "e", "estanteria", "Estantería", 1, D("0.80"), ItemCategory.MUEBLE, False, False
     )
     libros = plan_item("libros", 90, "0.001", catalog_key="libros_estanteria")
     both = calc(plan_room([shelf, libros], RoomType.OTRO))
-    est = lines_of(both)["libros"]
-    assert est.status is EstimateStatus.REPLACED and est.volume == D("0.20")  # lo que se sustituyó
-    placed = sum(ln.volume for b in both.rooms[0].boxes for ln in b.lines if ln.item_id == "libros")
-    assert placed == D("0.090")
-    assert estanteria is not None
+    line = lines_of(both)["libros"]
+    assert (line.estimated, line.inventoried, line.remaining) == (D("0.20"), D("0.090"), D("0.110"))
+    assert line.status is EstimateStatus.DEDUCTED and not line.inventory_exceeds_estimate
+    assert real_volume(both) == D("0.090") and estimated_volume(both) >= D("0.110")
 
 
-def test_replacement_is_per_room_and_per_kind():
+def test_inventorying_one_object_no_longer_wipes_the_whole_estimate():
+    """Caso H de la comparativa: 6 copas no borran los 0,40 m³ de menaje de una cocina."""
+    cocina = [furniture("frigorifico")]
+    copas = plan_item("copas", 6, "0.0012", ItemCategory.CRISTALERIA, fragile=True)
+    base = calc(plan_room(cocina, RoomType.COCINA))
+    with_copas = calc(plan_room([*cocina, copas], RoomType.COCINA))
+    line = lines_of(with_copas)["menaje"]
+    assert (line.estimated, line.inventoried) == (D("0.40"), D("0.0072"))
+    assert line.remaining == D("0.3928")
+    assert sum(with_copas.rooms[0].boxes_by_size.values()) >= sum(
+        base.rooms[0].boxes_by_size.values()
+    )
+
+
+def test_inventory_exceeding_the_estimate_is_flagged():
+    """test_inventory_exceeding_the_estimate_is_flagged: remanente 0 e indicador."""
+    shelf = PlanItem(
+        "e", "estanteria", "Estantería", 1, D("0.80"), ItemCategory.MUEBLE, False, False
+    )
+    libros = plan_item("libros", 400, "0.001", catalog_key="libro")  # 0,40 m³ > 0,20 estimados
+    plan = calc(plan_room([shelf, libros], RoomType.OTRO))
+    line = lines_of(plan)["libros"]
+    assert line.inventory_exceeds_estimate is True
+    assert (line.remaining, line.inventoried) == (D(0), D("0.400"))
+    assert estimated_volume(plan) == 0 or not any(
+        ln.label == "libros" for b in plan.rooms[0].boxes for ln in b.lines if ln.estimated
+    )
+    assert real_volume(plan) == D("0.400")  # el inventario manda: se empaqueta entero
+
+
+def test_deduction_is_per_room_and_per_kind():
     arm = furniture("armario_2_puertas")
     ropa = plan_item("ropa", 20, "0.015", ItemCategory.ROPA, catalog_key="ropa_armario_2_puertas")
     plan = calc(
         plan_room([arm, ropa], RoomType.OTRO, "a", "A"),
         plan_room([furniture("armario_2_puertas", 1)], RoomType.OTRO, "b", "B"),
     )
-    assert lines_of(plan, 0)["ropa"].status is EstimateStatus.REPLACED
-    assert (
-        lines_of(plan, 1)["ropa"].status is EstimateStatus.ESTIMATED
-    )  # otra habitación: sin sustituir
+    assert lines_of(plan, 0)["ropa"].status is EstimateStatus.DEDUCTED
+    assert lines_of(plan, 1)["ropa"].status is EstimateStatus.ESTIMATED  # otra habitación
 
 
-def test_only_clothes_are_replaced_other_kinds_keep_their_estimate():
+def test_only_the_matching_kind_is_reduced_other_kinds_keep_their_estimate():
     arm = furniture("armario_2_puertas")
     nightstand = furniture("mesita_noche", 2)  # varios 0,06
     ropa = plan_item("ropa", 20, "0.015", ItemCategory.ROPA, catalog_key="ropa_armario_2_puertas")
     lines = lines_of(calc(plan_room([arm, nightstand, ropa], RoomType.OTRO)))
-    assert lines["ropa"].status is EstimateStatus.REPLACED
+    assert lines["ropa"].status is EstimateStatus.DEDUCTED
     assert lines["varios"].status is EstimateStatus.ESTIMATED
+    assert lines["varios"].remaining == lines["varios"].estimated
 
 
-def test_an_oversized_boxable_item_does_not_replace_the_estimate():
+def test_an_oversized_boxable_item_does_not_deduct_anything():
     arm = furniture("armario_2_puertas")
     huge = plan_item("ropa_gigante", 1, "0.20", ItemCategory.ROPA)  # no cabe: sale fuera de cajas
-    lines = lines_of(calc(plan_room([arm, huge], RoomType.OTRO)))
-    assert lines["ropa"].status is EstimateStatus.ESTIMATED
+    line = lines_of(calc(plan_room([arm, huge], RoomType.OTRO)))["ropa"]
+    assert line.status is EstimateStatus.ESTIMATED and line.remaining == line.estimated
 
 
-def test_categories_without_a_mapping_never_replace_anything():
+def test_categories_without_a_mapping_never_deduct_anything():
     arm = furniture("armario_2_puertas")
     shoes = plan_item("zapatos", 10, "0.007", ItemCategory.CALZADO)
-    assert (
-        lines_of(calc(plan_room([arm, shoes], RoomType.OTRO)))["ropa"].status
-        is EstimateStatus.ESTIMATED
-    )
+    line = lines_of(calc(plan_room([arm, shoes], RoomType.OTRO)))["ropa"]
+    assert line.status is EstimateStatus.ESTIMATED
 
 
-def test_plan_marks_estimated_and_replaced_lines():
+def test_plan_marks_estimated_and_deducted_lines():
     arm = furniture("armario_2_puertas")
     ropa = plan_item("ropa", 20, "0.015", ItemCategory.ROPA)
     plan = calc(plan_room([arm, ropa], RoomType.DORMITORIO))
     statuses = {ln.kind.value: ln.status for ln in plan.rooms[0].estimated_lines}
-    assert statuses == {"ropa": EstimateStatus.REPLACED, "textil": EstimateStatus.ESTIMATED}
+    assert statuses == {"ropa": EstimateStatus.DEDUCTED, "textil": EstimateStatus.ESTIMATED}
+    # los 0,30 m³ inventariados igualan a la estimación: ya no queda ropa estimada en cajas
     estimated_in_boxes = {ln.label for b in plan.rooms[0].boxes for ln in b.lines if ln.estimated}
-    assert estimated_in_boxes == {"textil"}  # solo lo estimado va como línea sintética
+    assert estimated_in_boxes == {"textil"}
+
+
+def test_content_level_scales_the_estimate_before_deducting():
+    arm = furniture("armario_2_puertas")
+    ropa = plan_item("ropa", 20, "0.010", ItemCategory.ROPA)  # 0,20 m³
+    low = lines_of(calc(plan_room([arm, ropa], RoomType.OTRO), level=ContentLevel.MINIMALISTA))
+    high = lines_of(calc(plan_room([arm, ropa], RoomType.OTRO), level=ContentLevel.ABUNDANTE))
+    assert (low["ropa"].estimated, low["ropa"].remaining) == (D("0.180"), D(0))  # 0,30 × 0,6
+    assert (high["ropa"].estimated, high["ropa"].remaining) == (D("0.450"), D("0.250"))
 
 
 def test_synthetic_lines_inherit_fragility_of_their_kind():
@@ -418,13 +474,3 @@ def test_the_box_limit_is_enforced_for_the_whole_plan():
     with pytest.raises(PlanTooLargeError):
         calc(plan_room([giant], RoomType.OTRO), max_boxes=100)
     assert calc(plan_room([giant], RoomType.OTRO), max_boxes=100_000).rooms[0].boxes
-
-
-def test_content_level_scales_only_the_estimated_content():
-    arm = furniture("armario_2_puertas")
-    ropa = plan_item("ropa", 20, "0.015", ItemCategory.ROPA)
-    low = calc(plan_room([arm, ropa], RoomType.DORMITORIO), level=ContentLevel.MINIMALISTA)
-    high = calc(plan_room([arm, ropa], RoomType.DORMITORIO), level=ContentLevel.ABUNDANTE)
-    assert low.furniture_volume == high.furniture_volume == D("1.50")
-    real = lambda p: sum(ln.volume for b in p.rooms[0].boxes for ln in b.lines if not ln.estimated)  # noqa: E731
-    assert real(low) == real(high) == D("0.300")  # los objetos reales no dependen del nivel

@@ -44,7 +44,7 @@ from moveeasy.application.ports import (
 from moveeasy.application.quota import GetAnalysisQuota, QuotaMeteredVisionAnalyzer
 from moveeasy.application.refresh_session import RefreshSession
 from moveeasy.application.register_user import RegisterUser
-from moveeasy.domain.services import RoomAnalysisBuilder
+from moveeasy.domain.services import PackingCalculator, RoomAnalysisBuilder
 from moveeasy.domain.volume import VolumePolicy
 from moveeasy.infrastructure.config import Settings, get_settings
 from moveeasy.interfaces.api.client_ip import resolve_client_ip
@@ -109,8 +109,10 @@ def get_packing_rules_repository(request: Request) -> PackingRulesRepository:
 def get_estimate_packing(
     rules_repository: Annotated[PackingRulesRepository, Depends(get_packing_rules_repository)],
     catalog_repository: Annotated[CatalogRepository, Depends(get_catalog_repository)],
+    settings: Annotated[Settings, Depends(get_settings)],
 ) -> EstimatePacking:
-    return EstimatePacking(rules_repository, catalog_repository)
+    calculator = PackingCalculator(max_boxes=settings.max_plan_boxes)
+    return EstimatePacking(rules_repository, catalog_repository, calculator)
 
 
 def get_readiness_probe(request: Request) -> ReadinessProbe:

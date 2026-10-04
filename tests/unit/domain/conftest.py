@@ -70,7 +70,7 @@ def v100_material_rules() -> MaterialRules:
 
 def build_rules(**overrides) -> PackingRules:
     fields = {
-        "version": "1.0.0",
+        "version": "1.1.0",
         "boxes": {
             BoxSize.PEQUENA: BoxSpec(BoxSize.PEQUENA, D("0.036")),
             BoxSize.MEDIANA: BoxSpec(BoxSize.MEDIANA, D("0.061")),

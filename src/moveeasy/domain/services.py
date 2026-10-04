@@ -1,8 +1,8 @@
 import math
 import unicodedata
-from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, replace
-from decimal import ROUND_CEILING, ROUND_HALF_UP, Decimal
+from collections.abc import Sequence
+from dataclasses import replace
+from decimal import ROUND_HALF_UP, Decimal
 
 from moveeasy.domain.analysis import DetectedItem, RawDetection, RoomAnalysis
 from moveeasy.domain.catalog import Catalog
@@ -19,25 +19,15 @@ from moveeasy.domain.constants import (
 )
 from moveeasy.domain.enums import AnalysisWarning as W
 from moveeasy.domain.enums import (
-    BoxSize,
-    ContentKind,
     ContentLevel,
     ItemCategory,
-    Material,
-    PackingWarning,
     RoomType,
     VolumeSource,
 )
 from moveeasy.domain.exceptions import InvalidInventoryError
 from moveeasy.domain.inventory import Dimensions
-from moveeasy.domain.packing import (
-    MATERIAL_UNITS,
-    MaterialLine,
-    PackingPlan,
-    PackingRules,
-    RoomInventory,
-    RoomPacking,
-)
+from moveeasy.domain.packing import PackingPlan, PackingRules, RoomInventory, RoomPacking
+from moveeasy.domain.plan_calculator import PlanCalculator, PlanItem, PlanRoom
 from moveeasy.domain.value_objects import Confidence, Volume
 from moveeasy.domain.volume import (
     VolumePolicy,
@@ -286,66 +276,18 @@ class RoomAnalysisBuilder:
         return [it for n, it in enumerate(items) if n in keep]
 
 
-def _ceil(value: Decimal) -> int:
-    return int(value.to_integral_value(rounding=ROUND_CEILING))
-
-
-def _ceil_div(numerator: Decimal, denominator: Decimal) -> int:
-    """⌈a / b⌉ exacto: `divmod` de Decimal no depende de la precisión del contexto."""
-    quotient, remainder = divmod(numerator, denominator)
-    return int(quotient) + (1 if remainder else 0)
-
-
-@dataclass(frozen=True)
-class MaterialUnits:
-    """Lo que necesitan los materiales de un objeto que NO va en caja (spec 02 §5.4)."""
-
-    quantity: int
-    fragile: bool
-    category: ItemCategory
-    unit_volume: Decimal
-
-
-def compute_materials(
-    units: Sequence[MaterialUnits],
-    to_buy: Mapping[BoxSize, int],
-    fragile_boxes: int,
-    rules: PackingRules,
-) -> tuple[MaterialLine, ...]:
-    """Materiales de embalaje (RN-13..RN-20). Siempre hacia arriba; las líneas a 0 se omiten."""
-    m = rules.material_rules
-    boxes_to_buy = Decimal(sum(to_buy.values()))
-    fragile_units = Decimal(sum(u.quantity for u in units if u.fragile))
-    furniture_units = Decimal(sum(u.quantity for u in units if u.category is ItemCategory.MUEBLE))
-    blanket_units = Decimal(
-        sum(
-            u.quantity
-            for u in units
-            if u.category in (ItemCategory.MUEBLE, ItemCategory.ELECTRODOMESTICO)
-            and u.unit_volume >= m.manta_min_unit_volume_m3
-        )
-    )
-    fragile = Decimal(fragile_boxes)
-
-    quantities = {  # §5.4: siempre hacia arriba
-        Material.CINTA_ADHESIVA: _ceil_div(boxes_to_buy, m.cinta_boxes_per_roll),
-        Material.ROTULADOR: _ceil_div(boxes_to_buy, m.rotulador_boxes_per_unit),
-        Material.ETIQUETA: _ceil(boxes_to_buy * m.etiquetas_per_box),
-        Material.PLASTICO_BURBUJA: _ceil_div(fragile + fragile_units, m.burbuja_units_per_roll),
-        Material.PAPEL_EMBALAR: _ceil(fragile * m.papel_kg_per_fragile_box),
-        Material.FILM_ESTIRABLE: _ceil_div(furniture_units, m.film_furniture_units_per_roll),
-        Material.MANTA_PROTECCION: _ceil(blanket_units * m.mantas_per_item),
-        Material.CANTONERA: _ceil(fragile_units * m.cantoneras_per_fragile_item),
-    }
-    return tuple(  # orden del enum; sin líneas a 0 (CA-08)
-        MaterialLine(material, quantities[material], MATERIAL_UNITS[material])
-        for material in Material
-        if quantities[material] > 0
-    )
-
-
 class PackingCalculator:
-    """Aplica RN-01..RN-24 en el orden de la spec 02 §4.4. Todo en Decimal."""
+    """Cálculo de cajas y materiales de la spec 02, sobre el CÁLCULO ÚNICO de dominio
+    (`PlanCalculator`, spec 06 RN-19): el plan detallado y `/packing/estimate` salen del mismo.
+
+    Con objetos de la spec 01 (ninguno `boxable`) las cifras son las de la spec 02 v1.0.0; con
+    objetos `boxable` se reparten además con first-fit decreasing y descuentan su volumen del
+    contenido estimado.
+    """
+
+    def __init__(self, max_boxes: int | None = None) -> None:
+        # None = sin tope (como la spec 02); la API pasa `MAX_PLAN_BOXES` para acotar el trabajo
+        self._max_boxes = max_boxes
 
     def calculate(
         self,
@@ -358,118 +300,52 @@ class PackingCalculator:
             raise InvalidInventoryError(
                 f"el número de habitaciones debe estar en [{MIN_ROOMS}, {MAX_ROOMS}]"
             )
-
-        multiplier = rules.level_multipliers[content_level]
-        packings = [self._pack_room(room, multiplier, rules) for room in rooms]  # RN-01..RN-07
-
-        # RN-08: margen sobre el total por tamaño, nunca por habitación
-        to_buy = {
-            size: self._with_margin(sum(p.boxes[size] for p in packings), rules.safety_margin)
-            for size in BoxSize
-        }
-        fragile_boxes = sum(p.fragile_boxes for p in packings)
-
-        furniture = Volume(sum((p.furniture_volume.value for p in packings), Decimal(0)))  # RN-09
-        boxed = Volume(  # RN-10: cajas por habitación, sin margen
-            sum(
-                (n * rules.boxes[size].volume_m3 for p in packings for size, n in p.boxes.items()),
-                Decimal(0),
+        plan_rooms = [
+            PlanRoom(
+                f"r{n}",
+                room.label,
+                room.room_type,
+                tuple(
+                    PlanItem(
+                        item_id=f"r{n}-i{m}",
+                        catalog_key=item.catalog_key,
+                        name=item.name,
+                        quantity=item.quantity,
+                        unit_volume=item.unit_volume.value,
+                        category=item.category,
+                        fragile=item.fragile,
+                        boxable=item.boxable,
+                        is_estimated=item.is_estimated,
+                        preferred_box=item.preferred_box,
+                    )
+                    for m, item in enumerate(room.items)
+                ),
             )
-        )
-        total = furniture + boxed  # RN-11
-
-        materials = self._materials(rooms, to_buy, fragile_boxes, rules)
-        warnings = self._warnings(rooms, packings, to_buy, furniture)
-        return PackingPlan(
-            rooms=tuple(packings),
-            boxes_to_buy=to_buy,
-            fragile_boxes=fragile_boxes,
-            materials=materials,
-            furniture_volume=furniture,
-            boxed_volume=boxed,
-            total_volume=total,
-            content_level=content_level,
-            rules_version=rules.version,  # RN-24
-            catalog_version=catalog_version,
-            warnings=warnings,
-        )
-
-    @staticmethod
-    def _pack_room(room: RoomInventory, multiplier: Decimal, rules: PackingRules) -> RoomPacking:
-        content: dict[ContentKind, Decimal] = {}
-        for item in room.items:  # RN-01(a); RN-03: sin perfil no aporta nada
-            for content_rule in rules.item_contents.get(item.catalog_key, ()):
-                volume = content_rule.volume_m3 * item.quantity
-                content[content_rule.kind] = content.get(content_rule.kind, Decimal(0)) + volume
-        for content_rule in rules.room_base_contents[room.room_type]:  # RN-01(b)
-            content[content_rule.kind] = (
-                content.get(content_rule.kind, Decimal(0)) + content_rule.volume_m3
-            )
-        content = {kind: volume * multiplier for kind, volume in content.items()}  # RN-02
-
-        groups: dict[tuple[BoxSize, bool], Decimal] = {}
-        for kind, volume in content.items():  # RN-04
-            packing = rules.kind_packing[kind]
-            key = (packing.box_size, packing.fragile)
-            groups[key] = groups.get(key, Decimal(0)) + volume
-
-        boxes = {size: 0 for size in BoxSize}
-        fragile_boxes = 0
-        for (size, fragile), volume in groups.items():  # RN-05, RN-06
-            count = PackingCalculator._boxes_needed(
-                volume, rules.boxes[size].volume_m3, rules.fill_factor
-            )
-            boxes[size] += count
-            if fragile:
-                fragile_boxes += count
-
-        return RoomPacking(
-            label=room.label,
-            room_type=room.room_type,
-            boxes=boxes,
-            fragile_boxes=fragile_boxes,
-            content_volume=Volume(sum(content.values(), Decimal(0))),
-            furniture_volume=Volume(sum((i.total_volume.value for i in room.items), Decimal(0))),
-        )
-
-    @staticmethod
-    def _boxes_needed(volume: Decimal, box_volume: Decimal, fill_factor: Decimal) -> int:
-        if volume <= 0:
-            return 0
-        return _ceil_div(volume, box_volume * fill_factor)  # RN-05
-
-    @staticmethod
-    def _with_margin(total: int, margin: Decimal) -> int:
-        if total == 0:
-            return 0
-        return _ceil(Decimal(total) * (1 + margin))  # RN-08
-
-    @staticmethod
-    def _materials(
-        rooms: Sequence[RoomInventory],
-        to_buy: dict[BoxSize, int],
-        fragile_boxes: int,
-        rules: PackingRules,
-    ) -> tuple[MaterialLine, ...]:
-        units = [
-            MaterialUnits(i.quantity, i.fragile, i.category, i.unit_volume.value)
-            for room in rooms
-            for i in room.items
+            for n, room in enumerate(rooms)
         ]
-        return compute_materials(units, to_buy, fragile_boxes, rules)
-
-    @staticmethod
-    def _warnings(
-        rooms: Sequence[RoomInventory],
-        packings: Sequence[RoomPacking],
-        to_buy: dict[BoxSize, int],
-        furniture: Volume,
-    ) -> frozenset[PackingWarning]:
-        warnings: set[PackingWarning] = set()
-        if sum(to_buy.values()) == 0 and furniture.value == 0:  # RN-21
-            warnings.add(PackingWarning.EMPTY_PLAN)
-        if any(item.is_estimated for room in rooms for item in room.items):  # RN-22
-            warnings.add(PackingWarning.ESTIMATED_ITEMS_INCLUDED)
-        if any(sum(p.boxes.values()) == 0 for p in packings):  # RN-23
-            warnings.add(PackingWarning.ROOM_WITHOUT_BOXES)
-        return frozenset(warnings)
+        detailed = PlanCalculator().calculate(
+            plan_rooms, content_level, rules, catalog_version, max_boxes=self._max_boxes
+        )
+        return PackingPlan(
+            rooms=tuple(
+                RoomPacking(
+                    label=r.label,
+                    room_type=r.room_type,
+                    boxes=r.boxes_by_size,
+                    fragile_boxes=r.fragile_boxes,
+                    content_volume=Volume(r.content_volume),
+                    furniture_volume=Volume(r.furniture_volume),
+                )
+                for r in detailed.rooms
+            ),
+            boxes_to_buy=detailed.boxes_to_buy,
+            fragile_boxes=detailed.fragile_boxes,
+            materials=detailed.materials,
+            furniture_volume=Volume(detailed.furniture_volume),
+            boxed_volume=Volume(detailed.boxed_volume),
+            total_volume=Volume(detailed.total_volume),
+            content_level=content_level,
+            rules_version=detailed.rules_version,
+            catalog_version=catalog_version,
+            warnings=detailed.warnings,
+        )

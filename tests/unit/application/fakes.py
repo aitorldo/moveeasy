@@ -69,6 +69,7 @@ class SpyPackingCalculator(PackingCalculator):
     """Calculador real que registra con qué se le llamó."""
 
     def __init__(self):
+        super().__init__()
         self.calls: list[tuple] = []
 
     def calculate(self, rooms, content_level, rules, catalog_version):

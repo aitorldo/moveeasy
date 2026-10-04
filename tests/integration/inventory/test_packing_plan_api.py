@@ -55,18 +55,26 @@ async def test_plan_has_boxes_with_contents_fill_and_stable_ids(alice):
     assert box["id"].startswith(f"{study}-") and box["room_id"] == study
     assert 0 < float(box["fill_percent"]) <= 100
     assert float(box["used_volume_m3"]) <= float(box["capacity_m3"])
-    assert body["rules_version"] == "1.0.0" and body["catalog_version"] == "2.0.0"
+    assert body["rules_version"] == "1.1.0" and body["catalog_version"] == "2.0.0"
 
 
-async def test_estimated_content_is_marked_and_replaced_content_is_visible(alice):
+async def test_estimated_content_is_marked_and_the_remainder_is_shown(alice):
     move, _, _ = await build_inventory(alice)
     body = (await plan(alice, move)).json()
     study = next(r for r in body["rooms"] if r["name"] == "Despacho")
-    notes = {line["kind"]: (line["status"], line["note"]) for line in study["estimated_content"]}
-    assert notes["libros"] == ("replaced", "sustituido por tu inventario")  # 200 libros reales
-    assert notes["electronica"] == ("estimated", "contenido estimado (no inventariado)")
+    lines = {line["kind"]: line for line in study["estimated_content"]}
+    books = lines["libros"]  # 200 libros reales = 0,20 m³ frente a 0,10 m³ estimados
+    assert books["status"] == "deducted"
+    assert books["note"] == "contenido estimado restante tras descontar tu inventario"
+    assert (books["estimated_volume_m3"], books["inventoried_volume_m3"]) == ("0.10", "0.20")
+    assert (books["remaining_volume_m3"], books["inventory_exceeds_estimate"]) == ("0.00", True)
+    untouched = lines["electronica"]
+    assert untouched["status"] == "estimated" and untouched["inventory_exceeds_estimate"] is False
+    assert untouched["note"] == "contenido estimado (no inventariado)"
+    assert untouched["remaining_volume_m3"] == untouched["estimated_volume_m3"]
     estimated_in_boxes = [c for b in study["boxes"] for c in b["contents"] if c["estimated"]]
     assert estimated_in_boxes and all(c["item_id"] is None for c in estimated_in_boxes)
+    assert not any(c["name"] == "libros" for c in estimated_in_boxes)  # remanente 0: no se reparte
 
 
 async def test_delicate_boxes_list_their_fragile_objects(alice):

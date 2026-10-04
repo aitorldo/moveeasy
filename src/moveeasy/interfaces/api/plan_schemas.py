@@ -14,7 +14,7 @@ from moveeasy.interfaces.api.packing_schemas import BoxCounts, MaterialLineRespo
 
 _NOTES = {  # marcas visibles de las líneas estimadas (spec 06 RN-19)
     EstimateStatus.ESTIMATED: "contenido estimado (no inventariado)",
-    EstimateStatus.REPLACED: "sustituido por tu inventario",
+    EstimateStatus.DEDUCTED: "contenido estimado restante tras descontar tu inventario",
 }
 
 
@@ -100,7 +100,10 @@ class EstimatedLineResponse(BaseModel):
     kind: str
     status: EstimateStatus
     note: str
-    volume_m3: str
+    estimated_volume_m3: str  # lo que estima la spec 02
+    inventoried_volume_m3: str  # lo que ya has inventariado de ese tipo (entra en caja)
+    remaining_volume_m3: str  # estimado − inventariado, mínimo 0: lo que se reparte como estimado
+    inventory_exceeds_estimate: bool  # tu inventario supera la estimación
     box_size: BoxSize
     fragile: bool
 
@@ -110,7 +113,10 @@ class EstimatedLineResponse(BaseModel):
             kind=line.kind.value,
             status=line.status,
             note=_NOTES[line.status],
-            volume_m3=volume_2dp(line.volume),
+            estimated_volume_m3=volume_2dp(line.estimated),
+            inventoried_volume_m3=volume_2dp(line.inventoried),
+            remaining_volume_m3=volume_2dp(line.remaining),
+            inventory_exceeds_estimate=line.inventory_exceeds_estimate,
             box_size=line.box,
             fragile=line.fragile,
         )

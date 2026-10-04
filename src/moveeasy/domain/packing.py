@@ -1,5 +1,7 @@
 """Modelo de dominio de la spec 02: reglas de embalaje, inventario y plan (§4)."""
 
+import hashlib
+import json
 import unicodedata
 from collections.abc import Mapping
 from dataclasses import dataclass, field, fields
@@ -112,6 +114,9 @@ class InventoryItem:
     category: ItemCategory
     fragile: bool
     is_estimated: bool
+    # Spec 06: los objetos `boxable` van en cajas; el resto son mobiliario (spec 02)
+    boxable: bool = False
+    preferred_box: BoxSize | None = None
 
     def __post_init__(self) -> None:
         valid = isinstance(self.quantity, int) and not isinstance(self.quantity, bool)
@@ -228,6 +233,40 @@ class PackingRules:
             "room_base_contents",
             _read_only({k: tuple(v) for k, v in self.room_base_contents.items()}),
         )
+
+    @property
+    def content_hash(self) -> str:
+        """SHA-256 del contenido (no de su formato ni de la versión): alimenta el guardarraíl que
+        exige subir el semver cuando cambia cualquier coeficiente o regla."""
+
+        def num(value: Decimal) -> str:
+            return format(value.normalize(), "f")
+
+        def contents(rules: tuple[ContentRule, ...]) -> list[list[str]]:
+            return [[r.kind.value, num(r.volume_m3)] for r in rules]
+
+        canonical = {
+            "boxes": {k.value: num(v.volume_m3) for k, v in self.boxes.items()},
+            "fill_factor": num(self.fill_factor),
+            "safety_margin": num(self.safety_margin),
+            "level_multipliers": {k.value: num(v) for k, v in self.level_multipliers.items()},
+            "kind_packing": {
+                k.value: [v.box_size.value, v.fragile] for k, v in self.kind_packing.items()
+            },
+            "item_contents": {k: contents(v) for k, v in self.item_contents.items()},
+            "room_base_contents": {
+                k.value: contents(v) for k, v in self.room_base_contents.items()
+            },
+            "materials": {
+                f.name: num(getattr(self.material_rules, f.name))
+                for f in fields(self.material_rules)
+            },
+            "category_content_kinds": {
+                k.value: v.value for k, v in self.category_content_kinds.items()
+            },
+        }
+        payload = json.dumps(canonical, sort_keys=True, separators=(",", ":"), ensure_ascii=True)
+        return hashlib.sha256(payload.encode("ascii")).hexdigest()
 
     @staticmethod
     def _require_complete(name: str, mapping: Mapping[Any, Any], enum: type[Enum]) -> None:

@@ -167,7 +167,7 @@ class _OpenBox:
         self.remaining -= line.volume
 
 
-def _fitting_size(
+def fitting_size(
     unit: Decimal, desired: BoxSize, capacities: Mapping[BoxSize, Decimal]
 ) -> BoxSize | None:
     """El tamaño preferido o, si la unidad no cabe, el siguiente más grande que la admita."""
@@ -265,7 +265,7 @@ def _allocate_room(
         if item.unit_volume == 0:
             outside.append(_outside(item, OutsideReason.NO_VOLUME))
             continue
-        size = _fitting_size(item.unit_volume, item.desired_box, capacities)
+        size = fitting_size(item.unit_volume, item.desired_box, capacities)
         if size is None:
             outside.append(_outside(item, OutsideReason.EXCEEDS_LARGEST_BOX))
             continue

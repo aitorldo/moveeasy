@@ -66,8 +66,46 @@ make pro                                  # http://localhost:8080
 ```
 `make pro` **nunca** genera `.env.pro` (contiene claves reales) y comprueba que las variables obligatorias
 estén rellenas, mostrando solo sus nombres. Para la BD de `pro` local usa
-`DATABASE_URL=postgresql://moveeasy:<POSTGRES_PASSWORD>@db-pro:5432/moveeasy`, o la URL de tu proyecto de
-Supabase (con `?sslmode=require`). `GEMINI_API_KEY` es la clave de Google AI Studio.
+`DATABASE_URL=postgresql://moveeasy:<POSTGRES_PASSWORD>@db-pro:5432/moveeasy`. Para usar **Supabase** en lugar del
+Postgres local, mira la sección siguiente. `GEMINI_API_KEY` es la clave de Google AI Studio.
+
+### Probar `pro` contra Supabase (spec 05a)
+Antes de la Fase B se puede ejecutar `pro` en local con la base de datos en **Supabase** (sin Postgres local).
+Va aparte de `make pro` y no cambia `make dev` ni el CI (no necesitan credenciales de Supabase):
+
+```bash
+# 1. .env.pro como siempre (Gemini, JWT, cuotas...) y .env.supabase SOLO con la BD (chmod 600, fuera de git y de las imágenes):
+#    DATABASE_URL=postgresql://postgres.<ref>:<contraseña-codificada>@aws-0-<región>.pooler.supabase.com:5432/postgres?sslmode=require
+#    MIGRATION_DATABASE_URL=<la misma>
+make db-check-supabase                    # solo lectura: TLS, versión, pgvector, revisión, RLS y Exposed schemas
+make migrate-supabase CONFIRM=yes         # crea el esquema `moveeasy` y pgvector; sin CONFIRM solo muestra el destino
+make pro-supabase                         # http://localhost:3001 y :8080; no arranca si faltan migraciones
+make down ENV=supabase
+```
+- **Cadena de conexión:** el **session pooler** (puerto 5432, `postgres.<ref>@aws-0-<región>.pooler.supabase.com`). La
+  conexión directa (`db.<ref>.supabase.co`) es solo IPv6 y suele fallar desde Docker (`UNREACHABLE`). Si la contraseña lleva
+  `@ / # ? : %`, codifícala en URL. El *transaction pooler* (6543) vale para la API (las sentencias preparadas están
+  desactivadas) pero **no** para migraciones: se rechaza.
+- **TLS obligatorio** con cualquier host que no sea el Postgres del compose (`sslmode=require`, `verify-ca` o `verify-full`);
+  si no, la app no arranca. **Riesgo asumido en esta fase:** `require` cifra pero **no verifica el certificado** del
+  servidor (no protege de un atacante que suplante el servidor); `verify-full` con el CA de Supabase llega en la Fase B.
+- **Esquema y RLS:** las tablas viven en el esquema **`moveeasy`**, no en `public` (que es el que Supabase expone por
+  defecto a su API REST), y todas llevan RLS activado **sin políticas**: el backend se conecta con el rol `postgres`, que
+  las ignora, y `anon`/`authenticated` no tienen privilegios. `moveeasy` **no debe** estar en *Exposed schemas*
+  (Settings → API); `make db-check-supabase` lo comprueba y falla si lo está. En el *Table Editor* cambia el selector de
+  esquema a `moveeasy`.
+- **Tablas futuras:** toda `op.create_table` en `moveeasy` debe ir seguida de `ENABLE ROW LEVEL SECURITY`. Un test de
+  integración (`test_every_table_in_moveeasy_has_rls_after_upgrade_head`) falla en el CI si una migración deja una tabla sin
+  RLS, y `make db-check-supabase` lo repite en vivo. No hay *event trigger* (necesitaría privilegios).
+- **pgvector:** la migración `0004` crea el esquema `extensions` y `CREATE EXTENSION IF NOT EXISTS vector WITH SCHEMA
+  extensions` (idempotente; si ya la activaste desde el panel no hace nada). No se fija `search_path`: el código futuro
+  debe calificar `extensions.vector` y `OPERATOR(extensions.<->)`.
+- **Errores:** `migrate` y `db-check` imprimen una sola línea clasificada (`DNS`, `UNREACHABLE`, `TLS`, `AUTH`,
+  `CONFIG`) y salen con 1, sin *traceback* ni URL; `MIGRATION_VERBOSE=1` muestra el detalle al depurar.
+  `/health/ready` devuelve solo un `503` genérico y el log lleva `readiness_failed reason=… hint=…`.
+- **Riesgos aceptados:** el rol `postgres` es privilegiado (los roles `moveeasy_app`/`moveeasy_migrator` son de la
+  Fase B), la BD es accesible desde internet con credenciales y TLS, y `require` sin verificar el certificado.
+- Paso a paso verificable: [`docs/pruebas-manuales.md`](docs/pruebas-manuales.md), bloque S.
 
 ### Comandos
 | Comando | Qué hace |
@@ -76,13 +114,16 @@ Supabase (con `?sslmode=require`). `GEMINI_API_KEY` es la clave de Google AI Stu
 | `make dev` | Levanta dev. Crea `.env.dev` si falta (con contraseña de Postgres y `JWT_SECRET` aleatorios) y aplica las migraciones |
 | `make seed-demo` | Crea el usuario de prueba `demo@moveeasy.dev` con una mudanza de ejemplo (dos habitaciones, objetos delicados y uno por revisar) y un segundo usuario `demo2@moveeasy.dev` para probar el acceso cruzado, en la BD de dev. **Solo dev**: en pro el comando se niega y ninguno existe nunca |
 | `make set-quota` | Fija o quita el override de cuota diaria de un usuario en la BD de dev: `make set-quota EMAIL=ana@example.com LIMIT=25` (0..1000) o `make set-quota EMAIL=ana@example.com CLEAR=1`. Solo dev; en producción, el Job de administración (Fase B) |
-| `make pro` | Levanta pro en local con tu `.env.pro` |
+| `make pro` | Levanta pro en local con tu `.env.pro` (Postgres local) |
+| `make pro-supabase` | Levanta pro contra tu Supabase (`.env.pro` + `.env.supabase`), sin Postgres local; exige la BD migrada |
+| `make migrate-supabase` | Aplica las migraciones en Supabase: `make migrate-supabase CONFIRM=yes` (sin `CONFIRM` solo muestra el destino) |
+| `make db-check-supabase` | Comprueba Supabase en solo lectura: TLS, versión, pgvector, revisión, RLS y Exposed schemas |
 | `make web-lint` | Frontend: ESLint y `tsc --noEmit` en el contenedor `web-dev` |
 | `make web-test` | Frontend: Vitest con cobertura (≥ 80 % en `src/lib`). `ARGS="src/lib -t proxy --coverage.enabled=false"` para filtrar (una ejecución filtrada incumpliría el umbral) |
 | `make e2e` | Playwright contra el stack de dev. Relaja los límites por IP de la API y deja la cuota en 3 (luego `make dev` los restablece). Requiere Node.js y Chrome en el host |
 | `make api-types` | Regenera los tipos TypeScript de la API (`frontend/src/lib/api/schema.d.ts`) desde el OpenAPI de dev (requiere `make dev`) |
 | `make catalog-types` | Regenera `frontend/src/lib/catalog/catalog.generated.ts` desde `data/volume_catalog.json` |
-| `make down` | Para y elimina los contenedores del entorno activo (`ENV=dev` o `ENV=pro`). **No borra volúmenes** |
+| `make down` | Para y elimina los contenedores del entorno activo (`ENV=dev`, `ENV=pro` o `ENV=supabase`). **No borra volúmenes** |
 | `make logs` | Sigue los logs del entorno activo (`ENV=...` si hay los dos) |
 | `make test` | `pytest` con cobertura en el contenedor dev; falla si la cobertura de domain+application baja del umbral (90 %, en `pyproject.toml`). `ARGS="tests/unit -k settings"` para filtrar |
 | `make lint` | `ruff check`, `ruff format --check`, `lint-imports` y `mypy` en el contenedor dev |

@@ -4,6 +4,7 @@ Se usa la conexión DIRECTA (`MIGRATION_DATABASE_URL`, o `DATABASE_URL` si falta
 de Supabase en modo transacción (spec 03 §7).
 """
 
+import asyncio
 import logging
 import os
 import sys
@@ -26,6 +27,28 @@ def upgrade_to_head(database_url: str) -> None:
     command.upgrade(config, "head")
 
 
+def _check_revision(url: str) -> int:
+    """`--check`: 0 si la BD está en la última revisión; 2 si no; 1 si no se puede comprobar."""
+    from moveeasy.infrastructure.persistence.check import current_revision, head_revision
+
+    try:
+        current = asyncio.run(current_revision(url))
+    except Exception as exc:
+        category, hint = describe_failure(exc)
+        print(f"migration_check_failed reason={category} hint={hint}", file=sys.stderr)
+        return 1
+    head = head_revision()
+    if current == head:
+        print(f"migrations_ok revision={head}")
+        return 0
+    print(
+        f"migrations_pending current={current or 'sin migrar'} head={head}: "
+        "ejecuta make migrate-supabase CONFIRM=yes",
+        file=sys.stderr,
+    )
+    return 2
+
+
 def main() -> None:
     logging.basicConfig(level=logging.INFO)
     try:
@@ -33,6 +56,8 @@ def main() -> None:
     except ConfigurationError as exc:  # el mensaje nombra variables, nunca valores
         print(f"migration_failed reason=CONFIG detail={exc}", file=sys.stderr)
         raise SystemExit(1) from None
+    if "--check" in sys.argv[1:]:
+        raise SystemExit(_check_revision(url))
     try:
         upgrade_to_head(url)
     except Exception as exc:

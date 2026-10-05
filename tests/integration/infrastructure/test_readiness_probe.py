@@ -147,3 +147,15 @@ def test_repr_does_not_expose_the_dsn():
 
 async def test_fake_probe_is_always_ready():
     assert await FakeReadinessProbe().check() is True
+
+
+async def test_readiness_logs_only_classification(monkeypatch, caplog):
+    """Spec 05a RN-5: el log lleva tipo y clasificación, nunca el mensaje ni el DSN."""
+    import socket
+
+    patch_connect(monkeypatch, error=socket.gaierror(-2, "db.probe-secret-host.example"))
+    with caplog.at_level(logging.WARNING, logger="moveeasy.readiness"):
+        assert await PostgresReadinessProbe(DSN).check() is False
+    text = caplog.text
+    assert "reason=gaierror hint=DNS" in text
+    assert "probe-secret-pw" not in text and "probe-secret-host" not in text

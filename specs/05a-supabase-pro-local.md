@@ -60,7 +60,7 @@ Poder arrancar la API y el frontend de producción en local (`pro`) usando como 
 2. **RN-2 Contraseña codificada.** Si la URL no se puede interpretar (por ejemplo, la contraseña lleva `@`, `/`, `#` o `?` sin codificar), el error dice «codifica la contraseña en URL» y cómo hacerlo (`python3 -c "import urllib.parse,getpass; print(urllib.parse.quote(getpass.getpass(), safe=''))"`), sin imprimir la URL.
 3. **RN-3 Pooler.** El motor y la sonda mantienen las sentencias preparadas desactivadas con cualquier conexión; con puerto 6543 no hay otro tratamiento. Las migraciones se rechazan contra el puerto 6543 (transaction pooler): error claro que pide el session pooler o la conexión directa.
 4. **RN-4 Sin secretos en logs ni errores.** Ningún mensaje, log, *traceback* ni salida de Make contiene la URL, el usuario con la contraseña ni la contraseña. Solo host, puerto, base y usuario cuando el operador lo pide expresamente (`migrate-supabase`, `db-check-supabase`).
-5. **RN-5 Errores controlados.** `migrate`, `db-check` y `/health/ready` clasifican el fallo sin mostrar el mensaje del servidor: `DNS` (host no resuelve), `REFUSED/TIMEOUT` (no alcanzable), `TLS` (fallo SSL), `AUTH` (usuario o contraseña) o `OTHER`. `migrate` y `db-check` terminan con una línea clara y código 1 (sin *traceback*); `/health/ready` responde **solo un `503` genérico** (sin clasificación en la respuesta); la clasificación va únicamente a `migrate`, `db-check` y al log (`readiness_failed reason=<tipo> hint=<clasificación>`).
+5. **RN-5 Errores controlados.** `migrate`, `db-check` y `/health/ready` clasifican el fallo sin mostrar el mensaje del servidor: `DNS` (host no resuelve), `UNREACHABLE` (rechazada, sin ruta o timeout), `TLS` (fallo SSL), `AUTH` (usuario o contraseña) o `OTHER`. `migrate` y `db-check` terminan con una línea clara y código 1 (sin *traceback*); `/health/ready` responde **solo un `503` genérico** (sin clasificación en la respuesta); la clasificación va únicamente a `migrate`, `db-check` y al log (`readiness_failed reason=<tipo> hint=<clasificación>`).
 6. **RN-6 pgvector idempotente.** La migración `0004` ejecuta `CREATE SCHEMA IF NOT EXISTS extensions` y `CREATE EXTENSION IF NOT EXISTS vector WITH SCHEMA extensions`. Si ya está instalada (por el panel de Supabase, en cualquier esquema) no hace nada. Si el rol no puede crearla, la migración falla con un mensaje que pide habilitarla en el panel (*Database → Extensions*). El `downgrade` no la elimina.
 7. **RN-7 RLS en todas las tablas.** (`alembic_version` ya vive en `moveeasy` por `version_table_schema`; no se mueve nada.) La migración `0004` activa RLS en `moveeasy.alembic_version` y, de forma defensiva, en cualquier tabla del esquema `moveeasy` que no lo tenga. **No se crean políticas** (el backend usa el rol de conexión, que las ignora; no hay PostgREST ni clave `anon`). Los roles `anon` y `authenticated`, si existen, no tienen privilegios sobre `moveeasy` (se revocan, como en 0001 y 0003).
 8. **RN-8 Tablas futuras.** Una prueba de integración con Postgres real aplica todas las migraciones y falla si alguna tabla de `moveeasy` queda con `relrowsecurity = false`. Regla para quien añada una migración: toda `op.create_table` en `moveeasy` va seguida de `ENABLE ROW LEVEL SECURITY`, y se corrobora con `make db-check-supabase`.
@@ -78,12 +78,12 @@ Poder arrancar la API y el frontend de producción en local (`pro`) usando como 
 | Contraseña con `%40`, `%2F`, `%23` | Se decodifica correctamente (probado con la URL de ejemplo) |
 | Puerto 6543 en `MIGRATION_DATABASE_URL` | Se rechaza (RN-3) |
 | Host que no resuelve | `DNS`; `/health/ready` 503 |
-| Proyecto de Supabase en pausa | `REFUSED/TIMEOUT`; 503; la guía explica cómo reactivarlo |
+| Proyecto de Supabase en pausa | `UNREACHABLE`; 503; la guía explica cómo reactivarlo |
 | Contraseña incorrecta | `AUTH`; nunca se muestra el mensaje del servidor |
 | Migraciones ya aplicadas | `migrate-supabase` es idempotente; `db-check` dice «en la última revisión» |
 | BD con revisión anterior al *head* | `pro-supabase` no arranca y pide `make migrate-supabase CONFIRM=yes` |
 | `vector` ya instalada en `public` | La migración es un no-op; `db-check` la reporta |
-| IPv6 sin salida (conexión directa) | `REFUSED/TIMEOUT`; la guía recomienda el session pooler |
+| IPv6 sin salida (conexión directa) | `UNREACHABLE`; la guía recomienda el session pooler |
 | `make pro` (sin Supabase) | Sigue usando `db-pro`; no cambia |
 
 ## 8. Seguridad (OWASP Top 10)

@@ -1,14 +1,14 @@
 # Guía de pruebas manuales — MoveEasy (frontend + API en local)
 
 > Entregable de `specs/04-frontend.md` (§9), ampliado con el bloque L de `specs/03b-cost-controls.md` y con los
-> bloques M a R de `specs/06-inventario-y-cajas.md` (§12). Redactada a partir de **lo realmente implementado** y con
+> bloques M a R de `specs/06-inventario-y-cajas.md` (§12) y el bloque S de `specs/05a-supabase-pro-local.md`. Redactada a partir de **lo realmente implementado** y con
 > cada caso **ejecutado por quien la redacta** (spec 04 y 03b el 2026-10-03; spec 06 el 2026-10-04): con Playwright
 > (Chrome real, mismos pasos y textos que se describen aquí), `curl` o `psql`, según el caso. La línea
 > «Verificado por el autor» de cada caso dice cómo. Lo que no se pudo comprobar en local está marcado como
 > **no verificable en local** o **pendiente de ejecución por el autor**, con el motivo. Los casos reutilizables en
 > producción llevan **[prod]** en el título (bloques O, P y Q).
 >
-> **Casos ejecutados: 103 de 108; pendientes del autor: 5.** (Cómo se cuentan: §5.3.)
+> **Casos ejecutados: 106 de 115; pendientes del autor: 9.** (Cómo se cuentan: §5.3.)
 
 ## 1. Requisitos previos
 
@@ -1208,6 +1208,84 @@ echo $M     # abre http://localhost:3000/moves/$M/packing con ese usuario
 - ☐ OK  ☐ KO  Notas: ______
 
 ---
+### Bloque S — Probar con Supabase (spec 05a: `make pro` contra una BD gestionada)
+
+> Antes de la Fase B: la API y el frontend de producción **en tu máquina**, con la base de datos en Supabase.
+> Los casos PM-S01 a PM-S03 se ejecutaron sin Supabase real, con el Postgres del propio compose como sustituto
+> (la misma plomería de Make y compose, y la misma imagen). PM-S04 a PM-S07 **necesitan tu proyecto de Supabase** y
+> quedan **pendientes de ejecución por el autor**.
+
+**Preparar (una vez).**
+
+1. En el panel de Supabase: **Connect → Session pooler** y copia la cadena (`postgresql://postgres.<ref>:[YOUR-PASSWORD]@aws-0-<región>.pooler.supabase.com:5432/postgres`). **No uses** la «Direct connection» (`db.<ref>.supabase.co`): solo tiene IPv6 y falla desde casi todas las redes y desde Docker (el sistema lo detecta como `UNREACHABLE`). La URL `https://<ref>.supabase.co` es la de la API REST y **no se usa**.
+2. Codifica la contraseña si lleva `@ / # ? : %`: `python3 -c "import urllib.parse,getpass; print(urllib.parse.quote(getpass.getpass(), safe=''))"`.
+3. Crea `.env.supabase` (no se versiona ni entra en las imágenes) **solo con la BD** y protégelo: `chmod 600 .env.supabase`:
+   ```bash
+   DATABASE_URL=postgresql://postgres.<ref>:<contraseña-codificada>@aws-0-<región>.pooler.supabase.com:5432/postgres?sslmode=require
+   MIGRATION_DATABASE_URL=postgresql://postgres.<ref>:<contraseña-codificada>@aws-0-<región>.pooler.supabase.com:5432/postgres?sslmode=require
+   ```
+   El resto (Gemini, JWT, cuotas, `POSTGRES_PASSWORD`...) sale de tu `.env.pro`: el compose carga `.env.pro` y después `.env.supabase`, que solo sobrescribe la BD.
+4. **Riesgo asumido en esta fase:** `sslmode=require` **cifra** pero **no verifica el certificado del servidor** (protege de escuchas, no de un atacante que suplante el servidor). La verificación (`verify-full` con el CA de Supabase) llega con la Fase B.
+5. **Comprueba que `moveeasy` no está expuesto en la API de Supabase:** panel **Settings → API** (en versiones nuevas, **Integrations → Data API → Settings**) → **Exposed schemas** debe contener solo `public` y `graphql_public`, **nunca** `moveeasy`.
+6. `make db-check-supabase` (solo lectura) → comprueba conexión, TLS, versión, extensión, revisión, RLS y esa exposición. Luego `make migrate-supabase CONFIRM=yes`, otra vez `make db-check-supabase` y `make pro-supabase` (frontend `http://localhost:3001`, API `http://localhost:8080`).
+
+#### PM-S01 · La configuración de BD se valida antes de conectar y sin filtrar secretos
+- **Valida:** spec 05a RN-1 a RN-4, CA-3, CA-4, CA-9.
+- **Precondiciones:** `.env.pro` válido; **sin** Supabase (no se llega a conectar).
+- **Pasos:** crea `.env.supabase` con cada línea y ejecuta `make db-check-supabase`: (a) `DATABASE_URL=postgresql://postgres.abc:Pw-Secreta-1@aws-0-eu-west-1.pooler.supabase.com:5432/postgres` (sin `sslmode`); (b) la misma con contraseña `Pw-Secr@ta-1` (sin codificar) y `?sslmode=require`; (c) `DATABASE_URL` correcta con `%40` y además `MIGRATION_DATABASE_URL=…:6543/postgres?sslmode=require`. Borra el fichero al terminar.
+- **Esperado:** (a) `db_check_failed reason=CONFIG detail=Configuración inválida: DATABASE_URL: se exige TLS (sslmode=require) para hosts que no son el Postgres local`; (b) `…DATABASE_URL: la URL no es válida; si la contraseña lleva @ / # ? : o %, codifica la contraseña en URL: python3 -c "…"`; (c) `…MIGRATION_DATABASE_URL: el puerto 6543 es el pooler de transacciones y no vale para migraciones; usa el session pooler (5432) o la conexión directa`. En ningún caso aparece la contraseña, el host ni la URL, ni un *traceback*, y el código de salida es 1. En pro, el mismo error impide arrancar la API (`Configuración inválida: DATABASE_URL: se exige TLS…`).
+- **Verificado por el autor:** ✔ `make db-check-supabase` con esos tres ficheros (2026-10-05) y tests unitarios (`test_database_url.py`, `test_settings.py`).
+- ☐ OK  ☐ KO  Notas: ______
+
+#### PM-S02 · Migrar de forma explícita y arrancar `pro-supabase` (con un Postgres sustituto)
+- **Valida:** spec 05a CA-1, CA-2, CA-6, RN-6, RN-7; spec 05 (mismo mecanismo de migraciones).
+- **Precondiciones:** `.env.pro` válido. Para probarlo **sin Supabase**: arranca un Postgres con pgvector dentro del proyecto de Supabase y apunta `.env.supabase` a él: `PW=$(grep '^POSTGRES_PASSWORD=' .env.pro | cut -d= -f2-); printf 'DATABASE_URL=postgresql://moveeasy:%s@db-pro:5432/moveeasy\n' "$PW" > .env.supabase; chmod 600 .env.supabase; docker compose -p moveeasy-supabase --env-file .env.pro --env-file .env.supabase --profile pro up -d db-pro` (el host `db-pro` es el único exento de TLS).
+- **Pasos:** 1. `make db-check-supabase`. 2. `make pro-supabase`. 3. `make migrate-supabase` (sin `CONFIRM`). 4. `make migrate-supabase CONFIRM=yes`. 5. `make db-check-supabase`. 6. `make pro-supabase`. 7. `make down ENV=supabase`; para dejarlo limpio: `docker compose -f docker-compose.yml -p moveeasy-supabase --env-file .env.pro --env-file .env.supabase --profile pro --profile supabase --profile supabase-migrate down -v --remove-orphans; rm .env.supabase`.
+- **Esperado:** 1. Con la BD vacía: `extensión vector: NO instalada (make migrate-supabase CONFIRM=yes)`, `revisión Alembic: sin migrar (head 0004)` y salida 0. 2. No arranca: `migrations_pending current=sin migrar head=0004: ejecuta make migrate-supabase CONFIRM=yes` y `La BD de Supabase no está lista…` (no se crea ningún contenedor de API ni web). 3. Muestra solo `destino: host=… port=… db=… user=…` y `No se ha cambiado nada… repite con CONFIRM=yes` (código 1, sin migrar). 4. `migrations_applied`. 5. `extensión vector: instalada v0.8.x en el esquema extensions`, `revisión Alembic: 0004, en la última revisión`, `tablas sin RLS en moveeasy: ninguna`, `tablas sin RLS en public (solo informativo): ninguna`, `API de Supabase: no aplica (no hay rol authenticator)` (con Supabase real esta línea dirá `moveeasy NO está en Exposed schemas`). 6. `migrations_ok revision=0004` y `pro-supabase listo -> frontend http://localhost:3001 · API http://localhost:8080`; `docker compose -p moveeasy-supabase ps` muestra solo `api-supabase`, `web-supabase` (y el Postgres sustituto). `make dev` y `make pro` no se ven afectados (proyectos compose distintos).
+- **Verificado por el autor:** ✔ ejecutado el 2026-10-05 con el Postgres sustituto (esquema, extensión en `extensions`, RLS y arranque). La parte con Supabase real es PM-S04.
+- ☐ OK  ☐ KO  Notas: ______
+
+#### PM-S03 · Fallos de conexión controlados (y la API sigue sin filtrar nada)
+- **Valida:** spec 05a RN-5, CA-7, CA-9.
+- **Precondiciones:** PM-S02 en marcha (`pro-supabase` arriba con el Postgres sustituto).
+- **Pasos:** 1. `docker compose -p moveeasy-supabase --env-file .env.pro --env-file .env.supabase --profile pro stop db-pro`. 2. `curl -s -w ' %{http_code}\n' http://localhost:8080/health/ready` y `docker logs moveeasy-supabase-api-supabase-1 2>&1 | grep readiness_failed | tail -1`. 3. Con `.env.supabase` apuntando a un host que no existe (`…@nohost.invalid:5432/postgres?sslmode=require`) y a la conexión directa de Supabase (`db.<ref>.supabase.co`), ejecuta `make db-check-supabase`. 4. `docker logs moveeasy-supabase-api-supabase-1 2>&1 | grep -c "<tu POSTGRES_PASSWORD>"`.
+- **Esperado:** 2. `{"error":{"code":"NOT_READY","message":"La base de datos no está disponible."}} 503` (genérico: **sin** clasificación en la respuesta) y en el log `readiness_failed reason=gaierror hint=DNS` (solo tipo y clasificación). 3. `db_check_failed reason=DNS error=gaierror hint=el host de la URL no se resuelve` y, con la conexión directa desde una red sin IPv6, `db_check_failed reason=UNREACHABLE error=OSError hint=no se alcanza el servidor: red, puerto cerrado, IPv6 sin ruta (usa el session pooler en lugar de la conexión directa) o proyecto de Supabase en pausa`; una línea cada uno, código 1, sin *traceback*, contraseña ni URL. 4. `0` coincidencias en los logs de la API y del frontend.
+- **Verificado por el autor:** ✔ ejecutado el 2026-10-05 (BD parada → 503 y `hint=DNS`; `nohost.invalid` → `DNS`; la conexión directa de un proyecto real → `UNREACHABLE` desde este equipo sin ruta IPv6; contraseña ausente de los logs).
+- ☐ OK  ☐ KO  Notas: ______
+
+#### PM-S04 · Esquema, pgvector y RLS en tu Supabase
+- **Valida:** spec 05a CA-2, CA-5, CA-6, CA-8; spec 03 CA-13 (RLS verificado a mano en Supabase).
+- **Precondiciones:** «Preparar» hecho y `.env.supabase` con tu session pooler. BD vacía.
+- **Pasos:** 1. `make db-check-supabase`. 2. `make migrate-supabase CONFIRM=yes`. 3. `make db-check-supabase`. 4. En el panel: **Table Editor**, selector de esquema (arriba a la izquierda, por defecto `public`) → **moveeasy**. 5. **Database → Extensions** (busca `vector`). 6. **Database → Advisors → Security Advisor**. 7. Opcional, en **SQL Editor**: `select relname, relrowsecurity from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='moveeasy' and c.relkind='r';` y `select has_table_privilege('anon','moveeasy.users','select'), has_table_privilege('authenticated','moveeasy.users','select');`.
+- **Esperado:** 1. conexión OK **con `TLS activo`**, `PostgreSQL 17.11…`, `vector` NO instalada, `sin migrar`. 2. `migrations_applied`. 3. `vector` instalada en el esquema `extensions`, `0004, en la última revisión`, `tablas sin RLS en moveeasy: ninguna`. 4. Tablas `alembic_version`, `global_usage_counters`, `moves`, `refresh_tokens`, `room_items`, `rooms`, `usage_counters`, `users`, cada una con la etiqueta **RLS enabled** (sin políticas). 5. `vector` habilitada en el esquema `extensions`. 6. Sin avisos de «RLS Disabled in Public» ni de «Exposed Auth Users»; como mucho, avisos informativos «RLS Enabled No Policy» en las tablas de `moveeasy` (es lo buscado: nadie salvo el backend accede). 7. Todas con `relrowsecurity = t` y ambos privilegios en `f`.
+- **Verificado por el autor:** **Pendiente de ejecución por el autor** (requiere tu proyecto de Supabase). El comportamiento equivalente se comprobó en PM-S02 y con los tests de integración de la migración 0004.
+- ☐ OK  ☐ KO  Notas: ______
+
+#### PM-S05 · `moveeasy` no está expuesto en la API de Supabase
+- **Valida:** spec 05a RN-9, §4.1; OWASP A01/A05.
+- **Precondiciones:** PM-S04 hecho. Copia la clave `anon` pública (**Settings → API Keys**; no la `service_role`) y la URL del proyecto.
+- **Pasos:** 1. `make db-check-supabase` y mira la última línea. 2. En **Settings → API → Exposed schemas**, comprueba la lista. 3. `curl -s -i "https://<ref>.supabase.co/rest/v1/users" -H "apikey: <anon>" -H "Accept-Profile: moveeasy"`. 4. `curl -s -i "https://<ref>.supabase.co/rest/v1/users" -H "apikey: <anon>"`.
+- **Esperado:** 1. `API de Supabase: moveeasy NO está en Exposed schemas` (si dijera `no se puede leer pgrst.db_schemas`, fíate del panel). 2. Solo `public` y `graphql_public`. 3. Respuesta `406` con `PGRST106` («The schema must be one of the following: public, graphql_public»). 4. `404` (no existe `public.users`) o `[]`; **nunca** datos de MoveEasy. Si `moveeasy` estuviera expuesto, `db-check` falla con `PROBLEMA: el esquema moveeasy está expuesto en la API de Supabase` y las tablas seguirían protegidas por RLS sin políticas (`[]`).
+- **Verificado por el autor:** **Pendiente de ejecución por el autor** (requiere tu proyecto).
+- ☐ OK  ☐ KO  Notas: ______
+
+#### PM-S06 · La aplicación funciona sobre Supabase: registro, login, análisis, cuota y costes
+- **Valida:** spec 05a CA-8; spec 03 y 03b; spec 06 (inventario).
+- **Precondiciones:** PM-S04 hecho; `.env.pro` con `GEMINI_API_KEY` real y `ANALYSIS_DAILY_QUOTA_PER_USER` / `ANALYSIS_GLOBAL_DAILY_CAP` (por ejemplo 3 y 100). `make pro-supabase` en marcha.
+- **Pasos:** 1. En `http://localhost:3001/register` crea `ana.s06@example.com` y entra. 2. **Table Editor → moveeasy → users**: debe aparecer la fila (con `password_hash` Argon2, nunca la contraseña). 3. Crea una mudanza y una habitación, y analiza una foto (PM-E07 / PM-M06). 4. Mira `usage_counters` y `global_usage_counters` en el Table Editor y la cuota de la cabecera. 5. Repite hasta agotar la cuota (PM-G02). 6. Mide el coste del análisis en AI Studio (guía §8). 7. Cierra sesión, reinicia con `make down ENV=supabase && make pro-supabase` y vuelve a entrar.
+- **Esperado:** 2. Fila de `users` con tu email y `is_active = true`. 3. El análisis funciona (propiedades como en PM-M06); las tablas `moves`, `rooms` y `room_items` se llenan tras guardar la propuesta. 4. `usage_counters` con `count = 1` para tu usuario y `global_usage_counters` con `count = 1` del día (UTC); coinciden con «1 de N» de la pantalla. 5. `429 QUOTA_EXCEEDED` al agotar. 6. Coste medio por análisis anotado en la tabla de §8. 7. La sesión y los datos persisten (están en Supabase, no en el contenedor).
+- **Verificado por el autor:** **Pendiente de ejecución por el autor** (requiere tu proyecto y la clave de Gemini). Con el Postgres sustituto se comprobó el 2026-10-05 el alta, el login y la creación de una mudanza sobre `pro-supabase`, con `/docs` en 404.
+- ☐ OK  ☐ KO  Notas: ______
+
+#### PM-S07 · Fallos reales de Supabase: contraseña, TLS y proyecto en pausa
+- **Valida:** spec 05a RN-5, CA-7; spec 05 §casos límite (BD pausada).
+- **Precondiciones:** PM-S04 hecho. Haz una copia de `.env.supabase` y restáurala al terminar.
+- **Pasos:** 1. Cambia un carácter de la contraseña y ejecuta `make db-check-supabase`. 2. Restáurala, cambia `sslmode=require` por `sslmode=disable` y ejecuta lo mismo. 3. Cambia el puerto a `6543` (pooler de transacciones) **solo en `DATABASE_URL`** y arranca `make pro-supabase`, registra un usuario y haz un par de operaciones. 4. (Opcional) pausa el proyecto en el panel y ejecuta `make db-check-supabase` y `curl -s -w ' %{http_code}\n' http://localhost:8080/health/ready`; reactívalo.
+- **Esperado:** 1. `db_check_failed reason=AUTH error=InvalidPasswordError hint=usuario o contraseña no válidos (¿contraseña sin codificar en la URL?)` (sin el mensaje del servidor). 2. `…reason=CONFIG detail=Configuración inválida: DATABASE_URL: se exige TLS (sslmode=require)…`. 3. Funciona: el motor desactiva las sentencias preparadas, así que el pooler de transacciones sirve para la API (las migraciones **no** deben usarlo). 4. `reason=UNREACHABLE` o `TLS`; `/health/ready` da el `503` genérico; al reactivar el proyecto vuelve `200` en segundos. Ningún caso muestra URL ni contraseña.
+- **Verificado por el autor:** **Pendiente de ejecución por el autor** (requiere tu proyecto).
+- ☐ OK  ☐ KO  Notas: ______
+
+---
 ## 5. Registro de resultados y hallazgos
 
 ### 5.1 Plantilla de registro (copia esta tabla en tu informe)
@@ -1224,7 +1302,7 @@ echo $M     # abre http://localhost:3000/moves/$M/packing con ese usuario
 
 | Caso | Resultado | Notas |
 |---|---|---|
-| PM-A01 … PM-R05 | ☐ OK  ☐ KO  ☐ N/A  ☐ No ejecutable | |
+| PM-A01 … PM-S07 | ☐ OK  ☐ KO  ☐ N/A  ☐ No ejecutable | |
 
 ### 5.2 Tabla de hallazgos
 
@@ -1258,8 +1336,9 @@ tuyos.
 El encabezado de la guía dice «Casos ejecutados: N de M; pendientes del autor: K». **M** es el número de casos
 (`grep -c '^#### PM-' docs/pruebas-manuales.md`), **N** los que llevan «Verificado por el autor: ✔» (aunque una parte
 concreta sea no verificable en local, y así se indica en el caso) y **K = M − N** los que no pueden ejecutarse sin
-algo que el autor aún no tiene. Hoy son 5: PM-E07 (Gemini real, spec 04), PM-J03 (lector de pantalla, spec 04),
-PM-M06 y PM-M07 (Gemini real, spec 06) y PM-R05 (lector de pantalla, spec 06). Ningún caso se marca ☐ OK sin que
+algo que el autor aún no tiene. Hoy son 9: PM-E07 (Gemini real, spec 04), PM-J03 (lector de pantalla, spec 04),
+PM-M06 y PM-M07 (Gemini real, spec 06), PM-R05 (lector de pantalla, spec 06) y PM-S04 a PM-S07 (necesitan tu
+proyecto de Supabase, spec 05a). Ningún caso se marca ☐ OK sin que
 alguien lo haya ejecutado: las casillas son para quien repita la guía.
 
 ## 6. Trazabilidad
@@ -1287,8 +1366,24 @@ Leyenda: **PM-xx** = caso manual de esta guía (los bloques M a R son de la spec
 | CA-14 contratos existentes (`/rooms/analyze`, `/packing/estimate`) solo cambian de forma aditiva | PM-M05, PM-F01…PM-F05, PM-P08; Auto (contrato) |
 | CA-15 `lint-imports`, cobertura ≥ 90 % en `domain` y `application` y CI en verde | Auto (`make lint`, `make test`); CI: **NVL** (GitHub Actions) |
 | CA-16 cero violaciones axe *serious*/*critical* y flujo completo con teclado | PM-R01, PM-R02, PM-R03, PM-R04; lector de pantalla PM-R05 (**NVL** por el autor) |
-| CA-17 esta guía: bloques M a R, trazabilidad y plantilla de evaluación | **Parcial: 103 de 108 casos ejecutados.** Pendientes del autor: PM-M06, PM-M07 (Gemini real), PM-R05 (lector de pantalla) y, de las specs anteriores, PM-E07 y PM-J03. La plantilla de evaluación (§7) y la medición de coste (§8) están redactadas y **sin rellenar** (requieren fotos y clave reales) |
+| CA-17 esta guía: bloques M a R, trazabilidad y plantilla de evaluación | **Parcial: 103 de 108 casos ejecutados al cerrar la spec 06** (el recuento actual está en el encabezado). Pendientes del autor: PM-M06, PM-M07 (Gemini real), PM-R05 (lector de pantalla) y, de las specs anteriores, PM-E07 y PM-J03. La plantilla de evaluación (§7) y la medición de coste (§8) están redactadas y **sin rellenar** (requieren fotos y clave reales) |
 | CA-18 README: inventario, catálogo ampliado y limitaciones | README «Inventario por habitación (spec 06)»; Auto (`tests/architecture`) |
+
+### Spec 05a — `make pro` contra Supabase en local
+
+| Criterio | Casos / cobertura |
+|---|---|
+| CA-1 `make pro-supabase` sin Postgres local; `dev` y `pro` intactos | PM-S02; Auto (`test_makefile.py`, `test_compose_file.py`) |
+| CA-2 `migrate-supabase CONFIRM=yes` crea esquema y extensión, es idempotente y sin `CONFIRM` no hace nada | PM-S02 (Postgres sustituto), PM-S04 (**NVL**: tu Supabase); Auto (migración 0004 en Postgres real) |
+| CA-3 URL externa sin TLS: la app no arranca, error sin valores | PM-S01; Auto (`test_database_url.py`, `test_settings.py`) |
+| CA-4 contraseña codificada válida; sin codificar, error claro sin eco | PM-S01; Auto |
+| CA-5 RLS en todas las tablas de `moveeasy` y sin privilegios para `anon`/`authenticated`; el CI falla si falta | PM-S04 (**NVL**); Auto (`test_migration_0004.py`) |
+| CA-6 `db-check` informa de TLS, extensión, revisión, RLS y Exposed schemas | PM-S02, PM-S04, PM-S05 (**NVL**); Auto (`test_db_check.py`) |
+| CA-7 fallos clasificados sin traceback ni secretos; `/health/ready` 503 genérico | PM-S03; PM-S07 (**NVL**); Auto |
+| CA-8 registro, login, análisis, cuota y plan de cajas sobre Supabase; datos en el Table Editor | PM-S06 (**NVL**: tu Supabase y Gemini real) |
+| CA-9 ningún secreto en logs, salida de Make ni errores | PM-S01, PM-S03; Auto |
+| CA-10 `make lint`, `make test` y CI sin credenciales de Supabase | Auto; CI: **NVL** (GitHub Actions) |
+| CA-11 esta sección y `.env.example` | Bloque S; Auto (`test_readme_and_env_example.py`) |
 
 ### Spec 05 — Fase B, despliegue a Supabase y GCP
 
@@ -1420,12 +1515,12 @@ la entrada del CA-15.
 
 **Criterios no verificables en local (para la Fase B):** RLS y esquema no expuesto en Supabase (spec 03 CA-13);
 GitHub Actions y Trivy (CI); despliegue a Cloud Run, Workload Identity Federation y regiones (deployment
-CA-7, CA-8, CA-11) y todos los criterios de la spec 05; Gemini real (PM-E07, deployment CA-13, y de la spec 06
+CA-7, CA-8, CA-11) y todos los criterios de la spec 05; tu proyecto de Supabase real (PM-S04 a PM-S07); Gemini real (PM-E07, deployment CA-13, y de la spec 06
 PM-M06 y PM-M07, la evaluación de calidad de §7 y la medición de coste de §8); lector de pantalla (PM-J03 y, de la
 spec 06, PM-R05); y los `TRUSTED_PROXY_HOPS`/`WEB_TRUSTED_PROXY_HOPS` reales de la cadena de proxies de Cloud Run
 (H-03).
 
-**Pendientes de ejecución por el autor (5 casos):** PM-E07, PM-J03, PM-M06, PM-M07 y PM-R05.
+**Pendientes de ejecución por el autor (9 casos):** PM-E07, PM-J03, PM-M06, PM-M07, PM-R05 y PM-S04 a PM-S07.
 
 ## 7. Evaluación de calidad de detección (spec 06 §12, para la memoria del TFM)
 

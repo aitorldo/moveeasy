@@ -15,6 +15,8 @@ from pydantic import (
 )
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
+from moveeasy.infrastructure.config.database_url import check_database_url
+
 LogLevel = Literal["CRITICAL", "ERROR", "WARNING", "INFO", "DEBUG"]
 ThinkingLevel = Literal["minimal", "low", "medium", "high"]
 
@@ -232,6 +234,23 @@ class Settings(BaseSettings):
         return self
 
     @model_validator(mode="after")
+    def _pro_database_urls(self) -> "Settings":
+        """Spec 05a RN-1 a RN-3: en pro, TLS fuera del Postgres local y URL bien codificada."""
+        if self.app_env == "pro":
+            for var, secret in (
+                ("DATABASE_URL", self.database_url),
+                ("MIGRATION_DATABASE_URL", self.migration_database_url),
+            ):
+                if secret is not None:
+                    check_database_url(
+                        var,
+                        secret.get_secret_value(),
+                        require_tls=True,
+                        forbid_transaction_port=var == "MIGRATION_DATABASE_URL",
+                    )
+        return self
+
+    @model_validator(mode="after")
     def _pro_requires_its_variables(self) -> "Settings":
         if self.app_env != "pro":
             if self.jwt_secret is None:  # dev: efímera; con varios procesos los tokens no valdrían
@@ -278,6 +297,13 @@ class MigrationSettings(BaseSettings):
             raise ConfigurationError(
                 "Configuración inválida: MIGRATION_DATABASE_URL o DATABASE_URL: falta (obligatoria)"
             )
+        var = "MIGRATION_DATABASE_URL" if self.migration_database_url else "DATABASE_URL"
+        try:  # spec 05a: las migraciones siempre exigen TLS fuera del Postgres local
+            check_database_url(
+                var, chosen.get_secret_value(), require_tls=True, forbid_transaction_port=True
+            )
+        except ValueError as exc:
+            raise ConfigurationError(f"Configuración inválida: {exc}") from None
         return chosen
 
 

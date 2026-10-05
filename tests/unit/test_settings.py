@@ -212,7 +212,7 @@ def test_database_url_must_be_a_postgres_url(monkeypatch, env, value):
 @pytest.mark.parametrize(
     "value",
     [
-        "postgresql://u:p@db:5432/moveeasy",
+        "postgresql://u:p@db-pro:5432/moveeasy",
         "postgres://u:p@db.example.com/moveeasy?sslmode=require",
     ],
 )
@@ -571,10 +571,10 @@ def test_refresh_cookie_path_default_and_validation(monkeypatch):
 def test_migration_settings_prefer_the_direct_url_and_fall_back_to_database_url(monkeypatch):
     from moveeasy.infrastructure.config import get_migration_settings
 
-    monkeypatch.setenv("DATABASE_URL", "postgresql://u:pw@pooler:6543/db")
-    assert get_migration_settings().url.get_secret_value().endswith("@pooler:6543/db")
-    monkeypatch.setenv("MIGRATION_DATABASE_URL", "postgresql://u:pw@direct:5432/db")
-    assert get_migration_settings().url.get_secret_value().endswith("@direct:5432/db")
+    monkeypatch.setenv("DATABASE_URL", "postgresql://u:pw@pooler:5432/db?sslmode=require")
+    assert "@pooler:5432/db" in get_migration_settings().url.get_secret_value()
+    monkeypatch.setenv("MIGRATION_DATABASE_URL", "postgresql://u:pw@direct:5432/db?sslmode=require")
+    assert "@direct:5432/db" in get_migration_settings().url.get_secret_value()
 
 
 def test_migration_settings_do_not_require_the_other_pro_variables(monkeypatch):
@@ -666,3 +666,72 @@ def test_ca6_pro_without_quota_variables_exits_nonzero_and_names_them():
     assert result.returncode != 0
     assert "ANALYSIS_DAILY_QUOTA_PER_USER" in output and "ANALYSIS_GLOBAL_DAILY_CAP" in output
     assert FAKE_JWT_SECRET not in output and "input_value" not in output
+
+
+# --- Spec 05a: URLs de BD en pro -----------------------------------------------------------------
+EXTERNAL = "postgresql://postgres.abc:pw@aws-0-eu-west-1.pooler.supabase.com:5432/postgres"
+
+
+def _pro(monkeypatch, **overrides):
+    for name, value in {**PRO_VARS, **overrides}.items():
+        monkeypatch.setenv(name, value)
+
+
+def test_pro_rejects_external_database_without_tls_naming_only_the_variable(monkeypatch):
+    """CA-3: sin TLS la app no arranca; el error no lleva la URL."""
+    _pro(monkeypatch, DATABASE_URL=EXTERNAL)
+    get_settings.cache_clear()
+    with pytest.raises(ConfigurationError) as error:
+        get_settings()
+    assert "DATABASE_URL: se exige TLS" in str(error.value)
+    assert "pooler.supabase.com" not in str(error.value)
+    get_settings.cache_clear()
+
+
+def test_pro_accepts_external_database_with_tls_and_local_without(monkeypatch):
+    _pro(monkeypatch, DATABASE_URL=EXTERNAL + "?sslmode=require")
+    get_settings.cache_clear()
+    assert get_settings().database_url is not None
+    _pro(monkeypatch, DATABASE_URL="postgresql://u:p@db-pro:5432/moveeasy")
+    get_settings.cache_clear()
+    assert get_settings().database_url is not None
+    get_settings.cache_clear()
+
+
+def test_pro_rejects_transaction_pooler_for_migrations(monkeypatch):
+    """RN-3."""
+    transaction_pooler = EXTERNAL.replace(":5432", ":6543") + "?sslmode=require"
+    _pro(monkeypatch, MIGRATION_DATABASE_URL=transaction_pooler)
+    get_settings.cache_clear()
+    with pytest.raises(ConfigurationError, match="MIGRATION_DATABASE_URL: el puerto 6543"):
+        get_settings()
+    get_settings.cache_clear()
+
+
+def test_dev_does_not_require_tls(monkeypatch):
+    """RN-10."""
+    monkeypatch.setenv("APP_ENV", "dev")
+    monkeypatch.setenv("DATABASE_URL", EXTERNAL)
+    get_settings.cache_clear()
+    assert get_settings().database_url is not None
+    get_settings.cache_clear()
+
+
+def test_migration_settings_require_tls_outside_the_local_database(monkeypatch):
+    from moveeasy.infrastructure.config import MigrationSettings
+
+    monkeypatch.setenv("DATABASE_URL", EXTERNAL)
+    monkeypatch.delenv("MIGRATION_DATABASE_URL", raising=False)
+    with pytest.raises(ConfigurationError, match="DATABASE_URL: se exige TLS"):
+        _ = MigrationSettings().url
+    monkeypatch.setenv("DATABASE_URL", "postgresql://u:p@db-dev:5432/moveeasy")
+    assert MigrationSettings().url.get_secret_value().endswith("/moveeasy")
+
+
+def test_migration_settings_reject_the_transaction_pooler_port_also_as_fallback(monkeypatch):
+    from moveeasy.infrastructure.config import MigrationSettings
+
+    monkeypatch.delenv("MIGRATION_DATABASE_URL", raising=False)
+    monkeypatch.setenv("DATABASE_URL", EXTERNAL.replace(":5432", ":6543") + "?sslmode=require")
+    with pytest.raises(ConfigurationError, match="DATABASE_URL: el puerto 6543"):
+        _ = MigrationSettings().url

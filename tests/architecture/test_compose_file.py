@@ -35,6 +35,9 @@ def test_every_service_belongs_to_exactly_one_profile_so_a_bare_up_starts_nothin
         "api-pro",
         "migrate-pro",
         "web-pro",
+        "migrate-supabase",
+        "api-supabase",
+        "web-supabase",
     }
     for name, service in SERVICES.items():
         assert len(service["profiles"]) == 1, name
@@ -289,3 +292,38 @@ def test_api_trusts_one_proxy_by_default_because_next_sends_the_socket_ip():
     assert env_of("web-dev")["WEB_TRUSTED_PROXY_HOPS"].endswith(
         ":-0}"
     )  # sin proxies delante de Next
+
+
+# --- pro contra Supabase (spec 05a) --------------------------------------------------------------
+
+
+def test_supabase_profiles_have_no_local_postgres_and_dev_and_pro_are_unchanged():
+    """CA-1, RN-10: el perfil `supabase` no depende de ninguna BD del compose."""
+    assert SERVICES["api-supabase"]["profiles"] == ["supabase"]
+    assert SERVICES["web-supabase"]["profiles"] == ["supabase"]
+    assert SERVICES["migrate-supabase"]["profiles"] == ["supabase-migrate"]  # nunca en `up`
+    assert not SERVICES["api-supabase"].get("depends_on")
+    assert not SERVICES["migrate-supabase"].get("depends_on")
+    assert "db-pro" not in str(SERVICES["web-supabase"]["depends_on"])
+    # pro sigue igual: depende de db-pro y de su migración
+    assert "db-pro" in SERVICES["api-pro"]["depends_on"]
+    assert "migrate-pro" in SERVICES["api-pro"]["depends_on"]
+
+
+def test_supabase_services_reuse_the_pro_image_hardening_and_localhost_ports():
+    for name, base in (("api-supabase", "api-pro"), ("web-supabase", "web-pro")):
+        service, ref = SERVICES[name], SERVICES[base]
+        assert service["image"] == ref["image"] and service["build"] == ref["build"]
+        for key in ("read_only", "cap_drop", "security_opt", "tmpfs", "restart"):
+            assert service[key] == ref[key], (name, key)
+        assert all(str(p).startswith("127.0.0.1:") for p in service["ports"])
+    assert env_of("api-supabase")["APP_ENV"] == "pro"
+    assert env_of("web-supabase")["API_INTERNAL_URL"] == "http://api-supabase:8080"
+
+
+def test_supabase_services_take_the_database_urls_from_the_environment_only():
+    assert env_of("api-supabase")["DATABASE_URL"] == "${DATABASE_URL:-}"
+    migrate = env_of("migrate-supabase")
+    assert {"DATABASE_URL", "MIGRATION_DATABASE_URL"} <= set(migrate)
+    assert not ({"GEMINI_API_KEY", "JWT_SECRET", "POSTGRES_PASSWORD"} & set(migrate))
+    assert "supabase.co" not in COMPOSE_TEXT  # sin hosts reales

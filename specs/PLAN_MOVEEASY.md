@@ -174,3 +174,10 @@ Supuesto de horas: **lun–jue 1,5 h**, **sáb 3 h**, viernes y domingos libres 
 - [x] Paso 12: guía manual (bloques M a R, 43 casos nuevos ejecutados salvo 3 pendientes del autor), plantilla de evaluación de calidad, procedimiento de coste, trazabilidad y README
 - [ ] Paso 12 (pendiente del autor): ejecutar PM-M06, PM-M07 y PM-R05 y rellenar la evaluación de calidad con fotos reales (guía §7)
 - [ ] Paso 13: recalibrar `ANALYSIS_DAILY_QUOTA_PER_USER` y `ANALYSIS_GLOBAL_DAILY_CAP` con el coste medido (guía §8)
+
+## Spec 05a — `make pro` contra Supabase en local
+
+- [x] Configuración de BD en pro (TLS, URL codificada, puerto 6543), errores controlados, migración 0004 (pgvector y RLS), `db-check`, perfil `supabase` y documentación
+- [x] Verificado con el Supabase del autor (PM-S04 a PM-S06)
+- [ ] PM-S07: fallos reales (contraseña errónea, `sslmode=disable`, pooler 6543, proyecto en pausa)
+- [ ] Fase B: `verify-full` con el CA de Supabase y roles `moveeasy_app` / `moveeasy_migrator`

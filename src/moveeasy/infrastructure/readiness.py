@@ -6,6 +6,7 @@ from collections.abc import Callable
 import asyncpg
 
 from moveeasy.application.ports import ReadinessProbe
+from moveeasy.infrastructure.persistence.db_errors import classify_connection_error
 
 logger = logging.getLogger("moveeasy.readiness")
 
@@ -30,8 +31,13 @@ class PostgresReadinessProbe(ReadinessProbe):
         try:
             return await asyncio.wait_for(self._ping(), timeout=self._timeout_s)
         except Exception as exc:  # una sonda nunca lanza; CancelledError sí se propaga
-            # Solo el tipo del error: ni el DSN ni el mensaje del servidor (pueden llevar datos).
-            logger.warning("readiness_failed reason=%s", type(exc).__name__)
+            # Solo el tipo del error y su clasificación: ni el DSN ni el mensaje del servidor
+            # (pueden llevar datos). La respuesta HTTP sigue siendo un 503 genérico.
+            logger.warning(
+                "readiness_failed reason=%s hint=%s",
+                type(exc).__name__,
+                classify_connection_error(exc),
+            )
             return False
 
     async def _ping(self) -> bool:

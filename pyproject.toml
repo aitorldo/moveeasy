@@ -14,8 +14,11 @@ select = ["E", "F", "I", "B", "UP", "S"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["src"]
-addopts = "-ra --cov --cov-report=term-missing -m 'not external'"
-markers = ["external: llama a servicios reales (Gemini); excluido por defecto, ejecutar con -m external"]
+addopts = "-ra --cov --cov-report=term-missing -m 'not external and not supabase'"
+markers = [
+  "external: llama a servicios reales (Gemini); excluido por defecto, ejecutar con -m external",
+  "supabase: solo lectura contra un Supabase real (SUPABASE_TEST_DATABASE_URL); excluido por defecto, ejecutar con -m supabase",
+]
 
 [tool.coverage.run]
 source = ["moveeasy.domain", "moveeasy.application"]

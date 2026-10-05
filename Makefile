@@ -8,7 +8,7 @@ SHELL := /bin/bash
 .SHELLFLAGS := -eu -o pipefail -c
 
 .DEFAULT_GOAL := help
-.PHONY: help dev pro seed-demo set-quota web-lint web-test e2e api-types catalog-types down logs test lint clean deploy check-docker check-env check-env-pro dev-env no-seed-in-pro no-set-quota-in-pro
+.PHONY: help dev pro pro-supabase migrate-supabase db-check-supabase check-env-supabase seed-demo set-quota web-lint web-test e2e api-types catalog-types down logs test lint clean deploy check-docker check-env check-env-pro dev-env no-seed-in-pro no-set-quota-in-pro
 
 DOCKER ?= docker
 ENV    ?=
@@ -19,6 +19,13 @@ NPX    ?= npx
 COMPOSE := $(DOCKER) compose -f docker-compose.yml
 DEV     := $(COMPOSE) -p moveeasy-dev --env-file .env.dev --profile dev
 PRO     := $(COMPOSE) -p moveeasy-pro --env-file .env.pro --profile pro
+# pro contra Supabase (spec 05a): `.env.pro` y después `.env.supabase` (solo DATABASE_URL y
+# MIGRATION_DATABASE_URL), que sobrescribe. Proyecto compose propio; no levanta Postgres local.
+SUPA_ENV := --env-file .env.pro --env-file .env.supabase
+SUPA     := $(COMPOSE) -p moveeasy-supabase $(SUPA_ENV) --profile supabase
+SUPA_RUN := $(COMPOSE) -p moveeasy-supabase $(SUPA_ENV) --profile supabase-migrate
+MIGRATE_MODULE := moveeasy.infrastructure.persistence.migrate
+CHECK_MODULE   := moveeasy.infrastructure.persistence.check
 REQUIRED_PRO := POSTGRES_PASSWORD DATABASE_URL GEMINI_API_KEY ALLOWED_ORIGINS JWT_SECRET ANALYSIS_DAILY_QUOTA_PER_USER ANALYSIS_GLOBAL_DAILY_CAP
 
 help: ## Muestra esta ayuda (objetivo por defecto)
@@ -52,6 +59,19 @@ pro: check-docker check-env-pro ## Levanta pro en local (frontend :3001, API :80
 	@$(PRO) up -d --build --wait || { echo "pro no arrancó. Mira los logs: make logs ENV=pro"; exit 1; }
 	@echo "pro listo -> frontend http://localhost:3001 · API http://localhost:8080 (sin /docs; salud: /health/ready)."
 
+pro-supabase: check-docker check-env-supabase ## Levanta pro (:3001 y :8080) contra Supabase, sin Postgres local. Antes comprueba que la BD está migrada (make migrate-supabase CONFIRM=yes)
+	@$(SUPA_RUN) run --rm --build -T migrate-supabase python -m $(MIGRATE_MODULE) --check || { echo "La BD de Supabase no está lista. Revisa make db-check-supabase y, si faltan migraciones, make migrate-supabase CONFIRM=yes"; exit 1; }
+	@$(SUPA) up -d --build --wait || { echo "pro-supabase no arrancó. Mira los logs: docker compose -p moveeasy-supabase logs"; exit 1; }
+	@echo "pro-supabase listo -> frontend http://localhost:3001 · API http://localhost:8080 (BD: Supabase)."
+
+migrate-supabase: check-docker check-env-supabase ## Aplica las migraciones en Supabase (modifica la BD): make migrate-supabase CONFIRM=yes. Sin CONFIRM solo muestra el destino
+	@$(SUPA_RUN) run --rm --build -T migrate-supabase python -m $(MIGRATE_MODULE) --show-target
+	@[ "$(CONFIRM)" = yes ] || { echo "No se ha cambiado nada. Esto modifica la base de datos de arriba: repite con CONFIRM=yes"; exit 1; }
+	@$(SUPA_RUN) run --rm -T migrate-supabase python -m $(MIGRATE_MODULE)
+
+db-check-supabase: check-docker check-env-supabase ## Comprueba Supabase en solo lectura: TLS, versión, pgvector, revisión, RLS y Exposed schemas
+	@$(SUPA_RUN) run --rm --build -T migrate-supabase python -m $(CHECK_MODULE)
+
 WEB := $(DEV) run --rm --no-deps -T web-dev
 
 web-lint: check-docker dev-env ## Frontend: ESLint y tsc --noEmit en el contenedor web-dev
@@ -81,7 +101,7 @@ catalog-types: check-docker dev-env ## Regenera frontend/src/lib/catalog/catalog
 
 down: check-docker check-env ## Para y elimina los contenedores del entorno activo (ENV=dev|pro). NO borra volúmenes
 	@done=0; \
-	for env in dev pro; do \
+	for env in dev pro supabase; do \
 	  if [ -n "$(ENV)" ] && [ "$(ENV)" != "$$env" ]; then continue; fi; \
 	  if [ -n "$$($(DOCKER) compose -p moveeasy-$$env ps -a -q)" ]; then \
 	    $(DOCKER) compose -p moveeasy-$$env down || exit 1; done=1; \
@@ -108,6 +128,7 @@ lint: check-docker dev-env ## Ejecuta ruff, ruff format --check, lint-imports (C
 	@$(DEV) run --rm --build --no-deps -T api-dev sh -c "ruff check . && ruff format --check . && lint-imports --cache-dir /tmp/import_linter_cache && mypy"
 
 clean: check-docker check-env ## Borra el volumen de Postgres y .env.dev (dev). Con ENV=pro solo su volumen. FORCE=1 sin preguntar
+	@[ "$(ENV)" != supabase ] || { echo "No hay volumen que borrar: la BD está en Supabase y no se toca desde aquí."; exit 1; }
 	@env="$(ENV)"; [ -n "$$env" ] || env=dev; \
 	if [ "$$env" = dev ]; then what="el volumen de Postgres de dev Y el fichero .env.dev"; \
 	else what="el volumen de Postgres de pro (.env.pro se conserva)"; fi; \
@@ -133,7 +154,7 @@ no-seed-in-pro:
 	@[ "$(ENV)" != pro ] || { echo "seed-demo solo existe en dev: el usuario de prueba nunca se crea en pro."; exit 1; }
 
 check-env:
-	@case "$(ENV)" in ""|dev|pro) ;; *) echo "ENV debe ser dev o pro."; exit 1;; esac
+	@case "$(ENV)" in ""|dev|pro|supabase) ;; *) echo "ENV debe ser dev, pro o supabase."; exit 1;; esac
 
 # .env.dev se genera UNA vez desde .env.example con una contraseña aleatoria (URL-safe) y permisos 600.
 # La contraseña pasa a awk por entorno, no por argumento: los argumentos se ven con `ps`.
@@ -171,3 +192,11 @@ check-env-pro:
 	@missing=""; for v in $(REQUIRED_PRO); do grep -Eq "^$$v=.+" .env.pro || missing="$$missing $$v"; done; \
 	[ -z "$$missing" ] || { echo "Faltan en .env.pro:$$missing"; exit 1; }
 	@[ -n "$$(find .env.pro -perm 600)" ] || { chmod 600 .env.pro; echo "Ajustados los permisos de .env.pro a 600 (contiene secretos)."; }
+
+check-env-supabase:
+	@[ -f .env.pro ] || { echo "Falta .env.pro (Gemini, JWT, cuotas...). Créalo como indica make pro."; exit 1; }
+	@[ -f .env.supabase ] || { echo "Falta .env.supabase con DATABASE_URL (session pooler de Supabase, con ?sslmode=require) y MIGRATION_DATABASE_URL. Ver .env.example"; exit 1; }
+	@grep -Eq "^DATABASE_URL=.+" .env.supabase || { echo "Falta DATABASE_URL en .env.supabase"; exit 1; }
+	@missing=""; for v in $(REQUIRED_PRO); do grep -Eq "^$$v=.+" .env.pro .env.supabase || missing="$$missing $$v"; done; \
+	[ -z "$$missing" ] || { echo "Faltan en .env.pro o .env.supabase:$$missing"; exit 1; }
+	@for f in .env.pro .env.supabase; do [ -n "$$(find $$f -perm 600)" ] || { chmod 600 $$f; echo "Ajustados los permisos de $$f a 600 (contiene secretos)."; }; done

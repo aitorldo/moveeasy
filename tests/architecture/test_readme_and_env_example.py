@@ -221,3 +221,23 @@ def test_readme_states_the_accepted_risks_of_the_cost_controls():
     text = README.lower()
     assert "no hay endpoints http de administración" in text and "user_id" in README
     assert "acceso a la bd" in text or "acceso a la base de datos" in text
+
+
+# --- Supabase (spec 05a) ---------------------------------------------------------------------
+
+
+def test_env_example_documents_supabase_variables_with_placeholders_only():
+    """CA-11: `.env.supabase` y sus variables, con placeholders y sin ningún valor real."""
+    assert ".env.supabase" in ENV_EXAMPLE and "session pooler" in ENV_EXAMPLE.lower()
+    assert "sslmode=require" in ENV_EXAMPLE
+    assert "<contraseña-codificada>" in ENV_EXAMPLE and "<ref>" in ENV_EXAMPLE
+    # ninguna línea activa (sin `#`) lleva una URL real
+    for line in ENV_EXAMPLE.splitlines():
+        if line.startswith("DATABASE_URL=") or line.startswith("MIGRATION_DATABASE_URL="):
+            assert line.endswith("="), line
+
+
+def test_supabase_env_file_is_ignored_by_git_and_docker():
+    for name in (".gitignore", ".dockerignore"):
+        lines = (ROOT / name).read_text("utf-8").splitlines()
+        assert ".env.*" in lines, name

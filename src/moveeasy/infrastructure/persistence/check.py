@@ -50,11 +50,10 @@ class Report:
 async def collect(conn: asyncpg.Connection) -> Report:
     report = Report(head=head_revision())
     report.server_version = await conn.fetchval("SHOW server_version")
-    report.tls = bool(
-        await conn.fetchval(
-            "SELECT coalesce(bool_or(ssl), false) FROM pg_stat_ssl WHERE pid = pg_backend_pid()"
-        )
-    )
+    # TLS del lado del cliente (el que protege esta conexión). `pg_stat_ssl` NO sirve con un pooler:
+    # describe el tramo pooler→BD, que puede ir sin TLS aunque el nuestro vaya cifrado.
+    transport = getattr(conn, "_transport", None)
+    report.tls = transport is not None and transport.get_extra_info("ssl_object") is not None
     ext = await conn.fetchrow(
         "SELECT n.nspname, e.extversion FROM pg_extension e "
         "JOIN pg_namespace n ON n.oid = e.extnamespace WHERE e.extname = 'vector'"
@@ -72,7 +71,21 @@ async def collect(conn: asyncpg.Connection) -> Report:
     )
     report.no_rls_app = [r["t"] for r in rows if r["s"] == SCHEMA]
     report.no_rls_public = [r["t"] for r in rows if r["s"] == "public"]
-    config = await conn.fetchrow("SELECT rolconfig FROM pg_roles WHERE rolname = 'authenticator'")
+    if not await conn.fetchval("SELECT 1 FROM pg_roles WHERE rolname = 'authenticator'"):
+        config = None
+    else:  # ajustes del rol, globales o de esta base (ALTER ROLE ... [IN DATABASE ...] SET)
+        config = {
+            "rolconfig": [
+                item
+                for row in await conn.fetch(
+                    "SELECT s.setconfig FROM pg_db_role_setting s "
+                    "JOIN pg_roles r ON r.oid = s.setrole WHERE r.rolname = 'authenticator' "
+                    "AND s.setdatabase IN (0, (SELECT oid FROM pg_database "
+                    "WHERE datname = current_database()))"
+                )
+                for item in (row["setconfig"] or [])
+            ]
+        }
     if config is None:
         report.exposed = "n/a"  # sin rol authenticator: no es Supabase (p. ej. el Postgres local)
     else:

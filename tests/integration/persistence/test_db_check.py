@@ -151,3 +151,28 @@ async def test_migrate_check_exit_codes(database_url):
             await conn.execute("DROP DATABASE IF EXISTS moveeasy_empty_check")
         finally:
             await conn.close()
+
+
+async def test_db_check_reads_the_per_database_setting_of_authenticator(engine, database_url):
+    """El ajuste puede estar por base de datos (ALTER ROLE ... IN DATABASE ... SET)."""
+    dbname = database_url.rsplit("/", 1)[1].split("?")[0]
+    async with engine.begin() as conn:
+        await conn.execute(
+            text(
+                "DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='authenticator') "
+                "THEN CREATE ROLE authenticator NOLOGIN; END IF; END $$"
+            )
+        )
+        await conn.execute(
+            text(
+                f'ALTER ROLE authenticator IN DATABASE "{dbname}" '  # noqa: S608
+                "SET pgrst.db_schemas = 'public,moveeasy'"
+            )
+        )
+    try:
+        bad = db_check(database_url)
+        assert bad.returncode == 1 and "ESTÁ en Exposed schemas" in bad.stdout
+    finally:
+        async with engine.begin() as conn:
+            await conn.execute(text(f'ALTER ROLE authenticator IN DATABASE "{dbname}" RESET ALL'))
+            await conn.execute(text("DROP ROLE IF EXISTS authenticator"))

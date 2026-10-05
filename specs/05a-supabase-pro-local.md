@@ -1,6 +1,6 @@
 # SPEC-05a: `make pro` contra Supabase en local (antes de la Fase B)
 
-- **Estado:** Borrador v0.1 (pendiente de cerrar las preguntas de §13)
+- **Estado:** Aprobada v0.2 (preguntas de §13 cerradas)
 - **Extiende:** 05-deploy-gcp (RN-15, RN-16: conexión y RLS), 03-auth (RN-15, §7), deployment (RN-11: pgvector por migración)
 - **Depende de:** 03 (Alembic, `MIGRATION_DATABASE_URL`), 06 (tablas de inventario)
 - **No es la Fase B:** no hay Cloud Run, Secret Manager ni roles `moveeasy_app` / `moveeasy_migrator`; se conecta con el rol que da Supabase (`postgres`) desde `docker compose` en local.
@@ -29,10 +29,10 @@ Poder arrancar la API y el frontend de producción en local (`pro`) usando como 
 ## 4. Decisiones de diseño
 
 1. **Esquema `moveeasy`, no `public`.** El esquema `public` es el que Supabase expone por defecto a PostgREST; las tablas siguen en `moveeasy` (spec 03 RN-15) y **no** se añade `moveeasy` a *Exposed schemas* de la API de Supabase. RLS se mantiene activo igualmente (defensa en profundidad).
-2. **Perfil de compose propio `supabase`** y un fichero de entorno propio **`.env.supabase`** (ignorado por git, permisos 600), proyecto compose `moveeasy-supabase`. `make pro` queda tal cual (Postgres local); no se mezcla.
+2. **Perfil de compose propio `supabase`** y un fichero **`.env.supabase`** (ignorado por git y por `.dockerignore`, permisos 600) que contiene **solo la BD**. El compose carga `--env-file .env.pro --env-file .env.supabase`: el segundo **sobrescribe** `DATABASE_URL` y `MIGRATION_DATABASE_URL` y el resto (Gemini, JWT, cuotas...) sale de `.env.pro`. Proyecto compose `moveeasy-supabase`. `make pro` queda tal cual (Postgres local).
 3. **Las migraciones contra Supabase no se ejecutan solas.** `make pro-supabase` solo arranca los servicios y **comprueba** que la BD está en la última revisión; migrar es un paso explícito (`make migrate-supabase`) que muestra el destino (sin contraseña) y exige `CONFIRM=yes`.
 4. **Conexión recomendada: session pooler (puerto 5432)** para `DATABASE_URL` **y** `MIGRATION_DATABASE_URL` (admite DDL y es IPv4; la conexión directa `db.<ref>.supabase.co` es solo IPv6 salvo el complemento de pago y suele fallar desde Docker). El *transaction pooler* (6543) se admite para `DATABASE_URL` porque el motor ya desactiva las sentencias preparadas.
-5. **pgvector** se asegura con una migración idempotente, instalada en el esquema `extensions` (el que usa Supabase; evita el aviso de extensión en `public`).
+5. **pgvector** se asegura con una migración idempotente que crea el esquema `extensions` si no existe e instala ahí la extensión (el que usa Supabase; evita el aviso de extensión en `public`). **No se fija `search_path` en la conexión** (un parámetro de arranque lo rechazan los poolers de Supabase): el código futuro califica `extensions.vector` y `OPERATOR(extensions.<->)`; un test de integración local lo prueba.
 6. **Tablas futuras sin RLS** se evitan con una prueba de integración en el CI (cada tabla creada por las migraciones tiene `relrowsecurity`) más la comprobación en vivo de `make db-check-supabase`.
 
 ## 5. Interfaz
@@ -41,10 +41,9 @@ Poder arrancar la API y el frontend de producción en local (`pro`) usando como 
 
 | Variable | Obligatoria | Notas |
 |---|---|---|
-| `DATABASE_URL` | sí | `postgresql://postgres.<ref>:<contraseña-codificada>@aws-0-<región>.pooler.supabase.com:5432/postgres?sslmode=require` |
+| `DATABASE_URL` | sí | Session pooler: `postgresql://postgres.<ref>:<contraseña-codificada>@aws-0-<región>.pooler.supabase.com:5432/postgres?sslmode=require`. **No** la conexión directa `db.<ref>.supabase.co` (solo IPv6) |
 | `MIGRATION_DATABASE_URL` | recomendada | Misma URL (session pooler, 5432). Nunca el pooler de transacción |
-| `GEMINI_API_KEY`, `JWT_SECRET`, `ALLOWED_ORIGINS`, `ANALYSIS_DAILY_QUOTA_PER_USER`, `ANALYSIS_GLOBAL_DAILY_CAP` | sí | Como en `.env.pro` |
-| `POSTGRES_PASSWORD` | **no** | El perfil `supabase` no levanta Postgres local |
+| El resto (`GEMINI_API_KEY`, `JWT_SECRET`, `ALLOWED_ORIGINS`, cuotas, `POSTGRES_PASSWORD`...) | en `.env.pro` | No se repiten en `.env.supabase` |
 
 ### Objetivos de Make
 
@@ -52,7 +51,7 @@ Poder arrancar la API y el frontend de producción en local (`pro`) usando como 
 |---|---|
 | `make db-check-supabase` | Solo lectura: conecta con TLS, muestra versión de servidor, extensión `vector`, revisión Alembic frente al *head* y las tablas **sin RLS** en `moveeasy` y `public`. Sale con código ≠ 0 si algo falla |
 | `make migrate-supabase CONFIRM=yes` | Muestra host, puerto, base y usuario (nunca la contraseña) y aplica `alembic upgrade head` |
-| `make pro-supabase` | Exige `.env.supabase`, ejecuta la comprobación de revisión y levanta `api-pro` + `web-pro` (frontend :3001, API :8080) sin `db-pro` |
+| `make pro-supabase` | Exige `.env.pro` y `.env.supabase`, ejecuta la comprobación de revisión y levanta `api-pro` + `web-pro` (frontend :3001, API :8080) sin `db-pro` |
 | `make down ENV=supabase` | Para los servicios (no toca la BD) |
 
 ## 6. Reglas de negocio
@@ -61,11 +60,11 @@ Poder arrancar la API y el frontend de producción en local (`pro`) usando como 
 2. **RN-2 Contraseña codificada.** Si la URL no se puede interpretar (por ejemplo, la contraseña lleva `@`, `/`, `#` o `?` sin codificar), el error dice «codifica la contraseña en URL» y cómo hacerlo (`python3 -c "import urllib.parse,getpass; print(urllib.parse.quote(getpass.getpass(), safe=''))"`), sin imprimir la URL.
 3. **RN-3 Pooler.** El motor y la sonda mantienen las sentencias preparadas desactivadas con cualquier conexión; con puerto 6543 no hay otro tratamiento. Las migraciones se rechazan contra el puerto 6543 (transaction pooler): error claro que pide el session pooler o la conexión directa.
 4. **RN-4 Sin secretos en logs ni errores.** Ningún mensaje, log, *traceback* ni salida de Make contiene la URL, el usuario con la contraseña ni la contraseña. Solo host, puerto, base y usuario cuando el operador lo pide expresamente (`migrate-supabase`, `db-check-supabase`).
-5. **RN-5 Errores controlados.** `migrate`, `db-check` y `/health/ready` clasifican el fallo sin mostrar el mensaje del servidor: `DNS` (host no resuelve), `REFUSED/TIMEOUT` (no alcanzable), `TLS` (fallo SSL), `AUTH` (usuario o contraseña) o `OTHER`. `migrate` y `db-check` terminan con una línea clara y código 1 (sin *traceback*); `/health/ready` sigue respondiendo `503` genérico y registra `readiness_failed reason=<tipo> hint=<clasificación>`.
+5. **RN-5 Errores controlados.** `migrate`, `db-check` y `/health/ready` clasifican el fallo sin mostrar el mensaje del servidor: `DNS` (host no resuelve), `REFUSED/TIMEOUT` (no alcanzable), `TLS` (fallo SSL), `AUTH` (usuario o contraseña) o `OTHER`. `migrate` y `db-check` terminan con una línea clara y código 1 (sin *traceback*); `/health/ready` responde **solo un `503` genérico** (sin clasificación en la respuesta); la clasificación va únicamente a `migrate`, `db-check` y al log (`readiness_failed reason=<tipo> hint=<clasificación>`).
 6. **RN-6 pgvector idempotente.** La migración `0004` ejecuta `CREATE SCHEMA IF NOT EXISTS extensions` y `CREATE EXTENSION IF NOT EXISTS vector WITH SCHEMA extensions`. Si ya está instalada (por el panel de Supabase, en cualquier esquema) no hace nada. Si el rol no puede crearla, la migración falla con un mensaje que pide habilitarla en el panel (*Database → Extensions*). El `downgrade` no la elimina.
-7. **RN-7 RLS en todas las tablas.** La migración `0004` activa RLS en `moveeasy.alembic_version` y, de forma defensiva, en cualquier tabla del esquema `moveeasy` que no lo tenga. **No se crean políticas** (el backend usa el rol de conexión, que las ignora; no hay PostgREST ni clave `anon`). Los roles `anon` y `authenticated`, si existen, no tienen privilegios sobre `moveeasy` (se revocan, como en 0001 y 0003).
+7. **RN-7 RLS en todas las tablas.** (`alembic_version` ya vive en `moveeasy` por `version_table_schema`; no se mueve nada.) La migración `0004` activa RLS en `moveeasy.alembic_version` y, de forma defensiva, en cualquier tabla del esquema `moveeasy` que no lo tenga. **No se crean políticas** (el backend usa el rol de conexión, que las ignora; no hay PostgREST ni clave `anon`). Los roles `anon` y `authenticated`, si existen, no tienen privilegios sobre `moveeasy` (se revocan, como en 0001 y 0003).
 8. **RN-8 Tablas futuras.** Una prueba de integración con Postgres real aplica todas las migraciones y falla si alguna tabla de `moveeasy` queda con `relrowsecurity = false`. Regla para quien añada una migración: toda `op.create_table` en `moveeasy` va seguida de `ENABLE ROW LEVEL SECURITY`, y se corrobora con `make db-check-supabase`.
-9. **RN-9 `public` no se toca.** La comprobación **informa** de las tablas de `public` sin RLS, pero la migración no las modifica (podrían ser de Supabase o de otras herramientas).
+9. **RN-9 `public` no se toca.** La comprobación **informa** de las tablas de `public` sin RLS, pero la migración no las modifica (podrían ser de Supabase o de otras herramientas). Además **verifica y muestra** si `moveeasy` está en *Exposed schemas* de la API de Supabase (lee `pgrst.db_schemas` de la configuración del rol `authenticator`; si no se puede leer, lo dice y remite al panel *Settings → API → Exposed schemas*). Si lo estuviera, `db-check` falla.
 10. **RN-10 `make dev` y CI intactos.** Ningún cambio exige variables nuevas en dev ni credenciales de Supabase en el CI. Las pruebas contra Supabase real llevan el marcador `supabase`, se excluyen por defecto y se saltan sin `SUPABASE_TEST_DATABASE_URL`; son de **solo lectura**.
 11. **RN-11 Datos de prueba.** `make seed-demo` sigue siendo solo dev (nunca crea usuarios en Supabase).
 
@@ -135,6 +134,8 @@ Poder arrancar la API y el frontend de producción en local (`pro`) usando como 
 | `test_compose_supabase_profile_has_no_local_postgres_and_dev_is_unchanged` | Arquitectura | CA-1, RN-10 |
 | `test_makefile_migrate_supabase_requires_confirm_and_never_prints_secrets` | Arquitectura | CA-2, RN-4 |
 | `test_env_example_documents_supabase_variables_with_placeholders` | Arquitectura | CA-11 |
+| `test_pgvector_lives_in_extensions_schema_and_is_usable_with_qualified_names` | Integración (Postgres real) | RN-6 |
+| `test_db_check_flags_moveeasy_exposed_in_postgrest_schemas` | Integración | RN-9 |
 | `test_supabase_readonly_connection` (marcador `supabase`, requiere `SUPABASE_TEST_DATABASE_URL`) | Integración opcional | CA-8 |
 
 ## 11. Plan de implementación (un commit pequeño por paso)
@@ -153,18 +154,19 @@ Poder arrancar la API y el frontend de producción en local (`pro`) usando como 
 - **deployment RN-11:** la extensión pgvector pasa a habilitarse por migración (antes diferido).
 - **03-auth §7 / CA-13:** esta spec aporta la comprobación automática de RLS que ese criterio pedía hacer a mano.
 
-## 13. Preguntas abiertas
+## 13. Decisiones cerradas (antes preguntas abiertas)
 
-1. **P-1 Fichero de entorno.** Recomendado: **`.env.supabase`** separado (no pisa tu `.env.pro` con la clave de Gemini). Alternativa: reutilizar `.env.pro` cambiando `DATABASE_URL`.
-2. **P-2 Verificación del certificado.** Recomendado para esta fase: aceptar `sslmode=require` (cifrado sin verificar el servidor) y documentar el riesgo. Alternativa: soportar `verify-full` con el CA de Supabase montado como fichero (variable `DATABASE_SSL_ROOT_CERT`), con más código y pruebas.
-3. **P-3 Esquema.** Recomendado: mantener **`moveeasy`** (no `public`) y que la migración active RLS solo en `moveeasy`, informando de `public`. Alternativa: que también active RLS en las tablas de `public` que no la tengan (podría tocar objetos ajenos).
-4. **P-4 Tablas futuras.** Recomendado: prueba del CI + `db-check`. Alternativa añadida: un *event trigger* que active RLS en cada `CREATE TABLE` (necesita privilegios y es específico de Supabase; se documentaría, no se instalaría por defecto).
-5. **P-5 Migraciones.** Recomendado: paso explícito con `CONFIRM=yes` y `pro-supabase` que solo comprueba la revisión. Alternativa: que `pro-supabase` migre solo (como hace `make pro`).
-6. **P-6 pgvector.** Recomendado: esquema **`extensions`**. Alternativa: el esquema por defecto (`public`).
-7. **P-7 Tu proyecto de Supabase** (informativo): ¿es una BD vacía (sin tablas en `public` ni `moveeasy`)? ¿Qué versión de PostgreSQL tiene (el compose local usa 17)? ¿Qué cadena de conexión tienes: session pooler (5432), transaction pooler (6543) o directa?
+1. `.env.supabase` separado, solo con la BD; el compose carga `.env.pro` y luego `.env.supabase`.
+2. `sslmode=require` por ahora (riesgo documentado: cifra pero no verifica el servidor); `verify-full` con el CA de Supabase, en la Fase B.
+3. Esquema `moveeasy` con RLS; en `public` solo se informa. La tabla de versiones ya está en `moveeasy`.
+4. Test de CI + `db-check`; sin *event trigger*.
+5. Migraciones solo explícitas, con `CONFIRM=yes`.
+6. pgvector en el esquema `extensions`, creado por la migración; probado en local.
+7. Proyecto: BD vacía, PostgreSQL 17.11, **session pooler (5432)**. *Nota:* la cadena `db.<ref>.supabase.co:5432` que se aportó es la conexión **directa** (solo IPv6, sin ruta desde el equipo de desarrollo); hay que usar la del *session pooler* (panel *Connect*).
 
 ## 14. Historial
 
 | Versión | Cambios |
 |---|---|
 | 0.1 | Borrador inicial tras el análisis del repo (Paso 0). |
+| 0.2 | Decisiones de §13: `.env.pro` + `.env.supabase` en cascada, `require` sin verificación, pgvector en `extensions` sin `search_path` de conexión, `/health/ready` solo 503 genérico, comprobación de *Exposed schemas*. |

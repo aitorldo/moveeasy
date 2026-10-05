@@ -234,23 +234,6 @@ class Settings(BaseSettings):
         return self
 
     @model_validator(mode="after")
-    def _pro_database_urls(self) -> "Settings":
-        """Spec 05a RN-1 a RN-3: en pro, TLS fuera del Postgres local y URL bien codificada."""
-        if self.app_env == "pro":
-            for var, secret in (
-                ("DATABASE_URL", self.database_url),
-                ("MIGRATION_DATABASE_URL", self.migration_database_url),
-            ):
-                if secret is not None:
-                    check_database_url(
-                        var,
-                        secret.get_secret_value(),
-                        require_tls=True,
-                        forbid_transaction_port=var == "MIGRATION_DATABASE_URL",
-                    )
-        return self
-
-    @model_validator(mode="after")
     def _pro_requires_its_variables(self) -> "Settings":
         if self.app_env != "pro":
             if self.jwt_secret is None:  # dev: efímera; con varios procesos los tokens no valdrían
@@ -272,6 +255,23 @@ class Settings(BaseSettings):
         missing = [name for name, ok in present.items() if not ok]
         if missing:
             raise ValueError("con APP_ENV=pro son obligatorias: " + ", ".join(missing))
+        return self
+
+    @model_validator(mode="after")
+    def _pro_database_urls(self) -> "Settings":
+        """Spec 05a RN-1 a RN-3: en pro, TLS fuera del Postgres local y URL bien codificada."""
+        if self.app_env == "pro":
+            for var, secret in (
+                ("DATABASE_URL", self.database_url),
+                ("MIGRATION_DATABASE_URL", self.migration_database_url),
+            ):
+                if secret is not None:
+                    check_database_url(
+                        var,
+                        secret.get_secret_value(),
+                        require_tls=True,
+                        forbid_transaction_port=var == "MIGRATION_DATABASE_URL",
+                    )
         return self
 
 

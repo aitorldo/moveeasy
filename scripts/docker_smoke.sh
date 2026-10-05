@@ -14,7 +14,7 @@ fail() { echo "SMOKE FALLÓ: $*" >&2; exit 1; }
 cleanup() { docker rm -f "$NAME" >/dev/null 2>&1 || true; }
 trap cleanup EXIT
 
-echo "1/5 usuario, ficheros y dependencias"
+echo "1/6 usuario, ficheros y dependencias"
 uid="$(docker run --rm --entrypoint id "$IMAGE" -u)"
 [ "$uid" != "0" ] || fail "la imagen corre como root"
 if docker run --rm --entrypoint sh "$IMAGE" -c 'ls -A /app | grep -q "^\.env"'; then
@@ -31,10 +31,10 @@ for module in pip setuptools wheel; do
   fi
 done
 
-echo "2/5 CA-4: pro sin GEMINI_API_KEY"
+echo "2/6 CA-4: pro sin GEMINI_API_KEY"
 set +e
 out="$(docker run --rm -e APP_ENV=pro \
-  -e DATABASE_URL=postgresql://u:ci-secret-pw@db.invalid:5432/x \
+  -e DATABASE_URL=postgresql://u:ci-secret-pw@db.invalid:5432/x?sslmode=require \
   -e ALLOWED_ORIGINS=http://localhost:3000 \
   -e ANALYSIS_DAILY_QUOTA_PER_USER=3 -e ANALYSIS_GLOBAL_DAILY_CAP=100 \
   -e JWT_SECRET=ci-fake-jwt-secret-0123456789-abcdefghijklmnop "$IMAGE" 2>&1)"
@@ -44,7 +44,7 @@ set -e
 echo "$out" | grep -q "GEMINI_API_KEY" || fail "el error no nombra GEMINI_API_KEY"
 if echo "$out" | grep -q "ci-secret-pw"; then fail "el error imprime un valor secreto"; fi
 
-echo "3/5 CA-4: sin APP_ENV"
+echo "3/6 CA-4: sin APP_ENV"
 set +e
 out="$(docker run --rm "$IMAGE" 2>&1)"
 code=$?
@@ -52,10 +52,10 @@ set -e
 [ "$code" -ne 0 ] || fail "arrancó sin APP_ENV"
 echo "$out" | grep -q "APP_ENV" || fail "el error no nombra APP_ENV"
 
-echo "4/5 spec 03b CA-6: pro sin ANALYSIS_DAILY_QUOTA_PER_USER y ANALYSIS_GLOBAL_DAILY_CAP"
+echo "4/6 spec 03b CA-6: pro sin ANALYSIS_DAILY_QUOTA_PER_USER y ANALYSIS_GLOBAL_DAILY_CAP"
 set +e
 out="$(docker run --rm -e APP_ENV=pro \
-  -e DATABASE_URL=postgresql://u:ci-secret-pw@db.invalid:5432/x \
+  -e DATABASE_URL=postgresql://u:ci-secret-pw@db.invalid:5432/x?sslmode=require \
   -e GEMINI_API_KEY=AIza-fake-not-real \
   -e ALLOWED_ORIGINS=http://localhost:3000 \
   -e JWT_SECRET=ci-fake-jwt-secret-0123456789-abcdefghijklmnop "$IMAGE" 2>&1)"
@@ -66,7 +66,21 @@ echo "$out" | grep -q "ANALYSIS_DAILY_QUOTA_PER_USER" || fail "el error no nombr
 echo "$out" | grep -q "ANALYSIS_GLOBAL_DAILY_CAP" || fail "el error no nombra ANALYSIS_GLOBAL_DAILY_CAP"
 if echo "$out" | grep -q "ci-secret-pw"; then fail "el error imprime un valor secreto"; fi
 
-echo "5/5 CA-3: pro en marcha con valores falsos"
+echo "5/6 spec 05a CA-3: pro con una BD externa sin TLS no arranca y no imprime la URL"
+set +e
+out="$(docker run --rm -e APP_ENV=pro \
+  -e DATABASE_URL=postgresql://u:ci-secret-pw@db.invalid:5432/x \
+  -e GEMINI_API_KEY=AIza-fake-not-real \
+  -e ALLOWED_ORIGINS=http://localhost:3000 \
+  -e ANALYSIS_DAILY_QUOTA_PER_USER=3 -e ANALYSIS_GLOBAL_DAILY_CAP=100 \
+  -e JWT_SECRET=ci-fake-jwt-secret-0123456789-abcdefghijklmnop "$IMAGE" 2>&1)"
+code=$?
+set -e
+[ "$code" -ne 0 ] || fail "pro arrancó con una BD externa sin TLS"
+echo "$out" | grep -q "DATABASE_URL" || fail "el error no nombra DATABASE_URL"
+if echo "$out" | grep -q "ci-secret-pw\|db.invalid"; then fail "el error imprime la URL o su contraseña"; fi
+
+echo "6/6 CA-3: pro en marcha con valores falsos"
 docker run -d --name "$NAME" -p "127.0.0.1:${PORT}:8080" \
   -e APP_ENV=pro \
   -e DATABASE_URL=postgresql://u:ci-secret-pw@127.0.0.1:1/x \

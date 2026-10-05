@@ -735,3 +735,13 @@ def test_migration_settings_reject_the_transaction_pooler_port_also_as_fallback(
     monkeypatch.setenv("DATABASE_URL", EXTERNAL.replace(":5432", ":6543") + "?sslmode=require")
     with pytest.raises(ConfigurationError, match="DATABASE_URL: el puerto 6543"):
         _ = MigrationSettings().url
+
+
+def test_pro_reports_missing_variables_before_the_database_url_checks(monkeypatch):
+    """CI (docker_smoke CA-4): sin GEMINI_API_KEY el error la nombra aunque la URL no tenga TLS."""
+    _pro(monkeypatch, DATABASE_URL=EXTERNAL)  # sin sslmode
+    monkeypatch.delenv("GEMINI_API_KEY")
+    get_settings.cache_clear()
+    with pytest.raises(ConfigurationError, match="GEMINI_API_KEY"):
+        get_settings()
+    get_settings.cache_clear()

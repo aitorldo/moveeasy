@@ -1,6 +1,6 @@
 # SPEC-05a: `make pro` contra Supabase en local (antes de la Fase B)
 
-- **Estado:** Implementada v0.3 (verificada con un Postgres sustituto; pendiente de verificar con Supabase real: PM-S04 a PM-S07 de la guía)
+- **Estado:** Implementada v0.4 (verificada con un Postgres sustituto y con el Supabase del autor, PM-S01 a PM-S06; pendiente PM-S07, fallos reales)
 - **Extiende:** 05-deploy-gcp (RN-15, RN-16: conexión y RLS), 03-auth (RN-15, §7), deployment (RN-11: pgvector por migración)
 - **Depende de:** 03 (Alembic, `MIGRATION_DATABASE_URL`), 06 (tablas de inventario)
 - **No es la Fase B:** no hay Cloud Run, Secret Manager ni roles `moveeasy_app` / `moveeasy_migrator`; se conecta con el rol que da Supabase (`postgres`) desde `docker compose` en local.
@@ -171,3 +171,4 @@ Poder arrancar la API y el frontend de producción en local (`pro`) usando como 
 | 0.1 | Borrador inicial tras el análisis del repo (Paso 0). |
 | 0.2 | Decisiones de §13: `.env.pro` + `.env.supabase` en cascada, `require` sin verificación, pgvector en `extensions` sin `search_path` de conexión, `/health/ready` solo 503 genérico, comprobación de *Exposed schemas*. |
 | 0.3 | Implementada: `migrate --show-target`/`--check`, `db-check`, migración `0004`, servicios `api-supabase`/`web-supabase`/`migrate-supabase` (YAML con anclas, un solo perfil cada uno), clasificación `UNREACHABLE` en lugar de `REFUSED/TIMEOUT`, `MIGRATION_VERBOSE=1` para depurar y SQLSTATE con pista (42501, 58P01). |
+| 0.4 | Verificada con Supabase real (session pooler eu-west-1, PostgreSQL 17.11). `db-check` mide el TLS del lado del cliente (`pg_stat_ssl` describe el tramo pooler→BD) y lee los ajustes de `authenticator` por base de datos; en Supabase `pgrst.db_schemas` no está en la BD, así que Exposed schemas se comprueba en el panel y con el `406 PGRST106`. |

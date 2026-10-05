@@ -56,6 +56,11 @@ def main() -> None:
     except ConfigurationError as exc:  # el mensaje nombra variables, nunca valores
         print(f"migration_failed reason=CONFIG detail={exc}", file=sys.stderr)
         raise SystemExit(1) from None
+    if "--show-target" in sys.argv[1:]:
+        from moveeasy.infrastructure.persistence.check import describe_target
+
+        print(f"destino: {describe_target(url)}")  # sin la contraseña
+        raise SystemExit(0)
     if "--check" in sys.argv[1:]:
         raise SystemExit(_check_revision(url))
     try:

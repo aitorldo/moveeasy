@@ -155,7 +155,7 @@ services:
     volumes: [pgdata-pro:/var/lib/postgresql/data]
     # Sin ports: la BD no se publica
 
-  migrate-pro:
+  migrate-pro: &migrate-pro-service
     profiles: [pro]
     build: {context: ., dockerfile: Dockerfile, target: runtime}
     image: moveeasy-api:runtime
@@ -172,7 +172,7 @@ services:
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
 
-  api-pro:
+  api-pro: &api-pro-service
     profiles: [pro]
     build: {context: ., dockerfile: Dockerfile, target: runtime}
     image: moveeasy-api:runtime
@@ -201,7 +201,7 @@ services:
     security_opt: ["no-new-privileges:true"]
 
   # Frontend pro: la imagen de producción (sin diagnóstico, sin source maps, CSP estricta).
-  web-pro:
+  web-pro: &web-pro-service
     profiles: [pro]
     build:
       context: ./frontend
@@ -227,6 +227,31 @@ services:
     tmpfs: ["/tmp:size=16m,mode=1777", "/app/.next/cache:size=64m,uid=1000,gid=1000"]
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
+
+  # --- pro contra Supabase (spec 05a): mismas imágenes y endurecimiento que pro, SIN Postgres local ----
+  # `make pro-supabase` arranca solo estos dos (perfil `supabase`); las migraciones son un paso
+  # explícito (`make migrate-supabase CONFIRM=yes`, perfil `supabase-migrate`). Se cargan
+  # `.env.pro` y después `.env.supabase`, que solo sobrescribe DATABASE_URL y MIGRATION_DATABASE_URL.
+  # Puertos y nombres iguales a pro: no pueden convivir con `make pro` (otro proyecto compose).
+  migrate-supabase:
+    <<: *migrate-pro-service
+    profiles: [supabase-migrate]
+    depends_on: {}
+
+  api-supabase:
+    <<: *api-pro-service
+    profiles: [supabase]
+    depends_on: {}
+
+  web-supabase:
+    <<: *web-pro-service
+    profiles: [supabase]
+    environment:
+      API_INTERNAL_URL: http://api-supabase:8080
+      WEB_TRUSTED_PROXY_HOPS: ${WEB_TRUSTED_PROXY_HOPS:-0}
+      PORT: "3001"
+    depends_on:
+      api-supabase: {condition: service_healthy}
 
 volumes:
   pgdata-dev:

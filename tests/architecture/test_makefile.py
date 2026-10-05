@@ -14,6 +14,9 @@ PUBLIC_TARGETS = [
     "help",
     "dev",
     "pro",
+    "pro-supabase",
+    "migrate-supabase",
+    "db-check-supabase",
     "seed-demo",
     "set-quota",
     "web-lint",
@@ -36,6 +39,7 @@ echo "docker $*" >> "$FAKE_DOCKER_LOG"
 case "$*" in
   *"-p moveeasy-dev"*" ps "*) [ -n "$FAKE_RUNNING_DEV" ] && echo dev-container-id ;;
   *"-p moveeasy-pro"*" ps "*) [ -n "$FAKE_RUNNING_PRO" ] && echo pro-container-id ;;
+  *"-p moveeasy-supabase"*" ps "*) [ -n "$FAKE_RUNNING_SUPABASE" ] && echo supabase-container-id ;;
 esac
 exit ${FAKE_DOCKER_EXIT:-0}
 """
@@ -745,3 +749,124 @@ def test_e2e_write_limit_relaxation_is_only_in_the_e2e_target():
     assert "RATE_LIMIT_WRITE_USER" not in outside and "RATE_LIMIT_WRITE_IP" not in outside
     compose = (ROOT / "docker-compose.yml").read_text("utf-8")
     assert "1000/minute" not in compose
+
+
+# --- Supabase (spec 05a) -------------------------------------------------------------------------
+SUPABASE_URL = (
+    "postgresql://postgres.abc:pw-supa-SECRET4@aws-0-eu.pooler.supabase.com:5432/postgres"
+)
+
+
+def write_supabase_env(project, **overrides):
+    project.write_env("env-tmp", **PRO_VALUES)
+    shutil.move(project.dir / "env-tmp", project.dir / ".env.pro")
+    values = {"DATABASE_URL": SUPABASE_URL + "?sslmode=require", **overrides}
+    project.write_env("env-tmp", **values)
+    shutil.move(project.dir / "env-tmp", project.dir / ".env.supabase")
+
+
+def test_supabase_targets_without_env_supabase_fail_with_instructions_and_never_touch_docker(
+    project,
+):
+    project.write_env("env-tmp", **PRO_VALUES)
+    shutil.move(project.dir / "env-tmp", project.dir / ".env.pro")
+    for target in ("pro-supabase", "migrate-supabase", "db-check-supabase"):
+        result = project.make(target, "CONFIRM=yes")
+        assert result.returncode != 0
+        assert ".env.supabase" in result.stdout + result.stderr
+    assert project.calls() == []
+
+
+def test_supabase_targets_without_env_pro_fail(project):
+    result = project.make("pro-supabase")
+    assert result.returncode != 0 and ".env.pro" in result.stdout + result.stderr
+    assert project.calls() == []
+
+
+def test_supabase_with_missing_database_url_names_it_without_values(project):
+    write_supabase_env(project, DATABASE_URL="")
+    result = project.make("db-check-supabase")
+    out = result.stdout + result.stderr
+    assert result.returncode != 0 and "DATABASE_URL" in out
+    assert "pw-pro-SECRET1" not in out and project.calls() == []
+
+
+def test_pro_supabase_checks_migrations_then_starts_only_the_supabase_profile(project):
+    """CA-1: sin Postgres local; carga .env.pro y luego .env.supabase."""
+    write_supabase_env(project)
+    result = project.make("pro-supabase")
+    assert result.returncode == 0, result.stderr
+    calls = project.calls()
+    check, up = calls[0], calls[-1]
+    assert "-p moveeasy-supabase --env-file .env.pro --env-file .env.supabase" in check
+    assert "--profile supabase-migrate run --rm --build -T migrate-supabase" in check
+    assert check.endswith("persistence.migrate --check")
+    assert "--profile supabase" in up and up.endswith("up -d --build --wait")
+    assert all("db-pro" not in c and "--profile pro" not in c for c in calls)
+    assert "http://localhost:3001" in result.stdout
+    for secret in ("pw-supa-SECRET4", "pw-pro-SECRET1", "AIza-SECRET2"):
+        assert secret not in result.stdout + result.stderr
+
+
+def test_pro_supabase_does_not_start_anything_when_migrations_are_pending(project):
+    write_supabase_env(project)
+    result = project.make("pro-supabase", env={"FAKE_DOCKER_EXIT": "2"})
+    assert result.returncode != 0
+    assert "make migrate-supabase CONFIRM=yes" in result.stdout + result.stderr
+    assert not any(" up " in c for c in project.calls())
+
+
+def test_migrate_supabase_requires_confirm_and_only_shows_the_target_without_it(project):
+    """CA-2: sin CONFIRM=yes no ejecuta nada."""
+    write_supabase_env(project)
+    result = project.make("migrate-supabase")
+    assert result.returncode != 0
+    assert "CONFIRM=yes" in result.stdout + result.stderr
+    (call,) = project.calls()
+    assert call.endswith("persistence.migrate --show-target")
+
+
+def test_migrate_supabase_with_confirm_migrates_and_never_prints_secrets(project):
+    write_supabase_env(project)
+    result = project.make("migrate-supabase", "CONFIRM=yes")
+    assert result.returncode == 0, result.stderr
+    show, migrate = project.calls()
+    assert show.endswith("--show-target") and migrate.endswith("persistence.migrate")
+    assert "-p moveeasy-supabase" in migrate and "--profile supabase-migrate" in migrate
+    assert "pw-supa-SECRET4" not in result.stdout + result.stderr
+
+
+def test_db_check_supabase_runs_the_read_only_check_module(project):
+    write_supabase_env(project)
+    result = project.make("db-check-supabase")
+    assert result.returncode == 0, result.stderr
+    (call,) = project.calls()
+    assert call.endswith("python -m moveeasy.infrastructure.persistence.check")
+
+
+def test_supabase_env_permissions_are_tightened_to_600(project):
+    write_supabase_env(project)
+    (project.dir / ".env.supabase").chmod(0o644)
+    result = project.make("db-check-supabase")
+    assert result.returncode == 0
+    assert stat.S_IMODE((project.dir / ".env.supabase").stat().st_mode) == 0o600
+
+
+def test_down_and_clean_with_env_supabase(project):
+    result = project.make("down", "ENV=supabase", env={"FAKE_RUNNING_SUPABASE": "1"})
+    assert result.returncode == 0
+    clean = project.make("clean", "ENV=supabase", "FORCE=1")
+    assert clean.returncode != 0 and "Supabase" in clean.stdout + clean.stderr
+    assert not any("down -v" in c for c in project.calls())
+
+
+def test_the_supabase_targets_do_not_change_dev_and_pro_targets():
+    lines = (ROOT / "Makefile").read_text("utf-8").splitlines()
+    start = next(i for i, line in enumerate(lines) if line.startswith("pro:"))
+    recipe = [lines[start]]
+    for line in lines[start + 1 :]:
+        if not line.startswith("\t"):
+            break
+        recipe.append(line)
+    block = "\n".join(recipe)
+    assert "$(PRO) up -d --build --wait" in block and "supabase" not in block

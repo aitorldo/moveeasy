@@ -68,7 +68,25 @@ def classify_connection_error(exc: BaseException) -> str:
     return OTHER
 
 
+# Códigos SQLSTATE (no secretos) con una pista útil: p. ej. al crear la extensión vector
+SQLSTATE_HINTS = {
+    "42501": "privilegios insuficientes (¿extensión vector? habilítala en Database > Extensions)",
+    "58P01": "la extensión vector no está disponible en este servidor",
+}
+
+
+def sqlstate_of(exc: BaseException) -> str | None:
+    for item in _chain(exc):
+        code = getattr(item, "sqlstate", None)
+        if isinstance(code, str):
+            return code
+    return None
+
+
 def describe_failure(exc: BaseException) -> tuple[str, str]:
-    """(categoría, pista) sin ningún dato de la excepción salvo su clasificación."""
+    """(categoría, pista) sin ningún dato de la excepción salvo su clasificación y su SQLSTATE."""
     category = classify_connection_error(exc)
+    code = sqlstate_of(exc)
+    if category == OTHER and code in SQLSTATE_HINTS:
+        return f"SQLSTATE_{code}", SQLSTATE_HINTS[code]
     return category, HINTS[category]

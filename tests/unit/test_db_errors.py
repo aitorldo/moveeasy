@@ -49,3 +49,10 @@ def test_description_never_contains_the_exception_message():
     category, hint = describe_failure(wrapped(socket.gaierror(-2, "db.SECRETHOST.supabase.co")))
     assert category == DNS
     assert "SECRET" not in hint and "supabase" not in hint
+
+
+def test_sqlstate_with_hint_is_reported_without_the_message():
+    inner = asyncpg.InsufficientPrivilegeError("permission denied for extension SECRETNAME")
+    category, hint = describe_failure(wrapped(inner))
+    assert category == "SQLSTATE_42501" and "vector" in hint
+    assert "SECRETNAME" not in hint

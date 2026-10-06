@@ -1,0 +1,429 @@
+{
+  "version": "1.0.0",
+  "routes": {
+    "/": {
+      "fields": []
+    },
+    "/login": {
+      "fields": [
+        {
+          "field_id": "login_email",
+          "label": "Email",
+          "description": "El correo con el que te registraste.",
+          "examples": [
+            "ana@ejemplo.com"
+          ],
+          "common_mistakes": [
+            "Escribir un correo distinto al del registro"
+          ]
+        },
+        {
+          "field_id": "login_password",
+          "label": "Contraseña",
+          "description": "La contraseña de tu cuenta. Tras varios intentos fallidos tendrás que esperar unos minutos antes de volver a probar.",
+          "examples": [],
+          "common_mistakes": [
+            "Tener las mayúsculas activadas sin darte cuenta"
+          ]
+        }
+      ]
+    },
+    "/register": {
+      "fields": [
+        {
+          "field_id": "register_email",
+          "label": "Email",
+          "description": "Será tu usuario para entrar en MoveEasy. Debe ser un correo válido y no estar ya registrado.",
+          "examples": [
+            "ana@ejemplo.com"
+          ],
+          "common_mistakes": [
+            "Usar un correo ya registrado"
+          ]
+        },
+        {
+          "field_id": "register_password",
+          "label": "Contraseña",
+          "description": "Entre 12 y 128 caracteres. Una frase larga y fácil de recordar es mejor que una palabra corta; las contraseñas muy comunes se rechazan.",
+          "examples": [
+            "una frase larga que solo tú conozcas"
+          ],
+          "common_mistakes": [
+            "Usar una contraseña de menos de 12 caracteres",
+            "Usar una contraseña muy común"
+          ]
+        }
+      ]
+    },
+    "/account": {
+      "fields": [
+        {
+          "field_id": "delete_account_password",
+          "label": "Contraseña (borrar la cuenta)",
+          "description": "Tu contraseña actual, para confirmar que quieres borrar la cuenta. Se borran también tus mudanzas, habitaciones y objetos y no se puede deshacer.",
+          "examples": [],
+          "common_mistakes": [
+            "Intentarlo varias veces con una contraseña incorrecta: se bloquea unos minutos"
+          ]
+        }
+      ]
+    },
+    "/analyze": {
+      "fields": [
+        {
+          "field_id": "analyze_room_type",
+          "label": "Tipo de habitación",
+          "description": "El tipo de habitación de la foto. Ayuda a proponer los objetos más habituales de ese tipo de habitación.",
+          "examples": [
+            "Salón"
+          ],
+          "common_mistakes": []
+        },
+        {
+          "field_id": "analyze_photo",
+          "label": "Foto de la habitación",
+          "description": "Una foto de la habitación en formato JPEG, PNG o WEBP, de hasta 10 MB. La foto no se guarda: solo se usa para proponer los objetos. Cada análisis gasta uno de tus análisis diarios. Evita fotos en las que salgan personas.",
+          "examples": [],
+          "common_mistakes": [
+            "Subir un fichero que no es una imagen",
+            "Subir una foto de más de 10 MB"
+          ]
+        },
+        {
+          "field_id": "analyze_room_name",
+          "label": "Nombre de la habitación",
+          "description": "El nombre con el que se añade la habitación a tu mudanza. Debe ser único entre tus habitaciones, sin distinguir mayúsculas.",
+          "examples": [
+            "Salón"
+          ],
+          "common_mistakes": [
+            "Repetir el nombre de una habitación que ya añadiste"
+          ]
+        }
+      ]
+    },
+    "/packing": {
+      "fields": [
+        {
+          "field_id": "packing_content_level",
+          "label": "Nivel de contenido",
+          "description": "Cuánto contenido estimar además de los objetos que indicas: minimalista, normal o abundante. Solo cambia el contenido estimado de cada habitación, no los objetos que añadiste.",
+          "examples": [
+            "Normal"
+          ],
+          "common_mistakes": [
+            "Esperar que cambie los objetos que ya añadiste"
+          ]
+        },
+        {
+          "field_id": "packing_room_name",
+          "label": "Nombre de la habitación",
+          "description": "El nombre de la habitación que añades a mano. Debe ser único entre tus habitaciones.",
+          "examples": [
+            "Garaje"
+          ],
+          "common_mistakes": [
+            "Dejarlo vacío",
+            "Repetir un nombre ya usado"
+          ]
+        },
+        {
+          "field_id": "packing_room_type",
+          "label": "Tipo de habitación",
+          "description": "El tipo de habitación; determina el contenido base que se estima para ella.",
+          "examples": [
+            "Trastero"
+          ],
+          "common_mistakes": []
+        },
+        {
+          "field_id": "packing_item",
+          "label": "Objeto",
+          "description": "El objeto de la lista del catálogo. Si no está, elige «Otro objeto» e indica su volumen estimado.",
+          "examples": [],
+          "common_mistakes": [
+            "No elegir ningún objeto"
+          ]
+        },
+        {
+          "field_id": "packing_item_quantity",
+          "label": "Cantidad del objeto",
+          "description": "El número de unidades, un entero entre 1 y 50.",
+          "examples": [
+            "2"
+          ],
+          "common_mistakes": [
+            "Poner 0, un decimal o más de 50"
+          ]
+        },
+        {
+          "field_id": "packing_item_volume",
+          "label": "Volumen estimado (m³)",
+          "description": "Solo para «Otro objeto»: el volumen estimado de una unidad, entre 0,01 y 3,00 m³, con coma o con punto.",
+          "examples": [
+            "0,40"
+          ],
+          "common_mistakes": [
+            "Salirse del rango de 0,01 a 3,00 m³"
+          ]
+        }
+      ]
+    },
+    "/moves": {
+      "fields": [
+        {
+          "field_id": "move_name",
+          "label": "Nombre de la mudanza",
+          "description": "El nombre con el que reconocerás esta mudanza, de 1 a 80 caracteres. Sirve solo para identificarla en tu lista.",
+          "examples": [
+            "Mudanza a Valencia",
+            "Piso nuevo 2026"
+          ],
+          "common_mistakes": [
+            "Dejarlo vacío",
+            "Usar un nombre de más de 80 caracteres"
+          ]
+        },
+        {
+          "field_id": "move_date",
+          "label": "Fecha de la mudanza",
+          "description": "La fecha prevista de tu mudanza. Es opcional: puedes dejarla en blanco y no tiene por qué ser definitiva.",
+          "examples": [
+            "15/11/2026"
+          ],
+          "common_mistakes": [
+            "Pensar que es obligatoria: se puede dejar vacía"
+          ]
+        }
+      ]
+    },
+    "/moves/[id]": {
+      "fields": [
+        {
+          "field_id": "move_name",
+          "label": "Nombre de la mudanza",
+          "description": "El nombre con el que reconocerás esta mudanza, de 1 a 80 caracteres. Sirve solo para identificarla en tu lista.",
+          "examples": [
+            "Mudanza a Valencia",
+            "Piso nuevo 2026"
+          ],
+          "common_mistakes": [
+            "Dejarlo vacío",
+            "Usar un nombre de más de 80 caracteres"
+          ]
+        },
+        {
+          "field_id": "room_name",
+          "label": "Nombre de la habitación",
+          "description": "El nombre de la habitación dentro de esta mudanza, de 1 a 80 caracteres. Sirve para identificarla en el plan de cajas.",
+          "examples": [
+            "Salón",
+            "Dormitorio de Ana"
+          ],
+          "common_mistakes": [
+            "Dejarlo vacío"
+          ]
+        },
+        {
+          "field_id": "room_type",
+          "label": "Tipo de habitación",
+          "description": "El tipo de habitación (salón, cocina, dormitorio...). Ayuda a proponer los objetos más habituales y a estimar el contenido que se suele guardar en ella.",
+          "examples": [
+            "Salón",
+            "Cocina"
+          ],
+          "common_mistakes": [
+            "Elegir «Otra habitación» cuando existe un tipo más concreto"
+          ]
+        }
+      ]
+    },
+    "/moves/[id]/rooms/[roomId]": {
+      "fields": [
+        {
+          "field_id": "room_name",
+          "label": "Nombre de la habitación",
+          "description": "El nombre de la habitación, de 1 a 80 caracteres.",
+          "examples": [
+            "Salón"
+          ],
+          "common_mistakes": [
+            "Dejarlo vacío"
+          ]
+        },
+        {
+          "field_id": "room_photo",
+          "label": "Foto de la habitación",
+          "description": "Una foto de la habitación en formato JPEG, PNG o WEBP, de hasta 10 MB. La foto no se guarda: solo se usa para proponer los objetos. Cada análisis gasta uno de tus análisis diarios. Evita fotos en las que salgan personas. La propuesta no se guarda en la habitación hasta que pulses «Guardar en la habitación».",
+          "examples": [],
+          "common_mistakes": [
+            "Subir un fichero que no es una imagen",
+            "Subir una foto de más de 10 MB"
+          ]
+        },
+        {
+          "field_id": "item_kind",
+          "label": "Tipo de objeto",
+          "description": "«Del catálogo» usa un objeto con su volumen ya conocido. «Personalizado» sirve para algo que no está en el catálogo: tú indicas su volumen o sus medidas.",
+          "examples": [],
+          "common_mistakes": [
+            "Crear un objeto personalizado cuando ya existe uno parecido en el catálogo"
+          ]
+        },
+        {
+          "field_id": "item_name",
+          "label": "Nombre del objeto",
+          "description": "El nombre del objeto personalizado, de 1 a 80 caracteres.",
+          "examples": [
+            "Baúl antiguo",
+            "Caja de herramientas"
+          ],
+          "common_mistakes": [
+            "Dejarlo vacío"
+          ]
+        },
+        {
+          "field_id": "item_category",
+          "label": "Categoría",
+          "description": "La categoría del objeto personalizado. Sirve para agruparlo en la lista de la habitación y para decidir en qué tipo de caja se reparte.",
+          "examples": [
+            "Muebles",
+            "Menaje"
+          ],
+          "common_mistakes": [
+            "Elegir «Otros» por defecto sin mirar si existe una categoría mejor"
+          ]
+        },
+        {
+          "field_id": "item_volume",
+          "label": "Volumen por unidad (m³)",
+          "description": "El volumen de una unidad en metros cúbicos, con coma o con punto. Debe ser mayor que cero y hay un tope de volumen por línea. Si no lo sabes, indica las medidas en centímetros y se calcula solo.",
+          "examples": [
+            "0,25",
+            "0.4"
+          ],
+          "common_mistakes": [
+            "Poner el volumen total en lugar del de una unidad",
+            "Confundir litros con metros cúbicos (1 m³ = 1000 litros)"
+          ]
+        },
+        {
+          "field_id": "item_width",
+          "label": "Ancho (cm)",
+          "description": "El ancho de una unidad en centímetros. Junto con el fondo y el alto se calcula el volumen (ancho × fondo × alto).",
+          "examples": [
+            "60"
+          ],
+          "common_mistakes": [
+            "Escribirlo en metros en vez de en centímetros"
+          ]
+        },
+        {
+          "field_id": "item_depth",
+          "label": "Fondo (cm)",
+          "description": "El fondo de una unidad en centímetros (lo que mide de delante hacia atrás).",
+          "examples": [
+            "40"
+          ],
+          "common_mistakes": [
+            "Escribirlo en metros en vez de en centímetros"
+          ]
+        },
+        {
+          "field_id": "item_height",
+          "label": "Alto (cm)",
+          "description": "El alto de una unidad en centímetros.",
+          "examples": [
+            "80"
+          ],
+          "common_mistakes": [
+            "Escribirlo en metros en vez de en centímetros"
+          ]
+        },
+        {
+          "field_id": "item_quantity",
+          "label": "Cantidad",
+          "description": "El número de unidades, un entero. Es de 1 a 50 y, en los objetos a granel como libros o ropa, hasta 1000.",
+          "examples": [
+            "1",
+            "4"
+          ],
+          "common_mistakes": [
+            "Poner 0 o un número decimal",
+            "Pasar del máximo permitido"
+          ]
+        },
+        {
+          "field_id": "item_fragile",
+          "label": "Delicado",
+          "description": "Márcalo si el objeto se puede romper o dañar con facilidad. Los objetos delicados van en cajas delicadas, separados de los demás.",
+          "examples": [],
+          "common_mistakes": [
+            "No marcar como delicado cristal, espejos o electrónica"
+          ]
+        },
+        {
+          "field_id": "item_boxable",
+          "label": "Va en caja",
+          "description": "Márcalo si el objeto se embala en una caja (libros, menaje, ropa...). Los muebles y los objetos muy grandes no van en caja y aparecen aparte.",
+          "examples": [],
+          "common_mistakes": [
+            "Marcar «Va en caja» un mueble grande"
+          ]
+        },
+        {
+          "field_id": "item_notes",
+          "label": "Notas",
+          "description": "Una nota opcional sobre el objeto. No hace falta rellenarla y no incluyas datos personales.",
+          "examples": [],
+          "common_mistakes": [
+            "Escribir datos personales en las notas"
+          ]
+        },
+        {
+          "field_id": "import_mode",
+          "label": "Cómo guardar la propuesta",
+          "description": "«Añadir» suma lo propuesto a los objetos que ya hay. «Reemplazar» sustituye los objetos detectados por IA que no hayas editado; lo que añadiste o editaste a mano se conserva.",
+          "examples": [],
+          "common_mistakes": [
+            "Usar «Añadir» al volver a analizar y duplicar objetos"
+          ]
+        }
+      ]
+    },
+    "/moves/[id]/packing": {
+      "fields": [
+        {
+          "field_id": "plan_content_level",
+          "label": "Nivel de contenido",
+          "description": "Cuánto contenido estimar además de los objetos inventariados: minimalista, normal o abundante. Solo cambia el contenido estimado, no los objetos que ya guardaste.",
+          "examples": [
+            "Normal"
+          ],
+          "common_mistakes": []
+        },
+        {
+          "field_id": "plan_filter_room",
+          "label": "Habitación",
+          "description": "Filtra la lista de cajas por habitación. Es solo un filtro de pantalla: no cambia el plan.",
+          "examples": [],
+          "common_mistakes": []
+        },
+        {
+          "field_id": "plan_filter_size",
+          "label": "Tamaño de caja",
+          "description": "Filtra la lista de cajas por tamaño (pequeña, mediana o grande). Es solo un filtro de pantalla.",
+          "examples": [],
+          "common_mistakes": []
+        },
+        {
+          "field_id": "plan_only_fragile",
+          "label": "Solo delicadas",
+          "description": "Muestra únicamente las cajas delicadas, que llevan objetos frágiles y no se mezclan con las demás.",
+          "examples": [],
+          "common_mistakes": []
+        }
+      ]
+    }
+  }
+}

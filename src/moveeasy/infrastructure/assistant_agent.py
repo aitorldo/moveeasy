@@ -8,7 +8,8 @@ RN-03) y no activa ninguna telemetría de LangChain/LangSmith.
 
 import asyncio
 import logging
-from collections.abc import AsyncIterator
+import os
+from collections.abc import AsyncIterator, Mapping
 from typing import Any, TypedDict
 from uuid import uuid4
 
@@ -39,6 +40,31 @@ from moveeasy.domain.assistant import (
 logger = logging.getLogger("moveeasy.assistant.agent")
 
 
+_TRACING_VARIABLES = (
+    "LANGSMITH_TRACING",
+    "LANGCHAIN_TRACING_V2",
+    "LANGCHAIN_TRACING",
+    "LANGSMITH_TRACING_V2",
+)
+
+
+class TelemetryEnabledError(Exception):
+    """Hay telemetría remota de LangChain/LangSmith activa: enviaría los mensajes del usuario (y
+    los fragmentos del prompt) a un tercero. El mensaje nombra la variable, nunca su valor."""
+
+
+def ensure_no_remote_tracing(environ: Mapping[str, str] | None = None) -> None:
+    """LangGraph/LangChain pueden enviar trazas a LangSmith con solo definir una variable de
+    entorno (p. ej. en el equipo de quien ejecuta un comando). El asistente se niega a arrancar así
+    (A02/A09, LLM02): el contenido de las conversaciones no sale a ningún servicio de trazas."""
+    env = os.environ if environ is None else environ
+    for name in _TRACING_VARIABLES:
+        if env.get(name, "").strip().lower() in {"1", "true", "yes", "on"}:
+            raise TelemetryEnabledError(
+                f"{name} está activa: desactívala, las conversaciones no salen a LangSmith"
+            )
+
+
 class _State(TypedDict, total=False):
     request: AssistantRequest
     chunks: list[KnowledgeChunk]
@@ -55,6 +81,7 @@ class LangGraphAssistantAgent(AssistantAgent):
         max_output_tokens: int,
         request_timeout_s: float,
     ) -> None:
+        ensure_no_remote_tracing()
         self._llm, self._retriever, self._tools = llm, retriever, tools
         self._system_prompt, self._max_tokens = system_prompt, max_output_tokens
         self._timeout = request_timeout_s

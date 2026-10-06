@@ -37,6 +37,10 @@ from moveeasy.application.ports import (
     VisionAnalyzer,
 )
 from moveeasy.application.session_service import SessionIssuer
+from moveeasy.infrastructure.assistant_agent import (
+    TelemetryEnabledError,
+    ensure_no_remote_tracing,
+)
 from moveeasy.infrastructure.assistant_prompt import (
     DEFAULT_PROMPT_PATH,
     SystemPromptError,
@@ -168,6 +172,14 @@ def _field_help_catalog() -> JsonFieldHelpCatalog:
         raise
 
 
+def _no_remote_tracing() -> None:
+    try:
+        ensure_no_remote_tracing()
+    except TelemetryEnabledError as exc:
+        logging.getLogger("moveeasy.startup").critical("startup_aborted: %s", exc)
+        raise ConfigurationError(f"Configuración inválida: {exc}") from None
+
+
 def _system_prompt() -> str:
     try:
         return load_system_prompt(DEFAULT_PROMPT_PATH)
@@ -251,6 +263,7 @@ def build_adapters(
         knowledge = PgVectorKnowledgeStore(sessions)
         feedback = SqlFeedbackRepository(sessions)
         dispose = engine.dispose
+    _no_remote_tracing()
     field_help = _field_help_catalog()
     assistant_factory = AssistantFactory(
         settings,

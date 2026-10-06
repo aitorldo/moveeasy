@@ -184,3 +184,36 @@ async def test_the_retrieval_query_is_the_last_user_message_only():
     retriever = StubRetriever([chunk()])
     await run(agent(ScriptedLLM([LLMChunk("ok")]), retriever), request("¿Y los libros?"))
     assert retriever.queries == ["¿Y los libros?"]
+
+
+# --- Telemetría remota de LangChain (A02/A09, LLM02) ---------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "name",
+    ["LANGSMITH_TRACING", "LANGCHAIN_TRACING_V2", "LANGCHAIN_TRACING", "LANGSMITH_TRACING_V2"],
+)
+@pytest.mark.parametrize("value", ["true", "TRUE", "1", " yes ", "on"])
+def test_the_agent_refuses_to_exist_with_remote_tracing_enabled(name, value, monkeypatch):
+    from moveeasy.infrastructure.assistant_agent import TelemetryEnabledError
+
+    monkeypatch.setenv(name, value)
+    with pytest.raises(TelemetryEnabledError) as error:
+        agent(ScriptedLLM())
+    assert name in str(error.value)
+
+
+@pytest.mark.parametrize("value", ["", "false", "0", "off", "no"])
+def test_tracing_disabled_or_unset_is_fine(value, monkeypatch):
+    monkeypatch.setenv("LANGSMITH_TRACING", value)
+    monkeypatch.delenv("LANGCHAIN_TRACING_V2", raising=False)
+    assert agent(ScriptedLLM()) is not None
+
+
+def test_the_app_refuses_to_start_with_remote_tracing(monkeypatch):
+    from moveeasy.infrastructure.config import ConfigurationError, Settings
+    from moveeasy.interfaces.api.composition import build_adapters
+
+    monkeypatch.setenv("LANGSMITH_TRACING", "true")
+    with pytest.raises(ConfigurationError, match="LANGSMITH_TRACING"):
+        build_adapters(Settings(app_env="dev"))

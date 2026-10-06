@@ -1,6 +1,7 @@
 """Asistente de chat (spec 07a §6): `POST /assistant/chat` (SSE) y `POST /assistant/feedback`."""
 
 import logging
+import re
 from collections.abc import AsyncIterator
 from typing import Annotated, Any
 from uuid import uuid4
@@ -34,6 +35,7 @@ from moveeasy.interfaces.api.schemas import ErrorResponse
 from moveeasy.interfaces.assistant_wiring import AssistantFactory
 
 logger = logging.getLogger("moveeasy.api")
+_REQUEST_ID = re.compile(r"[A-Za-z0-9._-]{1,64}")
 
 # Privado por defecto (spec 03, RN-7): la autenticación se resuelve ANTES que el cuerpo
 router = APIRouter(
@@ -79,6 +81,13 @@ async def _stream(
         await events.aclose()  # type: ignore[attr-defined]
 
 
+def _request_id(request: Request) -> str:
+    """Correlación de logs: el `X-Request-Id` del cliente solo se acepta si es inocuo (evita
+    falsificar o inyectar líneas en el log); si no, uno nuevo."""
+    given = request.headers.get("x-request-id", "")
+    return given if _REQUEST_ID.fullmatch(given) else uuid4().hex
+
+
 @router.post(
     "/chat",
     response_class=StreamingResponse,
@@ -95,7 +104,7 @@ async def chat(
     events = ask.execute(
         AskAssistantCommand(
             user_id=user_id,
-            request_id=request.headers.get("x-request-id", "")[:64] or uuid4().hex,
+            request_id=_request_id(request),
             messages=[(m.role, m.content) for m in body.messages],
             route=body.screen_context.route,
             field_id=body.screen_context.field_id,

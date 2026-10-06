@@ -315,6 +315,21 @@ def test_an_unexpected_failure_mid_stream_does_not_leak_details():
     assert [n for n, _ in sse(response)] == ["token", "error"] and SECRET not in response.text
 
 
+@pytest.mark.parametrize("given", ["req-123_ok.A", "a" * 64])
+def test_a_harmless_request_id_is_used_for_correlation(given, capsys):
+    app, _ = build()
+    client_for(app).post(CHAT, json=body(), headers={"X-Request-Id": given})
+    assert f"request_id={given} " in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("given", ["a" * 65, "evil id", "<script>", "a;b", "x\ty"])
+def test_a_hostile_request_id_is_replaced_so_logs_cannot_be_forged(given, capsys):
+    app, _ = build()
+    client_for(app).post(CHAT, json=body(), headers={"X-Request-Id": given})
+    out = capsys.readouterr().out
+    assert given not in out and "request_id=" in out
+
+
 def test_logs_never_contain_message_content(capsys):
     app, _ = build()
     client_for(app).post(CHAT, json=body("MI-TELÉFONO-ES-600123456"))

@@ -82,10 +82,11 @@ export function EditItemDialog({
   return (
     <Modal title="Editar objeto" onClose={pending ? () => undefined : onClose}>
       <form onSubmit={submit} noValidate aria-label="Editar objeto" className="space-y-3">
-        <Field label="Nombre" name="name" defaultValue={item.name} inputRef={name} data-autofocus maxLength={200} />
+        <Field label="Nombre" name="name" data-help-id="item_name" defaultValue={item.name} inputRef={name} data-autofocus maxLength={200} />
         <Field
           label={entry?.bulk ? `Cantidad (${entry.unit}s)` : "Cantidad"}
           name="quantity"
+          data-help-id="item_quantity"
           defaultValue={String(item.quantity)}
           inputRef={quantity}
           inputMode="numeric"
@@ -99,6 +100,7 @@ export function EditItemDialog({
           <Field
             label="Volumen por unidad (m³)"
             name="volume"
+            data-help-id="item_volume"
             defaultValue={item.unit_volume_m3 ?? ""}
             inputRef={volume}
             inputMode="decimal"
@@ -106,11 +108,11 @@ export function EditItemDialog({
         ) : null}
         <div className="flex flex-wrap gap-6">
           <label className="flex items-center gap-2">
-            <input type="checkbox" checked={fragile} onChange={(e) => setFragile(e.target.checked)} />
+            <input type="checkbox" data-help-id="item_fragile" checked={fragile} onChange={(e) => setFragile(e.target.checked)} />
             Delicado
           </label>
           <label className="flex items-center gap-2">
-            <input type="checkbox" checked={boxable} onChange={(e) => setBoxable(e.target.checked)} />
+            <input type="checkbox" data-help-id="item_boxable" checked={boxable} onChange={(e) => setBoxable(e.target.checked)} />
             Va en caja
           </label>
         </div>
@@ -120,6 +122,7 @@ export function EditItemDialog({
           </label>
           <textarea
             id="edit-notes"
+            data-help-id="item_notes"
             ref={notes}
             defaultValue={item.notes}
             rows={2}

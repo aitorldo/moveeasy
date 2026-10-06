@@ -14,6 +14,7 @@ import { NAME_MESSAGES, validateName } from "@/lib/inventory/text";
 export function NameDialog({
   title,
   label,
+  helpId,
   initial,
   submitLabel,
   onSubmit,
@@ -22,6 +23,8 @@ export function NameDialog({
 }: {
   title: string;
   label: string;
+  /** Id del catálogo de ayudas (`data/field_help.json`) para el campo de nombre. */
+  helpId?: string;
   initial: string;
   submitLabel: string;
   /** Devuelve el nombre ya validado. Rechaza con `ApiError` para mostrar su mensaje. */
@@ -59,7 +62,7 @@ export function NameDialog({
   return (
     <Modal title={title} onClose={pending ? () => undefined : onClose}>
       <form onSubmit={submit} noValidate className="space-y-3" aria-label={title}>
-        <Field label={label} name="name" defaultValue={initial} inputRef={input} data-autofocus maxLength={200} />
+        <Field label={label} name="name" data-help-id={helpId} defaultValue={initial} inputRef={input} data-autofocus maxLength={200} />
         {children}
         <Alert>{error}</Alert>
         <div className="flex justify-end gap-3">

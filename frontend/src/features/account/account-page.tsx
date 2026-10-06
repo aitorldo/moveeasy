@@ -57,7 +57,7 @@ function DeleteAccountDialog({ onClose }: { onClose: () => void }) {
         Se eliminarán tu cuenta y tus datos. <strong>Esto no se puede deshacer.</strong> Confirma con tu contraseña.
       </p>
       <form onSubmit={onSubmit} noValidate className="space-y-4" aria-label="Confirmar borrado de la cuenta">
-        <Field label="Contraseña" type="password" name="password" autoComplete="current-password" inputRef={passwordRef} data-autofocus />
+        <Field label="Contraseña" type="password" name="password" data-help-id="delete_account_password" autoComplete="current-password" inputRef={passwordRef} data-autofocus />
         <Alert>{error}</Alert>
         <div className="flex gap-3">
           <SubmitButton pending={pending} disabled={remaining > 0}>

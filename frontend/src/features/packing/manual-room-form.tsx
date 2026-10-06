@@ -51,11 +51,11 @@ export function ManualRoomForm() {
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="space-y-1">
           <label htmlFor="manual-label" className="block text-sm font-medium">Nombre de la habitación</label>
-          <input id="manual-label" value={label} onChange={(e) => setLabel(e.target.value)} maxLength={200} className="block w-full rounded border border-slate-500 px-3 py-2" />
+          <input id="manual-label" data-help-id="packing_room_name" value={label} onChange={(e) => setLabel(e.target.value)} maxLength={200} className="block w-full rounded border border-slate-500 px-3 py-2" />
         </div>
         <div className="space-y-1">
           <label htmlFor="manual-type" className="block text-sm font-medium">Tipo de habitación</label>
-          <select id="manual-type" value={roomType} onChange={(e) => setRoomType(e.target.value as RoomType)} className="block w-full rounded border border-slate-500 bg-white px-3 py-2">
+          <select id="manual-type" data-help-id="packing_room_type" value={roomType} onChange={(e) => setRoomType(e.target.value as RoomType)} className="block w-full rounded border border-slate-500 bg-white px-3 py-2">
             {ROOM_TYPES.map((t) => (
               <option key={t} value={t}>{ROOM_LABELS[t]}</option>
             ))}
@@ -68,7 +68,7 @@ export function ManualRoomForm() {
           <div key={index} className="grid items-end gap-2 sm:grid-cols-[2fr_1fr_1fr_auto]">
             <div className="space-y-1">
               <label htmlFor={`row-key-${index}`} className="block text-sm">Objeto {index + 1}</label>
-              <select id={`row-key-${index}`} value={row.catalogKey} onChange={(e) => update(index, { catalogKey: e.target.value })} className="block w-full rounded border border-slate-500 bg-white px-2 py-2">
+              <select id={`row-key-${index}`} data-help-id="packing_item" value={row.catalogKey} onChange={(e) => update(index, { catalogKey: e.target.value })} className="block w-full rounded border border-slate-500 bg-white px-2 py-2">
                 <option value="">Elige un objeto…</option>
                 {CATALOG.map((item) => (
                   <option key={item.key} value={item.key}>{item.name}</option>
@@ -77,12 +77,12 @@ export function ManualRoomForm() {
             </div>
             <div className="space-y-1">
               <label htmlFor={`row-qty-${index}`} className="block text-sm">Cantidad del objeto {index + 1}</label>
-              <input id={`row-qty-${index}`} inputMode="numeric" value={row.quantity} onChange={(e) => update(index, { quantity: e.target.value })} className="block w-full rounded border border-slate-500 px-2 py-2" />
+              <input id={`row-qty-${index}`} data-help-id="packing_item_quantity" inputMode="numeric" value={row.quantity} onChange={(e) => update(index, { quantity: e.target.value })} className="block w-full rounded border border-slate-500 px-2 py-2" />
             </div>
             {row.catalogKey === OTHER_KEY ? (
               <div className="space-y-1">
                 <label htmlFor={`row-vol-${index}`} className="block text-sm">Volumen estimado del objeto {index + 1} (m³)</label>
-                <input id={`row-vol-${index}`} inputMode="decimal" value={row.volume} onChange={(e) => update(index, { volume: e.target.value })} className="block w-full rounded border border-slate-500 px-2 py-2" />
+                <input id={`row-vol-${index}`} data-help-id="packing_item_volume" inputMode="decimal" value={row.volume} onChange={(e) => update(index, { volume: e.target.value })} className="block w-full rounded border border-slate-500 px-2 py-2" />
               </div>
             ) : (
               <div />

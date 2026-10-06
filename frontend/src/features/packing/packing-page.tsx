@@ -87,7 +87,7 @@ export function PackingPage() {
           <label htmlFor="level" className="block text-sm font-medium">
             Nivel de contenido
           </label>
-          <select id="level" value={level} onChange={(e) => setLevel(e.target.value as ContentLevel)} className="block rounded border border-slate-500 bg-white px-3 py-2">
+          <select id="level" data-help-id="packing_content_level" value={level} onChange={(e) => setLevel(e.target.value as ContentLevel)} className="block rounded border border-slate-500 bg-white px-3 py-2">
             {CONTENT_LEVELS.map((l) => (
               <option key={l} value={l}>{LEVEL_LABELS[l]}</option>
             ))}

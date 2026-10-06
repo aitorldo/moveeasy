@@ -203,6 +203,7 @@ export function PackingPlanPage({ moveId }: { moveId: string }) {
         </label>
         <select
           id="nivel"
+          data-help-id="plan_content_level"
           value={level}
           onChange={(e) => setLevel(e.target.value as ContentLevel)}
           className="block rounded border border-slate-500 bg-white px-3 py-2"
@@ -301,7 +302,7 @@ export function PackingPlanPage({ moveId }: { moveId: string }) {
           <form role="search" aria-label="Filtrar cajas" onSubmit={(e) => e.preventDefault()} className="grid gap-3 sm:grid-cols-4 sm:items-end">
             <div className="space-y-1">
               <label htmlFor="f-hab" className="block text-sm font-medium">Habitación</label>
-              <select id="f-hab" value={filters.roomId} onChange={(e) => setFilters({ ...filters, roomId: e.target.value })} className="block w-full rounded border border-slate-500 bg-white px-3 py-2">
+              <select id="f-hab" data-help-id="plan_filter_room" value={filters.roomId} onChange={(e) => setFilters({ ...filters, roomId: e.target.value })} className="block w-full rounded border border-slate-500 bg-white px-3 py-2">
                 <option value="all">Todas</option>
                 {data.rooms.map((r) => (
                   <option key={r.room_id} value={r.room_id}>
@@ -312,7 +313,7 @@ export function PackingPlanPage({ moveId }: { moveId: string }) {
             </div>
             <div className="space-y-1">
               <label htmlFor="f-tam" className="block text-sm font-medium">Tamaño</label>
-              <select id="f-tam" value={filters.size} onChange={(e) => setFilters({ ...filters, size: e.target.value as BoxSizeKey | "all" })} className="block w-full rounded border border-slate-500 bg-white px-3 py-2">
+              <select id="f-tam" data-help-id="plan_filter_size" value={filters.size} onChange={(e) => setFilters({ ...filters, size: e.target.value as BoxSizeKey | "all" })} className="block w-full rounded border border-slate-500 bg-white px-3 py-2">
                 <option value="all">Todos</option>
                 {BOX_SIZES.map((s) => (
                   <option key={s} value={s}>
@@ -322,7 +323,7 @@ export function PackingPlanPage({ moveId }: { moveId: string }) {
               </select>
             </div>
             <label className="flex items-center gap-2 pb-2">
-              <input type="checkbox" checked={filters.fragileOnly} onChange={(e) => setFilters({ ...filters, fragileOnly: e.target.checked })} />
+              <input type="checkbox" data-help-id="plan_only_fragile" checked={filters.fragileOnly} onChange={(e) => setFilters({ ...filters, fragileOnly: e.target.checked })} />
               Solo delicadas
             </label>
           </form>

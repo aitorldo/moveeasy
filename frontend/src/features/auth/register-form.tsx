@@ -71,11 +71,12 @@ export function RegisterForm() {
 
   return (
     <form onSubmit={onSubmit} noValidate className="space-y-4" aria-label="Crear cuenta">
-      <Field label="Email" type="email" name="email" autoComplete="username" inputRef={emailRef} error={fieldErrors.email} />
+      <Field label="Email" type="email" name="email" data-help-id="register_email" autoComplete="username" inputRef={emailRef} error={fieldErrors.email} />
       <Field
         label="Contraseña"
         type="password"
         name="password"
+        data-help-id="register_password"
         autoComplete="new-password"
         inputRef={passwordRef}
         hint="Entre 12 y 128 caracteres. No hace falta mezclar tipos de caracteres, pero evita contraseñas comunes."

@@ -31,11 +31,13 @@ class UnavailableUserRepository(UserRepository):
     async def get_by_email(self, email: Any) -> Any:
         await _down()
 
-    async def get_quota_override(self, user_id: UUID) -> int | None:
+    async def get_quota_override(self, user_id: UUID, kind: str = "analysis") -> int | None:
         await _down()
         return None
 
-    async def set_quota_override(self, user_id: UUID, value: int | None) -> int | None:
+    async def set_quota_override(
+        self, user_id: UUID, value: int | None, kind: str = "analysis"
+    ) -> int | None:
         await _down()
         return None
 

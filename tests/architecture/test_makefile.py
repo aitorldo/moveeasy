@@ -871,3 +871,27 @@ def test_the_supabase_targets_do_not_change_dev_and_pro_targets():
         recipe.append(line)
     block = "\n".join(recipe)
     assert "$(PRO) up -d --build --wait" in block and "supabase" not in block
+
+
+def test_set_quota_kind_assistant_passes_the_flag(project):
+    """Spec 07a RN-18: cuota propia del chat."""
+    result, (call,) = set_quota_call(project, "EMAIL=ana@example.com", "LIMIT=5", "KIND=assistant")
+    assert result.returncode == 0 and call.endswith("--limit 5 --kind assistant")
+
+
+def test_set_quota_clear_with_kind_assistant(project):
+    result, (call,) = set_quota_call(project, "EMAIL=ana@example.com", "CLEAR=1", "KIND=assistant")
+    assert result.returncode == 0 and call.endswith("--clear --kind assistant")
+
+
+def test_set_quota_rejects_other_kinds_before_reaching_the_shell(project, tmp_path):
+    marker = tmp_path / "pwned"
+    result, calls = set_quota_call(
+        project, "EMAIL=ana@example.com", "LIMIT=5", f"KIND=x; touch {marker}"
+    )
+    assert result.returncode != 0 and calls == [] and not marker.exists()
+
+
+def test_set_quota_without_kind_is_the_analysis_command_as_always(project):
+    result, (call,) = set_quota_call(project, "EMAIL=ana@example.com", "LIMIT=5")
+    assert result.returncode == 0 and "--kind" not in call

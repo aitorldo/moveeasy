@@ -27,8 +27,10 @@ class RecordingAudit(QuotaAuditLog):
     def __init__(self) -> None:
         self.events: list[tuple] = []
 
-    def quota_override_changed(self, user_id, previous, new) -> None:
-        self.events.append((user_id, previous, new))
+    def quota_override_changed(self, user_id, previous, new, kind="analysis") -> None:
+        self.events.append(
+            (user_id, previous, new) if kind == "analysis" else (user_id, previous, new, kind)
+        )
 
 
 @pytest.fixture
@@ -88,3 +90,16 @@ async def test_invalid_email_fails_before_touching_anything(parts):
     with pytest.raises(InvalidEmailError):
         await use_case.execute("no-es-un-email", 5)
     assert users.overrides == {} and audit.events == []
+
+
+async def test_the_assistant_override_is_independent_from_the_analysis_one(parts):
+    """Spec 07a RN-18: columna propia; 0 = chat desactivado sin tocar el análisis."""
+    use_case, users, audit, user = parts
+    await use_case.execute(EMAIL, 50)  # análisis
+    change = await use_case.execute(EMAIL, 0, kind="assistant")
+    assert (change.previous, change.new, change.kind) == (None, 0, "assistant")
+    assert users.overrides[user.id] == 50 and users.assistant_overrides[user.id] == 0
+    cleared = await use_case.execute(EMAIL, None, kind="assistant")
+    assert (cleared.previous, cleared.new) == (0, None)
+    assert users.overrides[user.id] == 50  # el de análisis no se toca
+    assert audit.events[-2:] == [(user.id, None, 0, "assistant"), (user.id, 0, None, "assistant")]

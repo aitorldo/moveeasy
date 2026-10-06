@@ -35,6 +35,9 @@ class UserModel(Base):
         CheckConstraint(
             "analysis_quota_override >= 0", name="users_analysis_quota_override_non_negative"
         ),
+        CheckConstraint(
+            "assistant_quota_override >= 0", name="users_assistant_quota_override_non_negative"
+        ),
     )
 
     id: Mapped[UUID] = mapped_column(primary_key=True)
@@ -45,6 +48,8 @@ class UserModel(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     # Spec 03b: cuota diaria propia (privilegio por user_id, nunca por email). NULL = la de defecto.
     analysis_quota_override: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    # Spec 07a RN-18: cuota propia del asistente, independiente de la de análisis
+    assistant_quota_override: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
 
 class RefreshTokenModel(Base):

@@ -113,7 +113,7 @@ make down ENV=supabase
 | `make help` | Lista los comandos (objetivo por defecto) |
 | `make dev` | Levanta dev. Crea `.env.dev` si falta (con contraseña de Postgres y `JWT_SECRET` aleatorios) y aplica las migraciones |
 | `make seed-demo` | Crea el usuario de prueba `demo@moveeasy.dev` con una mudanza de ejemplo (dos habitaciones, objetos delicados y uno por revisar) y un segundo usuario `demo2@moveeasy.dev` para probar el acceso cruzado, en la BD de dev. **Solo dev**: en pro el comando se niega y ninguno existe nunca |
-| `make set-quota` | Fija o quita el override de cuota diaria de un usuario en la BD de dev: `make set-quota EMAIL=ana@example.com LIMIT=25` (0..1000) o `make set-quota EMAIL=ana@example.com CLEAR=1`. Solo dev; en producción, el Job de administración (Fase B) |
+| `make set-quota` | Fija o quita el override de cuota diaria de un usuario en la BD de dev: `make set-quota EMAIL=ana@example.com LIMIT=25` (0..1000) o `make set-quota EMAIL=ana@example.com CLEAR=1`. Con `KIND=assistant` actúa sobre la cuota del asistente de chat (independiente de la de análisis; `0` = chat desactivado para ese usuario). Solo dev; en producción, el Job de administración (Fase B) |
 | `make pro` | Levanta pro en local con tu `.env.pro` (Postgres local) |
 | `make pro-supabase` | Levanta pro contra tu Supabase (`.env.pro` + `.env.supabase`), sin Postgres local; exige la BD migrada |
 | `make migrate-supabase` | Aplica las migraciones en Supabase: `make migrate-supabase CONFIRM=yes` (sin `CONFIRM` solo muestra el destino) |

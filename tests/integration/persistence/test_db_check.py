@@ -8,6 +8,8 @@ from pathlib import Path
 import pytest
 from sqlalchemy import text
 
+from moveeasy.infrastructure.persistence.check import head_revision
+
 pytestmark = pytest.mark.anyio
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -122,7 +124,7 @@ def test_db_check_failure_prints_one_classified_line_without_secrets():
 async def test_migrate_check_exit_codes(database_url):
     """`migrate --check`: 0 en la última revisión, 2 si hay migraciones pendientes."""
     ok = run_module("moveeasy.infrastructure.persistence.migrate", database_url, "--check")
-    assert ok.returncode == 0 and "migrations_ok revision=0004" in ok.stdout
+    assert ok.returncode == 0 and f"migrations_ok revision={head_revision()}" in ok.stdout
     # Una BD sin migrar (base vacía creada al vuelo) está «pendiente»
     from sqlalchemy.engine import make_url
 

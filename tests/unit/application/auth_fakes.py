@@ -69,15 +69,22 @@ class InMemoryUserRepository(UserRepository):
     def __init__(self) -> None:
         self.users: dict[UUID, User] = {}
         self.overrides: dict[UUID, int | None] = {}
+        self.assistant_overrides: dict[UUID, int | None] = {}
 
-    async def get_quota_override(self, user_id: UUID) -> int | None:
-        return self.overrides.get(user_id)
+    def _store(self, kind: str) -> dict[UUID, int | None]:
+        return self.assistant_overrides if kind == "assistant" else self.overrides
 
-    async def set_quota_override(self, user_id: UUID, value: int | None) -> int | None:
+    async def get_quota_override(self, user_id: UUID, kind: str = "analysis") -> int | None:
+        return self._store(kind).get(user_id)
+
+    async def set_quota_override(
+        self, user_id: UUID, value: int | None, kind: str = "analysis"
+    ) -> int | None:
         if user_id not in self.users:
             raise UserNotFoundError("Usuario inexistente")
-        previous = self.overrides.get(user_id)
-        self.overrides[user_id] = value
+        store = self._store(kind)
+        previous = store.get(user_id)
+        store[user_id] = value
         return previous
 
     async def add(self, user: User) -> None:

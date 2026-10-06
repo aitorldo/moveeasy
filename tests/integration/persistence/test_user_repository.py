@@ -131,3 +131,28 @@ async def test_concurrent_override_changes_each_see_a_consistent_previous_value(
     # cada valor aparece exactamente una vez como "anterior" salvo el final (y el None inicial)
     assert sorted(p for p in previous if p is not None) == sorted({1, 2, 3} - {final})
     assert previous.count(None) == 1
+
+
+async def test_the_assistant_override_is_stored_apart_from_the_analysis_one(
+    session_factory, make_user
+):
+    """Spec 07a RN-18: `assistant_quota_override` es independiente; NULL = por defecto; 0 = off."""
+    repo = SqlUserRepository(session_factory)
+    user = make_user()
+    await repo.add(user)
+    assert await repo.get_quota_override(user.id, "assistant") is None
+    assert await repo.set_quota_override(user.id, 7) is None  # análisis
+    assert await repo.set_quota_override(user.id, 0, "assistant") is None
+    assert await repo.get_quota_override(user.id) == 7
+    assert await repo.get_quota_override(user.id, "assistant") == 0
+    assert await repo.set_quota_override(user.id, None, "assistant") == 0
+    assert await repo.get_quota_override(user.id) == 7  # el de análisis no se toca
+    assert await repo.get_quota_override(user.id, "assistant") is None
+
+
+async def test_an_unknown_quota_kind_is_rejected_and_a_missing_user_raises(session_factory):
+    repo = SqlUserRepository(session_factory)
+    with pytest.raises(ValueError, match="tipo de cuota"):
+        await repo.get_quota_override(uuid4(), "otro")
+    with pytest.raises(UserNotFoundError):
+        await repo.set_quota_override(uuid4(), 5, "assistant")

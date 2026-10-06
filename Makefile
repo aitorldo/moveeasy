@@ -44,15 +44,18 @@ seed-demo: no-seed-in-pro check-docker dev-env ## Crea el usuario de prueba (dem
 # administración (Fase B); aquí solo se toca la BD local de dev.
 set-quota: export SQ_EMAIL := $(EMAIL)
 set-quota: export SQ_LIMIT := $(LIMIT)
-set-quota: no-set-quota-in-pro check-docker dev-env ## Fija el override de cuota de un usuario en dev: make set-quota EMAIL=... LIMIT=n (0..1000) | EMAIL=... CLEAR=1
-	@usage="Uso: make set-quota EMAIL=<email> LIMIT=<0..1000>   o   make set-quota EMAIL=<email> CLEAR=1"; \
+set-quota: export SQ_KIND := $(KIND)
+set-quota: no-set-quota-in-pro check-docker dev-env ## Fija el override de cuota de un usuario en dev: make set-quota EMAIL=... LIMIT=n (0..1000) | EMAIL=... CLEAR=1 | KIND=assistant para la cuota del chat
+	@usage="Uso: make set-quota EMAIL=<email> LIMIT=<0..1000> [KIND=assistant]   o   make set-quota EMAIL=<email> CLEAR=1 [KIND=assistant]"; \
 	[ -n "$$SQ_EMAIL" ] || { echo "Falta EMAIL. $$usage"; exit 1; }; \
+	case "$$SQ_KIND" in ""|analysis|assistant) ;; *) echo "KIND debe ser analysis o assistant. $$usage"; exit 1;; esac; \
+	kind_arg=""; [ -z "$$SQ_KIND" ] || kind_arg="--kind $$SQ_KIND"; \
 	if [ -n "$(CLEAR)" ]; then \
 	  [ -z "$$SQ_LIMIT" ] || { echo "LIMIT y CLEAR son excluyentes. $$usage"; exit 1; }; \
-	  $(DEV) run --rm --build -T api-dev python -m moveeasy.interfaces.cli.set_quota --email "$$SQ_EMAIL" --clear; \
+	  $(DEV) run --rm --build -T api-dev python -m moveeasy.interfaces.cli.set_quota --email "$$SQ_EMAIL" --clear $$kind_arg; \
 	else \
 	  [ -n "$$SQ_LIMIT" ] || { echo "Falta LIMIT (o CLEAR=1). $$usage"; exit 1; }; \
-	  $(DEV) run --rm --build -T api-dev python -m moveeasy.interfaces.cli.set_quota --email "$$SQ_EMAIL" --limit "$$SQ_LIMIT"; \
+	  $(DEV) run --rm --build -T api-dev python -m moveeasy.interfaces.cli.set_quota --email "$$SQ_EMAIL" --limit "$$SQ_LIMIT" $$kind_arg; \
 	fi
 
 pro: check-docker check-env-pro ## Levanta pro en local (frontend :3001, API :8080, imágenes runtime, sin /docs). Exige .env.pro relleno por ti

@@ -255,6 +255,20 @@ services:
     profiles: [supabase-migrate]
     depends_on: {}
 
+  # Ingesta del conocimiento del asistente (spec 07a D10): un solo uso, `make ingest-supabase`. Ve la
+  # BD y la clave de Gemini (embeddings reales), nada más.
+  ingest-supabase:
+    <<: *migrate-pro-service
+    profiles: [supabase-ingest]
+    command: ["python", "-m", "moveeasy.interfaces.cli.ingest_knowledge"]
+    environment:
+      APP_ENV: pro
+      DATABASE_URL: ${DATABASE_URL:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      ASSISTANT_EMBEDDING_MODEL: ${ASSISTANT_EMBEDDING_MODEL:-}
+      ASSISTANT_EMBEDDING_DIM: ${ASSISTANT_EMBEDDING_DIM:-}
+    depends_on: {}
+
   api-supabase:
     <<: *api-pro-service
     profiles: [supabase]

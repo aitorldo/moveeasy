@@ -4,11 +4,12 @@ import re
 from pathlib import Path
 
 SRC = Path(__file__).resolve().parents[2] / "src" / "moveeasy"
-# Único código que puede ramificar por entorno: la config, el composition root y main.py
-# (que decide /docs y CORS al construir la app).
+# Único código que puede ramificar por entorno: la config, el composition root (y su cableado del
+# asistente, compartido con los comandos) y main.py (que decide /docs y CORS al construir la app).
 ALLOWED = {
     "infrastructure/config/settings.py",
     "interfaces/api/composition.py",
+    "interfaces/assistant_wiring.py",
     "main.py",
 }
 BRANCHING_ON_ENV = re.compile(r"\bapp_env\s*(==|!=|in\b|not in\b)|\bAPP_ENV\b")

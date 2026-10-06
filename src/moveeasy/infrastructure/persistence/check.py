@@ -44,6 +44,9 @@ class Report:
     no_rls_app: list[str] = field(default_factory=list)
     no_rls_public: list[str] = field(default_factory=list)
     exposed: str = ""  # "no" | "yes" | "unknown" | "n/a"
+    knowledge_documents: int | None = None  # None: la tabla aún no existe (sin migrar)
+    knowledge_chunks: int = 0
+    knowledge_models: list[str] = field(default_factory=list)  # «modelo/dimensión» distintos
     problems: list[str] = field(default_factory=list)
 
 
@@ -62,6 +65,18 @@ async def collect(conn: asyncpg.Connection) -> Report:
         report.vector_schema, report.vector_version = ext["nspname"], ext["extversion"]
     if await conn.fetchval("SELECT to_regclass($1)", f"{SCHEMA}.alembic_version"):
         report.revision = await conn.fetchval(f'SELECT version_num FROM "{SCHEMA}".alembic_version')  # noqa: S608
+    if await conn.fetchval("SELECT to_regclass($1)", f"{SCHEMA}.knowledge_chunks"):
+        report.knowledge_documents = await conn.fetchval(
+            f'SELECT count(*) FROM "{SCHEMA}".knowledge_documents'  # noqa: S608
+        )
+        report.knowledge_chunks = await conn.fetchval(
+            f'SELECT count(*) FROM "{SCHEMA}".knowledge_chunks'  # noqa: S608
+        )
+        pairs = await conn.fetch(
+            f'SELECT DISTINCT embedding_model, embedding_dim FROM "{SCHEMA}".knowledge_chunks'  # noqa: S608
+            " ORDER BY 1, 2"
+        )
+        report.knowledge_models = [f"{r[0]}/{r[1]}" for r in pairs]
     rows = await conn.fetch(
         "SELECT n.nspname AS s, c.relname AS t FROM pg_class c "
         "JOIN pg_namespace n ON n.oid = c.relnamespace "
@@ -125,6 +140,14 @@ def render(report: Report) -> list[str]:
         lines.append(f"revisión Alembic: {report.revision}, en la última revisión")
     else:
         lines.append(f"revisión Alembic: {report.revision}, atrasada (head {report.head})")
+    if report.knowledge_documents is None:
+        lines.append("conocimiento del asistente: sin migrar")
+    else:
+        models = ", ".join(report.knowledge_models) or "sin chunks"
+        lines.append(
+            f"conocimiento del asistente: {report.knowledge_documents} documentos, "
+            f"{report.knowledge_chunks} chunks, embeddings {models}"
+        )
     lines.append(f"tablas sin RLS en {SCHEMA}: {', '.join(report.no_rls_app) or 'ninguna'}")
     public = ", ".join(report.no_rls_public) or "ninguna"
     lines.append(f"tablas sin RLS en public (solo informativo): {public}")
@@ -138,6 +161,34 @@ def render(report: Report) -> list[str]:
         }[report.exposed]
     )
     return [*lines, *(f"PROBLEMA: {p}" for p in report.problems)]
+
+
+def mask_host(host: str | None) -> str:
+    """Enmascara el host de un servicio gestionado (`aws-***.pooler.supabase.com`); el Postgres
+    local del compose se muestra tal cual."""
+    from moveeasy.infrastructure.config.database_url import LOCAL_HOSTS
+
+    if not host or host.lower() in LOCAL_HOSTS:
+        return host or ""
+    first, *rest = host.split(".")
+    return ".".join([f"{first[:3]}***" if len(first) > 3 else "***", *rest])
+
+
+def mask_user(user: str | None) -> str:
+    """`postgres.<ref>` -> `postgres.***` (la referencia del proyecto identifica el proyecto)."""
+    if not user:
+        return ""
+    head, dot, _ = user.partition(".")
+    return f"{head}.***" if dot else user
+
+
+def mask_target(url: str) -> str:
+    """Destino sin contraseña y con host y referencia enmascarados (para confirmar a ciegas)."""
+    parsed = make_url(url)
+    return (
+        f"host={mask_host(parsed.host)} port={parsed.port} db={parsed.database} "
+        f"user={mask_user(parsed.username)}"
+    )
 
 
 def describe_target(url: str) -> str:

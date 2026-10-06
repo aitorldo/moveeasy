@@ -17,6 +17,8 @@ PUBLIC_TARGETS = [
     "pro-supabase",
     "migrate-supabase",
     "db-check-supabase",
+    "ingest",
+    "ingest-supabase",
     "seed-demo",
     "set-quota",
     "web-lint",
@@ -895,3 +897,50 @@ def test_set_quota_rejects_other_kinds_before_reaching_the_shell(project, tmp_pa
 def test_set_quota_without_kind_is_the_analysis_command_as_always(project):
     result, (call,) = set_quota_call(project, "EMAIL=ana@example.com", "LIMIT=5")
     assert result.returncode == 0 and "--kind" not in call
+
+
+# --- Ingesta del conocimiento del asistente (spec 07a D10) ---------------------------------------
+
+
+def test_ingest_runs_the_cli_in_the_dev_project_only(project):
+    result = project.make("ingest")
+    assert result.returncode == 0, result.stderr
+    (call,) = project.calls()
+    assert "-p moveeasy-dev" in call and "--profile dev" in call and "api-dev" in call
+    assert call.endswith("python -m moveeasy.interfaces.cli.ingest_knowledge")
+    assert "--prune" not in call and "--require-real-embedder" not in call
+
+
+def test_ingest_prune_is_an_explicit_flag(project):
+    result = project.make("ingest", "PRUNE=1")
+    assert result.returncode == 0 and project.calls()[0].endswith("ingest_knowledge --prune")
+
+
+def test_ingest_refuses_env_pro_and_never_touches_docker(project):
+    result = project.make("ingest", "ENV=pro")
+    assert result.returncode != 0 and "ingest-supabase" in result.stdout + result.stderr
+    assert project.calls() == []
+
+
+def test_ingest_supabase_shows_the_target_first_and_needs_confirm(project):
+    write_supabase_env(project)
+    result = project.make("ingest-supabase")
+    assert result.returncode != 0 and "CONFIRM=yes" in result.stdout + result.stderr
+    (call,) = project.calls()
+    assert "--profile supabase-ingest" in call and "ingest-supabase" in call
+    assert call.endswith("--require-real-embedder --show-target")
+
+
+def test_ingest_supabase_with_confirm_runs_with_the_real_embedder_requirement(project):
+    write_supabase_env(project)
+    result = project.make("ingest-supabase", "CONFIRM=yes")
+    assert result.returncode == 0, result.stderr
+    show, run = project.calls()
+    assert show.endswith("--show-target") and run.endswith("--require-real-embedder")
+    assert "-p moveeasy-supabase --env-file .env.pro --env-file .env.supabase" in run
+    assert "pw-supa-SECRET4" not in result.stdout + result.stderr
+
+
+def test_ingest_supabase_needs_both_env_files_and_never_touches_docker_without_them(project):
+    result = project.make("ingest-supabase", "CONFIRM=yes")
+    assert result.returncode != 0 and project.calls() == []

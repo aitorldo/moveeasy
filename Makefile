@@ -8,7 +8,7 @@ SHELL := /bin/bash
 .SHELLFLAGS := -eu -o pipefail -c
 
 .DEFAULT_GOAL := help
-.PHONY: help dev pro pro-supabase migrate-supabase db-check-supabase check-env-supabase seed-demo set-quota web-lint web-test e2e api-types catalog-types down logs test lint clean deploy check-docker check-env check-env-pro dev-env no-seed-in-pro no-set-quota-in-pro
+.PHONY: help dev pro pro-supabase migrate-supabase db-check-supabase ingest ingest-supabase no-ingest-in-pro check-env-supabase seed-demo set-quota web-lint web-test e2e api-types catalog-types down logs test lint clean deploy check-docker check-env check-env-pro dev-env no-seed-in-pro no-set-quota-in-pro
 
 DOCKER ?= docker
 ENV    ?=
@@ -24,6 +24,8 @@ PRO     := $(COMPOSE) -p moveeasy-pro --env-file .env.pro --profile pro
 SUPA_ENV := --env-file .env.pro --env-file .env.supabase
 SUPA     := $(COMPOSE) -p moveeasy-supabase $(SUPA_ENV) --profile supabase
 SUPA_RUN := $(COMPOSE) -p moveeasy-supabase $(SUPA_ENV) --profile supabase-migrate
+SUPA_INGEST := $(COMPOSE) -p moveeasy-supabase $(SUPA_ENV) --profile supabase-ingest
+INGEST_MODULE := moveeasy.interfaces.cli.ingest_knowledge
 MIGRATE_MODULE := moveeasy.infrastructure.persistence.migrate
 CHECK_MODULE   := moveeasy.infrastructure.persistence.check
 REQUIRED_PRO := POSTGRES_PASSWORD DATABASE_URL GEMINI_API_KEY ALLOWED_ORIGINS JWT_SECRET ANALYSIS_DAILY_QUOTA_PER_USER ANALYSIS_GLOBAL_DAILY_CAP ASSISTANT_GLOBAL_DAILY_CAP
@@ -74,6 +76,14 @@ migrate-supabase: check-docker check-env-supabase ## Aplica las migraciones en S
 
 db-check-supabase: check-docker check-env-supabase ## Comprueba Supabase en solo lectura: TLS, versión, pgvector, revisión, RLS y Exposed schemas
 	@$(SUPA_RUN) run --rm --build -T migrate-supabase python -m $(CHECK_MODULE)
+
+ingest: no-ingest-in-pro check-docker dev-env ## Ingiere la base de conocimiento del asistente en la BD local de dev (embedder fake: en dev el RAG no es semántico). PRUNE=1 borra los documentos que ya no existen
+	@$(DEV) run --rm --build -T api-dev python -m $(INGEST_MODULE) $(if $(PRUNE),--prune,)
+
+ingest-supabase: check-docker check-env-supabase ## Ingiere el conocimiento en Supabase con embeddings reales de Gemini: make ingest-supabase CONFIRM=yes (muestra el destino enmascarado; se niega con el embedder fake)
+	@$(SUPA_INGEST) run --rm --build -T ingest-supabase python -m $(INGEST_MODULE) --require-real-embedder --show-target
+	@[ "$(CONFIRM)" = yes ] || { echo "No se ha cambiado nada. Esto escribe en la base de datos de arriba y llama a Gemini: repite con CONFIRM=yes"; exit 1; }
+	@$(SUPA_INGEST) run --rm -T ingest-supabase python -m $(INGEST_MODULE) --require-real-embedder $(if $(PRUNE),--prune,)
 
 WEB := $(DEV) run --rm --no-deps -T web-dev
 
@@ -152,6 +162,9 @@ check-docker:
 
 no-set-quota-in-pro:
 	@[ "$(ENV)" != pro ] || { echo "make set-quota solo actúa sobre dev. En producción se usa el Job de administración (Fase B)."; exit 1; }
+
+no-ingest-in-pro:
+	@[ "$(ENV)" != pro ] || { echo "make ingest solo actúa sobre la BD de dev. Para Supabase: make ingest-supabase CONFIRM=yes."; exit 1; }
 
 no-seed-in-pro:
 	@[ "$(ENV)" != pro ] || { echo "seed-demo solo existe en dev: el usuario de prueba nunca se crea en pro."; exit 1; }

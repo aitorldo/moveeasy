@@ -363,6 +363,40 @@ class AdminSettings(BaseSettings):
         return self.database_url
 
 
+class IngestSettings(BaseSettings):
+    """Lo único que necesita la ingesta de conocimiento (mínimo privilegio): la BD, el entorno, la
+    clave de Gemini (solo pro) y el modelo de embeddings. No exige JWT_SECRET ni las cuotas."""
+
+    model_config = SettingsConfigDict(env_ignore_empty=True, extra="ignore")
+
+    app_env: Literal["dev", "pro"] = "dev"
+    database_url: SecretStr | None = None
+    gemini_api_key: SecretStr | None = None
+    assistant_embedding_model: str = Field(default="gemini-embedding-001", min_length=1)
+    assistant_embedding_dim: int = Field(default=768, ge=128, le=3072)
+
+    @field_validator("database_url")
+    @classmethod
+    def _postgres_url(cls, value: SecretStr | None) -> SecretStr | None:
+        return _check_postgres_url(value)
+
+    @model_validator(mode="after")
+    def _checks(self) -> "IngestSettings":
+        if self.database_url is not None:  # TLS fuera del Postgres local (spec 05a)
+            check_database_url(
+                "DATABASE_URL", self.database_url.get_secret_value(), require_tls=True
+            )
+        if self.app_env == "pro" and self.gemini_api_key is None:
+            raise ValueError("con APP_ENV=pro es obligatoria: GEMINI_API_KEY")
+        return self
+
+    @property
+    def url(self) -> SecretStr:
+        if self.database_url is None:
+            raise ConfigurationError("Configuración inválida: DATABASE_URL: falta (obligatoria)")
+        return self.database_url
+
+
 def _describe(exc: ValidationError) -> str:
     """Qué variables fallan y por qué, sin ningún valor.
 
@@ -398,6 +432,13 @@ def get_settings() -> Settings:
 def get_migration_settings() -> MigrationSettings:
     try:
         return MigrationSettings()
+    except ValidationError as exc:
+        raise ConfigurationError(_describe(exc)) from None
+
+
+def get_ingest_settings() -> IngestSettings:
+    try:
+        return IngestSettings()
     except ValidationError as exc:
         raise ConfigurationError(_describe(exc)) from None
 

@@ -19,6 +19,7 @@ PUBLIC_TARGETS = [
     "db-check-supabase",
     "ingest",
     "ingest-supabase",
+    "eval-assistant",
     "seed-demo",
     "set-quota",
     "web-lint",
@@ -939,6 +940,31 @@ def test_ingest_supabase_with_confirm_runs_with_the_real_embedder_requirement(pr
     assert show.endswith("--show-target") and run.endswith("--require-real-embedder")
     assert "-p moveeasy-supabase --env-file .env.pro --env-file .env.supabase" in run
     assert "pw-supa-SECRET4" not in result.stdout + result.stderr
+
+
+def test_eval_assistant_runs_in_memory_with_the_ingest_service_and_mounts_the_questions(project):
+    write_supabase_env(project)
+    result = project.make("eval-assistant")
+    assert result.returncode == 0, result.stderr
+    (call,) = project.calls()
+    assert "--profile supabase-ingest" in call and "ingest-supabase" in call
+    assert "-p moveeasy-supabase --env-file .env.pro --env-file .env.supabase" in call
+    assert "tests/eval:/app/tests/eval:ro" in call and "--with-llm" not in call
+    assert call.endswith("python -m moveeasy.interfaces.cli.evaluate_assistant")
+    assert "pw-supa-SECRET4" not in result.stdout + result.stderr
+    assert "--require-real-embedder" not in call  # no escribe en ninguna BD
+
+
+def test_eval_assistant_with_llm_adds_the_flag(project):
+    write_supabase_env(project)
+    result = project.make("eval-assistant", "WITH_LLM=1")
+    assert result.returncode == 0, result.stderr
+    assert project.calls()[0].endswith("evaluate_assistant --with-llm")
+
+
+def test_eval_assistant_needs_both_env_files_and_never_touches_docker_without_them(project):
+    result = project.make("eval-assistant")
+    assert result.returncode != 0 and project.calls() == []
 
 
 def test_ingest_supabase_needs_both_env_files_and_never_touches_docker_without_them(project):

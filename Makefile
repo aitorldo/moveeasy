@@ -8,7 +8,7 @@ SHELL := /bin/bash
 .SHELLFLAGS := -eu -o pipefail -c
 
 .DEFAULT_GOAL := help
-.PHONY: help dev pro pro-supabase migrate-supabase db-check-supabase ingest ingest-supabase no-ingest-in-pro check-env-supabase seed-demo set-quota web-lint web-test e2e api-types catalog-types down logs test lint clean deploy check-docker check-env check-env-pro dev-env no-seed-in-pro no-set-quota-in-pro
+.PHONY: help dev pro pro-supabase migrate-supabase db-check-supabase ingest ingest-supabase eval-assistant no-ingest-in-pro check-env-supabase seed-demo set-quota web-lint web-test e2e api-types catalog-types down logs test lint clean deploy check-docker check-env check-env-pro dev-env no-seed-in-pro no-set-quota-in-pro
 
 DOCKER ?= docker
 ENV    ?=
@@ -26,6 +26,7 @@ SUPA     := $(COMPOSE) -p moveeasy-supabase $(SUPA_ENV) --profile supabase
 SUPA_RUN := $(COMPOSE) -p moveeasy-supabase $(SUPA_ENV) --profile supabase-migrate
 SUPA_INGEST := $(COMPOSE) -p moveeasy-supabase $(SUPA_ENV) --profile supabase-ingest
 INGEST_MODULE := moveeasy.interfaces.cli.ingest_knowledge
+EVAL_MODULE := moveeasy.interfaces.cli.evaluate_assistant
 MIGRATE_MODULE := moveeasy.infrastructure.persistence.migrate
 CHECK_MODULE   := moveeasy.infrastructure.persistence.check
 REQUIRED_PRO := POSTGRES_PASSWORD DATABASE_URL GEMINI_API_KEY ALLOWED_ORIGINS JWT_SECRET ANALYSIS_DAILY_QUOTA_PER_USER ANALYSIS_GLOBAL_DAILY_CAP ASSISTANT_GLOBAL_DAILY_CAP
@@ -84,6 +85,12 @@ ingest-supabase: check-docker check-env-supabase ## Ingiere el conocimiento en S
 	@$(SUPA_INGEST) run --rm --build -T ingest-supabase python -m $(INGEST_MODULE) --require-real-embedder --show-target
 	@[ "$(CONFIRM)" = yes ] || { echo "No se ha cambiado nada. Esto escribe en la base de datos de arriba y llama a Gemini: repite con CONFIRM=yes"; exit 1; }
 	@$(SUPA_INGEST) run --rm -T ingest-supabase python -m $(INGEST_MODULE) --require-real-embedder $(if $(PRUNE),--prune,)
+
+# Evaluación MANUAL (spec 07a §12.4): embebe data/knowledge EN MEMORIA con Gemini real y no abre
+# ninguna conexión a la BD (aunque el servicio de ingesta la tenga configurada). Reutiliza el servicio
+# `ingest-supabase` por sus variables (clave de Gemini) y monta tests/eval, que no va en la imagen.
+eval-assistant: check-docker check-env-supabase ## Evalúa la recuperación del asistente con embeddings reales de Gemini (en memoria, sin BD) y recomienda ASSISTANT_MIN_SIMILARITY. WITH_LLM=1 ejecuta también el agente. Llama a Gemini
+	@$(SUPA_INGEST) run --rm --build -T -v "$(CURDIR)/tests/eval:/app/tests/eval:ro" ingest-supabase python -m $(EVAL_MODULE) $(if $(WITH_LLM),--with-llm,)
 
 WEB := $(DEV) run --rm --no-deps -T web-dev
 

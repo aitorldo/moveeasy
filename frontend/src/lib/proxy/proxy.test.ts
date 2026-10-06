@@ -188,6 +188,33 @@ describe("proxyRequest", () => {
     return proxyRequest(request, { baseUrl: BASE, timeoutMs: 1000, fetchImpl, ...extra });
   }
 
+  it("deja pasar un SSE a medida que llega (sin esperar al final) y cancela el upstream al desconectarse", async () => {
+    let upstreamCancelled = false;
+    let push!: (text: string) => void;
+    const body = new ReadableStream<Uint8Array>({
+      start(controller) {
+        push = (text) => controller.enqueue(new TextEncoder().encode(text));
+      },
+      cancel() {
+        upstreamCancelled = true;
+      },
+    });
+    const res = await call(
+      new Request("http://localhost:3000/api/v1/assistant/chat", { method: "POST", body: "{}" }),
+      (async () =>
+        new Response(body, {
+          headers: { "content-type": "text/event-stream", "cache-control": "no-store", "x-accel-buffering": "no" },
+        })) as unknown as typeof fetch,
+    );
+    expect(res.headers.get("content-type")).toBe("text/event-stream");
+    expect(res.headers.get("cache-control")).toBe("no-store");
+    const reader = (res.body as ReadableStream<Uint8Array>).getReader();
+    push("event: token\ndata: {}\n\n"); // el upstream sigue abierto: el primer evento ya llega
+    expect(new TextDecoder().decode((await reader.read()).value)).toContain("event: token");
+    await reader.cancel(); // el navegador se desconecta
+    expect(upstreamCancelled).toBe(true);
+  });
+
   it("reenvía método, ruta, Origin y Cookie, y devuelve estado y Set-Cookie múltiples", async () => {
     let seen: { url: string; init: RequestInit } | undefined;
     const upstream = new Headers({ "content-type": "application/json", "content-length": "2" });

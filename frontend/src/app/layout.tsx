@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 import { AppShell } from "@/components/app-shell";
+import { AssistantProvider } from "@/features/assistant/assistant-context";
+import { AssistantWidget } from "@/features/assistant/assistant-widget";
 import { AppProvider } from "@/features/auth/session-context";
 import { NavigationGuardProvider } from "@/features/navigation/navigation-guard";
 import { ProposalProvider } from "@/features/proposals/proposal-context";
@@ -21,7 +23,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <AppProvider>
           <NavigationGuardProvider>
             <ProposalProvider>
-              <AppShell>{children}</AppShell>
+              <AssistantProvider>
+                <AppShell>{children}</AppShell>
+                <AssistantWidget />
+              </AssistantProvider>
             </ProposalProvider>
           </NavigationGuardProvider>
         </AppProvider>

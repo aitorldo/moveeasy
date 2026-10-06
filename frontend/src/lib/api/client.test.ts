@@ -201,3 +201,40 @@ describe("429", () => {
     await expect(client.request("/api/v1/x")).rejects.toMatchObject({ retryAfterSeconds: 17 });
   });
 });
+
+describe("stream (SSE del asistente)", () => {
+  const sse = () => new Response("event: token\ndata: {}\n\n", { status: 200, headers: { "content-type": "text/event-stream" } });
+
+  it("devuelve la respuesta sin leerla y pide text/event-stream con el Bearer", async () => {
+    const { client, fetchFn } = setup([sse()]);
+    const response = await client.stream("/api/v1/assistant/chat", { method: "POST", json: { a: 1 } });
+    expect(response.headers.get("content-type")).toBe("text/event-stream");
+    expect(await response.text()).toContain("event: token");
+    const headers = headersOf(fetchFn);
+    expect(headers.get("accept")).toBe("text/event-stream");
+    expect(headers.get("authorization")).toBe("Bearer tok-1");
+  });
+
+  it("un error HTTP previo al stream es un ApiError con su código (y Retry-After en 429)", async () => {
+    const { client } = setup([fail(429, "ASSISTANT_RATE_LIMITED", { "retry-after": "12" })]);
+    await expect(client.stream("/api/v1/assistant/chat", { method: "POST", json: {} })).rejects.toMatchObject({
+      status: 429,
+      code: "ASSISTANT_RATE_LIMITED",
+      retryAfterSeconds: 12,
+    });
+  });
+
+  it("ante un 401 hace UN refresh y UN reintento, como request", async () => {
+    const { client, fetchFn, refreshToken } = setup([fail(401, "UNAUTHORIZED"), sse()]);
+    await client.stream("/api/v1/assistant/chat", { method: "POST", json: {} });
+    expect(refreshToken).toHaveBeenCalledTimes(1);
+    expect(fetchFn).toHaveBeenCalledTimes(2);
+    expect(headersOf(fetchFn, 1).get("authorization")).toBe("Bearer tok-2");
+  });
+
+  it("un 401 tras el refresh cierra la sesión", async () => {
+    const { client, onSessionExpired } = setup([fail(401, "UNAUTHORIZED"), fail(401, "UNAUTHORIZED")]);
+    await expect(client.stream("/x", { method: "POST", json: {} })).rejects.toBeInstanceOf(ApiError);
+    expect(onSessionExpired).toHaveBeenCalledTimes(1);
+  });
+});

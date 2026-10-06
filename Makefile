@@ -109,7 +109,7 @@ e2e: check-docker dev-env ## Playwright contra el stack de dev (relaja los lími
 api-types: check-docker dev-env ## Regenera frontend/src/lib/api/schema.d.ts desde el OpenAPI de la API en dev (requiere make dev)
 	@$(WEB) env OPENAPI_URL=http://api-dev:8000/openapi.json npm run api-types
 
-catalog-types: check-docker dev-env ## Regenera frontend/src/lib/catalog/catalog.generated.ts desde data/volume_catalog.json
+catalog-types: check-docker dev-env ## Regenera los ficheros generados del frontend: catálogo de objetos e ids de ayuda del asistente
 	@$(WEB) npm run catalog-types
 
 down: check-docker check-env ## Para y elimina los contenedores del entorno activo (ENV=dev|pro). NO borra volúmenes

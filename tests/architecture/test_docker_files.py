@@ -132,7 +132,7 @@ def test_only_source_data_and_requirements_are_copied(dockerfile):
     for keyword, args in dockerfile:
         if keyword in {"COPY", "ADD"} and "--from=" not in args:
             assert keyword == "COPY"
-            source = args.split()[0]
+            source = next(token for token in args.split() if not token.startswith("--"))
             assert source in {"requirements.txt", "requirements-dev.txt", "src", "data"}, args
             assert ".env" not in args
 
@@ -192,3 +192,18 @@ def test_smoke_database_urls_that_are_not_local_carry_tls_and_a_step_proves_it_i
     assert sum("sslmode=require" in line for line in external) == 2  # CA-4 y CA-6
     assert sum("sslmode=require" not in line for line in external) == 1  # el paso de TLS requerido
     assert "BD externa sin TLS" in text
+
+
+def test_copied_source_and_data_are_readable_by_the_non_root_user_whatever_the_host_umask(
+    dockerfile,
+):
+    """Un fichero con modo 600 en el host (p. ej. tras `ruff format`) no debe quedar ilegible para
+    el usuario no-root de la imagen: PermissionError al importar el módulo."""
+    copies = [
+        args
+        for keyword, args in dockerfile
+        if keyword == "COPY" and "--from=" not in args and args.split()[-2] in {"src", "data"}
+    ]
+    assert len(copies) == 4  # src y data, en los stages dev y runtime
+    for args in copies:
+        assert "--chmod=a+rX" in args, args

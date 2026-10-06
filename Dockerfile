@@ -26,8 +26,8 @@ ENV PATH="/opt/venv/bin:$PATH" \
 RUN useradd --system --no-create-home --uid 10001 appuser
 WORKDIR /app
 COPY --from=builder-dev /opt/venv /opt/venv
-COPY src ./src
-COPY data ./data
+COPY --chmod=a+rX src ./src
+COPY --chmod=a+rX data ./data
 USER 10001
 EXPOSE 8000
 CMD ["uvicorn", "moveeasy.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload"]
@@ -49,8 +49,8 @@ RUN python -m pip uninstall -y pip setuptools wheel
 RUN useradd --system --no-create-home --uid 10001 appuser
 WORKDIR /app
 COPY --from=builder /opt/venv /opt/venv
-COPY src ./src
-COPY data ./data
+COPY --chmod=a+rX src ./src
+COPY --chmod=a+rX data ./data
 USER 10001
 EXPOSE 8080
 # Cloud Run inyecta PORT; `exec` hace que uvicorn reciba SIGTERM. APP_ENV la pone quien ejecuta.

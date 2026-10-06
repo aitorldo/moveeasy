@@ -8,7 +8,7 @@ import pytest
 from moveeasy.application.assistant.errors import AssistantUnavailableError, UnavailableReason
 from moveeasy.application.assistant.llm import LLMChunk, LLMClient, LLMRole
 from moveeasy.application.assistant.ports import AssistantRequest
-from moveeasy.application.assistant.rag import NO_RELIABLE_INFO_MESSAGE, ContextRetriever
+from moveeasy.application.assistant.rag import NO_RELIABLE_INFO_MESSAGE
 from moveeasy.application.assistant.tools import ToolRegistry
 from moveeasy.domain.assistant import (
     ChatMessage,
@@ -22,7 +22,7 @@ from moveeasy.domain.assistant import (
     Usage,
 )
 from moveeasy.infrastructure.assistant_agent import LangGraphAssistantAgent
-from tests.unit.application.assistant_fakes import EchoTool, ScriptedLLM
+from tests.unit.application.assistant_fakes import EchoTool, ScriptedLLM, StubRetriever
 
 pytestmark = pytest.mark.anyio
 SYSTEM = "Eres el asistente de MoveEasy."
@@ -31,17 +31,6 @@ SYSTEM = "Eres el asistente de MoveEasy."
 @pytest.fixture
 def anyio_backend():
     return "asyncio"
-
-
-class StubRetriever(ContextRetriever):
-    def __init__(self, chunks=(), error: Exception | None = None):
-        self.chunks, self.error, self.queries = list(chunks), error, []
-
-    async def retrieve(self, query: str) -> list[KnowledgeChunk]:
-        self.queries.append(query)
-        if self.error:
-            raise self.error
-        return list(self.chunks)
 
 
 def chunk(text="Envuelve cada plato por separado.", doc="vajilla", cid="1", score=0.9):

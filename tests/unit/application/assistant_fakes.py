@@ -17,6 +17,7 @@ from moveeasy.application.assistant.ports import (
     KnowledgeStore,
     StoredDocument,
 )
+from moveeasy.application.assistant.rag import ContextRetriever
 from moveeasy.application.assistant.tools import (
     AssistantTool,
     ToolContext,
@@ -213,3 +214,16 @@ class EchoTool(AssistantTool):
 
 
 Hook = Callable[[], None]
+
+
+class StubRetriever(ContextRetriever):
+    """Recuperador con resultado fijo (o error) para probar el agente y la API sin almacén."""
+
+    def __init__(self, chunks: Sequence[KnowledgeChunk] = (), error: Exception | None = None):
+        self.chunks, self.error, self.queries = list(chunks), error, []
+
+    async def retrieve(self, query: str) -> list[KnowledgeChunk]:
+        self.queries.append(query)
+        if self.error:
+            raise self.error
+        return list(self.chunks)

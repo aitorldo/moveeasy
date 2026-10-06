@@ -15,7 +15,6 @@ from moveeasy.application.assistant.errors import (
     UnavailableReason,
 )
 from moveeasy.application.assistant.llm import LLMChunk
-from moveeasy.application.assistant.rag import ContextRetriever
 from moveeasy.application.assistant.tools import ToolRegistry
 from moveeasy.application.quota import ASSISTANT_KIND
 from moveeasy.domain.assistant import DoneEvent, KnowledgeChunk, TokenEvent
@@ -26,7 +25,7 @@ from moveeasy.infrastructure.gemini_llm import GeminiLLMClient
 from moveeasy.interfaces.api.composition import build_adapters
 from moveeasy.interfaces.assistant_wiring import AssistantFactory, build_llm_client
 from tests.settings_helpers import FAKE_GEMINI_KEY, pro_settings
-from tests.unit.application.assistant_fakes import ScriptedLLM
+from tests.unit.application.assistant_fakes import ScriptedLLM, StubRetriever
 from tests.unit.application.auth_fakes import (
     FixedClock,
     InMemoryUsageQuotaRepository,
@@ -41,14 +40,6 @@ NOW = datetime(2026, 10, 6, 12, 0, tzinfo=UTC)
 @pytest.fixture
 def anyio_backend():
     return "asyncio"
-
-
-class StubRetriever(ContextRetriever):
-    def __init__(self, chunks=()):
-        self.chunks = list(chunks)
-
-    async def retrieve(self, query):
-        return list(self.chunks)
 
 
 CHUNK = KnowledgeChunk("vajilla:1", "vajilla", "Vajilla", "Envuelve los platos.", "v.md", "S", 0.9)

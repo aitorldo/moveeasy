@@ -9,6 +9,7 @@ import re
 import unicodedata
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
+from datetime import datetime
 from enum import StrEnum
 from uuid import UUID
 
@@ -33,6 +34,8 @@ class AssistantInputReason(StrEnum):
     INVALID_FIELD_ID = "INVALID_FIELD_ID"
     UNKNOWN_FIELD = "UNKNOWN_FIELD"
     INVALID_MOVE_ID = "INVALID_MOVE_ID"
+    INVALID_RATING = "INVALID_RATING"
+    INVALID_MESSAGE_ID = "INVALID_MESSAGE_ID"
 
 
 class InvalidAssistantInputError(DomainError, ValueError):
@@ -250,3 +253,44 @@ class ErrorEvent:
 
 
 AssistantAnswerEvent = TokenEvent | CitationEvent | ToolStatusEvent | DoneEvent | ErrorEvent
+
+
+class FeedbackRating(StrEnum):
+    UP = "up"
+    DOWN = "down"
+
+
+@dataclass(frozen=True)
+class AssistantFeedback:
+    """Solo metadatos (D8): nunca el contenido del mensaje ni texto libre."""
+
+    user_id: UUID
+    message_id: UUID
+    rating: FeedbackRating
+    route: str
+    created_at: datetime
+
+    @classmethod
+    def create(
+        cls,
+        user_id: UUID,
+        message_id: str,
+        rating: str,
+        route: str,
+        created_at: datetime,
+        *,
+        known_routes: Mapping[str, frozenset[str]],
+    ) -> "AssistantFeedback":
+        try:
+            parsed_id = UUID(message_id)
+        except (ValueError, AttributeError):
+            raise InvalidAssistantInputError(AssistantInputReason.INVALID_MESSAGE_ID) from None
+        try:
+            parsed_rating = FeedbackRating(rating)
+        except ValueError:
+            raise InvalidAssistantInputError(AssistantInputReason.INVALID_RATING) from None
+        if len(route) > MAX_ROUTE_LENGTH or not _ROUTE.fullmatch(route):
+            raise InvalidAssistantInputError(AssistantInputReason.INVALID_ROUTE)
+        if route not in known_routes:
+            raise InvalidAssistantInputError(AssistantInputReason.UNKNOWN_ROUTE)
+        return cls(user_id, parsed_id, parsed_rating, route, created_at)

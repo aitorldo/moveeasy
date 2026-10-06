@@ -194,3 +194,31 @@ def test_usage_adds_up():
 
 def test_chat_roles_are_closed():
     assert {r.value for r in ChatRole} == {"user", "assistant"}
+
+
+# --- AssistantFeedback (D8) ----------------------------------------------------------------------
+
+
+def test_feedback_keeps_only_metadata_and_validates_every_field():
+    from datetime import UTC, datetime
+
+    from moveeasy.domain.assistant import AssistantFeedback, FeedbackRating
+
+    user, message_id, now = uuid4(), uuid4(), datetime(2026, 10, 6, tzinfo=UTC)
+
+    def make(**kw):
+        args = {"message_id": str(message_id), "rating": "up", "route": "/moves"} | kw
+        return AssistantFeedback.create(user, created_at=now, known_routes=KNOWN, **args)
+
+    ok = make()
+    assert (ok.user_id, ok.message_id, ok.rating, ok.route) == (
+        user,
+        message_id,
+        FeedbackRating.UP,
+        "/moves",
+    )
+    assert not hasattr(ok, "text") and not hasattr(ok, "content")
+    assert reason_of(lambda: make(rating="mal")) is AssistantInputReason.INVALID_RATING
+    assert reason_of(lambda: make(message_id="x")) is AssistantInputReason.INVALID_MESSAGE_ID
+    assert reason_of(lambda: make(route="/nope")) is AssistantInputReason.UNKNOWN_ROUTE
+    assert reason_of(lambda: make(route="no")) is AssistantInputReason.INVALID_ROUTE

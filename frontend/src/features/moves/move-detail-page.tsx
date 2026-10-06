@@ -127,6 +127,7 @@ export function MoveDetailPage({ moveId }: { moveId: string }) {
       {adding ? (
         <NameDialog
           title="Añadir habitación"
+          helpId="room_name"
           label="Nombre de la habitación"
           initial=""
           submitLabel="Añadir"
@@ -144,6 +145,7 @@ export function MoveDetailPage({ moveId }: { moveId: string }) {
             </label>
             <select
               id="room-type"
+              data-help-id="room_type"
               value={roomType}
               onChange={(e) => setRoomType(e.target.value as RoomType)}
               className="block rounded border border-slate-500 bg-white px-3 py-2"

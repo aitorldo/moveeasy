@@ -23,6 +23,7 @@ def pro_kwargs(**overrides: Any) -> dict[str, Any]:
         "jwt_secret": SecretStr(FAKE_JWT_SECRET),
         "analysis_daily_quota_per_user": 3,
         "analysis_global_daily_cap": 100,
+        "assistant_global_daily_cap": 200,
     }
     base.update(overrides)
     return base

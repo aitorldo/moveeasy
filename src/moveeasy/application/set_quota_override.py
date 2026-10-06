@@ -18,6 +18,7 @@ class QuotaOverrideChange:
     user_id: UUID
     previous: int | None
     new: int | None
+    kind: str = "analysis"
 
 
 class SetQuotaOverride:
@@ -25,7 +26,9 @@ class SetQuotaOverride:
         self._users = users
         self._audit = audit
 
-    async def execute(self, email: str, limit: int | None) -> QuotaOverrideChange:
+    async def execute(
+        self, email: str, limit: int | None, kind: str = "analysis"
+    ) -> QuotaOverrideChange:
         """`limit=None` elimina el override. `InvalidQuotaOverrideError` fuera de 0..1000,
         `InvalidEmailError` si el email no es válido y `UserNotFoundError` si no existe."""
         if limit is not None and not MIN_QUOTA_OVERRIDE <= limit <= MAX_QUOTA_OVERRIDE:
@@ -35,6 +38,6 @@ class SetQuotaOverride:
         user = await self._users.get_by_email(Email(email))
         if user is None:
             raise UserNotFoundError("Usuario inexistente")
-        previous = await self._users.set_quota_override(user.id, limit)
-        self._audit.quota_override_changed(user.id, previous, limit)
-        return QuotaOverrideChange(user.id, previous, limit)
+        previous = await self._users.set_quota_override(user.id, limit, kind)
+        self._audit.quota_override_changed(user.id, previous, limit, kind)
+        return QuotaOverrideChange(user.id, previous, limit, kind)

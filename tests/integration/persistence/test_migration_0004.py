@@ -6,6 +6,7 @@ import pytest
 from alembic import command
 from sqlalchemy import text
 
+from moveeasy.infrastructure.persistence.check import head_revision
 from moveeasy.infrastructure.persistence.migrate import upgrade_to_head
 from tests.integration.persistence.test_inventory_migration import _config
 
@@ -48,7 +49,9 @@ async def test_every_table_in_moveeasy_has_rls_after_upgrade_head(engine):
 
 async def test_version_table_lives_in_moveeasy_and_public_is_untouched(engine):
     """RN-7, RN-9: la tabla de versiones ya está en `moveeasy`; nada nuevo en public."""
-    assert await _scalar(engine, "SELECT version_num FROM moveeasy.alembic_version") == "0004"
+    assert (
+        await _scalar(engine, "SELECT version_num FROM moveeasy.alembic_version") == head_revision()
+    )
     assert (
         await _scalar(
             engine, "SELECT count(*) FROM pg_tables WHERE schemaname='public' AND tablename <> ''"
@@ -70,7 +73,9 @@ async def test_migration_0004_creates_vector_extension_idempotently(engine, data
     await asyncio.to_thread(command.upgrade, config, "head")  # con la extensión ya: no-op
     await asyncio.to_thread(upgrade_to_head, database_url)
     assert await _scalar(engine, sql) == "extensions"
-    assert await _scalar(engine, "SELECT version_num FROM moveeasy.alembic_version") == "0004"
+    assert (
+        await _scalar(engine, "SELECT version_num FROM moveeasy.alembic_version") == head_revision()
+    )
 
 
 async def test_pgvector_lives_in_extensions_schema_and_is_usable_with_qualified_names(engine):

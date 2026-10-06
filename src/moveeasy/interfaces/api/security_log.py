@@ -66,12 +66,16 @@ class SecurityLog(QuotaAuditLog):
     def account_deleted(self, user_id: UUID, ip: str) -> None:
         self._emit("account_deleted", ip, user_id=str(user_id))
 
-    def quota_override_changed(self, user_id: UUID, previous: int | None, new: int | None) -> None:
+    def quota_override_changed(
+        self, user_id: UUID, previous: int | None, new: int | None, kind: str = "analysis"
+    ) -> None:
         # Comando de administración: no hay IP de cliente. Sin emails (spec 03b, RN-9).
+        extra = {} if kind == "analysis" else {"kind": kind}  # el formato de análisis no cambia
         self._emit(
             "quota_override_changed",
             "cli",
             user_id=str(user_id),
             previous="none" if previous is None else str(previous),
             new="none" if new is None else str(new),
+            **extra,
         )

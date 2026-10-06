@@ -233,7 +233,7 @@ export function ProposalPanel({
         <legend className="text-sm font-medium">Al guardar</legend>
         {(Object.keys(MODE_LABELS) as ImportMode[]).map((m) => (
           <label key={m} className="flex items-center gap-2">
-            <input type="radio" name="import-mode" checked={mode === m} onChange={() => setMode(m)} />
+            <input type="radio" name="import-mode" data-help-id="import_mode" checked={mode === m} onChange={() => setMode(m)} />
             {MODE_LABELS[m]}
           </label>
         ))}

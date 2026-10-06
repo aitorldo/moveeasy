@@ -1,0 +1,119 @@
+"""JsonFieldHelpCatalog (spec 07a §9): esquema estricto y el catálogo real de `data/`."""
+
+import copy
+import json
+from pathlib import Path
+
+import pytest
+
+from moveeasy.infrastructure.field_help import (
+    DEFAULT_FIELD_HELP_PATH,
+    FieldHelpLoadError,
+    JsonFieldHelpCatalog,
+)
+
+FIELD = {
+    "field_id": "move_name",
+    "label": "Nombre",
+    "description": "El nombre de la mudanza.",
+    "examples": ["Mudanza a Valencia"],
+    "common_mistakes": [],
+}
+
+
+def write(tmp_path: Path, data) -> Path:
+    path = tmp_path / "field_help.json"
+    path.write_text(json.dumps(data), encoding="utf-8")
+    return path
+
+
+def valid(**overrides):
+    base = {
+        "version": "1.0.0",
+        "routes": {"/moves": {"fields": [copy.deepcopy(FIELD)]}, "/": {"fields": []}},
+    }
+    base.update(overrides)
+    return base
+
+
+def test_a_valid_catalog_exposes_help_by_route_and_field(tmp_path):
+    catalog = JsonFieldHelpCatalog(write(tmp_path, valid()))
+    assert catalog.get("/moves", "move_name").label == "Nombre"
+    assert catalog.get("/moves", "nada") is None and catalog.get("/otra", "move_name") is None
+    assert [h.field_id for h in catalog.list_for_route("/moves")] == ["move_name"]
+    assert catalog.list_for_route("/") == () and catalog.list_for_route("/x") == ()
+    assert catalog.known_routes() == {"/moves": frozenset({"move_name"}), "/": frozenset()}
+    assert catalog.version == "1.0.0"
+
+
+@pytest.mark.parametrize(
+    ("mutate", "message"),
+    [
+        (lambda d: d.update(extra=1), "claves no admitidas"),
+        (lambda d: d.update(version="1.0"), "semver"),
+        (lambda d: d.update(routes={}), "no puede estar vacío"),
+        (lambda d: d["routes"].update({"moves": {"fields": []}}), "ruta mal formada"),
+        (lambda d: d["routes"]["/moves"]["fields"].append(dict(FIELD)), "repetido"),
+        (
+            lambda d: d["routes"]["/moves"]["fields"][0].update(field_id="Mal Id"),
+            "field_id inválido",
+        ),
+        (lambda d: d["routes"]["/moves"]["fields"][0].update(label=" "), "label"),
+        (lambda d: d["routes"]["/moves"]["fields"][0].update(description="x" * 701), "description"),
+        (lambda d: d["routes"]["/moves"]["fields"][0].update(examples="uno"), "examples"),
+        (lambda d: d["routes"]["/moves"]["fields"][0].update(examples=["a"] * 6), "examples"),
+        (
+            lambda d: d["routes"]["/moves"]["fields"][0].update(common_mistakes=[""]),
+            "common_mistakes",
+        ),
+        (lambda d: d["routes"]["/moves"]["fields"][0].pop("examples"), "faltan"),
+        (lambda d: d["routes"]["/moves"]["fields"][0].update(otro=1), "claves no admitidas"),
+        (lambda d: d["routes"]["/moves"].update(extra=1), "claves no admitidas"),
+    ],
+)
+def test_an_invalid_catalog_fails_naming_the_route_and_field(tmp_path, mutate, message):
+    data = valid()
+    mutate(data)
+    with pytest.raises(FieldHelpLoadError, match=message):
+        JsonFieldHelpCatalog(write(tmp_path, data))
+
+
+def test_unreadable_files_fail_without_the_path(tmp_path):
+    with pytest.raises(FieldHelpLoadError) as error:
+        JsonFieldHelpCatalog(tmp_path / "no-existe.json")
+    assert str(tmp_path) not in str(error.value)
+    (tmp_path / "roto.json").write_text("{no es json", encoding="utf-8")
+    with pytest.raises(FieldHelpLoadError):
+        JsonFieldHelpCatalog(tmp_path / "roto.json")
+    with pytest.raises(FieldHelpLoadError, match="objeto"):
+        JsonFieldHelpCatalog(write(tmp_path, ["lista"]))
+
+
+# --- El catálogo real ---------------------------------------------------------------------------
+
+
+def test_the_versioned_catalog_loads_and_covers_the_known_screens():
+    catalog = JsonFieldHelpCatalog(DEFAULT_FIELD_HELP_PATH)
+    assert set(catalog.known_routes()) == {
+        "/",
+        "/login",
+        "/register",
+        "/account",
+        "/analyze",
+        "/packing",
+        "/moves",
+        "/moves/[id]",
+        "/moves/[id]/rooms/[roomId]",
+        "/moves/[id]/packing",
+    }
+    assert catalog.get("/moves", "move_date") is not None  # el ejemplo de la spec (§1)
+    assert sum(len(f) for f in catalog.known_routes().values()) >= 30
+
+
+def test_every_help_text_is_in_spanish_and_never_asks_for_personal_data():
+    catalog = JsonFieldHelpCatalog(DEFAULT_FIELD_HELP_PATH)
+    for route in catalog.known_routes():
+        for help_ in catalog.list_for_route(route):
+            assert help_.description.rstrip().endswith("."), (route, help_.field_id)
+            text = " ".join([help_.description, *help_.examples]).lower()
+            assert "dni" not in text and "tarjeta" not in text, (route, help_.field_id)

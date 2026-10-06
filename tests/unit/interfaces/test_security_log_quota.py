@@ -44,3 +44,12 @@ def test_repr_never_shows_the_key():
     assert (
         "clave" not in repr(SecurityLog("clave-secreta")) and repr(SecurityLog()) == "SecurityLog()"
     )
+
+
+def test_the_assistant_kind_is_logged_but_the_analysis_format_is_unchanged(caplog):
+    caplog.set_level("INFO", logger="moveeasy.security")
+    SecurityLog().quota_override_changed(USER, None, 5)
+    SecurityLog().quota_override_changed(USER, None, 0, "assistant")
+    analysis, assistant = [r.getMessage() for r in caplog.records]
+    assert "kind=" not in analysis
+    assert "kind=assistant" in assistant and f"user_id={USER}" in assistant and "new=0" in assistant

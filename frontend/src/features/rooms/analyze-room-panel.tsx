@@ -30,7 +30,7 @@ export function AnalyzeRoomPanel({
       </h2>
       {photo.quota ? <QuotaPanel quota={photo.quota} /> : null}
       <form onSubmit={onSubmit} noValidate aria-label="Subir una foto para analizar" className="space-y-3">
-        <PhotoFields photo={photo} idPrefix="room-photo" />
+        <PhotoFields photo={photo} idPrefix="room-photo" helpId="room_photo" />
       </form>
     </section>
   );

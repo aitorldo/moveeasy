@@ -5,7 +5,7 @@ import { ACCEPT_ATTRIBUTE } from "@/lib/files";
 import type { PhotoAnalysis } from "./use-photo-analysis";
 
 /** Campo de foto, vista previa, errores y botón de envío (`<form>` lo pone quien lo usa). */
-export function PhotoFields({ photo, idPrefix = "photo" }: { photo: PhotoAnalysis; idPrefix?: string }) {
+export function PhotoFields({ photo, idPrefix = "photo", helpId }: { photo: PhotoAnalysis; idPrefix?: string; helpId?: string }) {
   return (
     <>
       <div className="space-y-1">
@@ -15,6 +15,7 @@ export function PhotoFields({ photo, idPrefix = "photo" }: { photo: PhotoAnalysi
         <input
           id={idPrefix}
           type="file"
+          data-help-id={helpId}
           accept={ACCEPT_ATTRIBUTE}
           onChange={photo.onFile}
           aria-describedby={`${idPrefix}-hint`}

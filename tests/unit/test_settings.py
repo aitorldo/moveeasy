@@ -25,6 +25,7 @@ PRO_VARS = {
     "JWT_SECRET": FAKE_JWT_SECRET,
     "ANALYSIS_DAILY_QUOTA_PER_USER": "3",
     "ANALYSIS_GLOBAL_DAILY_CAP": "100",
+    "ASSISTANT_GLOBAL_DAILY_CAP": "200",
 }
 REQUIRED_IN_PRO = [
     "DATABASE_URL",
@@ -33,6 +34,7 @@ REQUIRED_IN_PRO = [
     "JWT_SECRET",
     "ANALYSIS_DAILY_QUOTA_PER_USER",
     "ANALYSIS_GLOBAL_DAILY_CAP",
+    "ASSISTANT_GLOBAL_DAILY_CAP",
 ]
 
 
@@ -120,6 +122,7 @@ def test_pro_reports_every_missing_variable_at_once(monkeypatch):
         JWT_SECRET=None,
         ANALYSIS_DAILY_QUOTA_PER_USER=None,
         ANALYSIS_GLOBAL_DAILY_CAP=None,
+        ASSISTANT_GLOBAL_DAILY_CAP=None,
     )
     with pytest.raises(ValidationError) as exc_info:
         make()
@@ -294,6 +297,7 @@ def test_error_lists_every_problem_at_once(monkeypatch):
         JWT_SECRET=None,
         ANALYSIS_DAILY_QUOTA_PER_USER=None,
         ANALYSIS_GLOBAL_DAILY_CAP=None,
+        ASSISTANT_GLOBAL_DAILY_CAP=None,
     )
     message = str(load_error())
     assert all(name in message for name in REQUIRED_IN_PRO)
@@ -745,3 +749,54 @@ def test_pro_reports_missing_variables_before_the_database_url_checks(monkeypatc
     with pytest.raises(ConfigurationError, match="GEMINI_API_KEY"):
         get_settings()
     get_settings.cache_clear()
+
+
+# --- Spec 07a: asistente y pool de BD ---------------------------------------------------------
+
+
+def test_assistant_global_cap_is_required_in_pro_and_defaults_to_200_in_dev(monkeypatch):
+    """RN-18: en pro el arranque falla si falta y NO nombra valores; en dev vale 200."""
+    set_pro_env(monkeypatch, ASSISTANT_GLOBAL_DAILY_CAP=None)
+    with pytest.raises(ValidationError, match="ASSISTANT_GLOBAL_DAILY_CAP"):
+        make()
+    monkeypatch.setenv("APP_ENV", "dev")
+    monkeypatch.delenv("ASSISTANT_GLOBAL_DAILY_CAP", raising=False)
+    assert make().assistant_global_cap == 200
+
+
+def test_assistant_global_cap_zero_is_valid_and_negative_is_rejected(monkeypatch):
+    set_pro_env(monkeypatch, ASSISTANT_GLOBAL_DAILY_CAP="0")
+    assert make().assistant_global_cap == 0
+    set_pro_env(monkeypatch, ASSISTANT_GLOBAL_DAILY_CAP="-1")
+    with pytest.raises(ValidationError):
+        make()
+
+
+def test_assistant_and_pool_defaults_match_the_spec(monkeypatch):
+    monkeypatch.setenv("APP_ENV", "dev")
+    s = make()
+    assert (s.assistant_max_message_chars, s.assistant_max_history_messages) == (1000, 20)
+    assert (s.assistant_max_output_tokens, s.assistant_request_timeout_s) == (800, 30)
+    assert s.assistant_rate_limit_per_minute == 10 and s.assistant_daily_message_quota == 30
+    assert (s.assistant_retrieval_top_k, s.assistant_min_similarity) == (5, 0.55)
+    assert s.assistant_embedding_model == "gemini-embedding-001"
+    assert s.assistant_embedding_dim == 768 and s.assistant_enabled is True
+    assert (s.db_pool_size, s.db_max_overflow) == (3, 2)  # máx. 5 por proceso (spec 07a §8.1)
+
+
+@pytest.mark.parametrize(
+    ("name", "value"),
+    [
+        ("ASSISTANT_MAX_MESSAGE_CHARS", "0"),
+        ("ASSISTANT_MAX_HISTORY_MESSAGES", "0"),
+        ("ASSISTANT_MIN_SIMILARITY", "1.5"),
+        ("ASSISTANT_EMBEDDING_DIM", "64"),
+        ("DB_POOL_SIZE", "0"),
+        ("DB_MAX_OVERFLOW", "-1"),
+    ],
+)
+def test_assistant_and_pool_values_out_of_range_are_rejected(monkeypatch, name, value):
+    monkeypatch.setenv("APP_ENV", "dev")
+    monkeypatch.setenv(name, value)
+    with pytest.raises(ValidationError):
+        make()

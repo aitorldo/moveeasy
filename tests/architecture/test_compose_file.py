@@ -38,6 +38,7 @@ def test_every_service_belongs_to_exactly_one_profile_so_a_bare_up_starts_nothin
         "migrate-supabase",
         "api-supabase",
         "web-supabase",
+        "ingest-supabase",
     }
     for name, service in SERVICES.items():
         assert len(service["profiles"]) == 1, name
@@ -327,3 +328,20 @@ def test_supabase_services_take_the_database_urls_from_the_environment_only():
     assert {"DATABASE_URL", "MIGRATION_DATABASE_URL"} <= set(migrate)
     assert not ({"GEMINI_API_KEY", "JWT_SECRET", "POSTGRES_PASSWORD"} & set(migrate))
     assert "supabase.co" not in COMPOSE_TEXT  # sin hosts reales
+
+
+def test_ingest_service_is_a_one_shot_that_sees_only_the_database_and_the_gemini_key():
+    """Spec 07a D10: un solo uso, perfil propio, sin JWT ni cuotas ni BD local."""
+    service = SERVICES["ingest-supabase"]
+    assert service["profiles"] == ["supabase-ingest"] and service["restart"] == "no"
+    assert not service.get("depends_on")
+    assert set(env_of("ingest-supabase")) == {
+        "APP_ENV",
+        "DATABASE_URL",
+        "GEMINI_API_KEY",
+        "ASSISTANT_EMBEDDING_MODEL",
+        "ASSISTANT_EMBEDDING_DIM",
+    }
+    assert env_of("ingest-supabase")["APP_ENV"] == "pro"  # embedder real, nunca el fake
+    assert service["command"][-1] == "moveeasy.interfaces.cli.ingest_knowledge"
+    assert service["read_only"] is True and service["cap_drop"] == ["ALL"]

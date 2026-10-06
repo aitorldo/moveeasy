@@ -4,11 +4,12 @@ import re
 from pathlib import Path
 
 SRC = Path(__file__).resolve().parents[2] / "src" / "moveeasy"
-# Único código que puede ramificar por entorno: la config, el composition root y main.py
-# (que decide /docs y CORS al construir la app).
+# Único código que puede ramificar por entorno: la config, el composition root (y su cableado del
+# asistente, compartido con los comandos) y main.py (que decide /docs y CORS al construir la app).
 ALLOWED = {
     "infrastructure/config/settings.py",
     "interfaces/api/composition.py",
+    "interfaces/assistant_wiring.py",
     "main.py",
 }
 BRANCHING_ON_ENV = re.compile(r"\bapp_env\s*(==|!=|in\b|not in\b)|\bAPP_ENV\b")
@@ -41,7 +42,7 @@ def test_fake_adapters_are_only_instantiated_in_the_composition_root():
     offenders = []
     for path in python_files():
         relative = path.relative_to(SRC).as_posix()
-        if relative in {"interfaces/api/composition.py"}:
+        if relative in {"interfaces/api/composition.py", "interfaces/assistant_wiring.py"}:
             continue
         for line in path.read_text("utf-8").splitlines():
             if pattern.search(line) and not line.lstrip().startswith(("class ", "#", '"""')):

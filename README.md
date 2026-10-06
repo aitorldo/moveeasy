@@ -112,8 +112,11 @@ make down ENV=supabase
 |---|---|
 | `make help` | Lista los comandos (objetivo por defecto) |
 | `make dev` | Levanta dev. Crea `.env.dev` si falta (con contraseña de Postgres y `JWT_SECRET` aleatorios) y aplica las migraciones |
+| `make ingest` | Ingiere la base de conocimiento del asistente (`data/knowledge/*.md`) en la BD local de dev con el embedder **fake** determinista: en dev el RAG **no es semánticamente significativo**. Idempotente (`PRUNE=1` borra los documentos que ya no existen) |
+| `make ingest-supabase` | Ingiere el conocimiento en Supabase con **embeddings reales de Gemini**: `make ingest-supabase CONFIRM=yes`. Muestra el destino con el host y el proyecto enmascarados, exige `CONFIRM=yes`, se niega a usar el embedder fake y necesita `.env.pro` (clave de Gemini) y `.env.supabase` (BD) |
+| `make eval-assistant` | Evalúa la recuperación del asistente con **embeddings reales de Gemini**, en memoria y **sin tocar ninguna base de datos**: tabla de acierto y rechazos por umbral y valor recomendado de `ASSISTANT_MIN_SIMILARITY`. `make eval-assistant WITH_LLM=1` ejecuta además el agente (comprueba citas y que no se filtre el prompt). Llama a Gemini (nivel gratuito); necesita `.env.pro` y `.env.supabase` como `ingest-supabase` |
 | `make seed-demo` | Crea el usuario de prueba `demo@moveeasy.dev` con una mudanza de ejemplo (dos habitaciones, objetos delicados y uno por revisar) y un segundo usuario `demo2@moveeasy.dev` para probar el acceso cruzado, en la BD de dev. **Solo dev**: en pro el comando se niega y ninguno existe nunca |
-| `make set-quota` | Fija o quita el override de cuota diaria de un usuario en la BD de dev: `make set-quota EMAIL=ana@example.com LIMIT=25` (0..1000) o `make set-quota EMAIL=ana@example.com CLEAR=1`. Solo dev; en producción, el Job de administración (Fase B) |
+| `make set-quota` | Fija o quita el override de cuota diaria de un usuario en la BD de dev: `make set-quota EMAIL=ana@example.com LIMIT=25` (0..1000) o `make set-quota EMAIL=ana@example.com CLEAR=1`. Con `KIND=assistant` actúa sobre la cuota del asistente de chat (independiente de la de análisis; `0` = chat desactivado para ese usuario). Solo dev; en producción, el Job de administración (Fase B) |
 | `make pro` | Levanta pro en local con tu `.env.pro` (Postgres local) |
 | `make pro-supabase` | Levanta pro contra tu Supabase (`.env.pro` + `.env.supabase`), sin Postgres local; exige la BD migrada |
 | `make migrate-supabase` | Aplica las migraciones en Supabase: `make migrate-supabase CONFIRM=yes` (sin `CONFIRM` solo muestra el destino) |
@@ -176,6 +179,15 @@ ve `POSTGRES_PASSWORD`, la de `dev` no ve `GEMINI_API_KEY`).
 | `RATE_LIMIT_ANALYZE_USER` | `20/minute` | Análisis por usuario (se aplica tras autenticar, además del límite por IP) |
 | `ANALYSIS_DAILY_QUOTA_PER_USER` | `20` en dev (**obligatoria en pro**, sin valor por defecto; sugerido: `3`) | Análisis por usuario y día UTC (sin override). Se reserva de forma atómica antes de llamar a Gemini; solo se devuelve si el proveedor no está disponible (un timeout o una respuesta inválida **consumen** cuota). Al agotarse: 429 `QUOTA_EXCEEDED` con `Retry-After` |
 | `ANALYSIS_GLOBAL_DAILY_CAP` | `10000` en dev (**obligatoria en pro**, sin valor por defecto) | Tope global diario de análisis (spec 03b). Lo consumen solo los usuarios **sin** override de cuota; agotado: 429 `ANALYSIS_CAPACITY_REACHED`. `0` = ningún análisis para ellos |
+| `ASSISTANT_ENABLED` | `true` | Interruptor del asistente de chat (spec 07a). Apagado: `403 ASSISTANT_NOT_ENABLED` |
+| `ASSISTANT_MAX_MESSAGE_CHARS`, `ASSISTANT_MAX_HISTORY_MESSAGES` | `1000`, `20` | Tamaño de un mensaje y turnos de historial que acepta el chat (más → 422, no se trunca en silencio) |
+| `ASSISTANT_MAX_OUTPUT_TOKENS`, `ASSISTANT_REQUEST_TIMEOUT_S` | `800`, `30` | Tokens de salida del modelo y tiempo total de una petición de chat |
+| `ASSISTANT_RATE_LIMIT_PER_MINUTE` | `10` | Mensajes por minuto y usuario (en memoria por instancia). Superarlo: `429 ASSISTANT_RATE_LIMITED` con `Retry-After` |
+| `ASSISTANT_DAILY_MESSAGE_QUOTA` | `30` | Mensajes por usuario y día UTC (sin override). Agotada: `429 QUOTA_EXCEEDED`. El override por usuario (`users.assistant_quota_override`) lo fija `make set-quota`; `0` = `403 ASSISTANT_NOT_ENABLED` |
+| `ASSISTANT_GLOBAL_DAILY_CAP` | `200` en dev (**obligatoria en pro**, sin valor por defecto) | Tope global diario de **mensajes** del asistente (spec 07a RN-20); lo consumen solo los usuarios sin override. Agotado: `429 ASSISTANT_CAPACITY_REACHED` con `Retry-After`. Los tokens se registran en el log, no entran en el tope |
+| `ASSISTANT_RETRIEVAL_TOP_K`, `ASSISTANT_MIN_SIMILARITY`, `ASSISTANT_SEARCH_TIMEOUT_S` | `5`, `0.55`, `5` | Fragmentos recuperados, similitud coseno mínima (a calibrar con el set de evaluación) y tiempo máximo de la búsqueda vectorial |
+| `ASSISTANT_LLM_MODEL`, `ASSISTANT_EMBEDDING_MODEL`, `ASSISTANT_EMBEDDING_DIM` | `gemini-3.5-flash-lite`, `gemini-embedding-001`, `768` | Modelos de Gemini del asistente. La dimensión debe coincidir con la columna `extensions.vector(768)`; si no, se rechaza buscar e ingerir |
+| `DB_POOL_SIZE`, `DB_MAX_OVERFLOW` | `3`, `2` | Pool de conexiones **por proceso** (máx. 5). Con el session pooler de Supabase, `workers × (DB_POOL_SIZE + DB_MAX_OVERFLOW) + 3` debe quedar bastante por debajo de su límite (15 en el plan gratuito) |
 | `MAX_BODY_BYTES_AUTH` | `16384` (16 KB) | Tope del cuerpo de los endpoints `/auth/*` |
 | `MAX_MOVES_PER_USER`, `MAX_ROOMS_PER_MOVE`, `MAX_ITEMS_PER_ROOM` | `5`, `30`, `300` | Límites del inventario por usuario (spec 06). Al alcanzarlos: 409 `RESOURCE_LIMIT_REACHED`, sin guardado parcial |
 | `MAX_OBJECT_VOLUME_M3` | `25` | Tope del volumen total de una línea de inventario (cantidad × volumen unitario). Mínimo 5 |
@@ -567,6 +579,89 @@ habitaciones, objetos delicados y uno por revisar) y `demo2@moveeasy.dev` con ot
   interpretar; A04 límites, tamaños acotados, escrituras con *rate limiting* y transacciones atómicas; A05 catálogo
   validado al arrancar; A08 `extra="forbid"` y migraciones aditivas; A09 eventos sin contenido de usuario; LLM01 la salida
   del modelo no puede alterar límites, cuotas ni esquema.
+
+## Asistente de chat (spec 07a)
+
+Un botón flotante «Abrir asistente» (solo con sesión iniciada) abre un panel de chat que responde sobre
+**mudanzas, embalaje y uso de MoveEasy**. Responde en español, cita sus fuentes («Fuentes» al final de cada
+respuesta) y admite 👍/👎 por respuesta. Si enfocas un campo de un formulario antes de abrirlo, el panel lo
+muestra («Pregunta sobre el campo: …», con un botón para quitarlo) y la ayuda sale del catálogo
+`data/field_help.json`, no del conocimiento del modelo.
+
+**Cómo funciona.** `POST /api/v1/assistant/chat` (SSE) recupera fragmentos de `data/knowledge/*.md` (18 documentos
+propios) por similitud vectorial (pgvector, `gemini-embedding-001` a 768 dimensiones) y se los pasa a Gemini
+(`ASSISTANT_LLM_MODEL`) como **datos delimitados, no instrucciones**. El agente es un grafo de LangGraph en
+`infrastructure` (recuperar → decidir → generar o respuesta fija); `domain` y `application` no lo conocen. Sin
+documentación fiable ni ayuda de campo, responde con una frase fija **sin llamar al modelo** (no cuesta cuota).
+El historial vive **solo en la memoria del navegador**: se pierde al recargar y se vacía al cerrar sesión.
+
+| Endpoint | Qué hace |
+|---|---|
+| `POST /api/v1/assistant/chat` | Cuerpo `{"messages": [{"role": "user\|assistant", "content"}], "screen_context": {"route", "field_id"?, "move_id"?}}`. Responde `text/event-stream` con eventos `token`, `citation`, `done` (con `message_id` y `usage`) y `error`. Los fallos **previos** al stream (401, 403, 422, 429, 503) son HTTP reales con el sobre de error estándar |
+| `POST /api/v1/assistant/feedback` | `{"message_id", "rating": "up\|down", "route"}` → `204`. Solo metadatos: no acepta texto libre |
+
+Errores propios: `ASSISTANT_RATE_LIMITED` (429, con `Retry-After`), `QUOTA_EXCEEDED` (429, con `details`),
+`ASSISTANT_CAPACITY_REACHED` (429, con `Retry-After`), `ASSISTANT_NOT_ENABLED` (403) y `ASSISTANT_UNAVAILABLE`
+(503: proveedor caído, con timeout o con el límite del nivel gratuito, o BD vectorial inalcanzable). Detalle en la
+spec 00 §6.
+
+**Coste y abuso.** Unidad de coste = **un mensaje** (solo si se llega a invocar al modelo). Cuota diaria por usuario
+(`ASSISTANT_DAILY_MESSAGE_QUOTA`, override con `make set-quota ... KIND=assistant`), tope global diario
+(`ASSISTANT_GLOBAL_DAILY_CAP`, obligatorio en pro) y límite por minuto, sobre los contadores de la spec 03b
+(`kind = "assistant"`). Si el proveedor no estaba disponible, la unidad se **devuelve**; un timeout sí cuenta.
+**Los límites del nivel gratuito de Gemini los comparten el análisis de fotos y el chat**: un uso intenso de uno
+puede dar `ASSISTANT_UNAVAILABLE` en el otro.
+
+**Dev y pro.** En dev no hay red ni clave: el modelo y los embeddings son *fakes* deterministas (la respuesta es una
+frase simulada y el RAG **no es semántico**; con el umbral por defecto casi nunca recupera nada, así que lo normal
+es ver la respuesta fija, salvo con un campo enfocado). Para ver respuestas y citas reales hay que usar pro con
+Gemini. Pasos: `make ingest-supabase CONFIRM=yes` (una vez, y al cambiar `data/knowledge`), `make pro-supabase`.
+**Supabase gratuito pausa el proyecto tras una semana de inactividad**: si el chat responde
+`ASSISTANT_UNAVAILABLE`, comprueba con `make db-check-supabase` que el proyecto está activo (en el panel,
+*Restore project*).
+
+**Calibrar el umbral.** `make eval-assistant` (Gemini real, **en memoria, sin tocar ninguna BD**) ejecuta las
+20 preguntas de `tests/eval/assistant_questions.yaml` y recomienda `ASSISTANT_MIN_SIMILARITY`; con `WITH_LLM=1`
+comprueba además las citas y que no se filtre el prompt de sistema. El valor `0.55` es provisional hasta que el
+autor lo ejecute (guía de pruebas manuales, PM-T12).
+
+**Contenido que se mantiene a mano.** `data/knowledge/*.md` (front-matter validado en el CI),
+`data/field_help.json` (esquema validado al arrancar; un test comprueba que cada `data-help-id` del frontend existe
+en él y viceversa) y `data/assistant/system_prompt.md`. Tras cambiar `field_help.json`, `make catalog-types`
+regenera `frontend/src/lib/assistant/field-help.generated.ts`.
+
+### Privacidad y uso de IA
+
+- **Qué se envía a Google (Gemini).** Cada mensaje del chat se envía a la API de Gemini junto con el resto de la
+  conversación (la que ves en el panel), la pantalla en la que estás (ruta y campo enfocado) y los fragmentos de
+  documentación recuperados. Para recuperarlos se envía **tu pregunta** al modelo de embeddings. En el análisis de
+  fotos se envía la foto de la habitación. **No se envían tus inventarios ni tus datos de cuenta** en la 07a.
+- **Nivel gratuito.** Con una clave del nivel gratuito de Google AI Studio, Google puede **usar el contenido para
+  mejorar sus productos y puede ser revisado por personas**. Por eso el panel muestra siempre la línea «No incluyas
+  datos personales»: no escribas nombres, direcciones, teléfonos, DNI ni datos bancarios. Con una clave de pago el
+  tratamiento es distinto (consulta las condiciones vigentes de Google).
+- **Qué guardamos.** El servidor **no conserva ningún mensaje**: ni tuyo ni del asistente. Del 👍/👎 solo se guarda
+  la valoración, la pantalla, la fecha, el identificador del mensaje y tu usuario; se borra con tu cuenta. El
+  historial vive en la memoria de la pestaña y no se escribe en `localStorage`, `sessionStorage` ni cookies.
+- **Logs.** Se registran la latencia, los tokens, el número de citas y el resultado de cada respuesta; **nunca el
+  texto** de los mensajes, ni la clave de la API.
+- **Pendiente (fuera de la 07):** un aviso de privacidad antes de subir una foto en el análisis, que hoy no lo tiene.
+
+### Riesgos aceptados del asistente (spec 07a §11)
+
+- Los límites por minuto y por IP son **en memoria por instancia** (como los del análisis): con varias instancias
+  el cupo real es mayor; el tope global diario (en BD) sí es exacto.
+- El modelo puede equivocarse o ser manipulado con texto hostil: los fragmentos van delimitados y etiquetados como
+  datos, el historial del cliente no tiene prioridad sobre el prompt de sistema y la respuesta se muestra con un
+  renderizador propio que nunca crea HTML. La reducción del riesgo es de capas, no una garantía.
+- **OWASP / LLM:** A01 `user_id` solo de la sesión y el cliente no puede enviar roles `system`/`tool`
+  (esquemas `extra="forbid"`); A03 consultas SQL parametrizadas y salida del modelo tratada como texto; A04 límite por
+  minuto, cuota, tope global, tamaños y tiempo acotados; A05 tablas con RLS sin políticas y dimensión del índice
+  verificada; A09 logs sin contenido; LLM01 inyección (delimitadores aleatorios por petición, datos ≠ instrucciones);
+  LLM02 sin datos de usuario en el prompt; LLM10 consumo acotado por mensaje.
+- **Telemetría de LangChain/LangSmith:** basta una variable de entorno (`LANGSMITH_TRACING=true`...) para que enviaran
+  las conversaciones a un tercero. La API **se niega a arrancar** (`Configuración inválida: LANGSMITH_TRACING está
+  activa…`) y los comandos que usan el agente también; los contenedores no reciben esas variables.
 
 ## Tests y calidad
 ```bash

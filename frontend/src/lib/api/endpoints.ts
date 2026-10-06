@@ -29,7 +29,7 @@ import type {
 /** Los ids vienen de la URL (la escribe el usuario): se codifican antes de entrar en la ruta. */
 const id = (value: string) => encodeURIComponent(value);
 
-export function createEndpoints(client: Pick<ApiClient, "request">) {
+export function createEndpoints(client: Pick<ApiClient, "request" | "stream">) {
   return {
     me: () => client.request<UserProfile>("/api/v1/users/me"),
 
@@ -83,6 +83,12 @@ export function createEndpoints(client: Pick<ApiClient, "request">) {
         `/api/v1/moves/${id(moveId)}/packing-plan?content_level=${encodeURIComponent(contentLevel)}`,
         { signal },
       ),
+
+    /** Chat del asistente (SSE): devuelve la respuesta para leer el *stream* con `readAssistantEvents`. */
+    assistantChat: (body: components["schemas"]["ChatRequest"], signal?: AbortSignal) =>
+      client.stream("/api/v1/assistant/chat", { method: "POST", json: body, signal }),
+    assistantFeedback: (body: components["schemas"]["FeedbackRequest"]) =>
+      client.request<void>("/api/v1/assistant/feedback", { method: "POST", json: body }),
 
     // Solo en dev (el proxy reenvía /health/*); sin autenticación
     healthLive: () => client.request<HealthLive>("/health/live", { auth: false }),

@@ -401,6 +401,7 @@ export function RoomPage({ moveId, roomId }: { moveId: string; roomId: string })
       {renaming ? (
         <NameDialog
           title="Renombrar habitación"
+          helpId="room_name"
           label="Nombre de la habitación"
           initial={data.name}
           submitLabel="Guardar"
@@ -418,6 +419,7 @@ export function RoomPage({ moveId, roomId }: { moveId: string; roomId: string })
             </label>
             <select
               id="edit-room-type"
+              data-help-id="room_type"
               value={roomType}
               onChange={(e) => setRoomType(e.target.value as RoomType)}
               className="block rounded border border-slate-500 bg-white px-3 py-2"

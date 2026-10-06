@@ -94,3 +94,26 @@ def test_pro_always_uses_the_real_postgres_probe():
     assert isinstance(probe, CachedReadinessProbe)
     assert isinstance(probe._inner, PostgresReadinessProbe)
     assert "fake-db-password-123" not in repr(probe)
+
+
+def test_the_database_pool_is_bounded_by_the_settings(monkeypatch):
+    """Spec 07a §8.1 (D13): máx. 5 conexiones por proceso con los valores por defecto."""
+    captured: dict = {}
+    real = build_adapters.__globals__["create_engine"]
+
+    def spy(url, **kwargs):
+        captured.update(kwargs)
+        return real(url, **kwargs)
+
+    monkeypatch.setitem(build_adapters.__globals__, "create_engine", spy)
+    build_adapters(pro_settings())
+    assert captured == {"pool_size": 3, "max_overflow": 2}
+    build_adapters(pro_settings(db_pool_size=2, db_max_overflow=1))
+    assert captured == {"pool_size": 2, "max_overflow": 1}
+
+
+def test_the_real_pool_never_exceeds_pool_size_plus_overflow():
+    from moveeasy.infrastructure.persistence.engine import create_engine
+
+    engine = create_engine(FAKE_DATABASE_URL, pool_size=3, max_overflow=2)
+    assert engine.pool.size() == 3 and engine.pool._max_overflow == 2  # noqa: SLF001

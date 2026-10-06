@@ -1,0 +1,64 @@
+// GENERADO por scripts/gen-field-help.mjs desde data/field_help.json. No editar a mano:
+// ejecuta `make catalog-types`.
+
+export const FIELD_HELP_VERSION = "1.0.0";
+
+/** Plantilla de ruta -> identificadores de campo con ayuda (contenido en el servidor). */
+export const FIELD_HELP_IDS: Readonly<Record<string, readonly string[]>> = {
+  "/": [],
+  "/login": [
+    "login_email",
+    "login_password"
+  ],
+  "/register": [
+    "register_email",
+    "register_password"
+  ],
+  "/account": [
+    "delete_account_password"
+  ],
+  "/analyze": [
+    "analyze_room_type",
+    "analyze_photo",
+    "analyze_room_name"
+  ],
+  "/packing": [
+    "packing_content_level",
+    "packing_room_name",
+    "packing_room_type",
+    "packing_item",
+    "packing_item_quantity",
+    "packing_item_volume"
+  ],
+  "/moves": [
+    "move_name",
+    "move_date"
+  ],
+  "/moves/[id]": [
+    "move_name",
+    "room_name",
+    "room_type"
+  ],
+  "/moves/[id]/rooms/[roomId]": [
+    "room_name",
+    "room_photo",
+    "item_kind",
+    "item_name",
+    "item_category",
+    "item_volume",
+    "item_width",
+    "item_depth",
+    "item_height",
+    "item_quantity",
+    "item_fragile",
+    "item_boxable",
+    "item_notes",
+    "import_mode"
+  ],
+  "/moves/[id]/packing": [
+    "plan_content_level",
+    "plan_filter_room",
+    "plan_filter_size",
+    "plan_only_fragile"
+  ]
+};

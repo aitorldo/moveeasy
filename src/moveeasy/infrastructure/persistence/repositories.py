@@ -54,6 +54,19 @@ from moveeasy.infrastructure.persistence.models import (
 )
 
 SessionFactory = async_sessionmaker[AsyncSession]
+
+
+def _override_column(kind: str) -> Any:
+    """Columna del override según el tipo de cuota (spec 03b y 07a); `kind` desconocido = error."""
+    columns = {
+        "analysis": UserModel.analysis_quota_override,
+        "assistant": UserModel.assistant_quota_override,
+    }
+    if kind not in columns:
+        raise ValueError("tipo de cuota desconocido")
+    return columns[kind]
+
+
 logger = logging.getLogger("moveeasy.persistence")
 C = TypeVar("C", bound=type)
 
@@ -150,15 +163,17 @@ class SqlUserRepository(UserRepository):
             ).scalar_one_or_none()
             return _to_user(row) if row else None
 
-    async def get_quota_override(self, user_id: UUID) -> int | None:
+    async def get_quota_override(self, user_id: UUID, kind: str = "analysis") -> int | None:
+        column = _override_column(kind)
         async with self._sessions() as session:
             return (
-                await session.execute(
-                    select(UserModel.analysis_quota_override).where(UserModel.id == user_id)
-                )
+                await session.execute(select(column).where(UserModel.id == user_id))
             ).scalar_one_or_none()
 
-    async def set_quota_override(self, user_id: UUID, value: int | None) -> int | None:
+    async def set_quota_override(
+        self, user_id: UUID, value: int | None, kind: str = "analysis"
+    ) -> int | None:
+        attribute = _override_column(kind).key
         async with self._sessions() as session, session.begin():
             # FOR UPDATE: dos cambios simultáneos se serializan y cada uno ve como "anterior" el
             # valor que dejó el otro (el último gana y ambos quedan auditables con datos reales).
@@ -169,8 +184,8 @@ class SqlUserRepository(UserRepository):
             ).scalar_one_or_none()
             if row is None:
                 raise UserNotFoundError("Usuario inexistente")
-            previous = row.analysis_quota_override
-            row.analysis_quota_override = value
+            previous: int | None = getattr(row, attribute)
+            setattr(row, attribute, value)
             return previous
 
     async def delete(self, user_id: UUID) -> bool:

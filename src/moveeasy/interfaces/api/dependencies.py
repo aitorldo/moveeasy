@@ -7,6 +7,7 @@ from fastapi import Depends, HTTPException, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from moveeasy.application.analyze_room import AnalyzeRoom
+from moveeasy.application.assistant.feedback import SubmitAssistantFeedback
 from moveeasy.application.authenticate_user import AuthenticateUser
 from moveeasy.application.build_packing_plan import BuildPackingPlan
 from moveeasy.application.delete_account import DeleteAccount
@@ -49,6 +50,11 @@ from moveeasy.domain.volume import VolumePolicy
 from moveeasy.infrastructure.config import Settings, get_settings
 from moveeasy.interfaces.api.client_ip import resolve_client_ip
 from moveeasy.interfaces.api.origins import is_origin_allowed
+from moveeasy.interfaces.api.rate_limiting import (
+    AssistantRateLimitExceededError,
+    RateLimitExceededError,
+)
+from moveeasy.interfaces.assistant_wiring import AssistantFactory
 
 
 def get_catalog_repository(request: Request) -> CatalogRepository:
@@ -205,6 +211,24 @@ ClientIp = Annotated[str, Depends(get_client_ip)]
 def enforce_analyze_user_limit(user_id: CurrentUserId, request: Request) -> None:
     """RN-9: límite por usuario (después de autenticar) en los endpoints de análisis."""
     request.app.state.analyze_user_limiter.check(str(user_id))
+
+
+def enforce_assistant_user_limit(user_id: CurrentUserId, request: Request) -> None:
+    """07a RN-17: límite por usuario y minuto del chat (después de autenticar)."""
+    try:
+        request.app.state.assistant_user_limiter.check(str(user_id))
+    except RateLimitExceededError as exc:
+        raise AssistantRateLimitExceededError(exc.retry_after) from None
+
+
+def get_assistant_factory(request: Request) -> AssistantFactory:
+    factory: AssistantFactory = request.app.state.assistant_factory
+    return factory
+
+
+def get_submit_assistant_feedback(request: Request) -> SubmitAssistantFeedback:
+    s = request.app.state
+    return SubmitAssistantFeedback(s.feedback_repository, s.field_help_catalog, s.clock)
 
 
 def get_analysis_quota(

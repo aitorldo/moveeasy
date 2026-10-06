@@ -36,7 +36,7 @@ explicit_package_bases = true
 warn_unused_ignores = true
 
 [[tool.mypy.overrides]]
-module = ["asyncpg", "asyncpg.*"]
+module = ["asyncpg", "asyncpg.*", "yaml"]
 ignore_missing_imports = true
 
 [tool.importlinter]
@@ -64,6 +64,9 @@ forbidden_modules = [
     "argon2",  # argon2-cffi
     "email_validator",
     "google",  # SDK google-genai (Gemini)
+    "langgraph",
+    "langchain",
+    "langchain_core",
     "PIL",
     "httpx",
     "limits",
@@ -88,6 +91,9 @@ forbidden_modules = [
     "argon2",  # argon2-cffi
     "email_validator",
     "google",  # SDK google-genai (Gemini)
+    "langgraph",
+    "langchain",
+    "langchain_core",
     "PIL",
     "httpx",
     "limits",

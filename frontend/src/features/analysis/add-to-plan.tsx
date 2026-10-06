@@ -46,6 +46,7 @@ export function AddToPlan({ analysis }: { analysis: RoomAnalysis }) {
       <Field
         label="Nombre de la habitación"
         name="label"
+        data-help-id="analyze_room_name"
         defaultValue={suggestLabel(analysis.room_type, labels)}
         inputRef={input}
         hint="Debe ser único entre tus habitaciones."

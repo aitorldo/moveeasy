@@ -181,3 +181,22 @@ Supuesto de horas: **lun–jue 1,5 h**, **sáb 3 h**, viernes y domingos libres 
 - [x] Verificado con el Supabase del autor (PM-S04 a PM-S06)
 - [ ] PM-S07: fallos reales (contraseña errónea, `sslmode=disable`, pooler 6543, proyecto en pausa)
 - [ ] Fase B: `verify-full` con el CA de Supabase y roles `moveeasy_app` / `moveeasy_migrator`
+
+## Spec 07a — Asistente de chat base (RAG, SSE, ayuda de campos)
+
+- [x] Pasos 1 a 6: configuración, dominio, aplicación, migración pgvector con RLS, ingesta y adaptadores de Gemini
+- [x] Paso 6b: migración e ingesta aplicadas en Supabase (verificado por el autor: 18 documentos, 95 *chunks*)
+- [x] Paso 7: catálogo de ayuda de campos, `data-help-id` en el frontend y test de consistencia
+- [x] Paso 8: cliente Gemini en streaming y agente LangGraph con tests de LLM falso
+- [x] Paso 9: cuota 03b, tope global, límite por minuto e interruptor `ASSISTANT_ENABLED`
+- [x] Paso 10: `POST /assistant/chat` (SSE) y `/assistant/feedback`, tests con Postgres real
+- [x] Paso 11: frontend del chat (panel accesible, citas, feedback, Markdown seguro, e2e y axe)
+- [x] Paso 12: set de evaluación y `make eval-assistant`
+- [x] Paso 13: README («Privacidad y uso de IA») y guía de pruebas manuales (bloque T)
+- [ ] Paso 14: revisión OWASP final y CI en verde (**falta confirmación del autor**)
+- [ ] Pendiente del autor: PM-T10 a PM-T13 (Gemini real, calibrar `ASSISTANT_MIN_SIMILARITY` con `make eval-assistant`, proveedor caído, Supabase en pausa)
+
+## Spec 07b — Herramientas de lectura del asistente
+
+- [ ] Pendiente: empieza cuando el autor confirme el cierre de la 07a
+

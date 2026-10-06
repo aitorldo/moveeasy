@@ -55,6 +55,23 @@ x-api-env: &api-env
   ANALYSIS_DAILY_QUOTA_PER_USER: ${ANALYSIS_DAILY_QUOTA_PER_USER:-}
   ANALYSIS_GLOBAL_DAILY_CAP: ${ANALYSIS_GLOBAL_DAILY_CAP:-}
   MAX_BODY_BYTES_AUTH: ${MAX_BODY_BYTES_AUTH:-}
+  # Asistente de chat (spec 07a §16) y pool de BD (§8.1): vacío = valor por defecto de la app
+  ASSISTANT_ENABLED: ${ASSISTANT_ENABLED:-}
+  ASSISTANT_MAX_MESSAGE_CHARS: ${ASSISTANT_MAX_MESSAGE_CHARS:-}
+  ASSISTANT_MAX_HISTORY_MESSAGES: ${ASSISTANT_MAX_HISTORY_MESSAGES:-}
+  ASSISTANT_MAX_OUTPUT_TOKENS: ${ASSISTANT_MAX_OUTPUT_TOKENS:-}
+  ASSISTANT_REQUEST_TIMEOUT_S: ${ASSISTANT_REQUEST_TIMEOUT_S:-}
+  ASSISTANT_RATE_LIMIT_PER_MINUTE: ${ASSISTANT_RATE_LIMIT_PER_MINUTE:-}
+  ASSISTANT_DAILY_MESSAGE_QUOTA: ${ASSISTANT_DAILY_MESSAGE_QUOTA:-}
+  ASSISTANT_GLOBAL_DAILY_CAP: ${ASSISTANT_GLOBAL_DAILY_CAP:-}
+  ASSISTANT_RETRIEVAL_TOP_K: ${ASSISTANT_RETRIEVAL_TOP_K:-}
+  ASSISTANT_MIN_SIMILARITY: ${ASSISTANT_MIN_SIMILARITY:-}
+  ASSISTANT_SEARCH_TIMEOUT_S: ${ASSISTANT_SEARCH_TIMEOUT_S:-}
+  ASSISTANT_LLM_MODEL: ${ASSISTANT_LLM_MODEL:-}
+  ASSISTANT_EMBEDDING_MODEL: ${ASSISTANT_EMBEDDING_MODEL:-}
+  ASSISTANT_EMBEDDING_DIM: ${ASSISTANT_EMBEDDING_DIM:-}
+  DB_POOL_SIZE: ${DB_POOL_SIZE:-}
+  DB_MAX_OVERFLOW: ${DB_MAX_OVERFLOW:-}
   MIGRATION_DATABASE_URL: ${MIGRATION_DATABASE_URL:-}
   JWT_SECRET: ${JWT_SECRET:-} # vacío en dev = efímera; en pro la app exige >= 32 bytes
   JWT_ISSUER: ${JWT_ISSUER:-}
@@ -236,6 +253,20 @@ services:
   migrate-supabase:
     <<: *migrate-pro-service
     profiles: [supabase-migrate]
+    depends_on: {}
+
+  # Ingesta del conocimiento del asistente (spec 07a D10): un solo uso, `make ingest-supabase`. Ve la
+  # BD y la clave de Gemini (embeddings reales), nada más.
+  ingest-supabase:
+    <<: *migrate-pro-service
+    profiles: [supabase-ingest]
+    command: ["python", "-m", "moveeasy.interfaces.cli.ingest_knowledge"]
+    environment:
+      APP_ENV: pro
+      DATABASE_URL: ${DATABASE_URL:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      ASSISTANT_EMBEDDING_MODEL: ${ASSISTANT_EMBEDDING_MODEL:-}
+      ASSISTANT_EMBEDDING_DIM: ${ASSISTANT_EMBEDDING_DIM:-}
     depends_on: {}
 
   api-supabase:

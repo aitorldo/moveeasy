@@ -8,7 +8,7 @@ SHELL := /bin/bash
 .SHELLFLAGS := -eu -o pipefail -c
 
 .DEFAULT_GOAL := help
-.PHONY: help dev pro pro-supabase migrate-supabase db-check-supabase check-env-supabase seed-demo set-quota web-lint web-test e2e api-types catalog-types down logs test lint clean deploy check-docker check-env check-env-pro dev-env no-seed-in-pro no-set-quota-in-pro
+.PHONY: help dev pro pro-supabase migrate-supabase db-check-supabase ingest ingest-supabase eval-assistant no-ingest-in-pro check-env-supabase seed-demo set-quota web-lint web-test e2e api-types catalog-types down logs test lint clean deploy check-docker check-env check-env-pro dev-env no-seed-in-pro no-set-quota-in-pro
 
 DOCKER ?= docker
 ENV    ?=
@@ -24,9 +24,12 @@ PRO     := $(COMPOSE) -p moveeasy-pro --env-file .env.pro --profile pro
 SUPA_ENV := --env-file .env.pro --env-file .env.supabase
 SUPA     := $(COMPOSE) -p moveeasy-supabase $(SUPA_ENV) --profile supabase
 SUPA_RUN := $(COMPOSE) -p moveeasy-supabase $(SUPA_ENV) --profile supabase-migrate
+SUPA_INGEST := $(COMPOSE) -p moveeasy-supabase $(SUPA_ENV) --profile supabase-ingest
+INGEST_MODULE := moveeasy.interfaces.cli.ingest_knowledge
+EVAL_MODULE := moveeasy.interfaces.cli.evaluate_assistant
 MIGRATE_MODULE := moveeasy.infrastructure.persistence.migrate
 CHECK_MODULE   := moveeasy.infrastructure.persistence.check
-REQUIRED_PRO := POSTGRES_PASSWORD DATABASE_URL GEMINI_API_KEY ALLOWED_ORIGINS JWT_SECRET ANALYSIS_DAILY_QUOTA_PER_USER ANALYSIS_GLOBAL_DAILY_CAP
+REQUIRED_PRO := POSTGRES_PASSWORD DATABASE_URL GEMINI_API_KEY ALLOWED_ORIGINS JWT_SECRET ANALYSIS_DAILY_QUOTA_PER_USER ANALYSIS_GLOBAL_DAILY_CAP ASSISTANT_GLOBAL_DAILY_CAP
 
 help: ## Muestra esta ayuda (objetivo por defecto)
 	@echo "MoveEasy - comandos:"
@@ -44,15 +47,18 @@ seed-demo: no-seed-in-pro check-docker dev-env ## Crea el usuario de prueba (dem
 # administración (Fase B); aquí solo se toca la BD local de dev.
 set-quota: export SQ_EMAIL := $(EMAIL)
 set-quota: export SQ_LIMIT := $(LIMIT)
-set-quota: no-set-quota-in-pro check-docker dev-env ## Fija el override de cuota de un usuario en dev: make set-quota EMAIL=... LIMIT=n (0..1000) | EMAIL=... CLEAR=1
-	@usage="Uso: make set-quota EMAIL=<email> LIMIT=<0..1000>   o   make set-quota EMAIL=<email> CLEAR=1"; \
+set-quota: export SQ_KIND := $(KIND)
+set-quota: no-set-quota-in-pro check-docker dev-env ## Fija el override de cuota de un usuario en dev: make set-quota EMAIL=... LIMIT=n (0..1000) | EMAIL=... CLEAR=1 | KIND=assistant para la cuota del chat
+	@usage="Uso: make set-quota EMAIL=<email> LIMIT=<0..1000> [KIND=assistant]   o   make set-quota EMAIL=<email> CLEAR=1 [KIND=assistant]"; \
 	[ -n "$$SQ_EMAIL" ] || { echo "Falta EMAIL. $$usage"; exit 1; }; \
+	case "$$SQ_KIND" in ""|analysis|assistant) ;; *) echo "KIND debe ser analysis o assistant. $$usage"; exit 1;; esac; \
+	kind_arg=""; [ -z "$$SQ_KIND" ] || kind_arg="--kind $$SQ_KIND"; \
 	if [ -n "$(CLEAR)" ]; then \
 	  [ -z "$$SQ_LIMIT" ] || { echo "LIMIT y CLEAR son excluyentes. $$usage"; exit 1; }; \
-	  $(DEV) run --rm --build -T api-dev python -m moveeasy.interfaces.cli.set_quota --email "$$SQ_EMAIL" --clear; \
+	  $(DEV) run --rm --build -T api-dev python -m moveeasy.interfaces.cli.set_quota --email "$$SQ_EMAIL" --clear $$kind_arg; \
 	else \
 	  [ -n "$$SQ_LIMIT" ] || { echo "Falta LIMIT (o CLEAR=1). $$usage"; exit 1; }; \
-	  $(DEV) run --rm --build -T api-dev python -m moveeasy.interfaces.cli.set_quota --email "$$SQ_EMAIL" --limit "$$SQ_LIMIT"; \
+	  $(DEV) run --rm --build -T api-dev python -m moveeasy.interfaces.cli.set_quota --email "$$SQ_EMAIL" --limit "$$SQ_LIMIT" $$kind_arg; \
 	fi
 
 pro: check-docker check-env-pro ## Levanta pro en local (frontend :3001, API :8080, imágenes runtime, sin /docs). Exige .env.pro relleno por ti
@@ -71,6 +77,20 @@ migrate-supabase: check-docker check-env-supabase ## Aplica las migraciones en S
 
 db-check-supabase: check-docker check-env-supabase ## Comprueba Supabase en solo lectura: TLS, versión, pgvector, revisión, RLS y Exposed schemas
 	@$(SUPA_RUN) run --rm --build -T migrate-supabase python -m $(CHECK_MODULE)
+
+ingest: no-ingest-in-pro check-docker dev-env ## Ingiere la base de conocimiento del asistente en la BD local de dev (embedder fake: en dev el RAG no es semántico). PRUNE=1 borra los documentos que ya no existen
+	@$(DEV) run --rm --build -T api-dev python -m $(INGEST_MODULE) $(if $(PRUNE),--prune,)
+
+ingest-supabase: check-docker check-env-supabase ## Ingiere el conocimiento en Supabase con embeddings reales de Gemini: make ingest-supabase CONFIRM=yes (muestra el destino enmascarado; se niega con el embedder fake)
+	@$(SUPA_INGEST) run --rm --build -T ingest-supabase python -m $(INGEST_MODULE) --require-real-embedder --show-target
+	@[ "$(CONFIRM)" = yes ] || { echo "No se ha cambiado nada. Esto escribe en la base de datos de arriba y llama a Gemini: repite con CONFIRM=yes"; exit 1; }
+	@$(SUPA_INGEST) run --rm -T ingest-supabase python -m $(INGEST_MODULE) --require-real-embedder $(if $(PRUNE),--prune,)
+
+# Evaluación MANUAL (spec 07a §12.4): embebe data/knowledge EN MEMORIA con Gemini real y no abre
+# ninguna conexión a la BD (aunque el servicio de ingesta la tenga configurada). Reutiliza el servicio
+# `ingest-supabase` por sus variables (clave de Gemini) y monta tests/eval, que no va en la imagen.
+eval-assistant: check-docker check-env-supabase ## Evalúa la recuperación del asistente con embeddings reales de Gemini (en memoria, sin BD) y recomienda ASSISTANT_MIN_SIMILARITY. WITH_LLM=1 ejecuta también el agente. Llama a Gemini
+	@$(SUPA_INGEST) run --rm --build -T -v "$(CURDIR)/tests/eval:/app/tests/eval:ro" ingest-supabase python -m $(EVAL_MODULE) $(if $(WITH_LLM),--with-llm,)
 
 WEB := $(DEV) run --rm --no-deps -T web-dev
 
@@ -96,7 +116,7 @@ e2e: check-docker dev-env ## Playwright contra el stack de dev (relaja los lími
 api-types: check-docker dev-env ## Regenera frontend/src/lib/api/schema.d.ts desde el OpenAPI de la API en dev (requiere make dev)
 	@$(WEB) env OPENAPI_URL=http://api-dev:8000/openapi.json npm run api-types
 
-catalog-types: check-docker dev-env ## Regenera frontend/src/lib/catalog/catalog.generated.ts desde data/volume_catalog.json
+catalog-types: check-docker dev-env ## Regenera los ficheros generados del frontend: catálogo de objetos e ids de ayuda del asistente
 	@$(WEB) npm run catalog-types
 
 down: check-docker check-env ## Para y elimina los contenedores del entorno activo (ENV=dev|pro). NO borra volúmenes
@@ -149,6 +169,9 @@ check-docker:
 
 no-set-quota-in-pro:
 	@[ "$(ENV)" != pro ] || { echo "make set-quota solo actúa sobre dev. En producción se usa el Job de administración (Fase B)."; exit 1; }
+
+no-ingest-in-pro:
+	@[ "$(ENV)" != pro ] || { echo "make ingest solo actúa sobre la BD de dev. Para Supabase: make ingest-supabase CONFIRM=yes."; exit 1; }
 
 no-seed-in-pro:
 	@[ "$(ENV)" != pro ] || { echo "seed-demo solo existe en dev: el usuario de prueba nunca se crea en pro."; exit 1; }

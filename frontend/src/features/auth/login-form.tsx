@@ -52,8 +52,8 @@ export function LoginForm({ next }: { next?: string | null }) {
 
   return (
     <form onSubmit={onSubmit} noValidate className="space-y-4" aria-label="Iniciar sesión">
-      <Field label="Email" type="email" name="email" autoComplete="username" inputRef={emailRef} error={emailError} />
-      <Field label="Contraseña" type="password" name="password" autoComplete="current-password" inputRef={passwordRef} />
+      <Field label="Email" type="email" name="email" data-help-id="login_email" autoComplete="username" inputRef={emailRef} error={emailError} />
+      <Field label="Contraseña" type="password" name="password" data-help-id="login_password" autoComplete="current-password" inputRef={passwordRef} />
       <Alert>{error}</Alert>
       <SubmitButton pending={pending} disabled={remaining > 0}>
         {remaining > 0 ? `Espera ${remaining} s` : pending ? "Entrando…" : "Entrar"}

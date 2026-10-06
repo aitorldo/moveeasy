@@ -8,6 +8,12 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from moveeasy.application.assistant.errors import (
+    AssistantCapacityReachedError,
+    AssistantNotEnabledError,
+    AssistantQuotaExceededError,
+    AssistantUnavailableError,
+)
 from moveeasy.application.dto import QuotaStatus
 from moveeasy.application.errors import (
     AnalysisCapacityReachedError,
@@ -29,6 +35,7 @@ from moveeasy.application.errors import (
     VisionProviderUnavailableError,
     WrongPasswordError,
 )
+from moveeasy.domain.assistant import InvalidAssistantInputError
 from moveeasy.domain.enums import InvalidImageReason
 from moveeasy.domain.exceptions import (
     InvalidEmailError,
@@ -37,7 +44,10 @@ from moveeasy.domain.exceptions import (
     PlanTooLargeError,
     WeakPasswordError,
 )
-from moveeasy.interfaces.api.rate_limiting import RateLimitExceededError
+from moveeasy.interfaces.api.rate_limiting import (
+    AssistantRateLimitExceededError,
+    RateLimitExceededError,
+)
 from moveeasy.interfaces.api.security import SECURITY_HEADERS
 
 logger = logging.getLogger("moveeasy.api")
@@ -45,6 +55,14 @@ logger = logging.getLogger("moveeasy.api")
 # Formato común de errores: {"error": {"code": "...", "message": "..."}}.
 # Mensajes genéricos: nunca trazas, clases internas ni texto del proveedor (R-08).
 IMAGE_TOO_LARGE = ("IMAGE_TOO_LARGE", "La imagen supera el tamaño máximo permitido.")
+ASSISTANT_UNAVAILABLE = (
+    "ASSISTANT_UNAVAILABLE",
+    "El asistente no está disponible ahora mismo. Inténtalo de nuevo en unos minutos.",
+)
+ASSISTANT_NOT_ENABLED = (
+    "ASSISTANT_NOT_ENABLED",
+    "El asistente no está habilitado para tu cuenta.",
+)
 PAYLOAD_TOO_LARGE = ("PAYLOAD_TOO_LARGE", "El cuerpo de la petición supera el tamaño máximo.")
 RATE_LIMITED = ("RATE_LIMITED", "Demasiadas peticiones. Inténtalo de nuevo más tarde.")
 _INVALID_IMAGE = (400, "INVALID_IMAGE", "La imagen no es válida.")
@@ -116,6 +134,16 @@ async def rate_limit_handler(request: Request, exc: Exception) -> JSONResponse:
     return error_response(429, *RATE_LIMITED, headers={"Retry-After": str(retry_after)})
 
 
+async def assistant_rate_limit_handler(request: Request, exc: Exception) -> JSONResponse:
+    retry_after = cast(AssistantRateLimitExceededError, exc).retry_after
+    return error_response(
+        429,
+        "ASSISTANT_RATE_LIMITED",
+        "Estás enviando mensajes muy rápido. Espera un momento y vuelve a intentarlo.",
+        headers={"Retry-After": str(retry_after)},
+    )
+
+
 def _seconds_until(resets_at: datetime) -> int:
     return max(1, math.ceil((resets_at - datetime.now(UTC)).total_seconds()))
 
@@ -149,6 +177,34 @@ def quota_details(status: QuotaStatus) -> dict[str, Any]:
         "used": status.used,
         "resets_at": status.resets_at.astimezone(UTC).isoformat().replace("+00:00", "Z"),
     }
+
+
+async def assistant_capacity_handler(request: Request, exc: Exception) -> JSONResponse:
+    """Tope global del chat (07a RN-18): misma forma que el del análisis, sin `details`."""
+    retry_after = _seconds_until(cast(AssistantCapacityReachedError, exc).resets_at)
+    return error_response(
+        429,
+        "ASSISTANT_CAPACITY_REACHED",
+        "El asistente está al máximo por hoy. Vuelve mañana.",
+        headers={"Retry-After": str(retry_after)},
+    )
+
+
+async def assistant_quota_handler(request: Request, exc: Exception) -> JSONResponse:
+    status = cast(AssistantQuotaExceededError, exc).status
+    return error_response(
+        429,
+        "QUOTA_EXCEEDED",
+        "Has agotado tu cuota diaria de mensajes del asistente. Se renueva a medianoche UTC.",
+        headers={"Retry-After": str(_seconds_until(status.resets_at))},
+        details=quota_details(status),
+    )
+
+
+async def assistant_unavailable_handler(request: Request, exc: Exception) -> JSONResponse:
+    # Solo la categoría al log (RN-23); el mensaje al usuario es siempre el mismo
+    logger.warning("assistant_unavailable reason=%s", cast(AssistantUnavailableError, exc).reason)
+    return error_response(503, *ASSISTANT_UNAVAILABLE)
 
 
 async def user_not_found_handler(request: Request, exc: Exception) -> JSONResponse:
@@ -228,6 +284,14 @@ def register_exception_handlers(app: FastAPI) -> None:
         WrongPasswordError, _vision_handler(403, "FORBIDDEN", "Contraseña incorrecta.")
     )
     app.add_exception_handler(RateLimitExceededError, rate_limit_handler)
+    # Asistente (spec 07a). El subtipo del rate limit gana al genérico por su posición en la MRO.
+    app.add_exception_handler(AssistantRateLimitExceededError, assistant_rate_limit_handler)
+    app.add_exception_handler(AssistantQuotaExceededError, assistant_quota_handler)
+    app.add_exception_handler(AssistantCapacityReachedError, assistant_capacity_handler)
+    app.add_exception_handler(AssistantUnavailableError, assistant_unavailable_handler)
+    app.add_exception_handler(
+        AssistantNotEnabledError, _vision_handler(403, *ASSISTANT_NOT_ENABLED)
+    )
     app.add_exception_handler(QuotaExceededError, quota_exceeded_handler)
     app.add_exception_handler(AnalysisCapacityReachedError, capacity_reached_handler)
     app.add_exception_handler(
@@ -245,6 +309,7 @@ def register_exception_handlers(app: FastAPI) -> None:
         InvalidInventoryError,
         InvalidEmailError,
         WeakPasswordError,
+        InvalidAssistantInputError,
     ):
         app.add_exception_handler(error_type, validation_error_handler)
     app.add_exception_handler(RequestValidationError, validation_error_handler)

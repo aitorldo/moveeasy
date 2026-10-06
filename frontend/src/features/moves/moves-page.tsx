@@ -91,8 +91,8 @@ export function MovesPage() {
       >
         <h2 className="font-semibold">Nueva mudanza</h2>
         <div className="grid gap-3 sm:grid-cols-2">
-          <Field label="Nombre" name="name" inputRef={nameInput} maxLength={200} />
-          <Field label="Fecha (opcional)" name="move_date" type="date" inputRef={dateInput} />
+          <Field label="Nombre" name="name" data-help-id="move_name" inputRef={nameInput} maxLength={200} />
+          <Field label="Fecha (opcional)" name="move_date" data-help-id="move_date" type="date" inputRef={dateInput} />
         </div>
         <Alert>{createError}</Alert>
         <SubmitButton pending={creating}>{creating ? "Creando…" : "Crear mudanza"}</SubmitButton>
@@ -161,6 +161,7 @@ export function MovesPage() {
       {renaming ? (
         <NameDialog
           title="Renombrar mudanza"
+          helpId="move_name"
           label="Nombre"
           initial={renaming.name}
           submitLabel="Guardar"

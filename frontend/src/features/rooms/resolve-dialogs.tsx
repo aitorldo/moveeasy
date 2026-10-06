@@ -125,34 +125,34 @@ export function CustomDialog({
   return (
     <Modal title="Aceptar como personalizado" onClose={action.pending ? () => undefined : onClose}>
       <form onSubmit={submit} noValidate aria-label="Aceptar como personalizado" className="space-y-3">
-        <Field label="Nombre" name="name" defaultValue={initialName} inputRef={nameRef} data-autofocus maxLength={200} />
+        <Field label="Nombre" name="name" data-help-id="item_name" defaultValue={initialName} inputRef={nameRef} data-autofocus maxLength={200} />
         <fieldset className="flex gap-4">
           <legend className="mb-1 text-sm font-medium">Tamaño por unidad</legend>
           <label className="flex items-center gap-2">
-            <input type="radio" name="size" checked={size === "volume"} onChange={() => setSize("volume")} />
+            <input type="radio" name="size" data-help-id="item_kind" checked={size === "volume"} onChange={() => setSize("volume")} />
             Volumen (m³)
           </label>
           <label className="flex items-center gap-2">
-            <input type="radio" name="size" checked={size === "dimensions"} onChange={() => setSize("dimensions")} />
+            <input type="radio" name="size" data-help-id="item_kind" checked={size === "dimensions"} onChange={() => setSize("dimensions")} />
             Medidas (cm)
           </label>
         </fieldset>
         {size === "volume" ? (
-          <Field label="Volumen por unidad (m³)" name="volume" inputRef={volumeRef} inputMode="decimal" hint="Por ejemplo 0,25" />
+          <Field label="Volumen por unidad (m³)" name="volume" data-help-id="item_volume" inputRef={volumeRef} inputMode="decimal" hint="Por ejemplo 0,25" />
         ) : (
           <div className="grid gap-3 sm:grid-cols-3">
-            <Field label="Ancho (cm)" name="width" inputRef={widthRef} inputMode="decimal" />
-            <Field label="Fondo (cm)" name="depth" inputRef={depthRef} inputMode="decimal" />
-            <Field label="Alto (cm)" name="height" inputRef={heightRef} inputMode="decimal" />
+            <Field label="Ancho (cm)" name="width" data-help-id="item_width" inputRef={widthRef} inputMode="decimal" />
+            <Field label="Fondo (cm)" name="depth" data-help-id="item_depth" inputRef={depthRef} inputMode="decimal" />
+            <Field label="Alto (cm)" name="height" data-help-id="item_height" inputRef={heightRef} inputMode="decimal" />
           </div>
         )}
         <div className="flex flex-wrap gap-6">
           <label className="flex items-center gap-2">
-            <input type="checkbox" checked={fragile} onChange={(e) => setFragile(e.target.checked)} />
+            <input type="checkbox" data-help-id="item_fragile" checked={fragile} onChange={(e) => setFragile(e.target.checked)} />
             Delicado
           </label>
           <label className="flex items-center gap-2">
-            <input type="checkbox" checked={boxable} onChange={(e) => setBoxable(e.target.checked)} />
+            <input type="checkbox" data-help-id="item_boxable" checked={boxable} onChange={(e) => setBoxable(e.target.checked)} />
             Va en caja
           </label>
         </div>

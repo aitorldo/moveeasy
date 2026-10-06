@@ -19,6 +19,11 @@ def _retry_after(reset_time: float) -> int:
     return max(1, math.ceil(reset_time - time.time()))
 
 
+class AssistantRateLimitExceededError(RateLimitExceededError):
+    """Rate limit del chat: código propio (`ASSISTANT_RATE_LIMITED`) para que el frontend distinga
+    «espera un momento» de «cuota diaria agotada»."""
+
+
 class HitLimiter:
     """Cada comprobación consume una unidad (ventana móvil)."""
 

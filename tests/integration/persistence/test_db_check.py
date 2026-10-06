@@ -8,6 +8,8 @@ from pathlib import Path
 import pytest
 from sqlalchemy import text
 
+from moveeasy.infrastructure.persistence.check import head_revision
+
 pytestmark = pytest.mark.anyio
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -122,7 +124,7 @@ def test_db_check_failure_prints_one_classified_line_without_secrets():
 async def test_migrate_check_exit_codes(database_url):
     """`migrate --check`: 0 en la última revisión, 2 si hay migraciones pendientes."""
     ok = run_module("moveeasy.infrastructure.persistence.migrate", database_url, "--check")
-    assert ok.returncode == 0 and "migrations_ok revision=0004" in ok.stdout
+    assert ok.returncode == 0 and f"migrations_ok revision={head_revision()}" in ok.stdout
     # Una BD sin migrar (base vacía creada al vuelo) está «pendiente»
     from sqlalchemy.engine import make_url
 
@@ -176,3 +178,29 @@ async def test_db_check_reads_the_per_database_setting_of_authenticator(engine, 
         async with engine.begin() as conn:
             await conn.execute(text(f'ALTER ROLE authenticator IN DATABASE "{dbname}" RESET ALL'))
             await conn.execute(text("DROP ROLE IF EXISTS authenticator"))
+
+
+async def test_db_check_reports_the_assistant_knowledge(engine, database_url):
+    """Spec 07a 6b: tras ingerir, `db-check` muestra documentos, chunks y modelo/dimensión."""
+    async with engine.begin() as conn:
+        await conn.execute(text("TRUNCATE moveeasy.knowledge_documents CASCADE"))
+    empty = db_check(database_url)
+    assert (
+        "conocimiento del asistente: 0 documentos, 0 chunks, embeddings sin chunks" in empty.stdout
+    )
+    ingest = subprocess.run(  # noqa: S603 - comando fijo del propio proyecto
+        [sys.executable, "-m", "moveeasy.interfaces.cli.ingest_knowledge"],
+        capture_output=True,
+        text=True,
+        env={
+            "PATH": os.environ.get("PATH", ""),
+            "PYTHONPATH": str(ROOT / "src"),
+            "DATABASE_URL": database_url,
+        },
+        timeout=120,
+        check=False,
+    )
+    assert ingest.returncode == 0, ingest.stderr
+    full = db_check(database_url)
+    assert "conocimiento del asistente: 18 documentos" in full.stdout
+    assert "embeddings fake-hash-768/768" in full.stdout and full.returncode == 0

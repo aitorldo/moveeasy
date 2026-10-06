@@ -12,6 +12,13 @@ from pathlib import Path
 
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
+from moveeasy.application.assistant.ports import (
+    FeedbackRepository,
+    FieldHelpCatalog,
+    KnowledgeStore,
+)
+from moveeasy.application.assistant.rag import ContextRetriever
+from moveeasy.application.assistant.tools import ToolRegistry
 from moveeasy.application.ports import (
     CatalogRepository,
     Clock,
@@ -30,6 +37,15 @@ from moveeasy.application.ports import (
     VisionAnalyzer,
 )
 from moveeasy.application.session_service import SessionIssuer
+from moveeasy.infrastructure.assistant_agent import (
+    TelemetryEnabledError,
+    ensure_no_remote_tracing,
+)
+from moveeasy.infrastructure.assistant_prompt import (
+    DEFAULT_PROMPT_PATH,
+    SystemPromptError,
+    load_system_prompt,
+)
 from moveeasy.infrastructure.catalog import (
     DEFAULT_CATALOG_PATH,
     CatalogLoadError,
@@ -37,6 +53,11 @@ from moveeasy.infrastructure.catalog import (
 )
 from moveeasy.infrastructure.config import ConfigurationError, Settings
 from moveeasy.infrastructure.fake_vision import FakeVisionAnalyzer
+from moveeasy.infrastructure.field_help import (
+    DEFAULT_FIELD_HELP_PATH,
+    FieldHelpLoadError,
+    JsonFieldHelpCatalog,
+)
 from moveeasy.infrastructure.gemini_vision import GeminiVisionAnalyzer, create_gemini_client
 from moveeasy.infrastructure.image_sanitizer import PillowImageSanitizer
 from moveeasy.infrastructure.packing_rules import (
@@ -46,6 +67,10 @@ from moveeasy.infrastructure.packing_rules import (
     ensure_rules_match_catalog,
 )
 from moveeasy.infrastructure.persistence.engine import create_engine
+from moveeasy.infrastructure.persistence.knowledge_store import (
+    PgVectorKnowledgeStore,
+    SqlFeedbackRepository,
+)
 from moveeasy.infrastructure.persistence.repositories import (
     SqlItemRepository,
     SqlMoveRepository,
@@ -55,7 +80,9 @@ from moveeasy.infrastructure.persistence.repositories import (
     SqlUserRepository,
 )
 from moveeasy.infrastructure.persistence.unavailable import (
+    UnavailableFeedbackRepository,
     UnavailableItemRepository,
+    UnavailableKnowledgeStore,
     UnavailableMoveRepository,
     UnavailableRefreshTokenRepository,
     UnavailableRoomRepository,
@@ -70,6 +97,11 @@ from moveeasy.infrastructure.readiness import (
 from moveeasy.infrastructure.security.argon2_hasher import Argon2PasswordHasher
 from moveeasy.infrastructure.security.jwt_service import JwtTokenService
 from moveeasy.infrastructure.system import SystemClock, UuidGenerator
+from moveeasy.interfaces.assistant_wiring import (
+    AssistantFactory,
+    build_embedding_client,
+    build_llm_client,
+)
 
 
 @dataclass(frozen=True)
@@ -92,6 +124,10 @@ class Adapters:
     move_repository: MoveRepository
     room_repository: RoomRepository
     item_repository: ItemRepository
+    # --- Asistente (spec 07a) ---
+    assistant_factory: AssistantFactory
+    feedback_repository: FeedbackRepository
+    field_help_catalog: FieldHelpCatalog
     dispose: Callable[[], Awaitable[None]]  # libera el motor de BD al apagar
 
 
@@ -125,6 +161,31 @@ def _vision_analyzer(settings: Settings, catalog: CatalogRepository) -> VisionAn
         thinking_level=settings.gemini_thinking_level,
         catalog=catalog.get_catalog(),
     )
+
+
+def _field_help_catalog() -> JsonFieldHelpCatalog:
+    """Si el catálogo de ayudas es inválido la app no arranca (como el catálogo de objetos)."""
+    try:
+        return JsonFieldHelpCatalog(DEFAULT_FIELD_HELP_PATH)
+    except FieldHelpLoadError as exc:
+        logging.getLogger("moveeasy.startup").critical("startup_aborted: %s", exc)
+        raise
+
+
+def _no_remote_tracing() -> None:
+    try:
+        ensure_no_remote_tracing()
+    except TelemetryEnabledError as exc:
+        logging.getLogger("moveeasy.startup").critical("startup_aborted: %s", exc)
+        raise ConfigurationError(f"Configuración inválida: {exc}") from None
+
+
+def _system_prompt() -> str:
+    try:
+        return load_system_prompt(DEFAULT_PROMPT_PATH)
+    except SystemPromptError as exc:
+        logging.getLogger("moveeasy.startup").critical("startup_aborted: %s", exc)
+        raise
 
 
 def _readiness_probe(settings: Settings) -> ReadinessProbe:
@@ -170,6 +231,8 @@ def build_adapters(
     moves: MoveRepository
     rooms: RoomRepository
     inventory_items: ItemRepository
+    knowledge: KnowledgeStore
+    feedback: FeedbackRepository
     dispose: Callable[[], Awaitable[None]]
     if settings.database_url is None:  # dev sin BD (tests de la API): auth responde 503
         users = UnavailableUserRepository()
@@ -178,11 +241,18 @@ def build_adapters(
         moves = UnavailableMoveRepository()
         rooms = UnavailableRoomRepository()
         inventory_items = UnavailableItemRepository()
+        knowledge = UnavailableKnowledgeStore()
+        feedback = UnavailableFeedbackRepository()
 
         async def dispose() -> None:
             return None
     else:
-        engine = create_engine(settings.database_url.get_secret_value())
+        # Pool acotado (spec 07a §8.1): con el session pooler cada conexión ocupa una del pooler
+        engine = create_engine(
+            settings.database_url.get_secret_value(),
+            pool_size=settings.db_pool_size,
+            max_overflow=settings.db_max_overflow,
+        )
         sessions = async_sessionmaker(engine, expire_on_commit=False)
         users = SqlUserRepository(sessions)
         tokens = SqlRefreshTokenRepository(sessions)
@@ -190,7 +260,34 @@ def build_adapters(
         moves = SqlMoveRepository(sessions)
         rooms = SqlRoomRepository(sessions)
         inventory_items = SqlItemRepository(sessions)
+        knowledge = PgVectorKnowledgeStore(sessions)
+        feedback = SqlFeedbackRepository(sessions)
         dispose = engine.dispose
+    _no_remote_tracing()
+    field_help = _field_help_catalog()
+    assistant_factory = AssistantFactory(
+        settings,
+        llm=build_llm_client(settings),
+        retriever=ContextRetriever(
+            build_embedding_client(
+                settings.app_env,
+                settings.gemini_api_key,
+                settings.assistant_embedding_model,
+                settings.assistant_embedding_dim,
+            ),
+            knowledge,
+            top_k=settings.assistant_retrieval_top_k,
+            min_similarity=settings.assistant_min_similarity,
+            search_timeout_s=settings.assistant_search_timeout_s,
+        ),
+        tools=ToolRegistry(),  # vacío en la 07a; la 07b registra aquí las herramientas
+        catalog=field_help,
+        moves=moves,
+        quota=quota,
+        users=users,
+        clock=clock,
+        system_prompt=_system_prompt(),
+    )
     return Adapters(
         catalog_repository=catalog_repository,
         packing_rules_repository=rules_repository,
@@ -214,5 +311,8 @@ def build_adapters(
         move_repository=moves,
         room_repository=rooms,
         item_repository=inventory_items,
+        assistant_factory=assistant_factory,
+        feedback_repository=feedback,
+        field_help_catalog=field_help,
         dispose=dispose,
     )

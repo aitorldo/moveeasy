@@ -37,6 +37,7 @@ export function AnalyzePage() {
           </label>
           <select
             id="room-type"
+            data-help-id="analyze_room_type"
             value={roomType}
             onChange={(e) => setRoomType(e.target.value as RoomType)}
             className="block rounded border border-slate-500 bg-white px-3 py-2"
@@ -48,7 +49,7 @@ export function AnalyzePage() {
             ))}
           </select>
         </div>
-        <PhotoFields photo={photo} />
+        <PhotoFields photo={photo} helpId="analyze_photo" />
       </form>
       {result ? (
         <>

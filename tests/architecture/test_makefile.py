@@ -17,6 +17,9 @@ PUBLIC_TARGETS = [
     "pro-supabase",
     "migrate-supabase",
     "db-check-supabase",
+    "ingest",
+    "ingest-supabase",
+    "eval-assistant",
     "seed-demo",
     "set-quota",
     "web-lint",
@@ -107,6 +110,7 @@ PRO_VALUES = {
     "JWT_SECRET": "jwt-pro-SECRET3-0123456789-0123456789-ab",
     "ANALYSIS_DAILY_QUOTA_PER_USER": "3",
     "ANALYSIS_GLOBAL_DAILY_CAP": "100",
+    "ASSISTANT_GLOBAL_DAILY_CAP": "200",
 }
 
 
@@ -870,3 +874,99 @@ def test_the_supabase_targets_do_not_change_dev_and_pro_targets():
         recipe.append(line)
     block = "\n".join(recipe)
     assert "$(PRO) up -d --build --wait" in block and "supabase" not in block
+
+
+def test_set_quota_kind_assistant_passes_the_flag(project):
+    """Spec 07a RN-18: cuota propia del chat."""
+    result, (call,) = set_quota_call(project, "EMAIL=ana@example.com", "LIMIT=5", "KIND=assistant")
+    assert result.returncode == 0 and call.endswith("--limit 5 --kind assistant")
+
+
+def test_set_quota_clear_with_kind_assistant(project):
+    result, (call,) = set_quota_call(project, "EMAIL=ana@example.com", "CLEAR=1", "KIND=assistant")
+    assert result.returncode == 0 and call.endswith("--clear --kind assistant")
+
+
+def test_set_quota_rejects_other_kinds_before_reaching_the_shell(project, tmp_path):
+    marker = tmp_path / "pwned"
+    result, calls = set_quota_call(
+        project, "EMAIL=ana@example.com", "LIMIT=5", f"KIND=x; touch {marker}"
+    )
+    assert result.returncode != 0 and calls == [] and not marker.exists()
+
+
+def test_set_quota_without_kind_is_the_analysis_command_as_always(project):
+    result, (call,) = set_quota_call(project, "EMAIL=ana@example.com", "LIMIT=5")
+    assert result.returncode == 0 and "--kind" not in call
+
+
+# --- Ingesta del conocimiento del asistente (spec 07a D10) ---------------------------------------
+
+
+def test_ingest_runs_the_cli_in_the_dev_project_only(project):
+    result = project.make("ingest")
+    assert result.returncode == 0, result.stderr
+    (call,) = project.calls()
+    assert "-p moveeasy-dev" in call and "--profile dev" in call and "api-dev" in call
+    assert call.endswith("python -m moveeasy.interfaces.cli.ingest_knowledge")
+    assert "--prune" not in call and "--require-real-embedder" not in call
+
+
+def test_ingest_prune_is_an_explicit_flag(project):
+    result = project.make("ingest", "PRUNE=1")
+    assert result.returncode == 0 and project.calls()[0].endswith("ingest_knowledge --prune")
+
+
+def test_ingest_refuses_env_pro_and_never_touches_docker(project):
+    result = project.make("ingest", "ENV=pro")
+    assert result.returncode != 0 and "ingest-supabase" in result.stdout + result.stderr
+    assert project.calls() == []
+
+
+def test_ingest_supabase_shows_the_target_first_and_needs_confirm(project):
+    write_supabase_env(project)
+    result = project.make("ingest-supabase")
+    assert result.returncode != 0 and "CONFIRM=yes" in result.stdout + result.stderr
+    (call,) = project.calls()
+    assert "--profile supabase-ingest" in call and "ingest-supabase" in call
+    assert call.endswith("--require-real-embedder --show-target")
+
+
+def test_ingest_supabase_with_confirm_runs_with_the_real_embedder_requirement(project):
+    write_supabase_env(project)
+    result = project.make("ingest-supabase", "CONFIRM=yes")
+    assert result.returncode == 0, result.stderr
+    show, run = project.calls()
+    assert show.endswith("--show-target") and run.endswith("--require-real-embedder")
+    assert "-p moveeasy-supabase --env-file .env.pro --env-file .env.supabase" in run
+    assert "pw-supa-SECRET4" not in result.stdout + result.stderr
+
+
+def test_eval_assistant_runs_in_memory_with_the_ingest_service_and_mounts_the_questions(project):
+    write_supabase_env(project)
+    result = project.make("eval-assistant")
+    assert result.returncode == 0, result.stderr
+    (call,) = project.calls()
+    assert "--profile supabase-ingest" in call and "ingest-supabase" in call
+    assert "-p moveeasy-supabase --env-file .env.pro --env-file .env.supabase" in call
+    assert "tests/eval:/app/tests/eval:ro" in call and "--with-llm" not in call
+    assert call.endswith("python -m moveeasy.interfaces.cli.evaluate_assistant")
+    assert "pw-supa-SECRET4" not in result.stdout + result.stderr
+    assert "--require-real-embedder" not in call  # no escribe en ninguna BD
+
+
+def test_eval_assistant_with_llm_adds_the_flag(project):
+    write_supabase_env(project)
+    result = project.make("eval-assistant", "WITH_LLM=1")
+    assert result.returncode == 0, result.stderr
+    assert project.calls()[0].endswith("evaluate_assistant --with-llm")
+
+
+def test_eval_assistant_needs_both_env_files_and_never_touches_docker_without_them(project):
+    result = project.make("eval-assistant")
+    assert result.returncode != 0 and project.calls() == []
+
+
+def test_ingest_supabase_needs_both_env_files_and_never_touches_docker_without_them(project):
+    result = project.make("ingest-supabase", "CONFIRM=yes")
+    assert result.returncode != 0 and project.calls() == []

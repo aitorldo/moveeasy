@@ -21,6 +21,7 @@ from moveeasy.domain.analysis import RawDetection
 from moveeasy.domain.enums import RoomType
 
 ANALYSIS_KIND = "analysis"
+ASSISTANT_KIND = "assistant"  # spec 07a: mensajes del asistente (mismos contadores, otro `kind`)
 
 
 def _utc_day(now: datetime) -> tuple[datetime, datetime]:

@@ -11,7 +11,7 @@
     "test": "vitest run --coverage",
     "test:watch": "vitest",
     "e2e": "playwright test",
-    "catalog-types": "node scripts/gen-catalog.mjs",
+    "catalog-types": "node scripts/gen-catalog.mjs && node scripts/gen-field-help.mjs",
     "api-types": "openapi-typescript ${OPENAPI_URL:-http://localhost:8000/openapi.json} -o src/lib/api/schema.d.ts"
   },
   "dependencies": {

@@ -1,0 +1,236 @@
+"use client";
+
+import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
+
+import { useSession } from "@/features/auth/session-context";
+import { SafeMarkdown } from "@/lib/assistant/markdown";
+import { MAX_MESSAGE_CHARS } from "@/lib/assistant/messages";
+import { useAssistant, type Turn } from "./assistant-context";
+
+const BUTTON =
+  "min-h-10 rounded border border-slate-600 px-3 py-1 text-sm text-slate-900 hover:bg-slate-100 disabled:cursor-not-allowed disabled:text-slate-600";
+
+/** Segundos que faltan hasta `until` (se actualiza cada segundo mientras haya espera). */
+function useCountdown(until: number | null): number {
+  const [remaining, setRemaining] = useState(0);
+  useEffect(() => {
+    const tick = () => setRemaining(until === null ? 0 : Math.max(0, Math.ceil((until - Date.now()) / 1000)));
+    tick();
+    if (until === null) return;
+    const timer = setInterval(tick, 1000);
+    return () => clearInterval(timer);
+  }, [until]);
+  return remaining;
+}
+
+function TurnView({ turn, onRate }: { turn: Turn; onRate: (rating: "up" | "down") => void }) {
+  if (turn.role === "user") {
+    return (
+      <li className="ml-8 rounded border border-blue-200 bg-blue-50 p-2 text-sm">
+        <span className="sr-only">Tú: </span>
+        <p className="whitespace-pre-wrap break-words">{turn.content}</p>
+      </li>
+    );
+  }
+  return (
+    <li className="mr-8 space-y-2 rounded border border-slate-300 bg-white p-2 text-sm">
+      <span className="sr-only">Asistente: </span>
+      {turn.content ? <SafeMarkdown text={turn.content} /> : null}
+      {turn.status === "streaming" && !turn.content ? (
+        <p aria-hidden="true" className="text-slate-700">
+          Escribiendo…
+        </p>
+      ) : null}
+      {turn.notice ? <p className="font-medium text-red-800">{turn.notice}</p> : null}
+      {turn.citations.length > 0 ? (
+        <div>
+          <p className="font-medium">Fuentes</p>
+          <ul className="list-disc pl-5 text-slate-800">
+            {turn.citations.map((c) => (
+              <li key={c.documentId}>{c.title}</li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+      {turn.status === "done" && turn.messageId ? (
+        <div className="flex items-center gap-2" role="group" aria-label="Valorar la respuesta">
+          <button
+            type="button"
+            aria-label="Respuesta útil"
+            aria-pressed={turn.rating === "up"}
+            onClick={() => onRate("up")}
+            className={`${BUTTON} aria-pressed:bg-blue-100`}
+          >
+            <span aria-hidden="true">👍</span>
+          </button>
+          <button
+            type="button"
+            aria-label="Respuesta no útil"
+            aria-pressed={turn.rating === "down"}
+            onClick={() => onRate("down")}
+            className={`${BUTTON} aria-pressed:bg-blue-100`}
+          >
+            <span aria-hidden="true">👎</span>
+          </button>
+        </div>
+      ) : null}
+    </li>
+  );
+}
+
+export function AssistantWidget() {
+  const { state } = useSession();
+  const chat = useAssistant();
+  const panelId = useId();
+  const titleId = useId();
+  const hintId = useId();
+  const launcher = useRef<HTMLButtonElement>(null);
+  const input = useRef<HTMLTextAreaElement>(null);
+  const list = useRef<HTMLUListElement>(null);
+  const wasOpen = useRef(false);
+  const [draft, setDraft] = useState("");
+  const wait = useCountdown(chat.waitUntil);
+
+  // Foco: al abrir, al campo de mensaje; al cerrar, de vuelta al botón que lo abrió
+  useEffect(() => {
+    if (chat.open) input.current?.focus();
+    else if (wasOpen.current) launcher.current?.focus();
+    wasOpen.current = chat.open;
+  }, [chat.open]);
+
+  // El panel muestra siempre lo último (sin animación: respeta `prefers-reduced-motion`)
+  useEffect(() => {
+    if (list.current) list.current.scrollTop = list.current.scrollHeight;
+  }, [chat.turns]);
+
+  if (state.status !== "authenticated") return null;
+
+  function submit() {
+    const text = draft;
+    if (!text.trim() || chat.pending || chat.blocked || wait > 0) return;
+    setDraft("");
+    void chat.send(text);
+    input.current?.focus();
+  }
+
+  function onKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
+    if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
+      event.preventDefault();
+      submit();
+    }
+  }
+
+  const disabled = chat.blocked !== null;
+  return (
+    <>
+      {/* Siempre en el DOM: anuncia la respuesta COMPLETA al terminar, no cada token */}
+      <div role="status" aria-live="polite" aria-atomic="true" className="sr-only">
+        {chat.announcement}
+      </div>
+      <button
+        ref={launcher}
+        type="button"
+        aria-expanded={chat.open}
+        aria-controls={chat.open ? panelId : undefined}
+        onClick={() => (chat.open ? chat.closePanel() : chat.openPanel())}
+        className="fixed bottom-4 right-4 z-30 min-h-11 rounded-full bg-blue-800 px-4 py-2 font-medium text-white shadow-lg hover:bg-blue-900"
+      >
+        {chat.open ? "Cerrar asistente" : "Abrir asistente"}
+      </button>
+      {chat.open ? (
+        <section
+          id={panelId}
+          role="dialog"
+          aria-modal="false"
+          aria-labelledby={titleId}
+          data-assistant-panel
+          onKeyDown={(event) => {
+            if (event.key === "Escape") {
+              event.preventDefault();
+              chat.closePanel();
+            }
+          }}
+          className="fixed bottom-20 right-4 z-30 flex h-[min(34rem,calc(100vh-7rem))] w-[min(26rem,calc(100vw-2rem))] flex-col rounded border border-slate-400 bg-slate-50 shadow-xl"
+        >
+          <header className="flex items-center justify-between gap-2 border-b border-slate-300 p-3">
+            <h2 id={titleId} className="text-base font-bold">
+              Asistente de MoveEasy
+            </h2>
+            <div className="flex gap-2">
+              <button type="button" onClick={chat.newConversation} className={BUTTON}>
+                Nueva conversación
+              </button>
+              <button type="button" onClick={chat.closePanel} className={BUTTON}>
+                Cerrar
+              </button>
+            </div>
+          </header>
+          <p id={hintId} className="border-b border-slate-300 bg-amber-50 px-3 py-1 text-sm text-slate-900">
+            No incluyas datos personales
+          </p>
+          <ul ref={list} aria-label="Conversación" aria-live="off" className="flex-1 space-y-3 overflow-y-auto p-3">
+            {chat.turns.length === 0 ? (
+              <li className="text-sm text-slate-800">
+                Pregúntame sobre tu mudanza, el embalaje o cómo usar MoveEasy.
+              </li>
+            ) : null}
+            {chat.turns.map((turn) => (
+              <TurnView key={turn.id} turn={turn} onRate={(rating) => void chat.rate(turn.id, rating)} />
+            ))}
+          </ul>
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              submit();
+            }}
+            className="space-y-2 border-t border-slate-300 p-3"
+          >
+            {chat.field ? (
+              <p className="flex items-center justify-between gap-2 rounded bg-blue-50 px-2 py-1 text-sm">
+                <span>
+                  Pregunta sobre el campo: <strong>{chat.field.label}</strong>
+                </span>
+                <button
+                  type="button"
+                  onClick={chat.clearField}
+                  aria-label="Quitar el campo seleccionado"
+                  className="min-h-8 min-w-8 rounded text-slate-900 hover:bg-blue-100"
+                >
+                  <span aria-hidden="true">×</span>
+                </button>
+              </p>
+            ) : null}
+            {chat.blocked ? <p className="text-sm font-medium text-red-800">{chat.blocked}</p> : null}
+            {wait > 0 ? <p className="text-sm text-slate-800">Espera {wait} s para enviar otro mensaje.</p> : null}
+            <label htmlFor={`${panelId}-msg`} className="block text-sm font-medium">
+              Tu mensaje
+            </label>
+            <textarea
+              id={`${panelId}-msg`}
+              ref={input}
+              value={draft}
+              rows={2}
+              maxLength={MAX_MESSAGE_CHARS}
+              disabled={disabled}
+              aria-describedby={hintId}
+              onChange={(event) => setDraft(event.target.value)}
+              onKeyDown={onKeyDown}
+              className="block w-full resize-none rounded border border-slate-500 bg-white px-3 py-2 text-slate-900 disabled:bg-slate-100"
+            />
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs text-slate-700">Enter envía · Mayús+Enter salto de línea</span>
+              <button
+                type="submit"
+                disabled={disabled || chat.pending || wait > 0 || draft.trim() === ""}
+                aria-busy={chat.pending || undefined}
+                className="min-h-10 rounded bg-blue-800 px-4 py-2 text-sm font-medium text-white hover:bg-blue-900 disabled:cursor-not-allowed disabled:bg-slate-600"
+              >
+                {chat.pending ? "Escribiendo…" : "Enviar"}
+              </button>
+            </div>
+          </form>
+        </section>
+      ) : null}
+    </>
+  );
+}

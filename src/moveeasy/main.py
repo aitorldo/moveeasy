@@ -13,6 +13,7 @@ from moveeasy.interfaces.api.limits import RequestGuardMiddleware
 from moveeasy.interfaces.api.origins import DEV_ORIGIN_REGEX
 from moveeasy.interfaces.api.rate_limiting import FailureThrottle, HitLimiter
 from moveeasy.interfaces.api.routers import (
+    assistant,
     auth,
     catalog,
     health,
@@ -29,8 +30,17 @@ from moveeasy.interfaces.api.security_log import SecurityLog
 AUTH_PREFIX = "/api/v1/auth"
 ANALYZE_PATH = "/api/v1/rooms/analyze"
 PACKING_PATH = "/api/v1/packing/estimate"
+ASSISTANT_CHAT_PATH = "/api/v1/assistant/chat"
 # Escrituras del inventario (spec 06): /moves..., /rooms/{id}... e /items/{id}, salvo el análisis
 INVENTORY_WRITE_PATHS = r"/api/v1/(?:moves|rooms|items)(?:/(?!analyze$).*)?"
+
+
+def _assistant_max_body_bytes(settings: Settings) -> int:
+    """Cota del cuerpo del chat: turnos × caracteres × 4 bytes (UTF-8) más margen de JSON."""
+    return (
+        settings.assistant_max_history_messages * settings.assistant_max_message_chars * 4
+        + 16 * 1024
+    )
 
 
 def create_app(
@@ -83,6 +93,9 @@ def create_app(
     app.state.move_repository = adapters.move_repository
     app.state.room_repository = adapters.room_repository
     app.state.item_repository = adapters.item_repository
+    app.state.assistant_factory = adapters.assistant_factory
+    app.state.feedback_repository = adapters.feedback_repository
+    app.state.field_help_catalog = adapters.field_help_catalog
     app.state.dispose = adapters.dispose
     # Límites y registro de seguridad (spec 03). En memoria por instancia: riesgo aceptado.
     app.state.login_email_throttle = FailureThrottle(settings.rate_limit_login)
@@ -91,6 +104,10 @@ def create_app(
     app.state.delete_account_throttle = FailureThrottle(settings.rate_limit_login)
     app.state.analyze_user_limiter = HitLimiter(settings.rate_limit_analyze_user)
     app.state.write_user_limiter = HitLimiter(settings.rate_limit_write_user)  # RN-13
+    # Chat: por usuario y minuto (07a RN-17), contador propio
+    app.state.assistant_user_limiter = HitLimiter(
+        f"{settings.assistant_rate_limit_per_minute}/minute"
+    )
     secret = settings.jwt_secret
     if secret is None:  # Settings lo garantiza (en dev, efímero); defensa
         raise ConfigurationError("Configuración inválida: JWT_SECRET: falta (obligatoria)")
@@ -104,6 +121,14 @@ def create_app(
         max_body_bytes=settings.max_body_bytes,
         rate_limit=settings.rate_limit_analyze,
         trusted_proxy_hops=settings.trusted_proxy_hops,
+    )
+    app.add_middleware(  # chat: tope de cuerpo derivado de los límites del mensaje y límite por IP
+        RequestGuardMiddleware,
+        path=ASSISTANT_CHAT_PATH,
+        max_body_bytes=_assistant_max_body_bytes(settings),
+        rate_limit=settings.rate_limit_write_ip,
+        trusted_proxy_hops=settings.trusted_proxy_hops,
+        too_large_error=PAYLOAD_TOO_LARGE,
     )
     app.add_middleware(  # contador propio: el cupo de packing es independiente del de análisis
         RequestGuardMiddleware,
@@ -167,6 +192,7 @@ def create_app(
     app.include_router(inventory_rooms.router)
     app.include_router(items.router)
     app.include_router(packing.router)
+    app.include_router(assistant.router)
     return app
 
 

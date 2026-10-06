@@ -15,6 +15,8 @@ export interface RequestOptions {
   /** `false` para login/registro: sin Bearer ni refresh ante un 401. */
   auth?: boolean;
   signal?: AbortSignal;
+  /** Cabecera `Accept` (por defecto JSON). El *stream* del asistente pide `text/event-stream`. */
+  accept?: string;
 }
 
 export interface ApiClientDeps {
@@ -29,7 +31,7 @@ export function createApiClient(deps: ApiClientDeps) {
   const fetchFn = deps.fetchFn ?? ((...args: Parameters<typeof fetch>) => fetch(...args));
 
   async function send(path: string, options: RequestOptions, withAuth: boolean): Promise<Response> {
-    const headers = new Headers({ accept: "application/json" });
+    const headers = new Headers({ accept: options.accept ?? "application/json" });
     const token = withAuth ? deps.getToken() : null;
     if (token) headers.set("authorization", `Bearer ${token}`);
     let body: BodyInit | undefined;
@@ -62,10 +64,11 @@ export function createApiClient(deps: ApiClientDeps) {
     }
   }
 
-  async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  /** Envía con el refresh reactivo (un refresh y un reintento) y devuelve la respuesta SIN leerla. */
+  async function perform(path: string, options: RequestOptions): Promise<Response> {
     const authenticated = options.auth !== false;
     const first = await send(path, options, authenticated);
-    if (first.status !== 401 || !authenticated) return parse<T>(first);
+    if (first.status !== 401 || !authenticated) return first;
 
     const unauthorized = await toApiError(first);
     try {
@@ -83,10 +86,24 @@ export function createApiClient(deps: ApiClientDeps) {
       deps.onSessionExpired();
       throw await toApiError(retry);
     }
-    return parse<T>(retry);
+    return retry;
   }
 
-  return { request };
+  async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
+    return parse<T>(await perform(path, options));
+  }
+
+  /**
+   * Respuesta en *streaming* (SSE): mismo manejo de sesión que `request`, pero devuelve la
+   * `Response` para leer su cuerpo poco a poco. Un error HTTP previo al stream es un `ApiError`.
+   */
+  async function stream(path: string, options: RequestOptions = {}): Promise<Response> {
+    const response = await perform(path, { ...options, accept: "text/event-stream" });
+    if (!response.ok) throw await toApiError(response);
+    return response;
+  }
+
+  return { request, stream };
 }
 
 export type ApiClient = ReturnType<typeof createApiClient>;

@@ -178,8 +178,11 @@ def test_smoke_pro_runs_pass_the_cost_variables_and_ca6_checks_they_are_required
     text = (ROOT / "scripts" / "docker_smoke.sh").read_text("utf-8")
     # el arranque "con valores falsos", el de CA-4 y el de la BD externa sin TLS (spec 05a)
     # incluyen las dos variables (el de CA-6, no)
-    assert text.count("-e ANALYSIS_DAILY_QUOTA_PER_USER=") == 3
-    assert text.count("-e ANALYSIS_GLOBAL_DAILY_CAP=") == 3
+    assert text.count("-e ANALYSIS_DAILY_QUOTA_PER_USER=") == 4
+    assert text.count("-e ANALYSIS_GLOBAL_DAILY_CAP=") == 4
+    # y el tope del asistente (spec 07a RN-18) salvo en el paso que prueba que es obligatoria
+    assert text.count("-e ASSISTANT_GLOBAL_DAILY_CAP=") == 3
+    assert "pro sin ASSISTANT_GLOBAL_DAILY_CAP" in text
     # ...y hay un paso que prueba que sin ellas pro no arranca y las nombra
     assert "pro sin ANALYSIS_DAILY_QUOTA_PER_USER y ANALYSIS_GLOBAL_DAILY_CAP" in text
     assert 'grep -q "ANALYSIS_GLOBAL_DAILY_CAP"' in text
@@ -189,7 +192,7 @@ def test_smoke_database_urls_that_are_not_local_carry_tls_and_a_step_proves_it_i
     """Spec 05a RN-1: las URLs externas del smoke piden TLS y un paso prueba que es obligatorio."""
     text = (ROOT / "scripts" / "docker_smoke.sh").read_text("utf-8")
     external = [line for line in text.splitlines() if "@db.invalid:5432/x" in line]
-    assert sum("sslmode=require" in line for line in external) == 2  # CA-4 y CA-6
+    assert sum("sslmode=require" in line for line in external) == 3  # CA-4, CA-6 y ASSISTANT
     assert sum("sslmode=require" not in line for line in external) == 1  # el paso de TLS requerido
     assert "BD externa sin TLS" in text
 

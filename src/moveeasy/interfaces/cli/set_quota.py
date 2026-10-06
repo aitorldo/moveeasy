@@ -2,6 +2,9 @@
 
     python -m moveeasy.interfaces.cli.set_quota --email <email> --limit <n>     (0..1000)
     python -m moveeasy.interfaces.cli.set_quota --email <email> --clear
+    python -m moveeasy.interfaces.cli.set_quota --email <email> --limit <n> --kind assistant
+
+`--kind assistant` (spec 07a, RN-18) fija la cuota propia del chat; por defecto `analysis`.
 
 `make set-quota` lo ejecuta en local; en producción lo ejecuta un Cloud Run Job de administración
 con la misma imagen y solo los secretos de BD (no recibe JWT_SECRET ni la clave de Gemini). Sin
@@ -31,18 +34,22 @@ from moveeasy.infrastructure.persistence.repositories import SqlUserRepository
 from moveeasy.interfaces.api.security_log import SecurityLog
 
 
-async def _run(settings: AdminSettings, email: str, limit: int | None) -> QuotaOverrideChange:
+async def _run(
+    settings: AdminSettings, email: str, limit: int | None, kind: str
+) -> QuotaOverrideChange:
     engine = create_engine(settings.url.get_secret_value())
     try:
         users = SqlUserRepository(async_sessionmaker(engine, expire_on_commit=False))
-        return await SetQuotaOverride(users, SecurityLog()).execute(email, limit)
+        return await SetQuotaOverride(users, SecurityLog()).execute(email, limit, kind)
     finally:
         await engine.dispose()
 
 
-def set_quota(settings: AdminSettings, email: str, limit: int | None) -> QuotaOverrideChange:
+def set_quota(
+    settings: AdminSettings, email: str, limit: int | None, kind: str = "analysis"
+) -> QuotaOverrideChange:
     """`limit=None` elimina el override. Lanza los errores de `SetQuotaOverride`."""
-    return asyncio.run(_run(settings, email, limit))
+    return asyncio.run(_run(settings, email, limit, kind))
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -50,6 +57,12 @@ def _parser() -> argparse.ArgumentParser:
         prog="set-quota", description="Fija o elimina el override de cuota diaria de análisis."
     )
     parser.add_argument("--email", required=True, help="email del usuario (se resuelve a su id)")
+    parser.add_argument(
+        "--kind",
+        choices=("analysis", "assistant"),
+        default="analysis",
+        help="tipo de cuota: análisis de fotos (por defecto) o mensajes del asistente",
+    )
     action = parser.add_mutually_exclusive_group(required=True)
     action.add_argument(
         "--limit", type=int, help=f"cuota diaria ({MIN_QUOTA_OVERRIDE}..{MAX_QUOTA_OVERRIDE})"
@@ -68,7 +81,7 @@ def main(argv: list[str] | None = None) -> None:
     limit = None if args.clear else args.limit
     configure_logging("INFO", json_format=True)
     try:
-        change = set_quota(get_admin_settings(), args.email, limit)
+        change = set_quota(get_admin_settings(), args.email, limit, args.kind)
     except ConfigurationError as exc:
         raise _fail(str(exc)) from None
     except InvalidQuotaOverrideError:
@@ -83,7 +96,10 @@ def main(argv: list[str] | None = None) -> None:
         raise _fail("no se pudo acceder a la base de datos") from None
     previous = "ninguno" if change.previous is None else change.previous
     new = "eliminado (usa el valor por defecto)" if change.new is None else change.new
-    print(f"Override de cuota del usuario {change.user_id}: anterior={previous}, nuevo={new}")
+    label = (
+        "Override de cuota" if change.kind == "analysis" else f"Override de cuota ({change.kind})"
+    )
+    print(f"{label} del usuario {change.user_id}: anterior={previous}, nuevo={new}")
     raise SystemExit(0)
 
 

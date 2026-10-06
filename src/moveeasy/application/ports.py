@@ -64,14 +64,16 @@ class UserRepository(ABC):
     async def get_by_email(self, email: Email) -> User | None: ...
 
     @abstractmethod
-    async def get_quota_override(self, user_id: UUID) -> int | None:
-        """Cuota diaria personalizada del usuario (spec 03b, RN-1). None = usa la de por defecto
-        (o el usuario no existe)."""
+    async def get_quota_override(self, user_id: UUID, kind: str = "analysis") -> int | None:
+        """Cuota diaria personalizada del usuario (spec 03b, RN-1) para `kind` (`analysis` o
+        `assistant`, spec 07a RN-18). None = usa la de por defecto (o el usuario no existe)."""
 
     @abstractmethod
-    async def set_quota_override(self, user_id: UUID, value: int | None) -> int | None:
-        """Fija (o con None elimina) el override y devuelve el valor ANTERIOR, de forma atómica
-        (el valor anterior y el nuevo se leen y escriben bajo el mismo bloqueo de fila).
+    async def set_quota_override(
+        self, user_id: UUID, value: int | None, kind: str = "analysis"
+    ) -> int | None:
+        """Fija (o con None elimina) el override de `kind` y devuelve el valor ANTERIOR, de forma
+        atómica (el valor anterior y el nuevo se leen y escriben bajo el mismo bloqueo de fila).
         `UserNotFoundError` si el usuario no existe."""
 
     @abstractmethod
@@ -145,9 +147,11 @@ class UsageQuotaRepository(ABC):
 
 class QuotaAuditLog(ABC):
     @abstractmethod
-    def quota_override_changed(self, user_id: UUID, previous: int | None, new: int | None) -> None:
-        """Evento de seguridad por cada cambio de override (spec 03b, RN-9): solo `user_id` y los
-        valores, nunca el email ni datos de la cuenta."""
+    def quota_override_changed(
+        self, user_id: UUID, previous: int | None, new: int | None, kind: str = "analysis"
+    ) -> None:
+        """Evento de seguridad por cada cambio de override (spec 03b, RN-9): solo `user_id`, el
+        tipo de cuota y los valores, nunca el email ni datos de la cuenta."""
 
 
 class PasswordHasher(ABC):

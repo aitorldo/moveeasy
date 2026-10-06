@@ -122,11 +122,11 @@ export function AddItemDialog({
         <fieldset className="flex gap-4">
           <legend className="mb-1 text-sm font-medium">Tipo de objeto</legend>
           <label className="flex items-center gap-2">
-            <input type="radio" name="mode" checked={mode === "catalog"} onChange={() => setMode("catalog")} data-autofocus />
+            <input type="radio" name="mode" data-help-id="item_kind" checked={mode === "catalog"} onChange={() => setMode("catalog")} data-autofocus />
             Del catálogo
           </label>
           <label className="flex items-center gap-2">
-            <input type="radio" name="mode" checked={mode === "custom"} onChange={() => setMode("custom")} />
+            <input type="radio" name="mode" data-help-id="item_kind" checked={mode === "custom"} onChange={() => setMode("custom")} />
             Personalizado
           </label>
         </fieldset>
@@ -135,13 +135,14 @@ export function AddItemDialog({
           <CatalogPicker selected={entry} onSelect={pick} />
         ) : (
           <div className="space-y-3">
-            <Field label="Nombre" name="name" inputRef={nameRef} maxLength={200} />
+            <Field label="Nombre" name="name" data-help-id="item_name" inputRef={nameRef} maxLength={200} />
             <div className="space-y-1">
               <label htmlFor="item-category" className="block text-sm font-medium">
                 Categoría
               </label>
               <select
                 id="item-category"
+                data-help-id="item_category"
                 value={category}
                 onChange={(e) => setCategory(e.target.value as ItemCategory)}
                 className="block rounded border border-slate-500 bg-white px-3 py-2"
@@ -165,12 +166,12 @@ export function AddItemDialog({
               </label>
             </fieldset>
             {size === "volume" ? (
-              <Field label="Volumen por unidad (m³)" name="volume" inputRef={volumeRef} inputMode="decimal" hint="Por ejemplo 0,25" />
+              <Field label="Volumen por unidad (m³)" name="volume" data-help-id="item_volume" inputRef={volumeRef} inputMode="decimal" hint="Por ejemplo 0,25" />
             ) : (
               <div className="grid gap-3 sm:grid-cols-3">
-                <Field label="Ancho (cm)" name="width" inputRef={widthRef} inputMode="decimal" />
-                <Field label="Fondo (cm)" name="depth" inputRef={depthRef} inputMode="decimal" />
-                <Field label="Alto (cm)" name="height" inputRef={heightRef} inputMode="decimal" />
+                <Field label="Ancho (cm)" name="width" data-help-id="item_width" inputRef={widthRef} inputMode="decimal" />
+                <Field label="Fondo (cm)" name="depth" data-help-id="item_depth" inputRef={depthRef} inputMode="decimal" />
+                <Field label="Alto (cm)" name="height" data-help-id="item_height" inputRef={heightRef} inputMode="decimal" />
               </div>
             )}
           </div>
@@ -179,17 +180,18 @@ export function AddItemDialog({
         <Field
           label={entry?.bulk && mode === "catalog" ? `Cantidad (${entry.unit}s, hasta ${MAX_BULK_QUANTITY})` : "Cantidad"}
           name="quantity"
+          data-help-id="item_quantity"
           inputRef={quantityRef}
           inputMode="numeric"
           defaultValue="1"
         />
         <div className="flex flex-wrap gap-6">
           <label className="flex items-center gap-2">
-            <input type="checkbox" checked={fragileValue} onChange={(e) => setFragile(e.target.checked)} />
+            <input type="checkbox" data-help-id="item_fragile" checked={fragileValue} onChange={(e) => setFragile(e.target.checked)} />
             Delicado
           </label>
           <label className="flex items-center gap-2">
-            <input type="checkbox" checked={boxableValue} onChange={(e) => setBoxable(e.target.checked)} />
+            <input type="checkbox" data-help-id="item_boxable" checked={boxableValue} onChange={(e) => setBoxable(e.target.checked)} />
             Va en caja
           </label>
         </div>
@@ -199,6 +201,7 @@ export function AddItemDialog({
           </label>
           <textarea
             id="item-notes"
+            data-help-id="item_notes"
             ref={notesRef}
             rows={2}
             maxLength={MAX_NOTES + 50}

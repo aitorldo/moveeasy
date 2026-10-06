@@ -4,7 +4,8 @@ import { createEndpoints } from "./endpoints";
 
 function setup() {
   const request = vi.fn(async (_path: string, _options?: unknown) => ({}) as unknown);
-  return { api: createEndpoints({ request } as never), request };
+  const stream = vi.fn(async (_path: string, _options?: unknown) => new Response("ok"));
+  return { api: createEndpoints({ request, stream } as never), request, stream };
 }
 
 describe("endpoints tipados", () => {
@@ -93,5 +94,27 @@ describe("endpoints tipados", () => {
       ["/api/v1/items/i", "PATCH"],
       ["/api/v1/items/i", "DELETE"],
     ]);
+  });
+
+  it("assistantChat usa el stream por POST y pasa la señal de cancelación", async () => {
+    const { api, stream } = setup();
+    const controller = new AbortController();
+    const body = {
+      messages: [{ role: "user", content: "hola" }],
+      screen_context: { route: "/moves", field_id: null, move_id: null },
+    };
+    await api.assistantChat(body, controller.signal);
+    expect(stream).toHaveBeenCalledWith("/api/v1/assistant/chat", {
+      method: "POST",
+      json: body,
+      signal: controller.signal,
+    });
+  });
+
+  it("assistantFeedback manda solo metadatos por POST", async () => {
+    const { api, request } = setup();
+    const body = { message_id: "6f0c2a8e-5f4b-4a53-9b43-2d8f6f7a1111", rating: "up", route: "/moves" };
+    await api.assistantFeedback(body);
+    expect(request).toHaveBeenCalledWith("/api/v1/assistant/feedback", { method: "POST", json: body });
   });
 });

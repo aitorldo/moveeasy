@@ -207,6 +207,11 @@ def enforce_analyze_user_limit(user_id: CurrentUserId, request: Request) -> None
     request.app.state.analyze_user_limiter.check(str(user_id))
 
 
+def enforce_assistant_user_limit(user_id: CurrentUserId, request: Request) -> None:
+    """07a RN-17: límite por usuario y minuto del chat (después de autenticar)."""
+    request.app.state.assistant_user_limiter.check(str(user_id))
+
+
 def get_analysis_quota(
     request: Request, settings: Annotated[Settings, Depends(get_settings)]
 ) -> GetAnalysisQuota:

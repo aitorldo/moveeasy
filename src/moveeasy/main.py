@@ -83,6 +83,8 @@ def create_app(
     app.state.move_repository = adapters.move_repository
     app.state.room_repository = adapters.room_repository
     app.state.item_repository = adapters.item_repository
+    app.state.assistant_factory = adapters.assistant_factory
+    app.state.feedback_repository = adapters.feedback_repository
     app.state.dispose = adapters.dispose
     # Límites y registro de seguridad (spec 03). En memoria por instancia: riesgo aceptado.
     app.state.login_email_throttle = FailureThrottle(settings.rate_limit_login)
@@ -91,6 +93,10 @@ def create_app(
     app.state.delete_account_throttle = FailureThrottle(settings.rate_limit_login)
     app.state.analyze_user_limiter = HitLimiter(settings.rate_limit_analyze_user)
     app.state.write_user_limiter = HitLimiter(settings.rate_limit_write_user)  # RN-13
+    # Chat: por usuario y minuto (07a RN-17), contador propio
+    app.state.assistant_user_limiter = HitLimiter(
+        f"{settings.assistant_rate_limit_per_minute}/minute"
+    )
     secret = settings.jwt_secret
     if secret is None:  # Settings lo garantiza (en dev, efímero); defensa
         raise ConfigurationError("Configuración inválida: JWT_SECRET: falta (obligatoria)")

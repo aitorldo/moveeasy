@@ -5,6 +5,11 @@ from datetime import date, datetime
 from typing import Any
 from uuid import UUID
 
+from moveeasy.application.assistant.ports import (
+    FeedbackRepository,
+    KnowledgeStore,
+    StoredDocument,
+)
 from moveeasy.application.dto import ReservationOutcome
 from moveeasy.application.errors import StorageUnavailableError
 from moveeasy.application.ports import (
@@ -15,6 +20,7 @@ from moveeasy.application.ports import (
     UsageQuotaRepository,
     UserRepository,
 )
+from moveeasy.domain.assistant import KnowledgeChunk
 
 
 async def _down(*args: Any, **kwargs: Any) -> Any:
@@ -154,3 +160,30 @@ class UnavailableItemRepository(ItemRepository):
     async def delete(self, owner_id: UUID, item_id: UUID) -> bool:
         await _down()
         return False
+
+
+class UnavailableKnowledgeStore(KnowledgeStore):
+    """Sin BD (dev de los tests de la API): el asistente responde 503 en vez de romperse."""
+
+    async def list_documents(self) -> dict[str, StoredDocument]:
+        return await _down()
+
+    async def replace_document(self, *args: Any, **kwargs: Any) -> None:
+        await _down()
+
+    async def delete_document(self, document_id: str) -> bool:
+        return await _down()
+
+    async def search(self, *args: Any, **kwargs: Any) -> list[KnowledgeChunk]:
+        return await _down()
+
+    async def verify(self, *args: Any, **kwargs: Any) -> None:
+        await _down()
+
+    async def verify_dimension(self, *args: Any, **kwargs: Any) -> None:
+        await _down()
+
+
+class UnavailableFeedbackRepository(FeedbackRepository):
+    async def add(self, feedback: Any) -> None:
+        await _down()

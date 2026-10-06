@@ -42,7 +42,7 @@ def test_fake_adapters_are_only_instantiated_in_the_composition_root():
     offenders = []
     for path in python_files():
         relative = path.relative_to(SRC).as_posix()
-        if relative in {"interfaces/api/composition.py"}:
+        if relative in {"interfaces/api/composition.py", "interfaces/assistant_wiring.py"}:
             continue
         for line in path.read_text("utf-8").splitlines():
             if pattern.search(line) and not line.lstrip().startswith(("class ", "#", '"""')):

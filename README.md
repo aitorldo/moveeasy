@@ -659,6 +659,9 @@ regenera `frontend/src/lib/assistant/field-help.generated.ts`.
   minuto, cuota, tope global, tamaños y tiempo acotados; A05 tablas con RLS sin políticas y dimensión del índice
   verificada; A09 logs sin contenido; LLM01 inyección (delimitadores aleatorios por petición, datos ≠ instrucciones);
   LLM02 sin datos de usuario en el prompt; LLM10 consumo acotado por mensaje.
+- **Telemetría de LangChain/LangSmith:** basta una variable de entorno (`LANGSMITH_TRACING=true`...) para que enviaran
+  las conversaciones a un tercero. La API **se niega a arrancar** (`Configuración inválida: LANGSMITH_TRACING está
+  activa…`) y los comandos que usan el agente también; los contenedores no reciben esas variables.
 
 ## Tests y calidad
 ```bash

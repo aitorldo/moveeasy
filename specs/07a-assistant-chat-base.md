@@ -350,20 +350,20 @@ Los errores previos al stream usan el formato de error estándar del proyecto (`
 
 ## 14. Plan de implementación (commits sugeridos)
 
-- [ ] 1. Completar sección 15 tras analizar el repo; ajustar esta spec si hay divergencias.
-- [ ] 2. Config nueva (`Settings`, `.env.example`, README, compose, `REQUIRED_PRO` y smoke de la imagen con `ASSISTANT_GLOBAL_DAILY_CAP`) + `DB_POOL_*` + test de arquitectura ampliado.
-- [ ] 3. Domain: value objects y reglas + tests unitarios.
-- [ ] 4. Application: puertos, registro de herramientas vacío, `AskAssistant` con dobles + tests.
-- [ ] 5. Migración pgvector (extensión idempotente, tablas con RLS) + `PgVectorKnowledgeStore` reutilizando el motor/pool existente (session pooler, sección 8.1) + revisión del tamaño de pool frente al límite de Supabase + tests de integración. Imagen de BD de test con pgvector.
-- [ ] 6. `IngestKnowledge`, `GeminiEmbeddingClient`, target de ingesta local y **variante pro** (convención de `make` de la 05a) + documentos iniciales + tests.
-- [ ] 6b. Aplicar migración e ingesta en Supabase y ejecutar el smoke test pro de la sección 8.1 (incluye comprobación con clave `anon`).
-- [ ] 7. Catálogo de ayuda de campos + `JsonFieldHelpCatalog` + marcado `data-help-id` en frontend + test de consistencia.
-- [ ] 8. `GeminiLLMClient` + `LangGraphAssistantAgent` (recuperar → responder) + tests con LLM falso.
-- [ ] 9. Integración con cuota/coste 03b y rate limit.
-- [ ] 10. API: `/assistant/chat` (SSE) y `/assistant/feedback` + tests de integración.
-- [ ] 11. Frontend: provider, panel accesible, citas, feedback, estados + tests.
-- [ ] 12. Set de evaluación y calibración de umbral.
-- [ ] 13. Actualizar `docs/pruebas-manuales.md` (sección asistente) y README (funcionalidad, variables, `make ingest`).
+- [x] 1. Completar sección 15 tras analizar el repo; ajustar esta spec si hay divergencias.
+- [x] 2. Config nueva (`Settings`, `.env.example`, README, compose, `REQUIRED_PRO` y smoke de la imagen con `ASSISTANT_GLOBAL_DAILY_CAP`) + `DB_POOL_*` + test de arquitectura ampliado.
+- [x] 3. Domain: value objects y reglas + tests unitarios.
+- [x] 4. Application: puertos, registro de herramientas vacío, `AskAssistant` con dobles + tests.
+- [x] 5. Migración pgvector (extensión idempotente, tablas con RLS) + `PgVectorKnowledgeStore` reutilizando el motor/pool existente (session pooler, sección 8.1) + revisión del tamaño de pool frente al límite de Supabase + tests de integración. Imagen de BD de test con pgvector.
+- [x] 6. `IngestKnowledge`, `GeminiEmbeddingClient`, target de ingesta local y **variante pro** (convención de `make` de la 05a) + documentos iniciales + tests.
+- [x] 6b. Aplicar migración e ingesta en Supabase y ejecutar el smoke test pro de la sección 8.1 (incluye comprobación con clave `anon`).
+- [x] 7. Catálogo de ayuda de campos + `JsonFieldHelpCatalog` + marcado `data-help-id` en frontend + test de consistencia.
+- [x] 8. `GeminiLLMClient` + `LangGraphAssistantAgent` (recuperar → responder) + tests con LLM falso.
+- [x] 9. Integración con cuota/coste 03b y rate limit.
+- [x] 10. API: `/assistant/chat` (SSE) y `/assistant/feedback` + tests de integración.
+- [x] 11. Frontend: provider, panel accesible, citas, feedback, estados + tests.
+- [x] 12. Set de evaluación y calibración de umbral.
+- [x] 13. Actualizar `docs/pruebas-manuales.md` (sección asistente) y README (funcionalidad, variables, `make ingest`).
 - [ ] 14. Revisión OWASP final de esta spec y CI en verde.
 
 *Pendiente fuera de la 07 (tarea pequeña):* aviso previo de privacidad en la subida de fotos del análisis (tocaría specs ya implementadas).

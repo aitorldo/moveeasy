@@ -142,6 +142,12 @@ class PgVectorKnowledgeStore(KnowledgeStore):
         self._verified = None
         return deleted
 
+    async def verify_dimension(self, embedding_dim: int) -> None:
+        async with self._sessions() as session:
+            column_dim = (await session.execute(_COLUMN_DIM)).scalar_one_or_none()
+        if column_dim != embedding_dim:
+            raise KnowledgeIndexMismatchError
+
     async def verify(self, embedding_model: str, embedding_dim: int) -> None:
         """La columna y los chunks guardados deben coincidir con la configuración (D3, spec 8)."""
         async with self._sessions() as session:

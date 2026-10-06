@@ -153,6 +153,12 @@ class InMemoryKnowledgeStore(KnowledgeStore):
     async def delete_document(self, document_id: str) -> bool:
         return self.documents.pop(document_id, None) is not None
 
+    column_dim: int = DIM
+
+    async def verify_dimension(self, embedding_dim: int) -> None:
+        if embedding_dim != self.column_dim:
+            raise KnowledgeIndexMismatchError
+
     async def verify(self, embedding_model: str, embedding_dim: int) -> None:
         for _, model, dim, _ in self.documents.values():
             if (model, dim) != (embedding_model, embedding_dim):

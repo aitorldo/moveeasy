@@ -113,6 +113,11 @@ class KnowledgeStore(ABC):
     async def verify(self, embedding_model: str, embedding_dim: int) -> None:
         """Lanza `KnowledgeIndexMismatchError` si la columna o los chunks no coinciden."""
 
+    @abstractmethod
+    async def verify_dimension(self, embedding_dim: int) -> None:
+        """Solo la columna: la ingesta puede reemplazar chunks de otro modelo, pero no escribir
+        vectores de otra dimensión. `KnowledgeIndexMismatchError` si no coincide."""
+
 
 class KnowledgeSource(ABC):
     @abstractmethod

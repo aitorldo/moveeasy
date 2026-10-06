@@ -322,3 +322,10 @@ async def test_the_new_tables_have_rls_and_no_public_privileges(engine):
             await conn.execute(text("SELECT count(*) FROM pg_policies WHERE schemaname='moveeasy'"))
         ).scalar_one()
         assert policies == 0
+
+
+async def test_verify_dimension_checks_only_the_column_so_ingestion_can_change_model(store):
+    await store.replace_document(document(), chunks(unit(0)), "modelo-viejo", DIM)
+    await store.verify_dimension(DIM)  # otro modelo guardado: la ingesta puede sustituirlo
+    with pytest.raises(KnowledgeIndexMismatchError):
+        await store.verify_dimension(512)

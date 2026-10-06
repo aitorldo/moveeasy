@@ -182,7 +182,12 @@ def build_adapters(
         async def dispose() -> None:
             return None
     else:
-        engine = create_engine(settings.database_url.get_secret_value())
+        # Pool acotado (spec 07a §8.1): con el session pooler cada conexión ocupa una del pooler
+        engine = create_engine(
+            settings.database_url.get_secret_value(),
+            pool_size=settings.db_pool_size,
+            max_overflow=settings.db_max_overflow,
+        )
         sessions = async_sessionmaker(engine, expire_on_commit=False)
         users = SqlUserRepository(sessions)
         tokens = SqlRefreshTokenRepository(sessions)

@@ -29,6 +29,9 @@ _ORIGIN = re.compile(
 MIN_JWT_SECRET_BYTES = 32
 DEV_DAILY_QUOTA_PER_USER = 20
 DEV_GLOBAL_DAILY_CAP = 10000
+DEV_ASSISTANT_GLOBAL_DAILY_CAP = (
+    200  # spec 07a RN-18; en pro es obligatoria y sin valor por defecto
+)
 
 
 def _check_postgres_url(value: SecretStr | None) -> SecretStr | None:
@@ -100,6 +103,29 @@ class Settings(BaseSettings):
     # Tope global diario; lo consumen solo los usuarios sin override
     analysis_global_daily_cap: int | None = Field(default=None, ge=0)
     max_body_bytes_auth: int = Field(default=16 * 1024, gt=0)
+    # --- Asistente de chat (spec 07a §16). Todo configurable; valores de serie seguros. ---
+    assistant_enabled: bool = True
+    assistant_max_message_chars: int = Field(default=1000, ge=1, le=10_000)
+    assistant_max_history_messages: int = Field(default=20, ge=1, le=100)
+    assistant_max_output_tokens: int = Field(default=800, ge=16, le=8192)
+    assistant_request_timeout_s: float = Field(default=30, gt=0, le=300)
+    # Peticiones por minuto y usuario; al superarlo, ASSISTANT_RATE_LIMITED (distinto de la cuota)
+    assistant_rate_limit_per_minute: int = Field(default=10, ge=1, le=600)
+    # Cuota diaria de mensajes por usuario sin override (`users.assistant_quota_override`)
+    assistant_daily_message_quota: int = Field(default=30, ge=0, le=100_000)
+    # Tope global diario en MENSAJES (RN-20): obligatoria en pro; 0 = ningún mensaje sin override
+    assistant_global_daily_cap: int | None = Field(default=None, ge=0)
+    assistant_retrieval_top_k: int = Field(default=5, ge=1, le=20)
+    assistant_min_similarity: float = Field(default=0.55, ge=0, le=1)
+    assistant_search_timeout_s: float = Field(default=5, gt=0, le=60)
+    assistant_llm_model: str = Field(default="gemini-3.5-flash-lite", min_length=1)
+    assistant_embedding_model: str = Field(default="gemini-embedding-001", min_length=1)
+    # La columna de embeddings es extensions.vector(768): otro valor se rechaza al buscar/ingerir
+    assistant_embedding_dim: int = Field(default=768, ge=128, le=3072)
+    # Pool de la BD por proceso (spec 07a §8.1): con el session pooler de Supabase cada conexión
+    # del pool ocupa una del pooler (15 en el plan gratuito). Máx. por proceso = suma de ambas.
+    db_pool_size: int = Field(default=3, ge=1, le=20)
+    db_max_overflow: int = Field(default=2, ge=0, le=20)
     # --- Inventario (spec 06 §5, RN-12, RN-13). Valores de serie seguros; todos configurables. ---
     max_moves_per_user: int = Field(default=5, ge=1, le=100)
     max_rooms_per_move: int = Field(default=30, ge=1, le=200)
@@ -144,6 +170,13 @@ class Settings(BaseSettings):
         if self.analysis_global_daily_cap is None:
             raise ConfigurationError("ANALYSIS_GLOBAL_DAILY_CAP: sin validar")
         return self.analysis_global_daily_cap
+
+    @property
+    def assistant_global_cap(self) -> int:
+        """Tope global diario de mensajes del asistente, siempre entero (validado al arrancar)."""
+        if self.assistant_global_daily_cap is None:
+            raise ConfigurationError("ASSISTANT_GLOBAL_DAILY_CAP: sin validar")
+        return self.assistant_global_daily_cap
 
     @property
     def demo_seed_allowed(self) -> bool:
@@ -243,6 +276,8 @@ class Settings(BaseSettings):
                 self.analysis_daily_quota_per_user = DEV_DAILY_QUOTA_PER_USER
             if self.analysis_global_daily_cap is None:
                 self.analysis_global_daily_cap = DEV_GLOBAL_DAILY_CAP
+            if self.assistant_global_daily_cap is None:
+                self.assistant_global_daily_cap = DEV_ASSISTANT_GLOBAL_DAILY_CAP
             return self
         present = {
             "DATABASE_URL": self.database_url is not None,
@@ -251,6 +286,7 @@ class Settings(BaseSettings):
             "JWT_SECRET": self.jwt_secret is not None,
             "ANALYSIS_DAILY_QUOTA_PER_USER": self.analysis_daily_quota_per_user is not None,
             "ANALYSIS_GLOBAL_DAILY_CAP": self.analysis_global_daily_cap is not None,
+            "ASSISTANT_GLOBAL_DAILY_CAP": self.assistant_global_daily_cap is not None,
         }
         missing = [name for name, ok in present.items() if not ok]
         if missing:

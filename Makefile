@@ -26,7 +26,7 @@ SUPA     := $(COMPOSE) -p moveeasy-supabase $(SUPA_ENV) --profile supabase
 SUPA_RUN := $(COMPOSE) -p moveeasy-supabase $(SUPA_ENV) --profile supabase-migrate
 MIGRATE_MODULE := moveeasy.infrastructure.persistence.migrate
 CHECK_MODULE   := moveeasy.infrastructure.persistence.check
-REQUIRED_PRO := POSTGRES_PASSWORD DATABASE_URL GEMINI_API_KEY ALLOWED_ORIGINS JWT_SECRET ANALYSIS_DAILY_QUOTA_PER_USER ANALYSIS_GLOBAL_DAILY_CAP
+REQUIRED_PRO := POSTGRES_PASSWORD DATABASE_URL GEMINI_API_KEY ALLOWED_ORIGINS JWT_SECRET ANALYSIS_DAILY_QUOTA_PER_USER ANALYSIS_GLOBAL_DAILY_CAP ASSISTANT_GLOBAL_DAILY_CAP
 
 help: ## Muestra esta ayuda (objetivo por defecto)
 	@echo "MoveEasy - comandos:"

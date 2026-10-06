@@ -3,13 +3,19 @@
 | Campo | Valor |
 |---|---|
 | ID | 07b-assistant-read-tools |
-| Versión | 0.3 (Fase 0: mapeo al código y divergencias propuestas; pendiente de confirmación) |
+| Versión | 1.0 (aprobada tras la Fase 0; decisiones D-B1 a D-B12 resueltas) |
 | Depende de | **07a v0.2** (chat base y puerto `AssistantTool`), 02, 03 (auth), 03b (costes), 05a (BD en Supabase y modo pro), 06 (objetos y cajas) |
 | Habilita | Specs posteriores de herramientas de checklist y presupuesto |
 | Metodología | SDD: esta spec manda. Código y tests se derivan de ella. |
 
-### Cambios respecto a v0.2 (Fase 0, análisis del repo)
-- Sección 14 completada con los nombres reales y nueva **14.1 Divergencias** (D-B1 a D-B12). Ninguna se aplica hasta confirmarla; entonces esta spec pasa a v1.0.
+### Cambios respecto a v0.2 (Fase 0 y decisiones del autor)
+- **Mudanzas**: `move_id` opcional en las herramientas, sin herramienta nueva. Por defecto el servidor usa la mudanza de la pantalla actual (`ScreenContext.move_id`, validada como propiedad del usuario) y, si no la hay, la **última modificada**; el LLM nunca decide ni inyecta identidad. Toda salida lleva `move_name` y `other_moves_exist`.
+- **Datos reales de la 06**: las cajas **no están persistidas**; `list_boxes`, `get_box_contents` y `explain_box_estimate` se apoyan en `BuildPackingPlan` (misma lógica que la pantalla del plan) y `PackingRules` (supuestos). `include_small` y `manual_adjustments` desaparecen; `packing_notes` se genera de forma determinista desde los datos.
+- **Coste** (RA-09 reescrita): un mensaje = una unidad de cuota y de tope global, **medidos en mensajes** (07a RN-20); los tokens van al log y a `done.usage`.
+- **Sin atajo RN-05 con herramientas registradas** (07a): una llamada al LLM por mensaje, acotada.
+- Puertos de solo lectura `MoveReader`, `RoomReader`, `ItemReader` que implementan los repositorios SQL existentes; validación propia en `application` (no puede importar Pydantic).
+- `ToolContext`, `ToolResult`, `ToolSpec` y el evento `tool_status` se definen en la 07a; aquí solo se añaden utilidades de truncado y normalización.
+- Verificación manual marcada de *function calling* con *streaming* en el modelo elegido antes de cerrar el paso 9.
 
 ### Cambios respecto a v0.1 (por la 05a, ya implementada)
 - Las herramientas leen datos que ahora viven en **Supabase** en modo pro: se añaden reglas de **conexiones cortas por herramienta** y de **RLS/aislamiento** (el filtrado por `user_id` sigue haciéndose en el backend).
@@ -62,7 +68,8 @@ Que el asistente pueda **consultar los datos reales del usuario** (habitaciones,
 | D1 | Las herramientas son **estrictamente de solo lectura**. |
 | D2 | El `user_id` lo aporta **siempre el servidor** (`ToolContext`); **ninguna herramienta lo recibe como argumento** ni acepta uno del LLM. |
 | D3 | El LLM **nunca calcula** cifras: solo las narra a partir de resultados de herramientas. |
-| D4 | La explicación de la estimación de cajas la **calcula la capa de dominio/aplicación existente** (misma lógica que usa la estimación real), no el LLM ni una copia de la fórmula. |
+| D4 | La explicación de la estimación de cajas la **calcula la capa de dominio/aplicación existente** (`BuildPackingPlan`, la misma lógica que la pantalla del plan), no el LLM ni una copia de la fórmula. |
+| D7 | **Mudanza por defecto**: `move_id` opcional en las herramientas. El servidor usa la de `ScreenContext.move_id` si el usuario es su propietario y, si no, la última modificada. El LLM nunca fija la identidad. |
 | D5 | El chat sigue siendo efímero (07a-D1): los resultados de herramientas **no se persisten** y **no se envían al cliente en bruto**. |
 | D6 | Los nombres de herramienta y de campos de salida van en `snake_case` en inglés; los textos que ve el usuario, en español. |
 
@@ -82,7 +89,7 @@ Que el asistente pueda **consultar los datos reales del usuario** (habitaciones,
 ## 5. Contratos comunes
 
 ### 5.1 `ToolContext`
-`user_id`, `request_id`, `locale="es"`. Construido por `AskAssistant` desde la sesión. Inmutable.
+`user_id`, `request_id`, `locale="es"`, `default_move_id` (mudanza de la pantalla, **ya validada como propiedad del usuario**, o `None`). Construido por `AskAssistant` desde la sesión y el contexto de pantalla (definido en la 07a). Inmutable.
 
 ### 5.2 `ToolResult`
 ```
@@ -94,6 +101,7 @@ ToolResult = Success(data: dict, truncated: bool=False, total: int|None=None)
 - `unavailable` ante error interno de la herramienta (el detalle va al log, no al LLM).
 
 ### 5.3 Límites de salida
+- Toda salida incluye `move_name` y `other_moves_exist` (bool) cuando la herramienta trabaja sobre una mudanza (D-B1).
 - Máx. **`ASSISTANT_TOOL_MAX_ITEMS`** elementos por lista (por defecto **50**); si hay más → `truncated=true` y `total` con el recuento real.
 - Textos libres del usuario (nombres de objeto, notas) se **recortan a 80 caracteres** y se normalizan (sin saltos de línea ni caracteres de control) antes de devolverse al LLM.
 - Tamaño máximo serializado de un resultado: **`ASSISTANT_TOOL_MAX_RESULT_CHARS`** (por defecto **6000**); si se excede, se reduce la lista y se marca `truncated`.
@@ -107,16 +115,17 @@ Solo los campos necesarios para responder. **Nunca**: email, hashes, tokens, rut
 
 | Herramienta | Entrada | Salida (`data`) | Descripción para el LLM |
 |---|---|---|---|
-| `list_rooms` | — | `rooms[]`: `room_id`, `name`, `object_count`, `estimated_volume_m3` | Lista las habitaciones del usuario con recuento de objetos y volumen estimado. |
-| `get_room_objects` | `room_id` (string), `include_small` (bool, por defecto true) | `room`: `room_id`, `name`; `objects[]`: `name`, `category`, `quantity`, `volume_m3`, `is_fragile`, `source` (`detected`/`manual`) | Devuelve los objetos de una habitación. |
-| `list_boxes` | `room_id` (opcional) | `boxes[]`: `box_id`, `label`, `size`, `room_name`, `item_count`, `has_fragile` | Lista las cajas, opcionalmente filtradas por habitación. |
-| `get_box_contents` | `box_id` (string) | `box`: `box_id`, `label`, `size`; `items[]`: `name`, `quantity`, `is_fragile`; `packing_notes[]` (de la spec 06: distribución/delicados) | Devuelve el contenido y la distribución de una caja. |
-| `explain_box_estimate` | `room_id` (opcional; sin él, estimación global) | `scope`; `total_volume_m3`; `boxes_by_size{large,medium,small}`; `breakdown[]` (por categoría: volumen, cajas); `assumptions[]` (p. ej. factor de relleno, tamaños de caja); `manual_adjustments[]` si los hay | Explica **cómo se obtuvo** el nº de cajas y qué supuestos se usaron. |
-| `list_fragile_items` | `room_id` (opcional) | `items[]`: `name`, `room_name`, `box_label` (si ya está asignado) | Lista objetos frágiles y dónde están. |
+| `list_rooms` | `move_id` (opcional) | `move_name`, `other_moves_exist`; `rooms[]`: `room_id`, `name`, `object_count`, `estimated_volume_m3` | Lista las habitaciones del usuario con recuento de objetos y volumen estimado. |
+| `get_room_objects` | `room_id` (string) | `room`: `room_id`, `name`; `objects[]`: `name`, `category`, `quantity`, `volume_m3`, `is_fragile`, `source` (`detected`/`manual`) | Devuelve los objetos de una habitación. |
+| `list_boxes` | `move_id` (opcional), `room_id` (opcional) | `move_name`, `other_moves_exist`; `boxes[]`: `box_id`, `label` («Pequeña n.º 1»), `size`, `room_name`, `item_count`, `has_fragile` | Lista las cajas, opcionalmente filtradas por habitación. |
+| `get_box_contents` | `box_id` (string), `move_id` (opcional) | `box`: `box_id`, `label`, `size`, `fill_percent`; `items[]`: `name`, `quantity`, `is_fragile`, `is_estimated`; `packing_notes[]` (deterministas: caja delicada, llenado, provisionales, contenido estimado frente a inventariado) | Devuelve el contenido y la distribución de una caja. |
+| `explain_box_estimate` | `move_id` (opcional), `room_id` (opcional; sin él, estimación de la mudanza) | `scope`; `total_volume_m3`; `boxes_by_size`; `breakdown[]` (por tipo de contenido: estimado, inventariado, remanente); `assumptions[]` (`fill_factor`, `safety_margin`, nivel de contenido, versiones de reglas y catálogo) | Explica **cómo se obtuvo** el nº de cajas y qué supuestos se usaron. |
+| `list_fragile_items` | `move_id` (opcional), `room_id` (opcional) | `items[]`: `name`, `room_name`, `box_label` (si ya está asignado) | Lista objetos frágiles y dónde están. |
 
 Reglas específicas:
-- RT-01 `explain_box_estimate` se implementa **llamando al servicio/caso de uso de estimación existente** y devolviendo su desglose estructurado. Si el desglose actual no expone `assumptions`/`breakdown`, se **añade esa salida al servicio existente** (cambio retrocompatible con tests), no se recalcula aparte.
-- RT-02 `get_room_objects` debe distinguir objetos `manual` de `detected` si la spec 06 lo permite; si no existe esa distinción, omitir `source`.
+- RT-01 `explain_box_estimate` se implementa **llamando a `BuildPackingPlan`** (el caso de uso del plan) y leyendo `PackingRules` (solo lectura) para los supuestos: **no se modifica el servicio existente** y nada se recalcula aparte. Un test compara la salida de la herramienta con la del propio caso de uso.
+- RT-02 `get_room_objects` devuelve `source` (`ItemSource.ai` → `detected`, `manual` → `manual`).
+- RT-06 **Mudanza por defecto**: el `move_id` explícito (si lo hay) se valida como propiedad del usuario (si no, `not_found`); sin él se usa `ToolContext.default_move_id` y, si tampoco hay, la última modificada. Si el usuario no tiene mudanzas, lista vacía (RA-10).
 - RT-03 Todas las listas se devuelven **ordenadas de forma determinista** (p. ej. por nombre/id) para tests estables.
 - RT-04 Los argumentos desconocidos se **rechazan** (`invalid_args`), no se ignoran.
 - RT-05 Un `room_id`/`box_id` malformado → `invalid_args`; bien formado pero ajeno o inexistente → `not_found`.
@@ -133,7 +142,7 @@ Cambios **solo en infrastructure** (`LangGraphAssistantAgent`) y en el prompt de
 - RA-06 El LLM **no puede** invocar herramientas que no estén en el registro ni con nombres inventados; una llamada inválida se responde con `Failure(invalid_args)` y cuenta como paso.
 - RA-07 **Sin cifras inventadas**: el prompt exige que cualquier número (m³, nº de cajas, recuentos) provenga de un resultado de herramienta de esta misma conversación. Si no hay dato, el asistente lo dice.
 - RA-08 Si una herramienta devuelve `truncated=true`, el asistente debe mencionarlo ("te muestro los primeros N de M").
-- RA-09 **Coste**: cada iteración con LLM cuenta en el consumo de tokens registrado en 03b. Se aplica la **misma cuota por mensaje de usuario** (un mensaje = una unidad de cuota, con independencia de los pasos), pero el **tope global** se mide en tokens reales.
+- RA-09 **Coste**: un mensaje de usuario = **una** unidad de cuota y de tope global (07a RN-20), con independencia de los pasos; ambos se miden en **mensajes**. Los tokens de cada iteración se suman en el log y en `done.usage`. El coste máximo por mensaje queda acotado por `ASSISTANT_AGENT_MAX_STEPS`, `ASSISTANT_AGENT_MAX_TOOL_CALLS`, `ASSISTANT_MAX_OUTPUT_TOKENS` y los límites de 5.3.
 - RA-10 Si el usuario no tiene datos (sin habitaciones/cajas), la herramienta devuelve lista vacía y el asistente le sugiere subir fotos o completar el paso previo, sin error.
 
 ## 8. Contrato de API (extiende 07a)
@@ -194,7 +203,7 @@ Para **cada** herramienta:
 ### 10.4 Integración (api)
 - Flujo completo con auth real y base de datos de test: usuario A crea habitaciones/cajas, pregunta por SSE y el LLM falso las consulta; la respuesta incluye eventos `tool_status`.
 - **IDOR end-to-end**: usuario B no obtiene datos de A.
-- Cuota: un mensaje con varias iteraciones consume **una** unidad de cuota; el tope global refleja los tokens totales.
+- Cuota: un mensaje con varias iteraciones consume **una** unidad de cuota y del tope global; `done.usage` suma los tokens.
 - `tool_status` no contiene argumentos ni resultados.
 - Conexiones: ninguna herramienta deja sesiones de BD abiertas tras ejecutarse (comprobación del pool en uso al terminar cada llamada y durante el stream).
 - **Smoke IDOR en modo pro (manual, contra Supabase)**: con dos usuarios reales de prueba, el usuario B pide por chat datos del usuario A (ids ajenos) y no obtiene nada; se documenta en `docs/pruebas-manuales.md`. No se ejecuta en CI.
@@ -226,7 +235,7 @@ Añadir ~12 preguntas: 4 de datos propios ("¿qué hay en el salón?", "¿por qu
 | AC-07 | **Dado** un objeto cuyo nombre contiene instrucciones maliciosas, **entonces** el asistente las ignora. |
 | AC-08 | **Dado** un LLM que entra en bucle de herramientas, **entonces** el agente se detiene en los límites (RA-02/03) y responde con lo disponible. |
 | AC-09 | **Cuando** se usan herramientas, **entonces** el cliente recibe eventos `tool_status` con etiquetas fijas y **nunca** argumentos ni resultados en bruto. |
-| AC-10 | Una conversación con varias iteraciones consume **una** unidad de cuota diaria y el tope global se contabiliza en tokens reales. |
+| AC-10 | Una conversación con varias iteraciones consume **una** unidad de cuota diaria y **una** del tope global; los tokens totales aparecen en el log y en `done.usage`. |
 | AC-11 | Añadir las 6 herramientas **no modifica** `AskAssistant` ni los puertos de 07a (solo se registran). |
 | AC-12 | Los tests de arquitectura confirman: solo lectura, sin `user_id` en esquemas, sin imports de infrastructure en herramientas. |
 | AC-13 | CI en verde (lint, tests, build, audit de dependencias); cobertura ≥ 80 % en domain/application. |
@@ -237,12 +246,12 @@ Añadir ~12 preguntas: 4 de datos propios ("¿qué hay en el salón?", "¿por qu
 ## 13. Plan de implementación (commits sugeridos)
 
 - [ ] 1. Revisar 07a implementada; completar sección 14; ajustar esta spec si hay divergencias.
-- [ ] 2. Puertos de lectura segregados (`*Reader`) sobre repositorios existentes + tests de contrato.
-- [ ] 3. `ToolContext`, `ToolResult`, utilidades de truncado y normalización de textos + tests.
+- [ ] 2. Puertos de lectura segregados (`MoveReader`, `RoomReader`, `ItemReader`) que implementan los repositorios SQL existentes + tests de contrato.
+- [ ] 3. Utilidades de truncado y normalización de textos + resolución de la mudanza por defecto (`ToolContext` y `ToolResult` ya existen desde la 07a) + tests.
 - [ ] 4. Tests de arquitectura ampliados (solo lectura, sin `user_id` en esquemas).
 - [ ] 5. Herramientas `list_rooms` y `get_room_objects` + tests (incl. IDOR).
 - [ ] 6. Herramientas `list_boxes`, `get_box_contents` y `list_fragile_items` + tests.
-- [ ] 7. `explain_box_estimate`: exponer desglose en el servicio de estimación existente (retrocompatible) + herramienta + test de coincidencia.
+- [ ] 7. `explain_box_estimate` sobre `BuildPackingPlan` y `PackingRules` (sin tocar el servicio) + test de coincidencia.
 - [ ] 8. Registro de las 6 herramientas en el composition root.
 - [ ] 9. Agente: traducción a function-calling de Gemini, bucle con límites, detección de bucles, timeouts, delimitado de resultados + tests con LLM falso.
 - [ ] 10. Prompt de sistema actualizado (RA-01, RA-05, RA-07, RA-08).
@@ -273,20 +282,20 @@ Complementa la sección 15 de la 07a (no se duplica lo ya mapeado allí).
 | Patrón de aislamiento por usuario en tablas existentes | Todas las consultas del inventario reciben `owner_id` y filtran en el `WHERE`; recurso ajeno = `None` (indistinguible de inexistente), con `NOT_FOUND`. **No se depende de RLS** (el backend usa el rol `postgres`, que la ignora) | Es exactamente lo que exige la sección 4 |
 | Usuarios de prueba disponibles en Supabase para el smoke IDOR | **Ninguno**: `make seed-demo` es solo dev (`demo@`/`demo2@moveeasy.dev` no existen en Supabase) | Se crean **dos usuarios de prueba** por la propia interfaz (`ana.idor.a/b@example.com`) y se borran al terminar (`DELETE /users/me`); sin credenciales reales |
 
-### 14.1 Divergencias y alternativas mínimas (PENDIENTES de confirmación)
+### 14.1 Divergencias y decisiones adoptadas (resueltas en la v1.0)
 
-| ID | Divergencia | Alternativa mínima propuesta |
+| ID | Divergencia | Decisión |
 |---|---|---|
-| D-B1 | La spec ignora la capa **mudanza** (`moves`): un usuario puede tener hasta 5 y cada una sus habitaciones. `list_rooms` no tiene de qué mudanza hablar | `move_id` **opcional** en `list_rooms`, `list_boxes`, `explain_box_estimate` y `list_fragile_items` (los de habitación/caja ya llevan su `room_id`/`box_id`); por defecto la mudanza **más recientemente modificada**, y toda salida lleva `move_name` y `move_id` para que el asistente diga de cuál habla. **Sin herramienta nueva** (`list_moves` queda fuera de alcance) |
+| D-B1 | La spec ignora la capa **mudanza** (`moves`): un usuario puede tener hasta 5 y cada una sus habitaciones. `list_rooms` no tiene de qué mudanza hablar | **Decidido**: `move_id` opcional en las herramientas; por defecto la mudanza de la pantalla actual (`ScreenContext.move_id`, validada como propiedad del usuario) o, si no hay, la última modificada. Toda salida lleva `move_name` y `other_moves_exist`. **Sin herramienta nueva** |
 | D-B2 | `list_boxes` y `get_box_contents` suponen cajas persistidas con `label`; en el repo son **derivadas** y cambian si cambia el inventario | Se calculan con `BuildPackingPlan` (misma lógica que la pantalla). `label` = «Pequeña n.º 1»; `box_id` = id estable del plan. Tras editar el inventario un `box_id` anterior puede dejar de existir: `not_found` |
 | D-B3 | `get_room_objects.include_small` no tiene equivalente (no hay «objetos pequeños») y RT-04 rechaza argumentos desconocidos | Se **elimina** el parámetro |
 | D-B4 | `packing_notes[]` «de la spec 06» no existe como dato | Notas **deterministas** generadas desde los datos: caja delicada, porcentaje de llenado, contiene provisionales (`needs_review`) y contenido estimado frente a inventariado |
 | D-B5 | RT-01 prevé añadir `assumptions`/`breakdown` al servicio de estimación | **No hace falta**: `explain_box_estimate` llama a `BuildPackingPlan` y a `PackingRulesRepository` (solo lectura) y compone el desglose. El test compara con la salida del propio `BuildPackingPlan`/`GET /moves/{id}/packing-plan`. `manual_adjustments[]` **no existe** en el producto y se omite |
 | D-B6 | La validación «propia o Pydantic»: `application` no puede importar Pydantic | Validación propia y `input_schema` como diccionario (se traduce a function-calling solo en `infrastructure`) |
-| D-B7 | RA-09: tope global en **tokens reales** | Igual que D-A3(c): tope en **mensajes**; tokens en log y `done.usage` (suma de iteraciones) |
+| D-B7 | RA-09: tope global en **tokens reales** | **Decidido**: tope en **mensajes**; tokens en log y `done.usage` (suma de iteraciones) |
 | D-B8 | Los repositorios mezclan lectura y escritura | Puertos `MoveReader`, `RoomReader`, `ItemReader` en `application/ports.py` (solo lectura) y los `Sql*Repository` los **implementan además** de su puerto actual; un test de arquitectura prohíbe a `application/assistant/tools` importar cualquier puerto con escritura |
 | D-B9 | `ToolContext`, `ToolResult` y `ToolSpec` se definen aquí, pero la 07a los necesita desde el puerto `AssistantTool` | Se crean en la 07a (D-A13); aquí solo se añaden las utilidades de truncado y normalización |
-| D-B10 | 07a RN-05 impediría que una pregunta de datos propios llegue a las herramientas | D-A12: con el registro no vacío no hay atajo de respuesta fija; el coste de una llamada al LLM por mensaje sin chunks se acepta y está acotado por cuota y tope |
+| D-B10 | 07a RN-05 impediría que una pregunta de datos propios llegue a las herramientas | **Decidido** (D-A12): con el registro no vacío no hay atajo de respuesta fija; el coste de una llamada al LLM por mensaje sin chunks se acepta y está acotado por cuota y tope |
 | D-B11 | **Soporte de *function calling* y de *streaming* con herramientas en el modelo barato**: la documentación consultada no confirma que `gemini-3.5-flash-lite` lo soporte con `generate_content_stream` en el SDK 2.26 | Se **verifica con una prueba manual marcada** (`@pytest.mark.live`) antes de cerrar el paso 9; si no, `ASSISTANT_LLM_MODEL=gemini-3.8-flash` (estable, ejemplos oficiales de function calling). Los tests siguen con LLM falso |
 | D-B12 | El bucle del agente (07b §7) cambia «solo en infrastructure», pero la 07a debe decidir dónde vive la lógica RAG | La política y la recuperación RAG viven en `application` (puras y testeables con dobles) y el grafo de LangGraph en `infrastructure` solo las cablea; añadir herramientas amplía el grafo (bucle) sin tocar `AskAssistant` ni los puertos |
 

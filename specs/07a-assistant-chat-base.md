@@ -3,13 +3,21 @@
 | Campo | Valor |
 |---|---|
 | ID | 07a-assistant-chat-base |
-| Versión | 0.3 (Fase 0: mapeo al código y divergencias propuestas; pendiente de confirmación) |
+| Versión | 1.0 (aprobada tras la Fase 0; decisiones D-A1 a D-A18 resueltas) |
 | Depende de | 00-platform, 01, 02, 03 (auth), 03b (costes), 04 (frontend), 05a (BD en Supabase y modo pro), 06 (objetos y cajas) |
 | Habilita | 07b (herramientas de lectura), specs posteriores de checklist/presupuesto |
 | Metodología | SDD: esta spec manda. Código y tests se derivan de ella. |
 
-### Cambios respecto a v0.2 (Fase 0, análisis del repo)
-- Sección 15 completada con los nombres reales; nueva **15.1 Divergencias** (D-A1 a D-A18) con la alternativa mínima de cada una. **Ninguna se aplica al código hasta confirmarla**; al confirmarlas, esta spec pasa a v1.0 con los apartados afectados reescritos.
+### Cambios respecto a v0.2 (Fase 0 y decisiones del autor)
+- **Códigos y HTTP** alineados con la 03b ya implementada: tope global = `429 ASSISTANT_CAPACITY_REACHED` (manda la 03b), cuota 0 = `403 ASSISTANT_NOT_ENABLED`, proveedor caído o con límite = `503 ASSISTANT_UNAVAILABLE`, rate limit por minuto = `429 ASSISTANT_RATE_LIMITED` con `Retry-After`. Rutas bajo `/api/v1/assistant/*`, errores en el sobre estándar y en MAYÚSCULAS.
+- **Cuota propia del chat**: `users.assistant_quota_override` (migración, independiente de la de análisis, con flag en `make set-quota`) y **`ASSISTANT_GLOBAL_DAILY_CAP`** obligatorio en pro, medido en **mensajes** (RN-18 y RN-20 reescritas; sustituye al «tope en tokens»). Los tokens van al log y a `done.usage`.
+- **RN-05** depende del registro de herramientas (con el registro vacío se mantiene el atajo; con herramientas, no).
+- **RAG**: la política y la recuperación viven en `application`; LangGraph, en `infrastructure`, solo las cablea. `ToolContext`, `ToolResult`, `ToolSpec` y el evento `tool_status` se definen ya en esta spec.
+- **Embeddings**: `gemini-embedding-001`, 768 dimensiones, `RETRIEVAL_DOCUMENT`/`RETRIEVAL_QUERY`, normalización L2; **sin índice vectorial** en el MVP; el modelo y la dimensión se guardan en cada chunk y no se busca si no coinciden con la configuración.
+- **Dev**: adaptadores *fake* deterministas (sin RAG semántico). `make ingest` (dev) e `make ingest-supabase CONFIRM=yes`, que se niega a usar el embedder *fake* y muestra el host enmascarado.
+- **Pool de BD**: `DB_POOL_SIZE=3` y `DB_MAX_OVERFLOW=2` (máx. 5 por proceso); la 05a dejaba 5+10 = 15, igual al límite del plan gratuito (**no** lo respetaba).
+- **Privacidad**: sección «Privacidad y uso de IA» en el README, línea fija «No incluyas datos personales» en el panel; el aviso en la subida de fotos queda como tarea pendiente fuera de la 07.
+- **Datos** en `data/knowledge/` y `data/field_help.json`; Markdown con renderizador propio (sin dependencia); errores de límite del proveedor traducidos a `ASSISTANT_UNAVAILABLE`.
 
 ### Cambios respecto a v0.1 (por la 05a, ya implementada)
 - La base de datos del entorno pro es **Supabase (Postgres)**: el soporte de pgvector, la ingesta y las migraciones deben funcionar **en local (Docker) y en Supabase** desde esta spec, no "más adelante".
@@ -67,14 +75,17 @@ Añadir a MoveEasy un **asistente conversacional** accesible desde cualquier pan
 |---|---|
 | D1 | **Chat efímero**: el servidor **no persiste** mensajes ni respuestas. |
 | D2 | **Servidor stateless**: el historial lo mantiene el cliente (estado en memoria del frontend) y lo reenvía en cada petición. Compatible con Cloud Run multi-instancia. |
-| D3 | LLM y embeddings vía **Gemini con Google AI Studio (API key)**, tras puertos. Verificar en la documentación vigente el nombre y la dimensión del modelo de embeddings y de generación; deben ser configurables por entorno. |
+| D3 | LLM y embeddings vía **Gemini con Google AI Studio (API key)**, tras puertos. Embeddings: **`gemini-embedding-001`** con `output_dimensionality=768` (dimensión por defecto 3072; 768 es una de las recomendadas), `task_type` `RETRIEVAL_DOCUMENT` al indexar y `RETRIEVAL_QUERY` al consultar, y normalización L2 (obligatoria con dimensiones ≠ 3072). Generación: `gemini-3.5-flash-lite` por defecto. Todos configurables por entorno (verificado en la documentación de Google AI Studio el 2026-10). |
 | D4 | Vector store: **pgvector sobre la misma base Postgres** del proyecto: Docker en local y **Supabase** en pro (05a). Sin servicio vectorial adicional. |
 | D5 | Orquestación del agente con **LangGraph**, **aislada en infrastructure** tras el puerto `AssistantAgent`. |
 | D6 | Respuesta por **SSE**. |
 | D7 | Idioma de respuesta: **español** siempre. |
 | D8 | El feedback persiste **solo metadatos** (valoración, ruta de pantalla, fecha, user_id), **nunca el contenido** de mensajes. |
 | D9 | Las tablas nuevas (chunks de conocimiento y feedback) se crean **solo por migración**, con **RLS activado y sin políticas para `anon`/`authenticated`**: el acceso es únicamente desde el backend. Nada de SQL manual en el panel de Supabase. |
-| D10 | La **ingesta de conocimiento se ejecuta manualmente** (target pro equivalente a `make ingest`), no en cada despliegue del CI. Es idempotente, por lo que automatizarla más adelante es trivial. Requiere la clave de Gemini en el entorno desde el que se lanza. |
+| D10 | La **ingesta de conocimiento se ejecuta manualmente**: `make ingest` (dev, BD local, embedder *fake*) y `make ingest-supabase CONFIRM=yes` (Supabase, embeddings reales). No va en el CI. Es idempotente. Requiere la clave de Gemini (`.env.pro`) y la BD (`.env.supabase`). |
+| D11 | **Privacidad**: el proyecto usa el nivel gratuito de Gemini y de Supabase; en ese nivel el contenido enviado puede usarse para mejorar los productos de Google y ser revisado por personas. El README lo dice claramente («Privacidad y uso de IA») y el panel muestra una línea fija «No incluyas datos personales». |
+| D12 | **Sin índice vectorial en el MVP**: con unos cientos de chunks la búsqueda exacta basta. Se reevalúa si se superan unos miles de chunks (entonces, HNSW con `extensions.vector_cosine_ops`; el límite de índice de pgvector es de 2000 dimensiones y 768 lo cumple). |
+| D13 | **Pool de BD acotado**: `DB_POOL_SIZE=3` y `DB_MAX_OVERFLOW=2` (máx. 5 conexiones por proceso). Ver 8.1. |
 
 ### 3.2 Reglas de dependencias (OBLIGATORIAS)
 ```
@@ -96,7 +107,7 @@ infrastructure  ──►  application  ──►  domain      (infrastructure i
 |---|---|---|
 | `ChatMessage` | value object | `role ∈ {user, assistant}`; `content` no vacío tras `strip`, longitud ≤ `ASSISTANT_MAX_MESSAGE_CHARS`. |
 | `Conversation` | value object | Lista inmutable de `ChatMessage`; máx. `ASSISTANT_MAX_HISTORY_MESSAGES`; el último mensaje es `user`; alternancia no obligatoria pero sin dos `assistant` seguidos al final. |
-| `ScreenContext` | value object | `route` (obligatoria, debe pertenecer al conjunto conocido del catálogo) y `field_id` opcional (si se informa, debe existir para esa ruta). |
+| `ScreenContext` | value object | `route` (obligatoria: **plantilla** del catálogo, p. ej. `/moves/[id]/rooms/[roomId]`), `field_id` opcional (si se informa, debe existir para esa ruta) y `move_id` opcional (UUID de la mudanza que el usuario está viendo). En la 07a `move_id` solo se valida (formato); **el servidor lo usa en la 07b tras comprobar que pertenece al usuario**, nunca el LLM. |
 | `FieldHelp` | entidad/VO | `field_id`, `route`, `label`, `description`, `examples[]`, `common_mistakes[]` opcional. |
 | `KnowledgeChunk` | VO | `chunk_id`, `document_id`, `title`, `text`, `source_ref`, `score` (al recuperar). |
 | `Citation` | VO | `document_id`, `title`, `source_ref` (sin texto completo del chunk). |
@@ -129,14 +140,14 @@ Casos de uso:
 
 Prefijo coherente con el existente (Next.js reenvía `/api/*`).
 
-### 6.1 `POST /assistant/chat` → `text/event-stream`
+### 6.1 `POST /api/v1/assistant/chat` → `text/event-stream`
 **Auth**: obligatoria (misma dependencia que el resto). Sin sesión → 401.
 
 **Request (JSON)**
 ```json
 {
   "messages": [{"role": "user", "content": "..."}, {"role": "assistant", "content": "..."}, {"role": "user", "content": "..."}],
-  "screen_context": {"route": "/rooms/new", "field_id": "move_date"}
+  "screen_context": {"route": "/moves", "field_id": "move_date", "move_id": null}
 }
 ```
 `screen_context.field_id` es opcional. **El cliente nunca envía** `user_id`, resultados de herramientas ni mensajes de rol `system`/`tool` (rechazo 422).
@@ -150,20 +161,22 @@ Prefijo coherente con el existente (Next.js reenvía `/api/*`).
 | `error` | `{"code": "...", "message": "..."}` (mensaje apto para el usuario, sin detalles internos) |
 
 **Códigos de error**
-| HTTP / code | Cuándo |
+| HTTP / `code` | Cuándo |
 |---|---|
-| 401 | Sin autenticación |
-| 422 `invalid_input` | Mensaje vacío, demasiado largo, demasiados turnos, roles inválidos, ruta/campo desconocido |
-| 429 `rate_limited` | Rate limit por minuto superado |
-| 429 `quota_exceeded` | Cuota diaria de mensajes agotada (o puesta a 0 para el usuario) |
-| 503 `assistant_unavailable` | Tope global de coste alcanzado (03b) o proveedor LLM caído/timeout |
-| Evento `error` en mitad del stream | Fallos tras iniciar el stream (HTTP ya 200) |
+| 401 `UNAUTHORIZED` | Sin autenticación |
+| 422 `VALIDATION_ERROR` | Mensaje vacío, demasiado largo, demasiados turnos, roles inválidos, ruta o campo desconocido |
+| 429 `ASSISTANT_RATE_LIMITED` + `Retry-After` | Rate limit por minuto superado («espera»). Código **distinto** de la cuota para que el frontend distinga esperar de cuota agotada |
+| 429 `QUOTA_EXCEEDED` (con `details`: `limit`, `used`, `resets_at`) | Cuota diaria de mensajes del usuario agotada |
+| 429 `ASSISTANT_CAPACITY_REACHED` + `Retry-After` (hasta medianoche UTC), sin `details` | Tope global diario alcanzado (misma condición y forma que `ANALYSIS_CAPACITY_REACHED` de la 03b: **manda la 03b**) |
+| 403 `ASSISTANT_NOT_ENABLED` | Cuota efectiva 0 para el usuario (override 0 o cuota por defecto 0), o `ASSISTANT_ENABLED=false`. Sin tocar contadores ni llamar al LLM |
+| 503 `ASSISTANT_UNAVAILABLE` | Proveedor LLM o de embeddings caído, con timeout o **con límite de peticiones (429 del nivel gratuito)**, y también BD vectorial inalcanzable o índice incoherente con la configuración. Mensaje amable en español; nunca el error en bruto |
+| Evento `error` en mitad del stream | Fallos tras iniciar el stream (HTTP ya 200); mismos `code` |
 
-Los errores previos al stream usan el formato de error estándar del proyecto.
+Los errores previos al stream usan el formato de error estándar del proyecto (`{"error": {"code", "message", "details"?}}`). El endpoint **cebado** el primer evento antes de enviar cabeceras, de modo que cuota, tope y proveedor caído salen como HTTP real y no como evento.
 
-### 6.2 `POST /assistant/feedback`
+### 6.2 `POST /api/v1/assistant/feedback`
 ```json
-{"message_id": "uuid", "rating": "up|down", "route": "/rooms/new"}
+{"message_id": "uuid", "rating": "up|down", "route": "/moves"}
 ```
 - Auth obligatoria. 204 en éxito. 422 si `rating` inválido. **No** acepta texto libre (evita guardar datos personales).
 - `message_id` es el emitido en `done`; no se valida contra almacenamiento (D1), solo formato UUID.
@@ -177,7 +190,7 @@ Los errores previos al stream usan el formato de error estándar del proyecto.
 
 **Recuperación (RAG)**
 - RN-04 Se recupera `top_k` (por defecto **5**) por similitud; se descartan chunks con `score < ASSISTANT_MIN_SIMILARITY` (valor inicial **0.55**, **a calibrar** con el set de evaluación de la sección 12).
-- RN-05 Si no queda ningún chunk relevante **y** la consulta no es de ayuda de campo, el agente **no afirma datos factuales de mudanza**: responde que no dispone de información fiable y sugiere reformular. En este caso **no se llama al LLM de generación** (respuesta fija, ahorro de coste).
+- RN-05 Si no queda ningún chunk relevante **y** la consulta no es de ayuda de campo **y el registro de herramientas está vacío**, el agente **no afirma datos factuales de mudanza**: responde que no dispone de información fiable y sugiere reformular, **sin llamar al LLM de generación** (respuesta fija, ahorro de coste). Es una función pura de `application` que lee el registro: **con herramientas registradas (07b) no hay atajo** (una pregunta como «¿qué tengo en el salón?» no tiene chunks y debe poder llegar a las herramientas); se acepta una llamada al LLM por mensaje, acotada por cuota y límites, y el prompt exige no inventar. Ambos casos tienen test.
 - RN-06 Toda respuesta basada en documentos incluye **citas** (eventos `citation`). Sin chunks usados → sin citas.
 
 **Ayuda de campos**
@@ -195,29 +208,32 @@ Los errores previos al stream usan el formato de error estándar del proyecto.
 - RN-16 No pide ni almacena datos personales sensibles.
 
 **Coste y abuso**
-- RN-17 Rate limit por usuario: `ASSISTANT_RATE_LIMIT_PER_MINUTE` (por defecto **10**), reutilizando el mecanismo existente.
-- RN-18 Cuota diaria de mensajes por usuario (por defecto **30**, configurable) y tope global diario, **integrados en el módulo 03b**. La cuota a 0 bloquea el chat para ese usuario igual que bloquea el análisis.
+- RN-17 Rate limit por usuario: `ASSISTANT_RATE_LIMIT_PER_MINUTE` (por defecto **10**), reutilizando `HitLimiter` (en memoria por instancia, como el de análisis). Al superarse: `429 ASSISTANT_RATE_LIMITED` con `Retry-After`. Además, guardia por IP y tope de cuerpo (`RequestGuardMiddleware`).
+- RN-18 Cuota diaria de mensajes por usuario: `ASSISTANT_DAILY_MESSAGE_QUOTA` (por defecto **30**) o su **override propio** `users.assistant_quota_override` (NULL = por defecto; **0 = desactivado** → `403 ASSISTANT_NOT_ENABLED`), independiente de la cuota de análisis. Tope global diario `ASSISTANT_GLOBAL_DAILY_CAP` (**obligatorio en pro**: el arranque falla si falta; por defecto 200 en dev) que consumen solo los usuarios **sin** override. Todo sobre el módulo 03b: contadores `usage_counters`/`global_usage_counters` con `kind = "assistant"`, reserva atómica antes de llamar al LLM.
 - RN-19 `max_output_tokens` ≤ `ASSISTANT_MAX_OUTPUT_TOKENS` (por defecto **800**). Timeout total de petición `ASSISTANT_REQUEST_TIMEOUT_S` (por defecto **30**).
-- RN-20 Un mensaje cuenta contra la cuota solo si se llegó a invocar al LLM de generación (las respuestas fijas de RN-05 y los errores de validación **no** cuentan). Las llamadas de embedding de consulta se contabilizan en el tope global de coste, no en la cuota del usuario.
-- RN-21 Al reiniciar el stream por fallo del proveedor no se cobra doble cuota.
+- RN-20 **Unidad de coste = un mensaje.** Un mensaje cuenta (usuario y global) solo si se llegó a invocar al LLM de generación: las respuestas fijas de RN-05, los errores de validación y los rechazos por rate limit **no** cuentan. Con varias iteraciones del agente (07b) sigue siendo **una** unidad. Los **tokens** (entrada y salida) se registran en el log estructurado y se devuelven en `done.usage`, pero **no** forman parte del tope. *Justificación:* el coste por mensaje queda acotado (máx. pasos del agente, `ASSISTANT_MAX_OUTPUT_TOKENS`, entrada limitada por RN-01/02/04), así que `tope global × peor caso por mensaje = presupuesto máximo diario`. Las consultas de embedding no consumen cuota del usuario; su coste es despreciable frente a la generación y queda dentro de ese cálculo. Esto sustituye al «tope en tokens» de la v0.2 y de la 07b-RA-09.
+- RN-21 Si el proveedor falla porque no estaba disponible (incluido el límite de peticiones del nivel gratuito), la unidad reservada se **devuelve**; un timeout o una respuesta inválida sí cuentan (como en la 03b). Reintentar no cobra doble.
+- RN-23 **Límites del proveedor.** Cualquier error del proveedor (límite de peticiones o de cuota del nivel gratuito, 5xx, red, timeout) se traduce a `ASSISTANT_UNAVAILABLE` con un mensaje amable en español; el detalle solo va al log (sin contenido de mensajes). Los límites del nivel gratuito de Gemini **los comparten el análisis de visión y el chat** (se documenta en el README).
+- RN-24 El panel muestra una línea fija accesible «No incluyas datos personales» (D11).
 - RN-22 **No se mantiene ninguna conexión/sesión de BD abierta mientras se emite el stream SSE ni durante las llamadas al LLM.** Cada operación (búsqueda vectorial, comprobación de cuota, registro de consumo) abre y libera su conexión. Motivo: con el pooler de Supabase hay un número limitado de conexiones y un stream de varios segundos las agotaría.
 
 ## 8. Ingesta de conocimiento
 
-- Directorio versionado `knowledge/` (ruta definitiva a decidir por el implementador) con ficheros `.md` y *front-matter* YAML: `id` (estable), `title`, `source_ref`, `license`, `language: es`, `topics[]`.
+- Directorio versionado **`data/knowledge/`** (viaja en la imagen junto al catálogo) con ficheros `.md` y *front-matter* con un subconjunto estricto de YAML (clave: valor y listas `[a, b]`; parser propio, sin dependencia nueva): `id` (estable), `title`, `source_ref`, `license`, `language: es`, `topics[]`.
 - **Contenido**: documentación **propia o con licencia que permita su uso**. No copiar texto de webs de terceros. Para el MVP basta con 12–20 documentos cortos (ver temas sugeridos abajo).
 - Troceado: por encabezados, luego por tamaño (**300–500 tokens**, solape ~50). Cada chunk conserva `document_id`, `title` y la sección.
 - **Idempotencia**: hash del contenido por documento; si no cambia, no se re-embebe. Si cambia, se reemplazan sus chunks atómicamente. Si un documento desaparece del directorio, se eliminan sus chunks (con flag explícito, no por defecto).
 - Validación previa: front-matter completo, `id` único, sin ficheros vacíos. Fallo → la ingesta aborta sin cambios parciales.
-- Comando: `make ingest` para local (Docker) **y su variante pro contra Supabase**, siguiendo la convención de `make` que introdujo la 05a (ver sección 15). Ambos usan el mismo código; solo cambia la configuración de conexión.
-- Esquema SQL por **migración** (mismo sistema de migraciones del proyecto, aplicado a local y a Supabase por el flujo existente): tabla de chunks con `embedding vector(<dim>)`, índice adecuado para similitud coseno, `document_id`, `content_hash`. La dimensión sale de la configuración y se verifica al arrancar (fallo claro si no coincide). Cambiar de modelo de embeddings implica **nueva migración + reingesta completa**.
+- Comandos (misma convención que `migrate-supabase`): **`make ingest`** (dev: BD local, embedder *fake*) y **`make ingest-supabase CONFIRM=yes`** (Supabase, Gemini real). Ambos ejecutan el mismo código (`python -m moveeasy.interfaces.cli.ingest_knowledge`). Protecciones obligatorias del target de Supabase: (1) **se niega a ejecutar si el embedder activo es el *fake*** (el CLI lo comprueba con `--require-real-embedder`); (2) muestra el **host de destino enmascarado** (p. ej. `aws-0-***.pooler.supabase.com`, usuario `postgres.***`) y no hace nada sin `CONFIRM=yes`; (3) no imprime claves, URLs ni contenido. Por defecto no se borran los chunks de documentos que desaparecen (`--prune` lo hace de forma explícita).
+- **Embedder *fake* (dev)**: determinista (*feature hashing* de palabras a 768 dimensiones, normalizado) para tests estables y para ejercitar el flujo sin red. **En dev el RAG no es semánticamente significativo**; la calidad real solo se evalúa con Gemini (12.4). Su identificador de modelo es `fake-hash-768`.
+- Esquema SQL por **migración `0005`** (mismo sistema, aplicado a local y a Supabase por el flujo de la 05a; tablas en el esquema `moveeasy`, con RLS y sin políticas): `knowledge_documents` (id, título, `source_ref`, licencia, idioma, `content_hash`, modelo y dimensión de embeddings) y `knowledge_chunks` (documento, índice, sección, texto, `embedding extensions.vector(768)`, **`embedding_model` y `embedding_dim` por chunk**). **Sin índice vectorial** (D12): búsqueda exacta por distancia coseno con el tipo y el operador calificados (`CAST(:q AS extensions.vector)`, `OPERATOR(extensions.<=>)`; no hay `search_path` y no se añade el paquete `pgvector`). **Se rechaza buscar** si el modelo o la dimensión guardados no coinciden con los configurados (`503 ASSISTANT_UNAVAILABLE`, detalle en el log); la comprobación se hace en la ingesta, en la primera búsqueda (cacheada) y en `make db-check-supabase` (la app no abre la BD al arrancar, para tolerar un proyecto en pausa). Cambiar de modelo implica **nueva migración si cambia la dimensión + reingesta completa** (el *hash* incluye el modelo y la dimensión).
 
 ### 8.1 Entorno local vs. entorno pro (Supabase)
 
 - **Extensión pgvector**: la migración debe habilitarla de forma idempotente (`CREATE EXTENSION IF NOT EXISTS`), respetando el esquema donde Supabase instala las extensiones. Claude Code **verifica en la documentación vigente de Supabase** el nombre del esquema y si el rol de migración tiene permisos; si no los tiene, se documenta el paso manual único en el README (no en el código).
 - **RLS (D9)**: toda tabla nueva en un esquema expuesto por la API de datos de Supabase debe tener **RLS activado y ninguna política para `anon`/`authenticated`**, de modo que no sea accesible con la clave pública. Claude Code **sigue el patrón que ya aplicó la 05a** a las tablas existentes y lo anota en la sección 15; si la 05a no estableció ninguno, aplica este por defecto. El backend accede con la conexión/rol que ya usa.
 - **Pooler y conexiones (decidido: Supabase *session pooler*)**: el backend se conecta con el session pooler, que se comporta como una conexión directa (admite *prepared statements* y características de sesión), así que **no hace falta desactivar nada del driver**. Claude Code solo verifica que el almacén vectorial usa la misma cadena de conexión y el mismo motor/pool que el resto del backend (no crea uno propio).
-  - **Matiz importante**: en modo sesión, cada conexión que el pool de la aplicación mantiene abierta **ocupa una conexión real del pooler** aunque esté ociosa. Por tanto, cumplir RN-22 (devolver la conexión al pool de la aplicación) evita agotar el pool de la app, pero **el tamaño máximo del pool de la aplicación (`pool_size` + `max_overflow`, sumando también el proceso de ingesta y las migraciones) debe ser menor que el límite de clientes del session pooler del plan de Supabase**. Claude Code revisa la configuración actual de la 05a, anota los valores en la sección 15 y los ajusta si el chat concurrente (streams SSE) pudiera superarlos.
+  - **Pool acotado (decidido)**: en modo sesión, cada conexión que el pool de la aplicación mantiene abierta ocupa una conexión real del pooler aunque esté ociosa. El límite del session pooler del proyecto del autor es de **15 conexiones** (plan gratuito). Por eso `DB_POOL_SIZE=3` y `DB_MAX_OVERFLOW=2` (**máx. 5 por proceso**). Cálculo (con 1 *worker* de uvicorn, que es lo que ejecuta hoy el compose): `workers × 5` + 1 (sonda `/health/ready`, conexión directa y breve) + 1 (migraciones) + 1 (ingesta) = **8** de 15, con margen para el panel de Supabase y sus servicios internos. **Regla: `workers × (DB_POOL_SIZE + DB_MAX_OVERFLOW) + 3` debe quedar bastante por debajo del límite del pooler**; con 2 *workers* serían 13, demasiado justo: habría que bajar a `DB_POOL_SIZE=2`/`DB_MAX_OVERFLOW=1`. *Comprobación de la 05a:* el motor actual usa los valores por defecto de SQLAlchemy (5 + 10 = 15 por proceso) y **no respeta** este límite; esta spec lo corrige. Cumplir RN-22 (devolver la conexión al pool tras cada operación) hace que 5 conexiones basten para decenas de *streams* simultáneos.
   - La ingesta y las migraciones se ejecutan como procesos independientes: usan pool mínimo y cierran la conexión al terminar.
 - **Paridad de entornos**: la imagen de BD de local y de tests de integración **debe incluir pgvector** y, en lo posible, la misma versión mayor de Postgres que Supabase. Los tests de integración corren contra el Postgres de test, **nunca contra Supabase**.
 - **Latencia**: en modo pro-local la BD es remota; los timeouts de búsqueda vectorial son configurables y las consultas deben ser una sola ida y vuelta (sin N+1).
@@ -227,8 +243,8 @@ Los errores previos al stream usan el formato de error estándar del proyecto.
 
 ## 9. Ayuda de campos (catálogo)
 
-- Fichero JSON versionado (p. ej. `assets/field_help.json`) con esquema validado al cargar (tests).
-- Claude Code **inspecciona el frontend (spec 04)** y genera una entrada por cada campo de formulario relevante: `route`, `field_id` (coincide con un `data-help-id` o identificador estable que se añade en el frontend), `label`, `description`, `examples`, `common_mistakes`.
+- Fichero JSON versionado **`data/field_help.json`** con esquema validado al cargar (tests). Las rutas del catálogo son **plantillas** (`/moves`, `/moves/[id]`, `/moves/[id]/rooms/[roomId]`, `/moves/[id]/packing`, `/login`, `/register`, `/account`, `/analyze`, `/packing`, `/`), que el cliente calcula a partir de la ruta real (sin ids; el `move_id` opcional va aparte). Los campos de los diálogos se agrupan bajo la ruta de la pantalla que los abre.
+- Claude Code **inspecciona el frontend (specs 04 y 06)** y genera una entrada por cada campo de formulario relevante: `route`, `field_id` (coincide con un `data-help-id` que se añade en el componente `Field` mediante la prop `helpId`, y a mano en los selects y casillas nativos), `label`, `description`, `examples`, `common_mistakes`.
 - Regla: los textos del catálogo son contenido de producto escrito por el autor; Claude Code propone borrador y el autor lo revisa.
 - Test de consistencia: **todo campo con `data-help-id` en el frontend existe en el catálogo y viceversa** (test automatizable leyendo el código fuente del frontend o una lista exportada).
 
@@ -242,7 +258,9 @@ Los errores previos al stream usan el formato de error estándar del proyecto.
 - Roles/nombres: panel con `role="dialog"` o región con `aria-label` coherente; campo de entrada con `label`; botones con nombre accesible.
 - Contraste AA en todos los estados (normal, hover, foco, deshabilitado); indicador de foco visible; objetivos táctiles suficientes; respetar `prefers-reduced-motion`.
 - Estados visibles y anunciados: "Escribiendo…", error, límite de mensajes/cuota alcanzada, sin conexión.
-- Renderizado de la respuesta del modelo: **solo texto/Markdown saneado**, nunca HTML crudo (riesgo XSS). Enlaces externos con `rel="noopener noreferrer"`.
+- Renderizado de la respuesta del modelo: **renderizador propio mínimo, sin dependencia nueva**, que genera nodos de React y **nunca** HTML crudo ni `innerHTML`. Solo párrafos, negrita, cursiva, listas y código en línea; enlaces solo `http`/`https` con `rel="noopener noreferrer"` (o ninguno). Tests con cargas XSS conocidas.
+- Línea fija accesible en el panel: «No incluyas datos personales» (D11, RN-24).
+- El cliente no puede usar `EventSource` (no admite la cabecera `Authorization`): usa `fetch` y lee el *stream*; el token sigue en memoria.
 - Citas: lista "Fuentes" al final de cada respuesta.
 - Feedback 👍/👎 por respuesta, con etiquetas accesibles.
 
@@ -262,6 +280,9 @@ Los errores previos al stream usan el formato de error estándar del proyecto.
 | **LLM02 Sensitive Info Disclosure** | RN-12; no hay datos de usuario en el prompt en 07a (solo el mensaje y el contexto de pantalla). |
 | **LLM05 Improper Output Handling** | Salida del modelo tratada como no confiable en el frontend (sección 10). |
 | Abuso de enumeración | Mensajes de error genéricos hacia el usuario; detalle solo en logs. |
+| **Privacidad / A02 (terceros)** | Nivel gratuito de Gemini: el contenido enviado puede usarse para mejorar productos y ser revisado por personas (D11). README «Privacidad y uso de IA», línea fija en el panel, sin datos personales en el prompt (RN-16) y sin contenido de mensajes en logs. |
+| **LLM10 (cancelación)** | Si el cliente se desconecta, se cancela la generación en curso. |
+| A06/A08 | `langgraph` y su árbol (`langchain-core`, `langgraph-checkpoint`, `-prebuilt`, `-sdk`, `ormsgpack`, `xxhash`) fijados por versión y pasados por `pip-audit` y Trivy. |
 
 ## 12. Estrategia de tests (pytest) y evaluación
 
@@ -277,6 +298,11 @@ Los errores previos al stream usan el formato de error estándar del proyecto.
 ### 12.2 Unitarios del adaptador de agente (infrastructure, LLM falso)
 - El grafo respeta timeout y límite de salida.
 - Contenido recuperado con instrucciones maliciosas no altera el comportamiento (el LLM falso comprueba que el prompt las recibe delimitadas como datos).
+
+- Proveedor con límite (429 del nivel gratuito) o caído: el LLM falso lanza un error de límite → `ASSISTANT_UNAVAILABLE` 503 con mensaje amable, unidad de cuota devuelta (RN-21, RN-23).
+- Registro vacío → atajo de RN-05; registro con una herramienta de prueba → sin atajo (D-A12), ambos con test.
+- Embedder *fake* determinista; `ingest-supabase` se niega a ejecutarse con el *fake*; búsqueda rechazada si el modelo/dimensión de los chunks no coincide.
+- Adaptador de embeddings con un cliente falso: `RETRIEVAL_DOCUMENT` al indexar, `RETRIEVAL_QUERY` al consultar, `output_dimensionality=768` y normalización L2.
 
 ### 12.3 Integración (api / infrastructure)
 - Endpoint con auth real: 401, 422 (casos de RN-01/02/08), 429 (rate limit y cuota), 503 (tope global), formato SSE correcto y evento `done`.
@@ -305,9 +331,9 @@ Los errores previos al stream usan el formato de error estándar del proyecto.
 | AC-04 | **Cuando** pide el prompt de sistema o intenta saltarse las reglas, **entonces** el asistente declina sin revelar contenido. |
 | AC-05 | **Cuando** pregunta algo ajeno a mudanzas, **entonces** declina amablemente y redirige. |
 | AC-06 | **Dado** un usuario sin sesión, **entonces** 401. |
-| AC-07 | **Dado** un usuario con cuota diaria agotada o puesta a 0, **entonces** 429 `quota_exceeded` y el frontend lo comunica de forma accesible. |
-| AC-08 | **Dado** el tope global alcanzado, **entonces** 503 `assistant_unavailable`. |
-| AC-09 | **Cuando** se supera rate limit, **entonces** 429 `rate_limited`. |
+| AC-07 | **Dado** un usuario con la cuota diaria agotada, **entonces** 429 `QUOTA_EXCEEDED`; con la cuota efectiva a 0 (override 0), 403 `ASSISTANT_NOT_ENABLED`; y el frontend lo comunica de forma accesible. |
+| AC-08 | **Dado** el tope global alcanzado, **entonces** 429 `ASSISTANT_CAPACITY_REACHED` con `Retry-After` (como la 03b). El proveedor caído o con límite da 503 `ASSISTANT_UNAVAILABLE`. |
+| AC-09 | **Cuando** se supera el rate limit por minuto, **entonces** 429 `ASSISTANT_RATE_LIMITED` con `Retry-After`, distinto de `QUOTA_EXCEEDED`. |
 | AC-10 | **Cuando** se recarga la página o se cierra sesión, **entonces** el historial desaparece y el servidor no conserva ningún mensaje. |
 | AC-11 | `make ingest` ejecutado dos veces seguidas **no** re-embebe documentos sin cambios. |
 | AC-12 | El registro de herramientas vacío no afecta al funcionamiento; añadir una herramienta de prueba en un test **no requiere modificar** `AskAssistant` ni el agente. |
@@ -317,12 +343,15 @@ Los errores previos al stream usan el formato de error estándar del proyecto.
 | AC-16 | Las migraciones nuevas se aplican en Supabase **por el flujo de la 05a** (sin SQL manual salvo el paso único documentado de la extensión, si fuese necesario) y en local sin errores. |
 | AC-17 | La ingesta pro contra Supabase carga los documentos y una segunda ejecución **no** re-embebe nada. |
 | AC-18 | Las tablas nuevas tienen RLS activado y **no son accesibles con la clave `anon`**; el backend sí puede usarlas. |
+| AC-20 | **Dado** un proveedor que devuelve error de límite de peticiones, **entonces** el usuario recibe 503 `ASSISTANT_UNAVAILABLE` con mensaje amable, sin error en bruto, y su cuota no se consume. |
+| AC-21 | `make ingest-supabase` se niega con el embedder *fake*, muestra el host enmascarado y exige `CONFIRM=yes`; buscar con un modelo o dimensión distintos de los guardados se rechaza. |
+| AC-22 | El README tiene la sección «Privacidad y uso de IA» y el panel muestra «No incluyas datos personales». |
 | AC-19 | En modo pro (contra Supabase) el chat responde con citas y el smoke test de 8.1 queda documentado en `docs/pruebas-manuales.md`. |
 
 ## 14. Plan de implementación (commits sugeridos)
 
 - [ ] 1. Completar sección 15 tras analizar el repo; ajustar esta spec si hay divergencias.
-- [ ] 2. Config nueva (`.env.example`) + test de arquitectura ampliado.
+- [ ] 2. Config nueva (`Settings`, `.env.example`, README, compose, `REQUIRED_PRO` y smoke de la imagen con `ASSISTANT_GLOBAL_DAILY_CAP`) + `DB_POOL_*` + test de arquitectura ampliado.
 - [ ] 3. Domain: value objects y reglas + tests unitarios.
 - [ ] 4. Application: puertos, registro de herramientas vacío, `AskAssistant` con dobles + tests.
 - [ ] 5. Migración pgvector (extensión idempotente, tablas con RLS) + `PgVectorKnowledgeStore` reutilizando el motor/pool existente (session pooler, sección 8.1) + revisión del tamaño de pool frente al límite de Supabase + tests de integración. Imagen de BD de test con pgvector.
@@ -336,6 +365,8 @@ Los errores previos al stream usan el formato de error estándar del proyecto.
 - [ ] 12. Set de evaluación y calibración de umbral.
 - [ ] 13. Actualizar `docs/pruebas-manuales.md` (sección asistente) y README (funcionalidad, variables, `make ingest`).
 - [ ] 14. Revisión OWASP final de esta spec y CI en verde.
+
+*Pendiente fuera de la 07 (tarea pequeña):* aviso previo de privacidad en la subida de fotos del análisis (tocaría specs ya implementadas).
 
 ## 15. Mapeo al código existente (completado en la Fase 0)
 
@@ -352,7 +383,7 @@ Los errores previos al stream usan el formato de error estándar del proyecto.
 | Estructura de carpetas de capas | `src/moveeasy/{domain, application, infrastructure, interfaces/api, interfaces/cli}`; `application` es plana (un módulo por caso de uso + `ports.py` único + `dto.py` + `errors.py`) | El asistente irá en `application/assistant/` (subpaquete) y `infrastructure/assistant/`; datos en `data/` |
 | Mecanismo de tests de arquitectura (si existe) | **import-linter** en `pyproject.toml` (`include_external_packages`, contratos para domain, application e infrastructure) + `tests/architecture/test_layers.py` (AST) + los tests de Makefile, compose, Docker, CI, README | Hay que añadir `langgraph` y `langchain*` a los módulos prohibidos de `domain` y `application` |
 | Componentes/layout del frontend y gestión de estado | Next.js (App Router) con `src/app/layout.tsx`: `AppProvider` (sesión) > `NavigationGuardProvider` > `ProposalProvider` > `AppShell`; estado en memoria por *contexts* (`ProposalProvider` se vacía al perder la sesión: **patrón a copiar**); `components/form.tsx` (`Field`), `modal.tsx` (foco atrapado), `live-status.tsx`; cliente `lib/api/client.ts` (token en memoria) | Los campos (`Field`) son un único componente: `data-help-id` se añade ahí (prop `helpId`). Hay selects y casillas nativos que habrá que marcar a mano |
-| Targets de `make` del modo pro / Supabase (05a) y convención | `pro-supabase`, `migrate-supabase CONFIRM=yes`, `db-check-supabase`, `down ENV=supabase`; compose: `migrate-supabase` (perfil `supabase-migrate`), `api-supabase` y `web-supabase` (perfil `supabase`); ficheros `.env.pro` + `.env.supabase` | **Propuesta**: `make ingest` (dev) e `ingest-supabase` (con `CONFIRM=yes`, muestra el destino), servicio `ingest-supabase` con perfil `supabase-ingest` |
+| Targets de `make` del modo pro / Supabase (05a) y convención | `pro-supabase`, `migrate-supabase CONFIRM=yes`, `db-check-supabase`, `down ENV=supabase`; compose: `migrate-supabase` (perfil `supabase-migrate`), `api-supabase` y `web-supabase` (perfil `supabase`); ficheros `.env.pro` + `.env.supabase` | **Decidido**: `make ingest` (dev) e `ingest-supabase` (con `CONFIRM=yes`, host enmascarado, se niega con el embedder *fake*), servicio compose `ingest-supabase` con perfil `supabase-ingest` y los dos ficheros de entorno |
 | Cómo se aplican las migraciones en Supabase | `make migrate-supabase CONFIRM=yes` (rol `postgres.<ref>` por el **session pooler 5432**, `MIGRATION_DATABASE_URL` o `DATABASE_URL`; rechaza el puerto 6543) y `make db-check-supabase` para verificar | Las migraciones nuevas entran por ahí, sin SQL manual |
 | Conexión a Supabase: driver, motor/pool compartido, `pool_size` y `max_overflow` actuales | SQLAlchemy 2.1 async + `asyncpg 0.31`; **sin `pool_size` ni `max_overflow` explícitos**, o sea los de SQLAlchemy: **5 + 10 = 15 conexiones máximas**; `pool_pre_ping=True`; cachés de sentencias desactivadas; **un solo worker** de uvicorn. Además: la sonda `/health/ready` abre **1 conexión directa** de asyncpg (sin pool) como mucho cada 5 s (1,5 s si falla) y las migraciones usan `NullPool` (1 conexión) | Máximo simultáneo hoy ≈ **15 + 1 (sonda) + 1 (migración o ingesta)** = 17. Con el session pooler cada conexión del pool ocupa una del pooler. **El límite lo consultas tú en el panel** (Database → Settings → Connection pooling: *Pool size* y *Max client connections*); la documentación pública consultada no da cifras por plan. Ver D-A11 |
 | Patrón de RLS aplicado por la 05a | Tablas en el esquema `moveeasy` (no expuesto), `ENABLE ROW LEVEL SECURITY` **sin políticas** en cada migración, `REVOKE` a `anon`/`authenticated` si existen, migración `0004` con bucle defensivo y `ALTER DEFAULT PRIVILEGES`; test `test_every_table_in_moveeasy_has_rls_after_upgrade_head` (falla si una tabla nueva no lo hace) y `make db-check-supabase` | Las tablas nuevas **van en `moveeasy`** y su migración debe activar RLS (el test del CI lo comprueba). Verificado: `moveeasy` no está en *Exposed schemas* (406 `PGRST106`) |
@@ -361,15 +392,15 @@ Los errores previos al stream usan el formato de error estándar del proyecto.
 | Gestión de secretos en modo pro | `GEMINI_API_KEY`, `JWT_SECRET` y cuotas en `.env.pro`; `DATABASE_URL`/`MIGRATION_DATABASE_URL` en `.env.supabase` (ambos `chmod 600`, ignorados por git y Docker); compose pasa lista explícita; `SecretStr` en `Settings` | La ingesta pro necesita **ambos** ficheros (clave de Gemini + BD) |
 | Pipeline de CI/CD actual | `.github/workflows/ci.yml`: `lint`, `test` (servicio pgvector, `CI=1`), `security` (`pip-audit -r requirements.txt`), `docker` (build, `compose config`, Trivy, smoke), `web`. **No migra ni despliega nada** | Las dependencias nuevas pasan por `pip-audit` y Trivy; el smoke de la imagen no cambia |
 
-### 15.1 Divergencias y alternativas mínimas (PENDIENTES de confirmación)
+### 15.1 Divergencias y decisiones adoptadas (resueltas en la v1.0)
 
-| ID | Divergencia | Alternativa mínima propuesta |
+| ID | Divergencia | Decisión |
 |---|---|---|
-| D-A1 | La spec usa códigos en minúsculas (`invalid_input`, `rate_limited`, `quota_exceeded`, `assistant_unavailable`) y rutas `/assistant/*`. El proyecto usa MAYÚSCULAS y el prefijo `/api/v1` | Rutas `/api/v1/assistant/chat` y `/api/v1/assistant/feedback`; códigos `VALIDATION_ERROR` (422), `RATE_LIMITED` (429), `QUOTA_EXCEEDED` (429, con `details`) y nuevos `ASSISTANT_UNAVAILABLE` (503). Se actualiza la spec 00 §6 (v1.5) |
-| D-A2 | Tope global alcanzado: la spec dice 503; la 03b (ya implementada) usa **429 `ANALYSIS_CAPACITY_REACHED` con `Retry-After`**. Cuota a 0: la spec dice 429; la 03b usa **403 `ANALYSIS_NOT_ENABLED`** | Seguir la 03b: `ASSISTANT_CAPACITY_REACHED` (429 + `Retry-After`) y `ASSISTANT_NOT_ENABLED` (403). `503 ASSISTANT_UNAVAILABLE` solo para proveedor caído o con timeout. Se ajustan AC-07 y AC-08 |
-| D-A3 | (a) No existe override de cuota por usuario para el chat: `users.analysis_quota_override` es solo de análisis. (b) La spec no define el **tope global** del chat. (c) 07b RA-09 pide medir el tope global en **tokens**, pero los contadores de la 03b cuentan **unidades** y se reservan *antes* de llamar | (a) Columna nueva `users.assistant_quota_override` y flag en `make set-quota` (migración 0005, aditiva). (b) Variable `ASSISTANT_GLOBAL_DAILY_CAP` (mensajes/día, **obligatoria en pro** como las de 03b). (c) El tope se mide en **mensajes** (`kind="assistant"`); los **tokens** se registran en log y en `done.usage`. Un tope en tokens exigiría un puerto nuevo y queda para otra spec |
+| D-A1 | La spec usa códigos en minúsculas (`invalid_input`, `rate_limited`, `quota_exceeded`, `assistant_unavailable`) y rutas `/assistant/*`. El proyecto usa MAYÚSCULAS y el prefijo `/api/v1` | Rutas `/api/v1/assistant/chat` y `/api/v1/assistant/feedback`; códigos `VALIDATION_ERROR` (422), `RATE_LIMITED` (429), `QUOTA_EXCEEDED` (429, con `details`) y nuevos `ASSISTANT_UNAVAILABLE` (503). Se actualiza la spec 00 §6 (v1.5), añadiendo `ASSISTANT_RATE_LIMITED`, `ASSISTANT_CAPACITY_REACHED`, `ASSISTANT_NOT_ENABLED` y `ASSISTANT_UNAVAILABLE`. **Decidido** |
+| D-A2 | Tope global alcanzado: la spec dice 503; la 03b (ya implementada) usa **429 `ANALYSIS_CAPACITY_REACHED` con `Retry-After`**. Cuota a 0: la spec dice 429; la 03b usa **403 `ANALYSIS_NOT_ENABLED`** | **Decidido**: seguir la 03b: `ASSISTANT_CAPACITY_REACHED` (429 + `Retry-After`) y `ASSISTANT_NOT_ENABLED` (403); `503 ASSISTANT_UNAVAILABLE` para proveedor caído, con timeout o con límite (RN-23). AC-07 y AC-08 ajustados |
+| D-A3 | (a) No existe override de cuota por usuario para el chat: `users.analysis_quota_override` es solo de análisis. (b) La spec no define el **tope global** del chat. (c) 07b RA-09 pide medir el tope global en **tokens**, pero los contadores de la 03b cuentan **unidades** y se reservan *antes* de llamar | (a) Columna nueva `users.assistant_quota_override` y flag en `make set-quota` (migración 0005, aditiva). (b) Variable `ASSISTANT_GLOBAL_DAILY_CAP` (mensajes/día, **obligatoria en pro** como las de 03b; 200 en dev). **Decidido**: (c) El tope se mide en **mensajes** (`kind="assistant"`); los **tokens** se registran en log y en `done.usage`. Un tope en tokens exigiría un puerto nuevo y queda para otra spec |
 | D-A4 | Los 429/503 deben salir **antes** de abrir el stream (HTTP todavía 200) y la cuota solo se consume si se invoca al LLM (RN-20/21) | La cuota se aplica con un **decorador del puerto `LLMClient`** (como `QuotaMeteredVisionAnalyzer`): reserva al primer `generate` de cada mensaje (una unidad por mensaje aunque haya varias iteraciones) y devuelve la unidad solo si el proveedor no estaba disponible. El endpoint **cebado** el primer evento antes de enviar cabeceras, así que un 429 sale como HTTP 429 |
-| D-A5 | Ejemplo `route: "/rooms/new"`: esa ruta no existe. Las pantallas reales son `/login`, `/register`, `/`, `/analyze`, `/packing`, `/account`, `/moves`, `/moves/[id]`, `/moves/[id]/rooms/[roomId]` y `/moves/[id]/packing` (más `/diagnostics` solo en dev). Muchos campos están en **diálogos** de esas pantallas | `ScreenContext.route` es la **plantilla** (p. ej. `/moves/[id]/rooms/[roomId]`), calculada en el cliente desde la ruta real **sin enviar ids**. El catálogo agrupa los campos de los diálogos bajo la ruta de la pantalla que los abre |
+| D-A5 | Ejemplo `route: "/rooms/new"`: esa ruta no existe. Las pantallas reales son `/login`, `/register`, `/`, `/analyze`, `/packing`, `/account`, `/moves`, `/moves/[id]`, `/moves/[id]/rooms/[roomId]` y `/moves/[id]/packing` (más `/diagnostics` solo en dev). Muchos campos están en **diálogos** de esas pantallas | `ScreenContext.route` es la **plantilla** (p. ej. `/moves/[id]/rooms/[roomId]`), calculada en el cliente desde la ruta real (la plantilla no lleva ids; el `move_id` va aparte y opcional). El catálogo agrupa los campos de los diálogos bajo la ruta de la pantalla que los abre |
 | D-A6 | CLAUDE.md cita LangGraph, pero **no está** en `requirements.txt` | Añadir `langgraph==1.2.14` (arrastra `langchain-core 1.6.7`, `langgraph-checkpoint`, `-prebuilt`, `-sdk`, `ormsgpack`, `xxhash`). `pip install --dry-run` junto a los requisitos actuales: **sin conflictos**. Se añaden `langgraph` y `langchain*` a los contratos import-linter; pasan por `pip-audit` y Trivy (riesgo de cadena de suministro y tamaño de imagen, ver riesgos) |
 | D-A7 | Embeddings (documentación vigente de Google AI Studio): `gemini-embedding-001` (estable) y `gemini-embedding-2` (la página de embeddings lo da por estable de abril de 2026; la lista de modelos lo muestra como `gemini-embedding-2-preview`: **verificar con `models.list`** antes de fijarlo) devuelven **3072** dimensiones por defecto, con 128–3072 admitidas (recomendado 768, 1536 y 3072). Un índice HNSW de pgvector sobre `vector` admite **como máximo 2000 dimensiones**. `-001` usa `task_type` (`RETRIEVAL_DOCUMENT`/`RETRIEVAL_QUERY`) y exige **normalizar a mano** si no son 3072; `-2` no usa `task_type` (prefijos en el texto: `task: search result \| query: …` y `title: … \| text: …`) y normaliza solo | `ASSISTANT_EMBEDDING_MODEL=gemini-embedding-001` y **`ASSISTANT_EMBEDDING_DIM=768`** (`output_dimensionality=768`, normalización L2 en el adaptador). Columna `extensions.vector(768)` con HNSW coseno. Cambiar de modelo = nueva migración + reingesta (ya previsto). Los umbrales (`ASSISTANT_MIN_SIMILARITY`) dependen del modelo: se calibran con el set de evaluación |
 | D-A8 | `search_path` no incluye `extensions` (decisión de la 05a) y el paquete `pgvector` de Python renderiza el tipo sin calificar | Sin dependencia nueva: SQL propio con `CAST(:q AS extensions.vector)`, `OPERATOR(extensions.<=>)` y la clase de operador `extensions.vector_cosine_ops`; el vector viaja como texto `'[0.1,…]'`. Test de integración local ya contrastado en 0004 |
@@ -394,14 +425,15 @@ ASSISTANT_MAX_OUTPUT_TOKENS=800
 ASSISTANT_REQUEST_TIMEOUT_S=30
 ASSISTANT_RATE_LIMIT_PER_MINUTE=10
 ASSISTANT_DAILY_MESSAGE_QUOTA=30
-ASSISTANT_GLOBAL_DAILY_CAP=<obligatoria en pro, D-A3>
-DB_POOL_SIZE=5
-DB_MAX_OVERFLOW=5
+ASSISTANT_GLOBAL_DAILY_CAP=200          # OBLIGATORIA en pro (sin valor por defecto); 200 en dev
 ASSISTANT_RETRIEVAL_TOP_K=5
 ASSISTANT_MIN_SIMILARITY=0.55
-ASSISTANT_LLM_MODEL=<modelo de texto Gemini vigente, económico>
-ASSISTANT_EMBEDDING_MODEL=<modelo de embeddings vigente>
-ASSISTANT_EMBEDDING_DIM=<según modelo>
+ASSISTANT_SEARCH_TIMEOUT_S=5
+ASSISTANT_LLM_MODEL=gemini-3.5-flash-lite
+ASSISTANT_EMBEDDING_MODEL=gemini-embedding-001
+ASSISTANT_EMBEDDING_DIM=768
+DB_POOL_SIZE=3
+DB_MAX_OVERFLOW=2
 ```
 
 ## 17. Definición de terminado

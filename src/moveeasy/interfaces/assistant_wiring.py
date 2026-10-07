@@ -14,8 +14,26 @@ from moveeasy.application.assistant.llm import LLMClient
 from moveeasy.application.assistant.ports import EmbeddingClient, FieldHelpCatalog
 from moveeasy.application.assistant.quota import QuotaMeteredLLMClient
 from moveeasy.application.assistant.rag import ContextRetriever
+from moveeasy.application.assistant.read_tools.boxes import (
+    GetBoxContents,
+    ListBoxes,
+    ListFragileItems,
+)
+from moveeasy.application.assistant.read_tools.estimate import ExplainBoxEstimate
+from moveeasy.application.assistant.read_tools.rooms import GetRoomObjects, ListRooms
+from moveeasy.application.assistant.read_tools.support import ToolLimits
 from moveeasy.application.assistant.tools import ToolRegistry
-from moveeasy.application.ports import Clock, MoveRepository, UsageQuotaRepository, UserRepository
+from moveeasy.application.build_packing_plan import BuildPackingPlan
+from moveeasy.application.ports import (
+    CatalogRepository,
+    Clock,
+    ItemRepository,
+    MoveRepository,
+    PackingRulesRepository,
+    RoomRepository,
+    UsageQuotaRepository,
+    UserRepository,
+)
 from moveeasy.infrastructure.assistant_agent import LangGraphAssistantAgent
 from moveeasy.infrastructure.config import ConfigurationError, Settings
 from moveeasy.infrastructure.fake_embeddings import HashingEmbeddingClient
@@ -46,6 +64,33 @@ def build_llm_client(settings: Settings) -> LLMClient:
         settings.assistant_llm_model,
         timeout_s=settings.assistant_request_timeout_s,
     )
+
+
+def build_tool_registry(
+    settings: Settings,
+    *,
+    moves: MoveRepository,
+    rooms: RoomRepository,
+    items: ItemRepository,
+    catalog: CatalogRepository,
+    rules: PackingRulesRepository,
+) -> ToolRegistry:
+    """Registro cerrado de las seis herramientas de LECTURA (spec 07b). Los repositorios completos
+    solo se usan aquí, en la composición: las herramientas reciben los puertos de lectura y el caso
+    de uso `BuildPackingPlan` ya construido (D-B15)."""
+    limits = ToolLimits(settings.assistant_tool_max_items, settings.assistant_tool_max_result_chars)
+    plan = BuildPackingPlan(moves, rooms, items, catalog, rules, max_boxes=settings.max_plan_boxes)
+    registry = ToolRegistry()
+    for tool in (
+        ListRooms(moves, rooms, limits),
+        GetRoomObjects(moves, rooms, items, limits),
+        ListBoxes(moves, rooms, plan, limits),
+        GetBoxContents(moves, rooms, plan, limits),
+        ExplainBoxEstimate(moves, rooms, plan, rules, limits),
+        ListFragileItems(moves, rooms, items, plan, limits),
+    ):
+        registry.register(tool)
+    return registry
 
 
 class AssistantFactory:

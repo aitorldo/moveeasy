@@ -254,7 +254,7 @@ Añadir ~12 preguntas: 4 de datos propios ("¿qué hay en el salón?", "¿por qu
 - [x] 7. `explain_box_estimate` sobre `BuildPackingPlan` y `PackingRules` (sin tocar el servicio) + test de coincidencia.
 - [x] 8. Registro de las 6 herramientas en el composition root.
 - [x] 9. Agente: traducción a function-calling de Gemini, bucle con límites, detección de bucles, timeouts, delimitado de resultados + tests con LLM falso.
-- [ ] 10. Prompt de sistema actualizado (RA-01, RA-05, RA-07, RA-08).
+- [x] 10. Prompt de sistema actualizado (RA-01, RA-05, RA-07, RA-08).
 - [ ] 11. Evento SSE `tool_status` y mapa de etiquetas + integración con contabilidad de coste 03b.
 - [ ] 12. Tests de integración end-to-end (incl. IDOR e inyección).
 - [ ] 13. Frontend: indicador de estado, chips sugeridos, tests de accesibilidad.
@@ -304,6 +304,7 @@ Complementa la sección 15 de la 07a (no se duplica lo ya mapeado allí).
 | D-B16 | «Última modificada» no está definido | Mayor `Move.updated_at` (empate: la más reciente por `created_at` y después por `id`), calculado en `application` sobre `MoveReader.list_by_owner` |
 | D-B17 | RN-22/AC-16: «ninguna herramienta retiene conexiones» | Test con el pool real de SQLAlchemy: `pool.checkedout() == 0` tras cada ejecución de herramienta y mientras el LLM falso espera entre pasos |
 | D-B18 | `Quantity` de un objeto: `item_count` de `RoomSummary` cuenta **líneas**, no unidades | `list_rooms.object_count` = nº de líneas (igual que la tarjeta de la pantalla); `get_room_objects` devuelve la `quantity` de cada línea |
+| D-B19 | RA-02 habla de «pasos» sin decir si el último puede pedir herramientas; si pudiera, el mensaje terminaría sin texto | **Paso = una llamada al modelo.** El último paso permitido (`ASSISTANT_AGENT_MAX_STEPS`) se hace **sin herramientas** y con un aviso de límite, así que con 4 pasos hay como mucho 3 rondas de herramientas y siempre una respuesta final. Las llamadas de más (`ASSISTANT_AGENT_MAX_TOOL_CALLS`) y las repetidas se contestan con un fallo y cortan el bucle |
 
 ## 15. Variables de entorno nuevas (valores por defecto)
 

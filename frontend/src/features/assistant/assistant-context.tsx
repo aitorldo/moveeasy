@@ -33,6 +33,13 @@ export interface Citation {
   title: string;
 }
 
+/** Consulta del asistente a los datos del usuario (spec 07b §8): solo etiqueta fija y estado. */
+export interface ToolStep {
+  tool: string;
+  label: string;
+  state: "running" | "done" | "failed";
+}
+
 export interface Turn {
   id: number;
   role: "user" | "assistant";
@@ -40,6 +47,8 @@ export interface Turn {
   /** Solo respuestas: en curso, terminada, con error o cancelada. */
   status: "streaming" | "done" | "error";
   citations: Citation[];
+  /** Herramientas consultadas en esta respuesta (una entrada por herramienta; gana el último estado). */
+  tools: ToolStep[];
   messageId?: string;
   rating?: Rating;
   /** Texto de aviso (error) en lugar de, o además de, el contenido. */
@@ -87,6 +96,11 @@ export interface AssistantValue {
 }
 
 const AssistantContext = createContext<AssistantValue | null>(null);
+
+function upsertStep(steps: ToolStep[], step: ToolStep): ToolStep[] {
+  const index = steps.findIndex((s) => s.tool === step.tool);
+  return index === -1 ? [...steps, step] : steps.map((s, i) => (i === index ? step : s));
+}
 
 /** Lo que el servidor admite por mensaje: se recorta el texto de las respuestas largas del modelo. */
 function clip(text: string): string {
@@ -187,8 +201,15 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
       dispatch({
         type: "add",
         turns: [
-          { id: userId, role: "user", content: text, status: "done", citations: [] },
-          { id: answerId, role: "assistant", content: "", status: "streaming", citations: [] },
+          { id: userId, role: "user", content: text, status: "done", citations: [], tools: [] },
+          {
+            id: answerId,
+            role: "assistant",
+            content: "",
+            status: "streaming",
+            citations: [],
+            tools: [],
+          },
         ],
       });
       setPending(true);
@@ -223,6 +244,12 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
                 ? t
                 : { ...t, citations: [...t.citations, { documentId: event.documentId, title: event.title }] },
             );
+          } else if (event.type === "tool_status") {
+            const step: ToolStep = { tool: event.tool, label: event.label, state: event.state };
+            patch((t) => ({ ...t, tools: upsertStep(t.tools, step) }));
+            // Solo cambios de estado, sin repetir: se anuncia al empezar o al fallar, nunca al
+            // terminar bien (eso lo cubre la respuesta). Un mismo texto seguido no se vuelve a leer.
+            if (step.state !== "done") setAnnouncement(step.label);
           } else if (event.type === "done") {
             finished = true;
             patch((t) => ({ ...t, status: "done", messageId: event.messageId }));

@@ -6,6 +6,7 @@ import { useSession } from "@/features/auth/session-context";
 import { SafeMarkdown } from "@/lib/assistant/markdown";
 import { MAX_MESSAGE_CHARS } from "@/lib/assistant/messages";
 import { useAssistant, type Turn } from "./assistant-context";
+import { SUGGESTED_QUESTIONS } from "./suggestions";
 
 const BUTTON =
   "min-h-10 rounded border border-slate-600 px-3 py-1 text-sm text-slate-900 hover:bg-slate-100 disabled:cursor-not-allowed disabled:text-slate-600";
@@ -32,16 +33,40 @@ function TurnView({ turn, onRate }: { turn: Turn; onRate: (rating: "up" | "down"
       </li>
     );
   }
+  const running = turn.tools.find((t) => t.state === "running");
+  const consulted = turn.tools.filter((t) => t.state === "done");
+  const failed = turn.tools.filter((t) => t.state === "failed");
   return (
     <li className="mr-8 space-y-2 rounded border border-slate-300 bg-white p-2 text-sm">
       <span className="sr-only">Asistente: </span>
+      {/* Estado de la consulta a los datos: TEXTO visible (no solo un indicador); la lectura por
+          voz la hace la región aria-live del panel, solo al cambiar de estado */}
+      {turn.status === "streaming" && running ? (
+        <p className="flex items-center gap-2 text-slate-800">
+          <span
+            aria-hidden="true"
+            className="inline-block h-2 w-2 rounded-full bg-blue-800 motion-safe:animate-pulse"
+          />
+          {running.label}
+        </p>
+      ) : null}
       {turn.content ? <SafeMarkdown text={turn.content} /> : null}
-      {turn.status === "streaming" && !turn.content ? (
+      {turn.status === "streaming" && !turn.content && !running ? (
         <p aria-hidden="true" className="text-slate-700">
           Escribiendo…
         </p>
       ) : null}
+      {failed.map((step) => (
+        <p key={step.tool} className="text-red-800">
+          {step.label}
+        </p>
+      ))}
       {turn.notice ? <p className="font-medium text-red-800">{turn.notice}</p> : null}
+      {turn.status !== "streaming" && consulted.length > 0 ? (
+        <p className="text-xs text-slate-700">
+          Consultado en tus datos: {consulted.map((step) => step.label).join(" · ")}
+        </p>
+      ) : null}
       {turn.citations.length > 0 ? (
         <div>
           <p className="font-medium">Fuentes</p>
@@ -170,8 +195,22 @@ export function AssistantWidget() {
           </p>
           <ul ref={list} aria-label="Conversación" aria-live="off" className="flex-1 space-y-3 overflow-y-auto p-3">
             {chat.turns.length === 0 ? (
-              <li className="text-sm text-slate-800">
-                Pregúntame sobre tu mudanza, el embalaje o cómo usar MoveEasy.
+              <li className="space-y-2 text-sm text-slate-800">
+                <p>Pregúntame sobre tu mudanza, el embalaje o cómo usar MoveEasy.</p>
+                <ul aria-label="Preguntas sugeridas" className="flex flex-wrap gap-2">
+                  {SUGGESTED_QUESTIONS.map((question) => (
+                    <li key={question}>
+                      <button
+                        type="button"
+                        disabled={disabled || chat.pending || wait > 0}
+                        onClick={() => void chat.send(question)}
+                        className="min-h-10 rounded-full border border-blue-800 bg-white px-3 py-1 text-left text-sm text-blue-900 hover:bg-blue-50 disabled:cursor-not-allowed disabled:border-slate-500 disabled:text-slate-600"
+                      >
+                        {question}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
               </li>
             ) : null}
             {chat.turns.map((turn) => (

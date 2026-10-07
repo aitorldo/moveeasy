@@ -248,7 +248,7 @@ Añadir ~12 preguntas: 4 de datos propios ("¿qué hay en el salón?", "¿por qu
 - [x] 1. Revisar 07a implementada; completar sección 14; ajustar esta spec si hay divergencias.
 - [x] 2. Puertos de lectura segregados (`MoveReader`, `RoomReader`, `ItemReader`) que implementan los repositorios SQL existentes + tests de contrato.
 - [x] 3. Utilidades de truncado y normalización de textos + resolución de la mudanza por defecto (`ToolContext` y `ToolResult` ya existen desde la 07a) + tests.
-- [ ] 4. Tests de arquitectura ampliados (solo lectura, sin `user_id` en esquemas).
+- [x] 4. Tests de arquitectura ampliados (solo lectura, sin `user_id` en esquemas).
 - [ ] 5. Herramientas `list_rooms` y `get_room_objects` + tests (incl. IDOR).
 - [ ] 6. Herramientas `list_boxes`, `get_box_contents` y `list_fragile_items` + tests.
 - [ ] 7. `explain_box_estimate` sobre `BuildPackingPlan` y `PackingRules` (sin tocar el servicio) + test de coincidencia.

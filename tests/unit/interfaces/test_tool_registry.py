@@ -77,3 +77,10 @@ def test_the_defaults_are_the_ones_of_the_spec():
         settings.assistant_tool_max_items,
         settings.assistant_tool_max_result_chars,
     ) == (4, 6, 5, 50, 6000)
+
+
+def test_every_registered_tool_has_fixed_status_labels():
+    """AC-09: el cliente solo ve etiquetas de este mapa; sin etiqueta no se vería la herramienta."""
+    from moveeasy.application.assistant.read_tools.labels import TOOL_LABELS
+
+    assert sorted(TOOL_LABELS) == sorted(spec.name for spec in registry().specs())

@@ -16,7 +16,7 @@ from moveeasy.infrastructure.assistant_prompt import (
     load_system_prompt,
     prompt_fingerprint,
 )
-from moveeasy.infrastructure.gemini_llm import GeminiLLMClient
+from moveeasy.infrastructure.gemini_llm import GeminiLLMClient, build_contents
 
 pytestmark = pytest.mark.anyio
 
@@ -26,14 +26,22 @@ def anyio_backend():
     return "asyncio"
 
 
+def fcall(name, args=None, call_id=None, signature=None):
+    """Parte de la respuesta con una llamada a función (y su firma de pensamiento opcional)."""
+    call = SimpleNamespace(id=call_id, name=name, args=args or {})
+    return SimpleNamespace(
+        text=None, thought=False, function_call=call, thought_signature=signature
+    )
+
+
 def piece(text="", *, thought=False, usage=None, calls=()):
-    parts = [SimpleNamespace(text=text, thought=thought)] if text else []
+    parts = [SimpleNamespace(text=text, thought=thought, function_call=None)] if text else []
+    parts += list(calls)
     return SimpleNamespace(
         candidates=[SimpleNamespace(content=SimpleNamespace(parts=parts))],
         usage_metadata=SimpleNamespace(prompt_token_count=usage[0], candidates_token_count=usage[1])
         if usage
         else None,
-        function_calls=list(calls),
     )
 
 
@@ -118,11 +126,51 @@ async def test_tools_are_declared_from_the_spec_and_never_run_automatically():
     assert declaration.name == "listar" and declaration.parameters_json_schema == spec.input_schema
 
 
-async def test_function_calls_are_returned_to_the_agent():
-    call = SimpleNamespace(id="c9", name="listar", args={"x": 1})
-    llm, _ = client([piece(calls=[call])])
+async def test_function_calls_are_returned_to_the_agent_with_provider_ids():
+    llm, _ = client([piece(calls=[fcall("listar", {"x": 1}, call_id="c9")])])
     chunks = await collect(llm, req())
     assert chunks[0].tool_calls == (ToolCall("c9", "listar", {"x": 1}),)
+
+
+async def test_calls_without_an_id_get_a_generated_one_and_the_signature_travels_in_it():
+    sig = b"\x00firma-de-pensamiento\xff"
+    llm, _ = client([piece(calls=[fcall("a"), fcall("b", call_id="p1", signature=sig)])])
+    first, second = (await collect(llm, req()))[0].tool_calls
+    assert first.call_id.startswith("gen-") and "~" not in first.call_id
+    assert second.call_id.startswith("p1~") and (first.name, second.name) == ("a", "b")
+
+
+async def test_the_signature_and_the_provider_id_go_back_but_generated_ids_do_not():
+    sig = b"firma-123"
+    llm, models = client([piece(calls=[fcall("a", call_id="p1", signature=sig), fcall("b")])])
+    ask, other = (await collect(llm, req()))[0].tool_calls
+    history = (
+        LLMMessage(LLMRole.USER, "hola"),
+        LLMMessage(LLMRole.ASSISTANT, "", (ask, other)),
+        LLMMessage(LLMRole.TOOL, "{}", tool_call_id=ask.call_id, tool_name="a"),
+        LLMMessage(LLMRole.TOOL, "{}", tool_call_id=other.call_id, tool_name="b"),
+    )
+    llm2, models2 = client([piece("ok")])
+    await collect(llm2, LLMRequest("S", history, 50))
+    contents = models2.calls[0]["contents"]
+    assert [c.role for c in contents] == ["user", "model", "user"]
+    first, second = contents[1].parts
+    assert first.function_call.id == "p1" and first.thought_signature == sig
+    assert second.function_call.id is None and second.thought_signature is None
+    responses = [p.function_response for p in contents[2].parts]  # TODOS juntos, en un turno
+    assert [(r.name, r.id) for r in responses] == [("a", "p1"), ("b", None)]
+
+
+def test_consecutive_turns_of_the_same_role_are_merged_and_empty_ones_dropped():
+    contents = build_contents(
+        (
+            LLMMessage(LLMRole.USER, "primera"),
+            LLMMessage(LLMRole.ASSISTANT, ""),  # respuesta fallida: sin texto ni llamadas
+            LLMMessage(LLMRole.USER, "segunda"),
+        )
+    )
+    assert [c.role for c in contents] == ["user"]
+    assert [p.text for p in contents[0].parts] == ["primera", "segunda"]
 
 
 @pytest.mark.parametrize(

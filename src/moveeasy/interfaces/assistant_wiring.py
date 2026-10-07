@@ -136,6 +136,9 @@ class AssistantFactory:
             system_prompt=self._system_prompt,
             max_output_tokens=settings.assistant_max_output_tokens,
             request_timeout_s=settings.assistant_request_timeout_s,
+            max_steps=settings.assistant_agent_max_steps,
+            max_tool_calls=settings.assistant_agent_max_tool_calls,
+            tool_timeout_s=settings.assistant_tool_timeout_s,
         )
         limits = AssistantLimits(
             settings.assistant_max_message_chars, settings.assistant_max_history_messages

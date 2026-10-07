@@ -251,7 +251,7 @@ Añadir ~12 preguntas: 4 de datos propios ("¿qué hay en el salón?", "¿por qu
 - [x] 4. Tests de arquitectura ampliados (solo lectura, sin `user_id` en esquemas).
 - [x] 5. Herramientas `list_rooms` y `get_room_objects` + tests (incl. IDOR).
 - [x] 6. Herramientas `list_boxes`, `get_box_contents` y `list_fragile_items` + tests.
-- [ ] 7. `explain_box_estimate` sobre `BuildPackingPlan` y `PackingRules` (sin tocar el servicio) + test de coincidencia.
+- [x] 7. `explain_box_estimate` sobre `BuildPackingPlan` y `PackingRules` (sin tocar el servicio) + test de coincidencia.
 - [ ] 8. Registro de las 6 herramientas en el composition root.
 - [ ] 9. Agente: traducción a function-calling de Gemini, bucle con límites, detección de bucles, timeouts, delimitado de resultados + tests con LLM falso.
 - [ ] 10. Prompt de sistema actualizado (RA-01, RA-05, RA-07, RA-08).

@@ -8,6 +8,7 @@ import re
 import unicodedata
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
+from decimal import ROUND_HALF_UP, Decimal
 from typing import Any, TypeVar
 from uuid import UUID
 
@@ -59,6 +60,16 @@ def clean_text(value: str, max_chars: int = TEXT_MAX_CHARS) -> str:
     return text if len(text) <= max_chars else text[: max_chars - 1].rstrip() + "…"
 
 
+def m3_exact(value: Decimal | None) -> str | None:
+    """Volumen unitario exacto, como lo muestra la API (un libro mide 0,001 m³)."""
+    return None if value is None else format(value.normalize(), "f")
+
+
+def m3_2dp(value: Decimal | None) -> str | None:
+    """Volumen total a 2 decimales, como las pantallas de la mudanza y del plan."""
+    return None if value is None else str(value.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
+
+
 def limit_list(items: Sequence[T], max_items: int) -> tuple[list[T], bool, int]:
     """Primeros `max_items` elementos, si se recortó y el total real (07b §5.3)."""
     total = len(items)
@@ -71,12 +82,19 @@ def success_with_list(
     limits: ToolLimits,
 ) -> ToolSuccess:
     """Resultado con una lista principal acotada por nº de elementos Y por tamaño serializado: si
-    `build(lista)` excede `max_result_chars`, se reduce la lista (a la mitad) hasta que quepa y se
-    marca `truncated`. `total` es siempre el recuento real."""
+    `build(lista)` excede `max_result_chars`, se deja el MAYOR prefijo que quepa (búsqueda binaria)
+    y se marca `truncated`. `total` es siempre el recuento real."""
     shown, truncated, total = limit_list(items, limits.max_items)
-    while shown and _size(build(shown)) > limits.max_result_chars:
-        shown = shown[: len(shown) // 2]
+    if shown and _size(build(shown)) > limits.max_result_chars:
         truncated = True
+        low, high = 0, len(shown)  # `low` cabe siempre (lista vacía); `high` no cabe
+        while high - low > 1:
+            middle = (low + high) // 2
+            if _size(build(shown[:middle])) <= limits.max_result_chars:
+                low = middle
+            else:
+                high = middle
+        shown = shown[:low]
     return ToolSuccess(build(shown), truncated=truncated, total=total)
 
 

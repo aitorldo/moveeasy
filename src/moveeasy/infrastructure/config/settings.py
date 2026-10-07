@@ -122,6 +122,12 @@ class Settings(BaseSettings):
     assistant_embedding_model: str = Field(default="gemini-embedding-001", min_length=1)
     # La columna de embeddings es extensions.vector(768): otro valor se rechaza al buscar/ingerir
     assistant_embedding_dim: int = Field(default=768, ge=128, le=3072)
+    # --- Herramientas de lectura del asistente (spec 07b §15). Acotan el coste por mensaje. ---
+    assistant_agent_max_steps: int = Field(default=4, ge=1, le=10)
+    assistant_agent_max_tool_calls: int = Field(default=6, ge=1, le=20)
+    assistant_tool_timeout_s: float = Field(default=5, gt=0, le=60)
+    assistant_tool_max_items: int = Field(default=50, ge=1, le=500)
+    assistant_tool_max_result_chars: int = Field(default=6000, ge=500, le=50_000)
     # Pool de la BD por proceso (spec 07a §8.1): con el session pooler de Supabase cada conexión
     # del pool ocupa una del pooler (15 en el plan gratuito). Máx. por proceso = suma de ambas.
     db_pool_size: int = Field(default=3, ge=1, le=20)

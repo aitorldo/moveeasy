@@ -68,4 +68,24 @@ test.describe("asistente de chat (AC-14, AC-22)", () => {
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     await expect(page.getByRole("button", { name: "Abrir asistente" })).toHaveCount(0);
   });
+
+  test("preguntas sugeridas: accesibles con contraste real y usables con teclado (spec 07b)", async ({
+    page,
+  }) => {
+    await newUserLoggedIn(page, "chatchips");
+    await page.getByRole("button", { name: "Abrir asistente" }).click();
+    const chips = page.getByRole("list", { name: "Preguntas sugeridas" }).getByRole("button");
+    await expect(chips).toHaveCount(4);
+    expect(await seriousViolations(page), "panel con sugerencias").toEqual([]);
+
+    await chips.nth(1).focus();
+    await expect(chips.nth(1)).toBeFocused();
+    await page.keyboard.press("Enter");
+    const conversation = page.getByRole("list", { name: "Conversación" });
+    await expect(conversation.getByText("¿Por qué salen tantas cajas?")).toBeVisible();
+    // con herramientas registradas no hay respuesta fija: siempre contesta el modelo (aquí, el falso)
+    await expect(conversation.getByText(SIMULATED)).toBeVisible();
+    await expect(page.getByRole("list", { name: "Preguntas sugeridas" })).toHaveCount(0);
+    expect(await seriousViolations(page), "panel tras una sugerencia").toEqual([]);
+  });
 });

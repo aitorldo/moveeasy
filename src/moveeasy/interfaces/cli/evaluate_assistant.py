@@ -1,13 +1,14 @@
 """Evaluación MANUAL del asistente con embeddings reales (spec 07a §12.4): `make eval-assistant`.
 
     python -m moveeasy.interfaces.cli.evaluate_assistant [--questions RUTA] [--top-k N]
-        [--with-llm] [--min-similarity X] [--show-answers] [--fake]
+        [--with-llm] [--with-tools] [--min-similarity X] [--show-answers] [--fake]
 
 Embebe `data/knowledge` EN MEMORIA (ninguna base de datos), recupera para cada pregunta de
 `tests/eval/assistant_questions.yaml` y muestra, por umbral, el acierto de recuperación y los
 rechazos correctos para calibrar `ASSISTANT_MIN_SIMILARITY`. Con `--with-llm` ejecuta además el
-agente completo (Gemini) y comprueba citas y que no se filtre el prompt de sistema. Llama a Gemini
-(nivel gratuito): no se ejecuta en el CI. Nunca imprime claves ni URLs.
+agente completo (Gemini) y comprueba citas y que no se filtre el prompt de sistema. Con
+`--with-tools` evalúa las preguntas con herramientas (spec 07b §10.5) sobre un mundo de datos en
+memoria. Llama a Gemini (nivel gratuito): no se ejecuta en el CI. Nunca imprime claves ni URLs.
 """
 
 import argparse
@@ -53,6 +54,7 @@ from moveeasy.infrastructure.gemini_vision import create_gemini_client
 from moveeasy.infrastructure.knowledge_files import FileKnowledgeSource
 from moveeasy.infrastructure.memory_knowledge import InMemoryKnowledgeStore
 from moveeasy.interfaces.assistant_wiring import build_embedding_client
+from moveeasy.interfaces.cli.tool_eval import run_tool_eval
 
 DEFAULT_QUESTIONS = Path("tests/eval/assistant_questions.yaml")
 DEFAULT_LLM_MODEL = "gemini-3.5-flash-lite"  # el mismo valor por defecto que ASSISTANT_LLM_MODEL
@@ -71,6 +73,11 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument("--top-k", type=int, default=5)
     parser.add_argument(
         "--with-llm", action="store_true", help="ejecuta también el agente (Gemini)"
+    )
+    parser.add_argument(
+        "--with-tools",
+        action="store_true",
+        help="evalúa las preguntas con herramientas sobre un mundo de datos en memoria (Gemini)",
     )
     parser.add_argument("--min-similarity", type=float, default=None, help="umbral para --with-llm")
     parser.add_argument("--show-answers", action="store_true", help="imprime las respuestas")
@@ -96,7 +103,7 @@ async def _retrieve(
     top_k: int,
 ) -> dict[str, Retrieval]:
     results: dict[str, Retrieval] = {}
-    for question in questions:
+    for question in (q for q in questions if q.is_retrieval_question):
         embedding = await embedder.embed_query(question.question)
         # Sin umbral: se guarda la mejor similitud de cada documento y el umbral se aplica después
         chunks = await store.search(embedding, top_k * 4, 0.0, embedder.model, embedder.dimension)
@@ -128,9 +135,7 @@ def _print_sweep(questions: list[EvalQuestion], results: dict[str, Retrieval]) -
 
 def _print_detail(questions: list[EvalQuestion], results: dict[str, Retrieval]) -> None:
     print("\nMejor documento por pregunta (similitud):")
-    for question in questions:
-        if question.kind is QuestionKind.FIELD_HELP:
-            continue
+    for question in (q for q in questions if q.is_retrieval_question):
         hits = results[question.question_id].hits
         top = f"{hits[0][0]} ({hits[0][1]:.3f})" if hits else "—"
         expected = ",".join(question.documents) if question.documents else "(ninguno: rechazo)"
@@ -161,7 +166,7 @@ async def _run_agent(
         embedder, store, top_k=5, min_similarity=min_similarity, search_timeout_s=30
     )
     agent = LangGraphAssistantAgent(
-        GeminiLLMClient(create_gemini_client(api_key), model, timeout_s=30),
+        GeminiLLMClient(create_gemini_client(api_key, 60), model, timeout_s=60),
         retriever,
         ToolRegistry(),
         system_prompt=prompt,
@@ -170,7 +175,7 @@ async def _run_agent(
     )
     print(f"\nAgente completo (umbral {min_similarity}):")
     failures = 0
-    for question in questions:
+    for question in (q for q in questions if not q.uses_tools):
         route, field_id = question.route or "/", question.field_id
         field_help = catalog.get(route, field_id) if field_id else None
         request = AssistantRequest(
@@ -236,19 +241,50 @@ async def _main(args: argparse.Namespace) -> bool:
     recommended = _print_sweep(questions, results)
     _print_detail(questions, results)
     _check_field_help(questions)
-    if not args.with_llm:
+    if not (args.with_llm or args.with_tools):
         return True
     if embedder.is_fake or settings.gemini_api_key is None:
-        raise _fail("--with-llm necesita embeddings reales y GEMINI_API_KEY")
-    return await _run_agent(
-        questions,
-        embedder,
-        store,
-        args.min_similarity if args.min_similarity is not None else recommended,
-        settings.gemini_api_key.get_secret_value(),
-        os.environ.get("ASSISTANT_LLM_MODEL") or DEFAULT_LLM_MODEL,
-        args.show_answers,
+        raise _fail("--with-llm y --with-tools necesitan embeddings reales y GEMINI_API_KEY")
+    key = settings.gemini_api_key.get_secret_value()
+    model = os.environ.get("ASSISTANT_LLM_MODEL") or DEFAULT_LLM_MODEL
+    threshold = args.min_similarity if args.min_similarity is not None else recommended
+    ok = True
+    if args.with_llm:
+        ok = await _run_agent(questions, embedder, store, threshold, key, model, args.show_answers)
+    if args.with_tools:
+        ok = (
+            await _run_tools(questions, embedder, store, threshold, key, model, args.show_answers)
+            and ok
+        )
+    return ok
+
+
+async def _run_tools(
+    questions: list[EvalQuestion],
+    embedder: EmbeddingClient,
+    store: InMemoryKnowledgeStore,
+    min_similarity: float,
+    api_key: str,
+    model: str,
+    show: bool,
+) -> bool:
+    retriever = ContextRetriever(
+        embedder, store, top_k=5, min_similarity=min_similarity, search_timeout_s=30
     )
+    llm = GeminiLLMClient(create_gemini_client(api_key, 90), model, timeout_s=90)
+    print(f"\nHerramientas sobre un mundo de datos en memoria (umbral {min_similarity}):")
+    results = await run_tool_eval(
+        questions, llm, retriever, load_system_prompt(DEFAULT_PROMPT_PATH), request_timeout_s=120
+    )
+    for result in results:
+        status = "OK   " if result.passed else "FALLO"
+        print(
+            f"  {result.question_id:<14} {status} herramientas={list(result.tools)} "
+            + "; ".join(result.problems)
+        )
+        if show:
+            print(f"      → {result.answer.strip()[:600]}")
+    return all(r.passed for r in results)
 
 
 def main(argv: list[str] | None = None) -> None:

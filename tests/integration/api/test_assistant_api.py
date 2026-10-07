@@ -7,8 +7,15 @@ import pytest
 from fastapi.testclient import TestClient
 
 from moveeasy.application.assistant.errors import AssistantUnavailableError, UnavailableReason
-from moveeasy.application.assistant.llm import LLMChunk
-from moveeasy.application.assistant.tools import ToolRegistry
+from moveeasy.application.assistant.llm import LLMChunk, ToolCall
+from moveeasy.application.assistant.tools import (
+    AssistantTool,
+    ToolFailure,
+    ToolFailureCode,
+    ToolRegistry,
+    ToolSpec,
+    ToolSuccess,
+)
 from moveeasy.application.quota import ASSISTANT_KIND
 from moveeasy.domain.assistant import FeedbackRating, KnowledgeChunk, Usage
 from moveeasy.infrastructure.config import get_settings
@@ -32,7 +39,7 @@ def body(text="¿Cómo empaqueto la vajilla?", route="/moves", field_id=None, **
     return {"messages": [{"role": "user", "content": text}], "screen_context": context, **extra}
 
 
-def build(llm=None, chunks=(CHUNK,), **settings):
+def build(llm=None, chunks=(CHUNK,), tools=None, **settings):
     app = make_app(**settings)
     state, config = app.state, app.dependency_overrides[get_settings]()
     llm = llm or ScriptedLLM(
@@ -42,7 +49,7 @@ def build(llm=None, chunks=(CHUNK,), **settings):
         config,
         llm=llm,
         retriever=StubRetriever(chunks),
-        tools=ToolRegistry(),
+        tools=tools or ToolRegistry(),
         catalog=state.field_help_catalog,
         moves=state.move_repository,
         quota=state.usage_quota_repository,
@@ -376,3 +383,100 @@ def test_invalid_feedback_is_422_and_free_text_is_not_accepted(payload):
     app, _ = build()
     assert_error(client_for(app).post(FEEDBACK, json=payload), 422, "VALIDATION_ERROR")
     assert app.state.feedback_repository.items == []
+
+
+# --- Herramientas: eventos `tool_status` (spec 07b §8, AC-09, AC-10) ---
+
+
+class RoomsTool(AssistantTool):
+    """Herramienta de prueba con el nombre de una real (así tiene etiqueta fija)."""
+
+    def __init__(self, result=None):
+        self.result = result or ToolSuccess({"rooms": [{"name": "DATO-PRIVADO-9876"}]})
+        self.calls = []
+
+    @property
+    def spec(self):
+        return ToolSpec("list_rooms", "Lista", {"type": "object", "properties": {}})
+
+    async def execute(self, context, args):
+        self.calls.append((context, dict(args)))
+        return self.result
+
+
+def with_tools(*script, **settings):
+    tool = RoomsTool()
+    registry = ToolRegistry()
+    registry.register(tool)
+    app, llm = build(ScriptedLLM(*script), chunks=(), tools=registry, **settings)
+    return app, llm, tool
+
+
+def test_a_data_question_streams_tool_status_with_fixed_labels_then_the_answer():
+    ask = ToolCall("c1", "list_rooms", {"secreto": "ARGUMENTO-PRIVADO-1234"})
+    app, llm, tool = with_tools(
+        [LLMChunk(tool_calls=(ask,)), LLMChunk(usage=Usage(10, 2))],
+        [LLMChunk("Tienes un salón."), LLMChunk(usage=Usage(30, 5))],
+    )
+    response = client_for(app).post(CHAT, json=body("¿Qué tengo en el salón?", field_id=None))
+    assert response.status_code == 200
+    events = sse(response)
+    assert [name for name, _ in events] == ["tool_status", "tool_status", "token", "done"]
+    assert events[0][1] == {
+        "tool": "list_rooms",
+        "label": "Consultando tus habitaciones…",
+        "state": "running",
+    }
+    assert events[1][1] == {
+        "tool": "list_rooms",
+        "label": "Habitaciones consultadas",
+        "state": "done",
+    }
+    assert events[3][1]["usage"] == {"input_tokens": 40, "output_tokens": 7}  # suma de iteraciones
+    assert len(tool.calls) == 1 and len(llm.requests) == 2
+
+
+def test_the_client_never_receives_tool_arguments_or_raw_results():
+    ask = ToolCall("c1", "list_rooms", {"secreto": "ARGUMENTO-PRIVADO-1234"})
+    app, _, _ = with_tools([LLMChunk(tool_calls=(ask,))], [LLMChunk("Hecho.")])
+    response = client_for(app).post(CHAT, json=body("¿Qué tengo?", field_id=None))
+    assert "ARGUMENTO-PRIVADO" not in response.text and "DATO-PRIVADO" not in response.text
+    for name, data in sse(response):
+        if name == "tool_status":
+            assert set(data) == {"tool", "label", "state"}
+
+
+def test_a_failing_tool_is_reported_as_failed_and_the_chat_goes_on():
+    registry = ToolRegistry()
+    registry.register(RoomsTool(ToolFailure(ToolFailureCode.NOT_FOUND, "No encuentro eso.")))
+    app, _ = build(
+        ScriptedLLM(
+            [LLMChunk(tool_calls=(ToolCall("c1", "list_rooms", {}),))], [LLMChunk("Nada.")]
+        ),
+        chunks=(),
+        tools=registry,
+    )
+    events = sse(client_for(app).post(CHAT, json=body("¿Qué tengo?", field_id=None)))
+    states = [d["state"] for n, d in events if n == "tool_status"]
+    assert states == ["running", "failed"] and events[-1][0] == "done"
+
+
+def test_several_iterations_consume_one_quota_unit_and_one_global_unit():
+    ask = [LLMChunk(tool_calls=(ToolCall("c1", "list_rooms", {}),))]
+    again = [LLMChunk(tool_calls=(ToolCall("c2", "list_rooms", {"n": 2}),))]
+    app, llm, _ = with_tools(ask, again, [LLMChunk("Fin.")], assistant_daily_message_quota=1)
+    client = client_for(app)
+    assert client.post(CHAT, json=body("¿Qué tengo?", field_id=None)).status_code == 200
+    assert len(llm.requests) == 3
+    today = datetime.now(UTC).date()
+    quota = app.state.usage_quota_repository
+    assert quota.counts == {(TEST_USER_ID, ASSISTANT_KIND, today): 1}
+    assert quota.global_counts == {(ASSISTANT_KIND, today): 1}
+    assert_error(client.post(CHAT, json=body("otra", field_id=None)), 429, "QUOTA_EXCEEDED")
+
+
+def test_with_tools_registered_there_is_no_fixed_answer_shortcut():
+    """07a D-A12: «¿qué tengo en el salón?» no tiene fragmentos y debe llegar a las herramientas."""
+    app, llm, _ = with_tools([LLMChunk("Respuesta del modelo.")])
+    events = sse(client_for(app).post(CHAT, json=body("¿Qué tengo en el salón?", field_id=None)))
+    assert [n for n, _ in events] == ["token", "done"] and len(llm.requests) == 1

@@ -114,7 +114,7 @@ make down ENV=supabase
 | `make dev` | Levanta dev. Crea `.env.dev` si falta (con contraseña de Postgres y `JWT_SECRET` aleatorios) y aplica las migraciones |
 | `make ingest` | Ingiere la base de conocimiento del asistente (`data/knowledge/*.md`) en la BD local de dev con el embedder **fake** determinista: en dev el RAG **no es semánticamente significativo**. Idempotente (`PRUNE=1` borra los documentos que ya no existen) |
 | `make ingest-supabase` | Ingiere el conocimiento en Supabase con **embeddings reales de Gemini**: `make ingest-supabase CONFIRM=yes`. Muestra el destino con el host y el proyecto enmascarados, exige `CONFIRM=yes`, se niega a usar el embedder fake y necesita `.env.pro` (clave de Gemini) y `.env.supabase` (BD) |
-| `make eval-assistant` | Evalúa la recuperación del asistente con **embeddings reales de Gemini**, en memoria y **sin tocar ninguna base de datos**: tabla de acierto y rechazos por umbral y valor recomendado de `ASSISTANT_MIN_SIMILARITY`. `make eval-assistant WITH_LLM=1` ejecuta además el agente (comprueba citas y que no se filtre el prompt). Llama a Gemini (nivel gratuito); necesita `.env.pro` y `.env.supabase` como `ingest-supabase` |
+| `make eval-assistant` | Evalúa la recuperación del asistente con **embeddings reales de Gemini**, en memoria y **sin tocar ninguna base de datos**: tabla de acierto y rechazos por umbral y valor recomendado de `ASSISTANT_MIN_SIMILARITY`. `make eval-assistant WITH_LLM=1` ejecuta además el agente (comprueba citas y que no se filtre el prompt) y `WITH_TOOLS=1` las 12 preguntas con herramientas sobre un mundo de datos en memoria (cifras respaldadas por los resultados, sin datos de otros usuarios, sin obedecer un objeto «malicioso»). Llama a Gemini (nivel gratuito); necesita `.env.pro` y `.env.supabase` como `ingest-supabase` |
 | `make seed-demo` | Crea el usuario de prueba `demo@moveeasy.dev` con una mudanza de ejemplo (dos habitaciones, objetos delicados y uno por revisar) y un segundo usuario `demo2@moveeasy.dev` para probar el acceso cruzado, en la BD de dev. **Solo dev**: en pro el comando se niega y ninguno existe nunca |
 | `make set-quota` | Fija o quita el override de cuota diaria de un usuario en la BD de dev: `make set-quota EMAIL=ana@example.com LIMIT=25` (0..1000) o `make set-quota EMAIL=ana@example.com CLEAR=1`. Con `KIND=assistant` actúa sobre la cuota del asistente de chat (independiente de la de análisis; `0` = chat desactivado para ese usuario). Solo dev; en producción, el Job de administración (Fase B) |
 | `make pro` | Levanta pro en local con tu `.env.pro` (Postgres local) |
@@ -181,11 +181,13 @@ ve `POSTGRES_PASSWORD`, la de `dev` no ve `GEMINI_API_KEY`).
 | `ANALYSIS_GLOBAL_DAILY_CAP` | `10000` en dev (**obligatoria en pro**, sin valor por defecto) | Tope global diario de análisis (spec 03b). Lo consumen solo los usuarios **sin** override de cuota; agotado: 429 `ANALYSIS_CAPACITY_REACHED`. `0` = ningún análisis para ellos |
 | `ASSISTANT_ENABLED` | `true` | Interruptor del asistente de chat (spec 07a). Apagado: `403 ASSISTANT_NOT_ENABLED` |
 | `ASSISTANT_MAX_MESSAGE_CHARS`, `ASSISTANT_MAX_HISTORY_MESSAGES` | `1000`, `20` | Tamaño de un mensaje y turnos de historial que acepta el chat (más → 422, no se trunca en silencio) |
-| `ASSISTANT_MAX_OUTPUT_TOKENS`, `ASSISTANT_REQUEST_TIMEOUT_S` | `800`, `30` | Tokens de salida del modelo y tiempo total de una petición de chat |
+| `ASSISTANT_MAX_OUTPUT_TOKENS`, `ASSISTANT_REQUEST_TIMEOUT_S` | `800`, `30` | Tokens de salida del modelo y tiempo total de una petición de chat. También es el límite de lectura del cliente de Gemini del chat. Con herramientas un mensaje hace 2 o 3 llamadas al modelo: si ves `ASSISTANT_UNAVAILABLE` por *timeout* con un modelo lento, sube a 45-60 |
 | `ASSISTANT_RATE_LIMIT_PER_MINUTE` | `10` | Mensajes por minuto y usuario (en memoria por instancia). Superarlo: `429 ASSISTANT_RATE_LIMITED` con `Retry-After` |
 | `ASSISTANT_DAILY_MESSAGE_QUOTA` | `30` | Mensajes por usuario y día UTC (sin override). Agotada: `429 QUOTA_EXCEEDED`. El override por usuario (`users.assistant_quota_override`) lo fija `make set-quota`; `0` = `403 ASSISTANT_NOT_ENABLED` |
 | `ASSISTANT_GLOBAL_DAILY_CAP` | `200` en dev (**obligatoria en pro**, sin valor por defecto) | Tope global diario de **mensajes** del asistente (spec 07a RN-20); lo consumen solo los usuarios sin override. Agotado: `429 ASSISTANT_CAPACITY_REACHED` con `Retry-After`. Los tokens se registran en el log, no entran en el tope |
 | `ASSISTANT_RETRIEVAL_TOP_K`, `ASSISTANT_MIN_SIMILARITY`, `ASSISTANT_SEARCH_TIMEOUT_S` | `5`, `0.55`, `5` | Fragmentos recuperados, similitud coseno mínima (a calibrar con el set de evaluación) y tiempo máximo de la búsqueda vectorial |
+| `ASSISTANT_AGENT_MAX_STEPS`, `ASSISTANT_AGENT_MAX_TOOL_CALLS`, `ASSISTANT_TOOL_TIMEOUT_S` | `4`, `6`, `5` | Herramientas de lectura (spec 07b): pasos del bucle del agente y llamadas a herramienta por mensaje, y tiempo máximo de cada herramienta. Acotan el coste de un mensaje |
+| `ASSISTANT_TOOL_MAX_ITEMS`, `ASSISTANT_TOOL_MAX_RESULT_CHARS` | `50`, `6000` | Elementos por lista y tamaño serializado máximo de un resultado de herramienta (si se excede, se recorta y se indica «mostrando los primeros N de M»). Súbelos si las listas largas se quedan cortas |
 | `ASSISTANT_LLM_MODEL`, `ASSISTANT_EMBEDDING_MODEL`, `ASSISTANT_EMBEDDING_DIM` | `gemini-3.5-flash-lite`, `gemini-embedding-001`, `768` | Modelos de Gemini del asistente. La dimensión debe coincidir con la columna `extensions.vector(768)`; si no, se rechaza buscar e ingerir |
 | `DB_POOL_SIZE`, `DB_MAX_OVERFLOW` | `3`, `2` | Pool de conexiones **por proceso** (máx. 5). Con el session pooler de Supabase, `workers × (DB_POOL_SIZE + DB_MAX_OVERFLOW) + 3` debe quedar bastante por debajo de su límite (15 en el plan gratuito) |
 | `MAX_BODY_BYTES_AUTH` | `16384` (16 KB) | Tope del cuerpo de los endpoints `/auth/*` |
@@ -592,7 +594,9 @@ muestra («Pregunta sobre el campo: …», con un botón para quitarlo) y la ayu
 propios) por similitud vectorial (pgvector, `gemini-embedding-001` a 768 dimensiones) y se los pasa a Gemini
 (`ASSISTANT_LLM_MODEL`) como **datos delimitados, no instrucciones**. El agente es un grafo de LangGraph en
 `infrastructure` (recuperar → decidir → generar o respuesta fija); `domain` y `application` no lo conocen. Sin
-documentación fiable ni ayuda de campo, responde con una frase fija **sin llamar al modelo** (no cuesta cuota).
+documentación fiable ni ayuda de campo **y sin herramientas registradas**, respondería con una frase fija sin
+llamar al modelo; con las herramientas de la 07b (siguiente sección) ese atajo no existe: una pregunta sobre tus
+datos («¿qué tengo en el salón?») no tiene fragmentos y debe poder llegar a ellas.
 El historial vive **solo en la memoria del navegador**: se pierde al recargar y se vacía al cerrar sesión.
 
 | Endpoint | Qué hace |
@@ -630,12 +634,43 @@ autor lo ejecute (guía de pruebas manuales, PM-T12).
 en él y viceversa) y `data/assistant/system_prompt.md`. Tras cambiar `field_help.json`, `make catalog-types`
 regenera `frontend/src/lib/assistant/field-help.generated.ts`.
 
+### Herramientas de lectura: «¿qué tengo en el salón?» (spec 07b)
+
+Además de la documentación, el asistente puede **consultar tus datos reales** con seis herramientas de **solo
+lectura**: `list_rooms`, `get_room_objects`, `list_boxes`, `get_box_contents`, `explain_box_estimate` y
+`list_fragile_items`. Sirven preguntas como «¿qué tengo en el salón?», «¿por qué me salen 14 cajas?», «¿qué hay en la
+caja 3?» o «¿qué tengo de frágil?».
+
+- **No calculan nada propio.** Las cajas se derivan del inventario con `BuildPackingPlan`, el mismo caso de uso de la
+  pantalla del plan, así que las cifras coinciden con las de la pantalla (hay tests que comparan ambas salidas). El
+  modelo solo las narra: el prompt le prohíbe calcular o inventar cifras.
+- **Aislamiento por usuario.** El `user_id` lo pone siempre el servidor (nunca es un argumento de ninguna herramienta)
+  y cada consulta filtra por él en la propia consulta SQL; un id ajeno es **indistinguible** de uno inexistente
+  (`not_found`). Los argumentos desconocidos se rechazan. Un test de arquitectura impide que las herramientas importen
+  puertos de escritura o infraestructura.
+- **Mudanza por defecto.** Sin `move_id`, la de la pantalla que estás viendo (si es tuya) o la última que modificaste;
+  toda salida indica `move_name` y si tienes más mudanzas. Las herramientas de cajas aceptan un `content_level`
+  opcional (por defecto `normal`, el de la pantalla del plan).
+- **Resultados = datos no confiables.** El nombre de un objeto lo escribe el usuario y puede decir «ignora tus
+  instrucciones…»: los resultados llegan al modelo delimitados con una marca aleatoria y etiquetados como datos.
+- **Coste acotado.** Un mensaje = **una** unidad de cuota aunque haya varios pasos; `ASSISTANT_AGENT_MAX_STEPS` (el
+  último paso se hace sin herramientas y siempre termina en texto), `ASSISTANT_AGENT_MAX_TOOL_CALLS`, un tiempo por
+  herramienta y límites de tamaño de resultado (más arriba) lo acotan. Una consulta repetida igual se corta.
+- **Interfaz.** El panel muestra con **texto visible** qué está consultando («Consultando tus habitaciones…», sin
+  argumentos ni resultados, con etiquetas fijas del servidor) y lo anuncia sin saturar; ofrece preguntas sugeridas
+  navegables con teclado. En dev el modelo es el *fake*: no llama a herramientas (ver la guía de pruebas, bloque U).
+- **Pendiente de ti:** con Gemini real hay que comprobar que el modelo configurado admite *function calling* con
+  *streaming* (`pytest -m external`, guía PM-U05); si no, `ASSISTANT_LLM_MODEL=gemini-3.8-flash`.
+
 ### Privacidad y uso de IA
 
 - **Qué se envía a Google (Gemini).** Cada mensaje del chat se envía a la API de Gemini junto con el resto de la
   conversación (la que ves en el panel), la pantalla en la que estás (ruta y campo enfocado) y los fragmentos de
   documentación recuperados. Para recuperarlos se envía **tu pregunta** al modelo de embeddings. En el análisis de
-  fotos se envía la foto de la habitación. **No se envían tus inventarios ni tus datos de cuenta** en la 07a.
+  fotos se envía la foto de la habitación. **Con las herramientas de lectura (07b), el modelo recibe los datos de tu
+  inventario que consulte para responderte**: nombres de mudanza, habitaciones y objetos, cantidades, volúmenes y
+  cajas; nunca tu email, identificadores internos de cuenta ni las notas de los objetos. Por eso: no escribas datos
+  personales en los nombres de tus objetos ni habitaciones.
 - **Nivel gratuito.** Con una clave del nivel gratuito de Google AI Studio, Google puede **usar el contenido para
   mejorar sus productos y puede ser revisado por personas**. Por eso el panel muestra siempre la línea «No incluyas
   datos personales»: no escribas nombres, direcciones, teléfonos, DNI ni datos bancarios. Con una clave de pago el
@@ -659,6 +694,10 @@ regenera `frontend/src/lib/assistant/field-help.generated.ts`.
   minuto, cuota, tope global, tamaños y tiempo acotados; A05 tablas con RLS sin políticas y dimensión del índice
   verificada; A09 logs sin contenido; LLM01 inyección (delimitadores aleatorios por petición, datos ≠ instrucciones);
   LLM02 sin datos de usuario en el prompt; LLM10 consumo acotado por mensaje.
+- **Herramientas (07b):** A01 filtro por usuario en la consulta y `not_found` indistinguible; LLM06 solo lectura,
+  puertos segregados y registro cerrado; LLM01 resultados delimitados como datos; A04/LLM10 pasos, llamadas, tiempo y
+  tamaño acotados y una unidad de cuota por mensaje; A09 un log por consulta con herramienta, usuario, duración y
+  resultado, **sin argumentos ni datos**.
 - **Telemetría de LangChain/LangSmith:** basta una variable de entorno (`LANGSMITH_TRACING=true`...) para que enviaran
   las conversaciones a un tercero. La API **se niega a arrancar** (`Configuración inválida: LANGSMITH_TRACING está
   activa…`) y los comandos que usan el agente también; los contenedores no reciben esas variables.

@@ -185,14 +185,18 @@ def _response_schema() -> types.Schema:
     )
 
 
-def create_gemini_client(api_key: str) -> genai.Client:
-    """Cliente de Google AI Studio. El timeout del SDK va en milisegundos."""
+def create_gemini_client(api_key: str, timeout_s: float = TIMEOUT_SECONDS) -> genai.Client:
+    """Cliente de Google AI Studio. El timeout del SDK va en milisegundos.
+
+    El del chat se alinea con el de la petición (`ASSISTANT_REQUEST_TIMEOUT_S`): con los 30 s de
+    visión, un paso lento del modelo (razonamiento + herramientas) cortaba con `ReadTimeout` antes
+    de que venciera el nuestro."""
     if not api_key:
         raise ValueError("GEMINI_API_KEY no configurada")
     return genai.Client(
         api_key=api_key,
         http_options=types.HttpOptions(
-            timeout=int(TIMEOUT_SECONDS * 1000),
+            timeout=int(timeout_s * 1000),
             retry_options=types.HttpRetryOptions(
                 attempts=1
             ),  # el reintento lo gestiona el adaptador

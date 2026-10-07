@@ -1,6 +1,7 @@
 import asyncio
 import json
 import logging
+import os
 
 import httpx
 import pytest
@@ -22,6 +23,9 @@ pytestmark = pytest.mark.anyio
 IMAGE = SanitizedImage(data=b"\xff\xd8\xffSECRET-IMAGE-BYTES", width=64, height=48)
 KEYS = ["sofa_3_plazas", "silla", "otro"]
 API_KEY = "AIza-super-secret-key"
+# Clave REAL para la prueba manual: se lee al importar porque la fixture autouse de aislamiento
+# (tests/conftest.py) borra GEMINI_API_KEY antes de cada test
+REAL_API_KEY = os.environ.get("GEMINI_API_KEY")
 MODEL = "gemini-2.5-flash"
 
 
@@ -338,13 +342,12 @@ def test_client_factory_requires_a_key():
 @pytest.mark.external
 async def test_external_real_gemini_smoke():
     import io
-    import os
 
     from PIL import Image
 
     from moveeasy.infrastructure.config import get_settings
 
-    key = os.environ.get("GEMINI_API_KEY")
+    key = REAL_API_KEY
     if not key:
         pytest.skip("GEMINI_API_KEY no definida")
     buf = io.BytesIO()

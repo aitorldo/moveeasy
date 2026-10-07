@@ -959,7 +959,15 @@ def test_eval_assistant_with_llm_adds_the_flag(project):
     write_supabase_env(project)
     result = project.make("eval-assistant", "WITH_LLM=1")
     assert result.returncode == 0, result.stderr
-    assert project.calls()[0].endswith("evaluate_assistant --with-llm")
+    assert project.calls()[0].rstrip().endswith("evaluate_assistant --with-llm")
+
+
+def test_eval_assistant_with_tools_adds_the_flag(project):
+    write_supabase_env(project)
+    result = project.make("eval-assistant", "WITH_TOOLS=1")
+    assert result.returncode == 0, result.stderr
+    call = project.calls()[0].rstrip()
+    assert call.endswith("evaluate_assistant --with-tools") and "--with-llm" not in call
 
 
 def test_eval_assistant_needs_both_env_files_and_never_touches_docker_without_them(project):

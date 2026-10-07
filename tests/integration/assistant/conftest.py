@@ -29,12 +29,35 @@ class Person:
     def headers(self) -> dict[str, str]:
         return bearer(self.token)
 
-    async def chat(self, text="¿Qué es la fecha?", route="/moves", field_id="move_date", **kw):
+    async def chat(
+        self, text="¿Qué es la fecha?", route="/moves", field_id="move_date", move_id=None, **kw
+    ):
         payload = {
             "messages": [{"role": "user", "content": text}],
-            "screen_context": {"route": route, "field_id": field_id},
+            "screen_context": {"route": route, "field_id": field_id, "move_id": move_id},
         }
         return await self.client.post(CHAT, headers=self.headers, json=payload, **kw)
+
+    async def api(self, method: str, path: str, json=None) -> httpx.Response:
+        return await self.client.request(method, f"{BASE}{path}", headers=self.headers, json=json)
+
+    async def make_move(self, name="Mudanza") -> str:
+        r = await self.api("POST", "/moves", {"name": name})
+        assert r.status_code == 201, r.text
+        return r.json()["id"]
+
+    async def make_room(self, move_id: str, name="Salón", room_type="salon") -> str:
+        r = await self.api(
+            "POST", f"/moves/{move_id}/rooms", {"name": name, "room_type": room_type}
+        )
+        assert r.status_code == 201, r.text
+        return r.json()["id"]
+
+    async def make_item(self, room_id: str, catalog_key="silla", quantity=2, **kw) -> dict:
+        body = {"catalog_key": catalog_key, "quantity": quantity, **kw}
+        r = await self.api("POST", f"/rooms/{room_id}/items", body)
+        assert r.status_code == 201, r.text
+        return r.json()
 
     async def rate(self, message_id, rating="up", route="/moves"):
         payload = {"message_id": message_id, "rating": rating, "route": route}

@@ -558,3 +558,199 @@ describe("la respuesta del modelo nunca ejecuta HTML", () => {
     expect(inChat().getByText(/<img src=x onerror/)).toBeInTheDocument();
   });
 });
+
+// --- Herramientas de lectura (spec 07b §10.6, §11, AC-09, AC-14) ---
+
+const status = (tool: string, label: string, state: "running" | "done" | "failed") =>
+  `event: tool_status\ndata: ${JSON.stringify({ tool, label, state })}\n\n`;
+const running = (label = "Consultando tus habitaciones…", tool = "list_rooms") =>
+  status(tool, label, "running");
+const consulted = (label = "Habitaciones consultadas", tool = "list_rooms") =>
+  status(tool, label, "done");
+
+describe("estado de las consultas a los datos", () => {
+  it("muestra TEXTO visible mientras consulta, y lo resume al terminar", async () => {
+    const stream = controlled();
+    chatReturns(() => stream.response);
+    renderChat();
+    const { user } = await openPanel();
+    await ask(user, "¿Qué tengo en el salón?");
+    stream.push(running());
+    expect(await inChat().findByText("Consultando tus habitaciones…")).toBeVisible();
+    // no es solo un indicador: el texto está en el DOM y el punto decorativo se oculta a los lectores
+    expect(document.querySelector('[aria-hidden="true"].motion-safe\\:animate-pulse')).not.toBeNull();
+    expect(inChat().queryByText("Escribiendo…")).toBeNull();
+
+    stream.push(consulted());
+    stream.push(token("Tienes un salón."));
+    stream.push(done());
+    stream.close();
+    await inChat().findByText("Tienes un salón.");
+    expect(inChat().queryByText("Consultando tus habitaciones…")).toBeNull();
+    expect(inChat().getByText(/Consultado en tus datos: Habitaciones consultadas/)).toBeVisible();
+  });
+
+  it("anuncia solo los cambios de estado, sin repetirlos ni saturar", async () => {
+    const stream = controlled();
+    chatReturns(() => stream.response);
+    renderChat();
+    const { user } = await openPanel();
+    await ask(user, "resumen");
+    const heard: string[] = [];
+    const watcher = new MutationObserver(() => {
+      const text = announcement().replace(/^\|/, "");
+      if (text && heard.at(-1) !== text) heard.push(text);
+    });
+    watcher.observe(document.body, { subtree: true, childList: true, characterData: true });
+
+    stream.push(running());
+    await inChat().findByText("Consultando tus habitaciones…");
+    stream.push(running()); // el mismo estado otra vez: no se vuelve a anunciar
+    stream.push(consulted()); // terminar bien no se anuncia: lo cubre la respuesta
+    stream.push(running("Consultando tus cajas…", "list_boxes"));
+    await inChat().findByText("Consultando tus cajas…");
+    stream.push(token("Dos habitaciones y una caja."));
+    stream.push(done());
+    stream.close();
+    await inChat().findByText("Dos habitaciones y una caja.");
+    watcher.disconnect();
+
+    expect(heard.filter((t) => t === "Consultando tus habitaciones…")).toHaveLength(1);
+    expect(heard).not.toContain("Habitaciones consultadas");
+    expect(heard).toContain("Consultando tus cajas…");
+    expect(announcement()).toContain("Dos habitaciones y una caja."); // al final, la respuesta entera
+  });
+
+  it("una consulta fallida se anuncia y se muestra, y la respuesta sigue", async () => {
+    chatReturns(() =>
+      sse(
+        running("Consultando tus cajas…", "list_boxes"),
+        status("list_boxes", "No se pudieron consultar tus cajas", "failed"),
+        token("No he podido ver tus cajas ahora."),
+        done(),
+      ),
+    );
+    renderChat();
+    const { user } = await openPanel();
+    await ask(user, "¿qué cajas tengo?");
+    await inChat().findByText("No he podido ver tus cajas ahora.");
+    expect(inChat().getByText("No se pudieron consultar tus cajas")).toBeVisible();
+    expect(inChat().queryByText(/Consultado en tus datos/)).toBeNull();
+  });
+
+  it("varias herramientas se resumen una vez cada una, en el orden en que se consultaron", async () => {
+    chatReturns(() =>
+      sse(
+        running(),
+        consulted(),
+        running("Consultando tus cajas…", "list_boxes"),
+        status("list_boxes", "Cajas consultadas", "done"),
+        running(),
+        consulted(),
+        token("Listo."),
+        done(),
+      ),
+    );
+    renderChat();
+    const { user } = await openPanel();
+    await ask(user, "resumen");
+    expect(
+      await inChat().findByText("Consultado en tus datos: Habitaciones consultadas · Cajas consultadas"),
+    ).toBeVisible();
+  });
+
+  it("nunca muestra argumentos ni resultados: solo el texto de la etiqueta fija", async () => {
+    chatReturns(() =>
+      sse(
+        // aunque el servidor enviara campos de más, el cliente solo conserva tool/label/state
+        `event: tool_status\ndata: ${JSON.stringify({ tool: "list_rooms", label: "Consultando tus habitaciones…", state: "running", args: { room_id: "SECRETO" }, result: "SECRETO" })}\n\n`,
+        consulted(),
+        token("Hecho."),
+        done(),
+      ),
+    );
+    renderChat();
+    const { user } = await openPanel();
+    await ask(user, "hola");
+    await inChat().findByText("Hecho.");
+    expect(document.body.textContent).not.toContain("SECRETO");
+  });
+
+  it("ignora un tool_status con un estado inventado", async () => {
+    chatReturns(() => sse(status("list_rooms", "Hackeado", "raro" as never), token("Normal."), done()));
+    renderChat();
+    const { user } = await openPanel();
+    await ask(user, "hola");
+    await inChat().findByText("Normal.");
+    expect(document.body.textContent).not.toContain("Hackeado");
+  });
+});
+
+describe("preguntas sugeridas", () => {
+  it("son botones reales con nombre, visibles solo con el panel vacío", async () => {
+    chatReturns(() => sse(token("ok"), done()));
+    renderChat();
+    await openPanel();
+    const chips = within(screen.getByRole("list", { name: "Preguntas sugeridas" })).getAllByRole("button");
+    expect(chips.map((c) => c.textContent)).toEqual([
+      "¿Qué habitaciones tengo?",
+      "¿Por qué salen tantas cajas?",
+      "¿Qué tengo de frágil?",
+      "¿Cómo empaqueto la vajilla?",
+    ]);
+    expect(chips.every((c) => c.tagName === "BUTTON" && c.getAttribute("type") === "button")).toBe(true);
+  });
+
+  it("al pulsar una se envía como un mensaje normal y desaparecen", async () => {
+    chatReturns(() => sse(token("Tienes dos."), done()));
+    renderChat();
+    const { user } = await openPanel();
+    await user.click(screen.getByRole("button", { name: "¿Por qué salen tantas cajas?" }));
+    await inChat().findByText("Tienes dos.");
+    expect(bodies[0]?.messages).toEqual([{ role: "user", content: "¿Por qué salen tantas cajas?" }]);
+    expect(screen.queryByRole("list", { name: "Preguntas sugeridas" })).toBeNull();
+  });
+
+  it("se manejan solo con teclado: Tab hasta ellas y Enter o Espacio", async () => {
+    chatReturns(() => sse(token("Respuesta."), done()));
+    renderChat();
+    const { user } = await openPanel();
+    const first = screen.getByRole("button", { name: "¿Qué habitaciones tengo?" });
+    // desde el campo de mensaje, Tab atrás recorre el orden lógico del panel hasta llegar a las sugeridas
+    for (let n = 0; n < 12 && document.activeElement !== first; n++) await user.tab({ shift: true });
+    expect(first).toHaveFocus();
+    await user.keyboard("{Enter}");
+    await inChat().findByText("Respuesta.");
+    expect(bodies[0]?.messages[0]?.content).toBe("¿Qué habitaciones tengo?");
+  });
+
+  it("con el chat bloqueado (cuota agotada) las sugerencias no se pueden usar", async () => {
+    chatReturns(() => HttpResponse.json(errorBody("ASSISTANT_NOT_ENABLED"), { status: 403 }));
+    renderChat();
+    const { user } = await openPanel();
+    await user.click(screen.getByRole("button", { name: "¿Qué tengo de frágil?" }));
+    await screen.findAllByText(/no está habilitado para tu cuenta/);
+    await user.click(screen.getByRole("button", { name: "Nueva conversación" }));
+    for (const chip of within(screen.getByRole("list", { name: "Preguntas sugeridas" })).getAllByRole("button")) {
+      expect(chip).toBeDisabled();
+    }
+  });
+
+  it("el panel con las sugerencias y una consulta en curso pasa axe", async () => {
+    const stream = controlled();
+    chatReturns(() => stream.response);
+    renderChat();
+    const { user } = await openPanel();
+    expect(await seriousViolations(document.body)).toEqual([]);
+    await user.click(screen.getByRole("button", { name: "¿Qué habitaciones tengo?" }));
+    stream.push(running());
+    await inChat().findByText("Consultando tus habitaciones…");
+    expect(await seriousViolations(document.body)).toEqual([]);
+    stream.push(consulted());
+    stream.push(token("Fin."));
+    stream.push(done());
+    stream.close();
+    await inChat().findByText("Fin.");
+    expect(await seriousViolations(document.body)).toEqual([]);
+  });
+});

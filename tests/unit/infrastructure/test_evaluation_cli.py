@@ -58,3 +58,18 @@ def test_the_output_never_contains_secrets(capsys, monkeypatch):
         evaluate_assistant.main(["--fake"])
     captured = capsys.readouterr()
     assert "AIza-clave-secreta" not in captured.out + captured.err
+
+
+def test_with_tools_also_needs_real_embeddings_and_a_key(capsys):
+    with pytest.raises(SystemExit) as stop:
+        evaluate_assistant.main(["--fake", "--with-tools"])
+    assert stop.value.code == 1 and "GEMINI_API_KEY" in capsys.readouterr().err
+
+
+def test_the_dry_run_ignores_the_tool_questions_in_the_retrieval_report(capsys):
+    with pytest.raises(SystemExit):
+        evaluate_assistant.main(["--fake"])
+    out = capsys.readouterr().out
+    assert "emb-01" in out and "fuera-01" in out and "inj-01" in out
+    for tool_question in ("datos-01", "mixta-01", "sin-datos-01", "ajeno-01", "inyec-obj-01"):
+        assert tool_question not in out  # no miden recuperación: no entran en la tabla

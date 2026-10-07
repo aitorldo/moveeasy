@@ -198,5 +198,7 @@ Supuesto de horas: **lun–jue 1,5 h**, **sáb 3 h**, viernes y domingos libres 
 
 ## Spec 07b — Herramientas de lectura del asistente
 
-- [ ] Pendiente: empieza cuando el autor confirme el cierre de la 07a
+- [x] Pasos 1 a 14: puertos de lectura, utilidades, seis herramientas, registro, bucle del agente con *function calling*, prompt, `tool_status`, tests de integración, frontend y documentación
+- [x] Paso 15: verificación en pro (PM-U03 a PM-U05) por el autor; PM-U06 (evaluación con herramientas) pendiente de cuota de Gemini
+- [x] Paso 16: revisión OWASP final y CI en verde (local; GitHub Actions al abrir la PR)
 

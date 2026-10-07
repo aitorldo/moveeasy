@@ -495,3 +495,12 @@ async def test_cascade_delete_move_room_and_account(
     assert await moves.list_by_owner(alice) == []
     assert len(await items.list_by_room(bob, room_b.id)) == 1
     assert await moves.get(bob, move_b.id) is not None
+
+
+# --- Puertos de lectura del asistente (spec 07b, D-B8) -------------------------------------------
+
+
+async def test_the_sql_repositories_honour_the_reader_contract(moves, rooms, items, alice, bob):
+    from tests.unit.application.readers_contract import exercise_reader_contract
+
+    await exercise_reader_contract(moves, rooms, items, alice, bob)

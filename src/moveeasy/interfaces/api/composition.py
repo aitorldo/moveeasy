@@ -18,7 +18,7 @@ from moveeasy.application.assistant.ports import (
     KnowledgeStore,
 )
 from moveeasy.application.assistant.rag import ContextRetriever
-from moveeasy.application.assistant.tools import ToolRegistry
+from moveeasy.application.assistant.read_tools.support import ToolLimits
 from moveeasy.application.ports import (
     CatalogRepository,
     Clock,
@@ -101,6 +101,7 @@ from moveeasy.interfaces.assistant_wiring import (
     AssistantFactory,
     build_embedding_client,
     build_llm_client,
+    build_tool_registry,
 )
 
 
@@ -280,7 +281,15 @@ def build_adapters(
             min_similarity=settings.assistant_min_similarity,
             search_timeout_s=settings.assistant_search_timeout_s,
         ),
-        tools=ToolRegistry(),  # vacío en la 07a; la 07b registra aquí las herramientas
+        tools=build_tool_registry(  # spec 07b: seis herramientas de lectura
+            ToolLimits(settings.assistant_tool_max_items, settings.assistant_tool_max_result_chars),
+            settings.max_plan_boxes,
+            moves=moves,
+            rooms=rooms,
+            items=inventory_items,
+            catalog=catalog_repository,
+            rules=rules_repository,
+        ),
         catalog=field_help,
         moves=moves,
         quota=quota,

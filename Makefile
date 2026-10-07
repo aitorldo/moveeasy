@@ -89,8 +89,8 @@ ingest-supabase: check-docker check-env-supabase ## Ingiere el conocimiento en S
 # Evaluación MANUAL (spec 07a §12.4): embebe data/knowledge EN MEMORIA con Gemini real y no abre
 # ninguna conexión a la BD (aunque el servicio de ingesta la tenga configurada). Reutiliza el servicio
 # `ingest-supabase` por sus variables (clave de Gemini) y monta tests/eval, que no va en la imagen.
-eval-assistant: check-docker check-env-supabase ## Evalúa la recuperación del asistente con embeddings reales de Gemini (en memoria, sin BD) y recomienda ASSISTANT_MIN_SIMILARITY. WITH_LLM=1 ejecuta también el agente. Llama a Gemini
-	@$(SUPA_INGEST) run --rm --build -T -v "$(CURDIR)/tests/eval:/app/tests/eval:ro" ingest-supabase python -m $(EVAL_MODULE) $(if $(WITH_LLM),--with-llm,)
+eval-assistant: check-docker check-env-supabase ## Evalúa la recuperación del asistente con embeddings reales de Gemini (en memoria, sin BD) y recomienda ASSISTANT_MIN_SIMILARITY. WITH_LLM=1 ejecuta también el agente y WITH_TOOLS=1 las preguntas con herramientas. Llama a Gemini
+	@$(SUPA_INGEST) run --rm --build -T -v "$(CURDIR)/tests/eval:/app/tests/eval:ro" ingest-supabase python -m $(EVAL_MODULE) $(if $(WITH_LLM),--with-llm,) $(if $(WITH_TOOLS),--with-tools,)
 
 WEB := $(DEV) run --rm --no-deps -T web-dev
 

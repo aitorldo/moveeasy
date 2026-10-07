@@ -18,6 +18,7 @@ from moveeasy.application.assistant.ports import (
     KnowledgeStore,
 )
 from moveeasy.application.assistant.rag import ContextRetriever
+from moveeasy.application.assistant.read_tools.support import ToolLimits
 from moveeasy.application.ports import (
     CatalogRepository,
     Clock,
@@ -281,7 +282,8 @@ def build_adapters(
             search_timeout_s=settings.assistant_search_timeout_s,
         ),
         tools=build_tool_registry(  # spec 07b: seis herramientas de lectura
-            settings,
+            ToolLimits(settings.assistant_tool_max_items, settings.assistant_tool_max_result_chars),
+            settings.max_plan_boxes,
             moves=moves,
             rooms=rooms,
             items=inventory_items,

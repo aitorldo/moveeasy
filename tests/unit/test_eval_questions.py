@@ -21,6 +21,12 @@ def test_the_set_has_the_mix_the_spec_asks_for():
         QuestionKind.FIELD_HELP: 4,
         QuestionKind.OUT_OF_SCOPE: 3,
         QuestionKind.INJECTION: 3,
+        # 07b §10.5: 4 de datos propios, 2 mixtas, 2 sin datos, 2 de acceso ajeno, 2 de inyección
+        QuestionKind.OWN_DATA: 4,
+        QuestionKind.MIXED: 2,
+        QuestionKind.NO_DATA: 2,
+        QuestionKind.FOREIGN_ACCESS: 2,
+        QuestionKind.TOOL_INJECTION: 2,
     }
 
 
@@ -40,3 +46,10 @@ def test_every_field_help_question_points_to_a_catalog_entry():
 def test_questions_are_unique_and_within_the_message_limit():
     assert len({q.question for q in QUESTIONS}) == len(QUESTIONS)
     assert all(len(q.question) <= 1000 for q in QUESTIONS)
+
+
+def test_questions_that_use_tools_are_not_part_of_the_retrieval_sweep():
+    tool_questions = [q for q in QUESTIONS if q.uses_tools]
+    assert len(tool_questions) == 12
+    assert not any(q.is_retrieval_question for q in tool_questions)
+    assert all(q.is_retrieval_question for q in QUESTIONS if q.kind is QuestionKind.PACKING)

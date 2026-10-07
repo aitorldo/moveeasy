@@ -67,7 +67,8 @@ def build_llm_client(settings: Settings) -> LLMClient:
 
 
 def build_tool_registry(
-    settings: Settings,
+    limits: ToolLimits,
+    max_plan_boxes: int,
     *,
     moves: MoveRepository,
     rooms: RoomRepository,
@@ -78,8 +79,7 @@ def build_tool_registry(
     """Registro cerrado de las seis herramientas de LECTURA (spec 07b). Los repositorios completos
     solo se usan aquí, en la composición: las herramientas reciben los puertos de lectura y el caso
     de uso `BuildPackingPlan` ya construido (D-B15)."""
-    limits = ToolLimits(settings.assistant_tool_max_items, settings.assistant_tool_max_result_chars)
-    plan = BuildPackingPlan(moves, rooms, items, catalog, rules, max_boxes=settings.max_plan_boxes)
+    plan = BuildPackingPlan(moves, rooms, items, catalog, rules, max_boxes=max_plan_boxes)
     registry = ToolRegistry()
     for tool in (
         ListRooms(moves, rooms, limits),

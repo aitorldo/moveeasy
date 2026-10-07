@@ -200,5 +200,5 @@ Supuesto de horas: **lun–jue 1,5 h**, **sáb 3 h**, viernes y domingos libres 
 
 - [x] Pasos 1 a 14: puertos de lectura, utilidades, seis herramientas, registro, bucle del agente con *function calling*, prompt, `tool_status`, tests de integración, frontend y documentación
 - [x] Paso 15: verificación en pro (PM-U03 a PM-U05) por el autor; PM-U06 (evaluación con herramientas) pendiente de cuota de Gemini
-- [ ] Paso 16: revisión OWASP final y CI en verde (**falta confirmación del autor**)
+- [x] Paso 16: revisión OWASP final y CI en verde (local; GitHub Actions al abrir la PR)
 

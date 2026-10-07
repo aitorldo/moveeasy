@@ -245,7 +245,7 @@ Añadir ~12 preguntas: 4 de datos propios ("¿qué hay en el salón?", "¿por qu
 
 ## 13. Plan de implementación (commits sugeridos)
 
-- [ ] 1. Revisar 07a implementada; completar sección 14; ajustar esta spec si hay divergencias.
+- [x] 1. Revisar 07a implementada; completar sección 14; ajustar esta spec si hay divergencias.
 - [ ] 2. Puertos de lectura segregados (`MoveReader`, `RoomReader`, `ItemReader`) que implementan los repositorios SQL existentes + tests de contrato.
 - [ ] 3. Utilidades de truncado y normalización de textos + resolución de la mudanza por defecto (`ToolContext` y `ToolResult` ya existen desde la 07a) + tests.
 - [ ] 4. Tests de arquitectura ampliados (solo lectura, sin `user_id` en esquemas).
@@ -298,6 +298,12 @@ Complementa la sección 15 de la 07a (no se duplica lo ya mapeado allí).
 | D-B10 | 07a RN-05 impediría que una pregunta de datos propios llegue a las herramientas | **Decidido** (D-A12): con el registro no vacío no hay atajo de respuesta fija; el coste de una llamada al LLM por mensaje sin chunks se acepta y está acotado por cuota y tope |
 | D-B11 | **Soporte de *function calling* y de *streaming* con herramientas en el modelo barato**: la documentación consultada no confirma que `gemini-3.5-flash-lite` lo soporte con `generate_content_stream` en el SDK 2.26 | Se **verifica con una prueba manual marcada** (`@pytest.mark.live`) antes de cerrar el paso 9; si no, `ASSISTANT_LLM_MODEL=gemini-3.8-flash` (estable, ejemplos oficiales de function calling). Los tests siguen con LLM falso |
 | D-B12 | El bucle del agente (07b §7) cambia «solo en infrastructure», pero la 07a debe decidir dónde vive la lógica RAG | La política y la recuperación RAG viven en `application` (puras y testeables con dobles) y el grafo de LangGraph en `infrastructure` solo las cablea; añadir herramientas amplía el grafo (bucle) sin tocar `AskAssistant` ni los puertos |
+| D-B13 | La spec propone `application/assistant/tools/` para las herramientas, pero la 07a ya tiene el módulo `application/assistant/tools.py` (`ToolSpec`, `ToolContext`, `ToolResult`, `AssistantTool`, `ToolRegistry`) y no pueden coexistir un módulo y un paquete con el mismo nombre | Las seis herramientas viven en el paquete **`application/assistant/read_tools/`**; `tools.py` no cambia. Los tests de arquitectura vigilan ese paquete |
+| D-B14 | Las cajas dependen del **nivel de contenido** (`minimalista`/`normal`/`abundante`) que el usuario elige en la pantalla del plan; el servidor no lo conoce y los ids de caja (`{habitación}-{tamaño}-{n}`) cambian con él. La tabla de herramientas no lo contempla y AC-02 exige coincidir con la pantalla | `list_boxes`, `get_box_contents` y `explain_box_estimate` aceptan un argumento **opcional** `content_level` (por defecto `normal`, el de la pantalla) y devuelven siempre el nivel usado (en `assumptions` y en la salida). Es aditivo: no cambia RT-04 (sigue rechazando argumentos desconocidos) |
+| D-B15 | «Ninguna herramienta puede importar un puerto con métodos de escritura», pero `explain_box_estimate` necesita `PackingRulesRepository` (solo `get_rules`, síncrono) y los casos de uso se construyen con los repositorios completos | `PackingRulesRepository` está **permitido** explícitamente (es de solo lectura por construcción). `BuildPackingPlan` se construye en el composition root y se **inyecta** en las herramientas, que no importan ningún `*Repository` de escritura. El test de arquitectura comprueba ambos |
+| D-B16 | «Última modificada» no está definido | Mayor `Move.updated_at` (empate: la más reciente por `created_at` y después por `id`), calculado en `application` sobre `MoveReader.list_by_owner` |
+| D-B17 | RN-22/AC-16: «ninguna herramienta retiene conexiones» | Test con el pool real de SQLAlchemy: `pool.checkedout() == 0` tras cada ejecución de herramienta y mientras el LLM falso espera entre pasos |
+| D-B18 | `Quantity` de un objeto: `item_count` de `RoomSummary` cuenta **líneas**, no unidades | `list_rooms.object_count` = nº de líneas (igual que la tarjeta de la pantalla); `get_room_objects` devuelve la `quantity` de cada línea |
 
 ## 15. Variables de entorno nuevas (valores por defecto)
 

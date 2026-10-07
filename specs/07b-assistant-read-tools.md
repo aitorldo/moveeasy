@@ -256,7 +256,7 @@ Añadir ~12 preguntas: 4 de datos propios ("¿qué hay en el salón?", "¿por qu
 - [x] 9. Agente: traducción a function-calling de Gemini, bucle con límites, detección de bucles, timeouts, delimitado de resultados + tests con LLM falso.
 - [x] 10. Prompt de sistema actualizado (RA-01, RA-05, RA-07, RA-08).
 - [x] 11. Evento SSE `tool_status` y mapa de etiquetas + integración con contabilidad de coste 03b.
-- [ ] 12. Tests de integración end-to-end (incl. IDOR e inyección).
+- [x] 12. Tests de integración end-to-end (incl. IDOR e inyección).
 - [ ] 13. Frontend: indicador de estado, chips sugeridos, tests de accesibilidad.
 - [ ] 14. Ampliar el set de evaluación manual; actualizar `docs/pruebas-manuales.md` y README.
 - [ ] 15. Verificación en **modo pro (Supabase)**: probar las seis herramientas con datos reales y ejecutar el smoke IDOR con dos usuarios de prueba; documentar el resultado.

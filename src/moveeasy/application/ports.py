@@ -194,17 +194,22 @@ class TokenService(ABC):
 # de otro usuario es indistinguible de uno inexistente (None / False), RN-11. ---------------------
 
 
-class MoveRepository(ABC):
-    @abstractmethod
-    async def add_with_limit(self, move: Move, max_moves: int) -> None:
-        """Comprueba el límite y guarda en UNA transacción, serializada por usuario.
-        `ResourceLimitReachedError` si ya tiene `max_moves`."""
+class MoveReader(ABC):
+    """Lectura de mudanzas (spec 07b §4, D-B8): el único puerto de mudanzas que ven las herramientas
+    del asistente. Todo método recibe el propietario y filtra por él en la consulta."""
 
     @abstractmethod
     async def list_by_owner(self, owner_id: UUID) -> list[Move]: ...
 
     @abstractmethod
     async def get(self, owner_id: UUID, move_id: UUID) -> Move | None: ...
+
+
+class MoveRepository(MoveReader, ABC):
+    @abstractmethod
+    async def add_with_limit(self, move: Move, max_moves: int) -> None:
+        """Comprueba el límite y guarda en UNA transacción, serializada por usuario.
+        `ResourceLimitReachedError` si ya tiene `max_moves`."""
 
     @abstractmethod
     async def save(self, move: Move) -> bool:
@@ -215,11 +220,8 @@ class MoveRepository(ABC):
         """Borra la mudanza y, en cascada, sus habitaciones y objetos."""
 
 
-class RoomRepository(ABC):
-    @abstractmethod
-    async def add_with_limit(self, room: Room, max_rooms: int) -> Room | None:
-        """None si la mudanza no existe o no es del propietario. `ResourceLimitReachedError` si la
-        mudanza ya tiene `max_rooms`. Asigna la posición (última + 1) y devuelve la habitación."""
+class RoomReader(ABC):
+    """Lectura de habitaciones (spec 07b §4, D-B8). Todo método filtra por propietario."""
 
     @abstractmethod
     async def list_by_move(self, owner_id: UUID, move_id: UUID) -> list[Room]: ...
@@ -228,18 +230,39 @@ class RoomRepository(ABC):
     async def get(self, owner_id: UUID, room_id: UUID) -> Room | None: ...
 
     @abstractmethod
+    async def summaries(self, owner_id: UUID, move_id: UUID) -> list[RoomSummary]:
+        """Una entrada por habitación de la mudanza (también las vacías)."""
+
+
+class RoomRepository(RoomReader, ABC):
+    @abstractmethod
+    async def add_with_limit(self, room: Room, max_rooms: int) -> Room | None:
+        """None si la mudanza no existe o no es del propietario. `ResourceLimitReachedError` si la
+        mudanza ya tiene `max_rooms`. Asigna la posición (última + 1) y devuelve la habitación."""
+
+    @abstractmethod
     async def save(self, room: Room) -> bool:
         """Actualiza nombre y tipo. False si no existe."""
 
     @abstractmethod
     async def delete(self, owner_id: UUID, room_id: UUID) -> bool: ...
 
+
+class ItemReader(ABC):
+    """Lectura de objetos (spec 07b §4, D-B8). Todo método filtra por propietario."""
+
     @abstractmethod
-    async def summaries(self, owner_id: UUID, move_id: UUID) -> list[RoomSummary]:
-        """Una entrada por habitación de la mudanza (también las vacías)."""
+    async def get(self, owner_id: UUID, item_id: UUID) -> RoomItem | None: ...
+
+    @abstractmethod
+    async def list_by_room(self, owner_id: UUID, room_id: UUID) -> list[RoomItem]: ...
+
+    @abstractmethod
+    async def list_by_move(self, owner_id: UUID, move_id: UUID) -> list[RoomItem]:
+        """Todos los objetos de la mudanza (para el plan de cajas)."""
 
 
-class ItemRepository(ABC):
+class ItemRepository(ItemReader, ABC):
     @abstractmethod
     async def add_with_limit(self, item: RoomItem, max_items: int) -> bool:
         """False si la habitación no existe o no es del propietario. `ResourceLimitReachedError`
@@ -257,16 +280,6 @@ class ItemRepository(ABC):
         """Guarda una propuesta de forma ATÓMICA: todo o nada. En `replace_ai` sustituye los
         objetos `source = ai` no editados. None si la habitación no existe.
         `ResourceLimitReachedError` (sin guardar nada) si el resultado superaría `max_items`."""
-
-    @abstractmethod
-    async def get(self, owner_id: UUID, item_id: UUID) -> RoomItem | None: ...
-
-    @abstractmethod
-    async def list_by_room(self, owner_id: UUID, room_id: UUID) -> list[RoomItem]: ...
-
-    @abstractmethod
-    async def list_by_move(self, owner_id: UUID, move_id: UUID) -> list[RoomItem]:
-        """Todos los objetos de la mudanza (para el plan de cajas)."""
 
     @abstractmethod
     async def save(self, item: RoomItem) -> bool:

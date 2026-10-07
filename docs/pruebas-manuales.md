@@ -1455,8 +1455,8 @@ chat() { curl -s -w ' HTTP %{http_code}\n' -X POST localhost:8000/api/v1/assista
 
 #### PM-U05 · El modelo configurado admite *function calling* con *streaming* (07b-D-B11)
 - **Valida:** spec 07b D-B11, paso 9.
-- **Precondiciones:** una `GEMINI_API_KEY` válida en tu entorno de shell; un entorno Python con `requirements-dev.txt` (o el contenedor de dev con `tests/` montado).
-- **Pasos:** 1. `GEMINI_API_KEY=… python -m pytest -m external tests/integration/infrastructure/test_gemini_llm_live.py -k llm_live` (con `ASSISTANT_LLM_MODEL` si quieres otro modelo). 2. Si falla con un error del proveedor sobre herramientas, repite con `ASSISTANT_LLM_MODEL=gemini-3.8-flash`.
+- **Precondiciones:** `.env.pro` con una `GEMINI_API_KEY` válida y la imagen de dev construida (`make dev`). No hace falta Python en tu máquina: se ejecuta en el contenedor de dev con `tests/` montado.
+- **Pasos:** 1. Carga la clave **sin imprimirla**: `export GEMINI_API_KEY=$(grep '^GEMINI_API_KEY=' .env.pro | cut -d= -f2-)`. 2. `docker compose -f docker-compose.yml -p moveeasy-dev --env-file .env.dev --profile dev run --rm -T --no-deps -e GEMINI_API_KEY -v "$PWD/tests:/app/tests:ro" -v "$PWD/pyproject.toml:/app/pyproject.toml:ro" api-dev python -m pytest -m external tests/integration/infrastructure/test_gemini_llm_live.py -k llm_live -p no:cacheprovider --no-cov -q` (añade `-e ASSISTANT_LLM_MODEL=gemini-3.8-flash` para probar otro modelo). 3. `unset GEMINI_API_KEY`. 4. Si falla con un error del proveedor sobre herramientas, repite con `ASSISTANT_LLM_MODEL=gemini-3.8-flash`.
 - **Esperado:** pasan `test_external_llm_live_streams_text_and_usage` y `test_external_llm_live_function_calling_round_trip_with_streaming`: el modelo pide `list_rooms`, se le devuelve un resultado y responde con «Salón» y «7». El test no imprime el contenido de la respuesta.
 - **Verificado por el autor:** **Pendiente de ejecución por el autor** (requiere Gemini real). Sin esto la 07b **no debe darse por buena en pro**.
 - ☐ OK  ☐ KO  Notas: ______

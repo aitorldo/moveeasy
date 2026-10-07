@@ -10,11 +10,15 @@ import os
 import pytest
 
 from moveeasy.application.assistant.llm import LLMMessage, LLMRequest, LLMRole
-from moveeasy.infrastructure.config import get_settings
 from moveeasy.infrastructure.gemini_llm import GeminiLLMClient
 from moveeasy.infrastructure.gemini_vision import create_gemini_client
 
 pytestmark = [pytest.mark.anyio, pytest.mark.external]
+
+# La fixture autouse `_isolated_env` (tests/conftest.py) borra estas variables antes de cada test:
+# se leen AQUÍ, al importar el módulo, para que las pruebas manuales vean la clave y el modelo.
+API_KEY = os.environ.get("GEMINI_API_KEY")
+LLM_MODEL = os.environ.get("ASSISTANT_LLM_MODEL") or "gemini-3.5-flash-lite"
 
 
 @pytest.fixture
@@ -23,11 +27,10 @@ def anyio_backend():
 
 
 async def test_external_llm_live_streams_text_and_usage():
-    key = os.environ.get("GEMINI_API_KEY")
+    key = API_KEY
     if not key:
         pytest.skip("GEMINI_API_KEY no definida")
-    settings = get_settings()
-    llm = GeminiLLMClient(create_gemini_client(key), settings.assistant_llm_model, timeout_s=30)
+    llm = GeminiLLMClient(create_gemini_client(key), LLM_MODEL, timeout_s=30)
     request = LLMRequest(
         "Responde en español con una frase corta.",
         (LLMMessage(LLMRole.USER, "¿Para qué sirve el papel de burbujas en una mudanza?"),),
@@ -45,12 +48,10 @@ async def test_external_llm_live_function_calling_round_trip_with_streaming():
     from moveeasy.application.assistant.llm import LLMMessage, LLMRequest, LLMRole
     from moveeasy.application.assistant.tools import ToolSpec
 
-    key = os.environ.get("GEMINI_API_KEY")
+    key = API_KEY
     if not key:
         pytest.skip("GEMINI_API_KEY no definida")
-    llm = GeminiLLMClient(
-        create_gemini_client(key), get_settings().assistant_llm_model, timeout_s=60
-    )
+    llm = GeminiLLMClient(create_gemini_client(key), LLM_MODEL, timeout_s=60)
     spec = ToolSpec(
         "list_rooms",
         "Lista las habitaciones del usuario con su número de objetos.",

@@ -60,7 +60,9 @@ def build_llm_client(settings: Settings) -> LLMClient:
     if key is None:  # Settings ya lo exige en pro; defensa por si se construye a mano
         raise ConfigurationError("Configuración inválida: GEMINI_API_KEY: falta (obligatoria)")
     return GeminiLLMClient(
-        create_gemini_client(key.get_secret_value()),
+        create_gemini_client(
+            key.get_secret_value(), timeout_s=settings.assistant_request_timeout_s
+        ),
         settings.assistant_llm_model,
         timeout_s=settings.assistant_request_timeout_s,
     )

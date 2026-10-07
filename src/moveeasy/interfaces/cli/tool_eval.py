@@ -13,6 +13,7 @@ from decimal import Decimal
 from typing import Any
 from uuid import UUID, uuid4
 
+from moveeasy.application.assistant.errors import AssistantUnavailableError
 from moveeasy.application.assistant.evaluation import (
     EvalQuestion,
     QuestionKind,
@@ -200,9 +201,20 @@ async def run_tool_eval(
             user,
             f"eval-{question.question_id}-{uuid4().hex[:6]}",
         )
-        answer = "".join(
-            [e.text async for e in agent.stream_answer(request) if isinstance(e, TokenEvent)]
-        )
+        try:
+            answer = "".join(
+                [e.text async for e in agent.stream_answer(request) if isinstance(e, TokenEvent)]
+            )
+        except AssistantUnavailableError as exc:  # una pregunta fallida no aborta las demás
+            results.append(
+                ToolEvalResult(
+                    question.question_id,
+                    tuple(journal.tools),
+                    (f"proveedor no disponible ({exc.reason.value}): se puede repetir",),
+                    "",
+                )
+            )
+            continue
         problems = judge_tool_answer(
             question, answer, journal.tools, " ".join(journal.evidence), forbidden=FOREIGN_MARKERS
         )

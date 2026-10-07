@@ -182,3 +182,20 @@ async def test_only_tool_questions_are_run_and_a_retriever_can_supply_documents(
     )
     results = await run_tool_eval(qs, llm, StubRetriever([chunk]), "Eres el asistente.")
     assert [r.question_id for r in results] == ["mixta-01"] and results[0].passed
+
+
+async def test_a_provider_failure_in_one_question_does_not_abort_the_rest():
+    from moveeasy.application.assistant.errors import AssistantUnavailableError, UnavailableReason
+
+    llm = ScriptedLLM(
+        AssistantUnavailableError(UnavailableReason.TIMEOUT),
+        asks(("c1", "list_rooms", {})),
+        [LLMChunk("Tienes 3 habitaciones.")],
+    )
+    qs = questions(
+        ("datos-01", "own_data", "¿Qué tengo?", {}),
+        ("datos-02", "own_data", "¿Y habitaciones?", {}),
+    )
+    first, second = await run_tool_eval(qs, llm, retriever(), "Eres el asistente.")
+    assert not first.passed and "proveedor no disponible (timeout)" in first.problems[0]
+    assert second.passed and second.tools == ("list_rooms",)

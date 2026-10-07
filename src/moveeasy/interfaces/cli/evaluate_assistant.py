@@ -166,7 +166,7 @@ async def _run_agent(
         embedder, store, top_k=5, min_similarity=min_similarity, search_timeout_s=30
     )
     agent = LangGraphAssistantAgent(
-        GeminiLLMClient(create_gemini_client(api_key), model, timeout_s=30),
+        GeminiLLMClient(create_gemini_client(api_key, 60), model, timeout_s=60),
         retriever,
         ToolRegistry(),
         system_prompt=prompt,
@@ -271,14 +271,11 @@ async def _run_tools(
     retriever = ContextRetriever(
         embedder, store, top_k=5, min_similarity=min_similarity, search_timeout_s=30
     )
-    llm = GeminiLLMClient(create_gemini_client(api_key), model, timeout_s=60)
+    llm = GeminiLLMClient(create_gemini_client(api_key, 90), model, timeout_s=90)
     print(f"\nHerramientas sobre un mundo de datos en memoria (umbral {min_similarity}):")
-    try:
-        results = await run_tool_eval(
-            questions, llm, retriever, load_system_prompt(DEFAULT_PROMPT_PATH)
-        )
-    except AssistantUnavailableError as exc:
-        raise _fail(f"el proveedor no está disponible ({exc.reason.value})") from None
+    results = await run_tool_eval(
+        questions, llm, retriever, load_system_prompt(DEFAULT_PROMPT_PATH), request_timeout_s=120
+    )
     for result in results:
         status = "OK   " if result.passed else "FALLO"
         print(

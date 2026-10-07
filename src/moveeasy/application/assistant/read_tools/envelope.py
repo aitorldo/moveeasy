@@ -24,9 +24,10 @@ def result_payload(result: ToolResult) -> dict[str, object]:
     if isinstance(result, ToolFailure):
         return {"ok": False, "error": result.code.value, "message": result.user_message}
     payload: dict[str, object] = {"ok": True, "data": result.data}
+    if result.total is not None:  # el recuento REAL: el modelo no tiene que contar (D3, RA-07)
+        payload["total"] = result.total
     if result.truncated:  # RA-08: el asistente debe mencionarlo
         payload["truncated"] = True
-        payload["total"] = result.total
         payload["note"] = (
             "Lista recortada: muestra al usuario solo los primeros elementos e indica que hay "
             f"{result.total} en total."

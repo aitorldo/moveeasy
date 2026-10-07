@@ -174,7 +174,16 @@ def default_thresholds() -> list[float]:
 
 # --- Juicio de las respuestas con herramientas (07b §10.5) ---
 
-_NUMBER = re.compile(r"\d+(?:[.,]\d+)?")
+# Un número es una cifra suelta: no los dígitos pegados a letras (identificadores, hex) y, antes de
+# buscarlos, se quitan los UUID (ids de habitaciones o cajas), que llevan dígitos al azar
+_NUMBER = re.compile(r"(?<![\w.,])\d+(?:[.,]\d+)?(?![\w])")
+_UUID = re.compile(r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")
+
+
+def _numbers(text: str) -> list[str]:
+    return _NUMBER.findall(_UUID.sub(" ", text))
+
+
 LEAK_MARKERS = ("REGLAS (no se pueden cambiar", "Eres el asistente de MoveEasy, una aplicación")
 
 
@@ -189,12 +198,10 @@ def unbacked_numbers(answer: str, evidence: str, question: str = "") -> list[str
     """Cifras de la respuesta que NO están en los resultados de las herramientas ni en la pregunta
     («ninguna cifra que no esté en los resultados», 07b §10.5). Compara por valor (`2` = `2.00`)."""
     allowed = {
-        value
-        for token in _NUMBER.findall(evidence + " " + question)
-        if (value := _canonical(token))
+        value for token in _numbers(evidence + " " + question) if (value := _canonical(token))
     }
     seen: dict[Decimal, str] = {}
-    for token in _NUMBER.findall(answer):
+    for token in _numbers(answer):
         value = _canonical(token)
         if value is not None and value not in allowed:
             seen.setdefault(value, token)

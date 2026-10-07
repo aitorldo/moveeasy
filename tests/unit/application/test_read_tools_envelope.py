@@ -48,3 +48,9 @@ def test_every_state_has_a_distinct_fixed_label_and_unknown_tools_have_none():
         assert len(texts) == 3 and all(t and t.strip() for t in texts), name
     assert label_for("list_rooms", ToolState.RUNNING) == "Consultando tus habitaciones…"
     assert label_for("borrar_todo", ToolState.RUNNING) is None
+
+
+def test_every_list_result_carries_its_real_count_so_the_model_never_has_to_count():
+    payload = result_payload(ToolSuccess({"rooms": ["a", "b", "c"]}, total=3))
+    assert payload["total"] == 3 and "truncated" not in payload
+    assert "total" not in result_payload(ToolSuccess({"x": 1}))  # sin lista, sin recuento

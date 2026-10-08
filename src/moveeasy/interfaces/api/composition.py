@@ -9,6 +9,7 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from datetime import timedelta
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
@@ -20,6 +21,7 @@ from moveeasy.application.assistant.ports import (
 from moveeasy.application.assistant.rag import ContextRetriever
 from moveeasy.application.assistant.read_tools.support import ToolLimits
 from moveeasy.application.build_packing_plan import BuildPackingPlan
+from moveeasy.application.planner.calendar import LocalCalendar
 from moveeasy.application.planner.ports import (
     ChecklistRepository,
     PlanFactsProvider,
@@ -116,6 +118,7 @@ from moveeasy.infrastructure.security.jwt_service import JwtTokenService
 from moveeasy.infrastructure.system import SystemClock, UuidGenerator
 from moveeasy.interfaces.assistant_wiring import (
     AssistantFactory,
+    ChecklistToolDeps,
     build_embedding_client,
     build_llm_client,
     build_tool_registry,
@@ -313,7 +316,7 @@ def build_adapters(
             min_similarity=settings.assistant_min_similarity,
             search_timeout_s=settings.assistant_search_timeout_s,
         ),
-        tools=build_tool_registry(  # spec 07b: seis herramientas de lectura
+        tools=build_tool_registry(  # spec 07b (6) y 07c (5): herramientas de lectura
             ToolLimits(settings.assistant_tool_max_items, settings.assistant_tool_max_result_chars),
             settings.max_plan_boxes,
             moves=moves,
@@ -321,6 +324,12 @@ def build_adapters(
             items=inventory_items,
             catalog=catalog_repository,
             rules=rules_repository,
+            checklist=ChecklistToolDeps(
+                planners=planners,
+                items=checklists,
+                task_catalog=task_catalog,
+                calendar=LocalCalendar(clock, ZoneInfo(settings.planner_timezone)),
+            ),
         ),
         catalog=field_help,
         moves=moves,

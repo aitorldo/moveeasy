@@ -226,3 +226,13 @@ Supuesto de horas: **lun–jue 1,5 h**, **sáb 3 h**, viernes y domingos libres 
 - [x] Documentación: README, bloque W de la guía de pruebas manuales y trazabilidad
 - [ ] Pendiente del autor: PM-W01 a PM-W14 (revisión visual, lector de pantalla) y CI en verde en GitHub Actions al abrir la PR
 
+## Spec 07c — Herramientas del asistente sobre el checklist
+
+- [x] Spec cerrada en v1.1 (alcance por mudanza, lista blanca de puertos, 2 chips, tamaño de resultados) y mapeo completado
+- [x] Lectura: `PlannerReader`, `LocalCalendar.local_date`, `profile_reasons` y `depends_on_facts` (sin tocar el agente ni los puertos de 07a/07b)
+- [x] Cinco herramientas de solo lectura (`get_move_overview`, `list_checklist_tasks`, `get_upcoming_tasks`, `get_task_details`, `search_checklist_tasks`) registradas en el composition root
+- [x] Tests de arquitectura con lista blanca explícita, de seguridad (IDOR, homogeneidad, inyección, logs, recursos) y del bucle del agente con Postgres real
+- [x] Frontend: dos preguntas sugeridas (seis chips) y etiquetas de `tool_status` (las etiquetas viven en el servidor)
+- [x] Documentación: README, bloque X de la guía de pruebas manuales y `docs/evaluacion-asistente-checklist.md`
+- [ ] Pendiente del autor: verificación en pro (smoke IDOR con dos usuarios y dos mudanzas del mismo usuario, PM-X02 a PM-X09) y evaluación manual con Gemini real
+

@@ -4,6 +4,7 @@ Es parte de la composición: aquí, y solo aquí, se elige entre el adaptador *f
 claves) y el real (pro). `application` no conoce el entorno.
 """
 
+from dataclasses import dataclass
 from uuid import UUID
 
 from pydantic import SecretStr
@@ -19,11 +20,20 @@ from moveeasy.application.assistant.read_tools.boxes import (
     ListBoxes,
     ListFragileItems,
 )
+from moveeasy.application.assistant.read_tools.checklist.details import GetTaskDetails
+from moveeasy.application.assistant.read_tools.checklist.listing import (
+    GetUpcomingTasks,
+    ListChecklistTasks,
+)
+from moveeasy.application.assistant.read_tools.checklist.overview import GetMoveOverview
+from moveeasy.application.assistant.read_tools.checklist.search import SearchChecklistTasks
 from moveeasy.application.assistant.read_tools.estimate import ExplainBoxEstimate
 from moveeasy.application.assistant.read_tools.rooms import GetRoomObjects, ListRooms
 from moveeasy.application.assistant.read_tools.support import ToolLimits
 from moveeasy.application.assistant.tools import ToolRegistry
 from moveeasy.application.build_packing_plan import BuildPackingPlan
+from moveeasy.application.planner.calendar import LocalCalendar
+from moveeasy.application.planner.ports import ChecklistReader, PlannerReader
 from moveeasy.application.ports import (
     CatalogRepository,
     Clock,
@@ -31,6 +41,7 @@ from moveeasy.application.ports import (
     MoveRepository,
     PackingRulesRepository,
     RoomRepository,
+    TaskCatalogRepository,
     UsageQuotaRepository,
     UserRepository,
 )
@@ -68,6 +79,16 @@ def build_llm_client(settings: Settings) -> LLMClient:
     )
 
 
+@dataclass(frozen=True)
+class ChecklistToolDeps:
+    """Lo que necesitan las herramientas del checklist (spec 07c): SOLO puertos de lectura."""
+
+    planners: PlannerReader
+    items: ChecklistReader
+    task_catalog: TaskCatalogRepository
+    calendar: LocalCalendar
+
+
 def build_tool_registry(
     limits: ToolLimits,
     max_plan_boxes: int,
@@ -77,10 +98,12 @@ def build_tool_registry(
     items: ItemRepository,
     catalog: CatalogRepository,
     rules: PackingRulesRepository,
+    checklist: ChecklistToolDeps | None = None,
 ) -> ToolRegistry:
-    """Registro cerrado de las seis herramientas de LECTURA (spec 07b). Los repositorios completos
-    solo se usan aquí, en la composición: las herramientas reciben los puertos de lectura y el caso
-    de uso `BuildPackingPlan` ya construido (D-B15)."""
+    """Registro cerrado de las herramientas de LECTURA: seis de la 07b y, si se aporta `checklist`,
+    las cinco de la 07c (spec 07c, AC-11: el agente no cambia, solo se registran). Los
+    repositorios completos solo se usan aquí, en la composición: las herramientas reciben los
+    puertos de lectura y el caso de uso `BuildPackingPlan` ya construido (D-B15)."""
     plan = BuildPackingPlan(moves, rooms, items, catalog, rules, max_boxes=max_plan_boxes)
     registry = ToolRegistry()
     for tool in (
@@ -92,6 +115,27 @@ def build_tool_registry(
         ListFragileItems(moves, rooms, items, plan, limits),
     ):
         registry.register(tool)
+    if checklist is not None:
+        for checklist_tool in (
+            GetMoveOverview(moves, checklist.planners, checklist.items, checklist.calendar),
+            ListChecklistTasks(
+                moves, checklist.planners, checklist.items, checklist.calendar, limits
+            ),
+            GetUpcomingTasks(
+                moves, checklist.planners, checklist.items, checklist.calendar, limits
+            ),
+            GetTaskDetails(
+                moves,
+                checklist.planners,
+                checklist.items,
+                checklist.task_catalog,
+                checklist.calendar,
+            ),
+            SearchChecklistTasks(
+                moves, checklist.planners, checklist.items, checklist.calendar, limits
+            ),
+        ):
+            registry.register(checklist_tool)
     return registry
 
 

@@ -80,6 +80,51 @@ class ConditionEvaluator:
         return all(results) if isinstance(condition, AllOf) else any(results)
 
 
+@dataclass(frozen=True)
+class ProfileReason:
+    """Una hoja de perfil que explica por qué aplica una tarea (spec 07c §5.4)."""
+
+    leaf: Leaf
+    actual: str | bool  # valor del perfil que la cumple
+    assumed: bool  # True si solo se cumple porque el dato es `unknown` (sobreinclusión)
+
+
+def _holds(condition: Condition, profile: Profile) -> bool:
+    """¿Se cumple la rama? Las hojas de HECHOS no se evalúan aquí: se dan por cumplidas (la tarea
+    existe, así que en su día lo estaban) y se señalan aparte con `depends_on_facts`."""
+    if isinstance(condition, Leaf):
+        if condition.field.startswith("facts."):
+            return True
+        return _leaf(condition, profile, PlanFacts())
+    results = (_holds(child, profile) for child in condition.children)
+    return all(results) if isinstance(condition, AllOf) else any(results)
+
+
+def profile_reasons(condition: Condition | None, profile: Profile) -> tuple[ProfileReason, ...]:
+    """Hojas de PERFIL que cumplen las ramas satisfechas de la condición, sin evaluar el plan de
+    cajas (spec 07c D9). Pura: no altera `ConditionEvaluator`."""
+    if condition is None or not _holds(condition, profile):
+        return ()
+    if isinstance(condition, Leaf):
+        if condition.field.startswith("facts."):
+            return ()
+        actual = _value_of(condition.field, profile, PlanFacts())
+        return (ProfileReason(condition, actual, assumed=actual == "unknown"),)  # type: ignore[arg-type]
+    reasons: list[ProfileReason] = []
+    for child in condition.children:
+        reasons.extend(profile_reasons(child, profile))
+    return tuple(reasons)
+
+
+def depends_on_facts(condition: Condition | None) -> bool:
+    """¿Alguna hoja de la condición depende del plan de cajas (`facts.*`)?"""
+    if condition is None:
+        return False
+    if isinstance(condition, Leaf):
+        return condition.field.startswith("facts.")
+    return any(depends_on_facts(child) for child in condition.children)
+
+
 # --- Fechas (§5.1, §5.2, §5.7) ----------------------------------------------------------------
 
 

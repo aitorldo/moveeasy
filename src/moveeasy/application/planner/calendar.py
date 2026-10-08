@@ -1,6 +1,6 @@
 """Spec 09 D6: "hoy" según la zona horaria configurada, a partir del `Clock` inyectado."""
 
-from datetime import date, tzinfo
+from datetime import date, datetime, tzinfo
 
 from moveeasy.application.ports import Clock
 
@@ -11,3 +11,7 @@ class LocalCalendar:
 
     def today(self) -> date:
         return self._clock.now().astimezone(self._timezone).date()
+
+    def local_date(self, moment: datetime) -> date:
+        """Fecha de calendario de un instante (p. ej. `completed_at`, que se guarda en UTC)."""
+        return moment.astimezone(self._timezone).date()

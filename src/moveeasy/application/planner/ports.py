@@ -49,10 +49,15 @@ class ChecklistRepository(ChecklistReader, ABC):
         """Borra una tarea PERSONALIZADA. False si no existe, es ajena o es de plantilla."""
 
 
-class PlannerRepository(ABC):
+class PlannerReader(ABC):
+    """Lectura del planificador (spec 07c §4). Nunca expone métodos de escritura; filtra siempre por
+    propietario y mudanza en la consulta."""
+
     @abstractmethod
     async def get(self, owner_id: UUID, move_id: UUID) -> MovePlanner | None: ...
 
+
+class PlannerRepository(PlannerReader, ABC):
     @abstractmethod
     async def create(self, planner: MovePlanner, items: Sequence[ChecklistItem]) -> None:
         """Planificador y checklist inicial en UNA transacción. `VersionConflictError` si otra

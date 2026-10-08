@@ -2,6 +2,7 @@ import type { ApiClient } from "./client";
 import type { components } from "./schema";
 import type {
   AddItemBody,
+  BoxLabelsOptions,
   Catalog,
   CreateMoveBody,
   ImportBody,
@@ -29,7 +30,7 @@ import type {
 /** Los ids vienen de la URL (la escribe el usuario): se codifican antes de entrar en la ruta. */
 const id = (value: string) => encodeURIComponent(value);
 
-export function createEndpoints(client: Pick<ApiClient, "request" | "stream">) {
+export function createEndpoints(client: Pick<ApiClient, "request" | "stream" | "download">) {
   return {
     me: () => client.request<UserProfile>("/api/v1/users/me"),
 
@@ -83,6 +84,16 @@ export function createEndpoints(client: Pick<ApiClient, "request" | "stream">) {
         `/api/v1/moves/${id(moveId)}/packing-plan?content_level=${encodeURIComponent(contentLevel)}`,
         { signal },
       ),
+
+    /**
+     * PDF de etiquetas de cajas (spec 08). Se genera en el servidor, en memoria y sin guardarlo; el
+     * token va en la cabecera. Los parámetros se codifican (`URLSearchParams`), nunca se concatenan.
+     */
+    boxLabelsPdf: (moveId: string, opts: BoxLabelsOptions, signal?: AbortSignal) => {
+      const query = new URLSearchParams({ layout: opts.layout, content_level: opts.contentLevel });
+      if (opts.roomId) query.set("room_id", opts.roomId);
+      return client.download(`/api/v1/moves/${id(moveId)}/box-labels.pdf?${query.toString()}`, "application/pdf", { signal });
+    },
 
     /** Chat del asistente (SSE): devuelve la respuesta para leer el *stream* con `readAssistantEvents`. */
     assistantChat: (body: components["schemas"]["ChatRequest"], signal?: AbortSignal) =>

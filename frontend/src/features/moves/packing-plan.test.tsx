@@ -114,6 +114,33 @@ describe("resumen del plan", () => {
   });
 });
 
+describe("etiquetas de cajas (spec 08)", () => {
+  it("el plan ofrece descargar las etiquetas con sus habitaciones y el nivel de contenido que se está viendo", async () => {
+    view();
+    const u = userEvent.setup();
+    const section = await screen.findByRole("region", { name: "Etiquetas de las cajas" });
+    expect(within(section).getByRole("button", { name: "Descargar etiquetas (PDF)" })).toBeInTheDocument();
+    expect(within(within(section).getByLabelText("Habitación de las etiquetas")).getAllByRole("option").map((o) => o.textContent)).toEqual(["Todas", "Cocina <b>grande</b>", "Despacho"]);
+
+    const urls: string[] = [];
+    URL.createObjectURL = () => "blob:x";
+    URL.revokeObjectURL = () => {};
+    server.use(http.get(`${API}/moves/m1/box-labels.pdf`, ({ request }) => { urls.push(request.url); return new HttpResponse(new Uint8Array([37]), { headers: { "content-type": "application/pdf" } }); }));
+    await u.selectOptions(screen.getByLabelText("Nivel de contenido"), "abundante");
+    await waitFor(() => expect(levels).toEqual(["normal", "abundante"]));
+    await u.click(within(section).getByRole("button", { name: "Descargar etiquetas (PDF)" }));
+    await waitFor(() => expect(urls).toHaveLength(1));
+    expect(new URL(urls[0] as string).searchParams.get("content_level")).toBe("abundante");
+  });
+
+  it("sin cajas (plan vacío) no se ofrece la descarga", async () => {
+    server.use(http.get(`${API}/moves/m1/packing-plan`, () => HttpResponse.json({ ...PLAN, rooms: [], warnings: ["EMPTY_PLAN"], provisional: { count: 0, volume_m3: "0.00" } })));
+    view();
+    await screen.findByText(/Aún no hay objetos para encajar/);
+    expect(screen.queryByRole("button", { name: "Descargar etiquetas (PDF)" })).toBeNull();
+  });
+});
+
 describe("cajas, llenado y detalle", () => {
   it("una tabla por habitación con llenado en texto y barra, y entrega «Delicada» con texto", async () => {
     view();

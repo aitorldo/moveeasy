@@ -5,7 +5,8 @@ import { createEndpoints } from "./endpoints";
 function setup() {
   const request = vi.fn(async (_path: string, _options?: unknown) => ({}) as unknown);
   const stream = vi.fn(async (_path: string, _options?: unknown) => new Response("ok"));
-  return { api: createEndpoints({ request, stream } as never), request, stream };
+  const download = vi.fn(async (_path: string, _accept: string, _options?: unknown) => new Blob(["%PDF"]));
+  return { api: createEndpoints({ request, stream, download } as never), request, stream, download };
 }
 
 describe("endpoints tipados", () => {
@@ -118,3 +119,19 @@ describe("endpoints tipados", () => {
     expect(request).toHaveBeenCalledWith("/api/v1/assistant/feedback", { method: "POST", json: body });
   });
 });
+
+describe("etiquetas de cajas (spec 08)", () => {
+  it("boxLabelsPdf pide el PDF con formato y nivel, sin room_id si no hay filtro", async () => {
+    const { api, download } = setup();
+    await api.boxLabelsPdf("m1", { layout: "sheet_a4", contentLevel: "normal" });
+    expect(download).toHaveBeenCalledWith("/api/v1/moves/m1/box-labels.pdf?layout=sheet_a4&content_level=normal", "application/pdf", { signal: undefined });
+  });
+
+  it("boxLabelsPdf añade room_id y codifica los ids que vienen de la URL", async () => {
+    const { api, download } = setup();
+    await api.boxLabelsPdf("a/b?c", { layout: "single_a6", contentLevel: "abundante", roomId: "r 1&x=y" });
+    const [path] = download.mock.calls[0] as unknown as [string];
+    expect(path).toBe("/api/v1/moves/a%2Fb%3Fc/box-labels.pdf?layout=single_a6&content_level=abundante&room_id=r+1%26x%3Dy");
+  });
+});
+

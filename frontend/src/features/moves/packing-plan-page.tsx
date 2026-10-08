@@ -27,6 +27,7 @@ import { plural } from "@/lib/inventory/text";
 import { warningMessage } from "@/lib/inventory/warnings";
 import { MATERIAL_LABELS } from "@/features/packing/packing-result";
 import { BoxDetailDialog } from "./box-detail-dialog";
+import { BoxLabelsDownload } from "./box-labels-download";
 
 const LEVEL_LABELS: Record<ContentLevel, string> = { minimalista: "Minimalista", normal: "Normal", abundante: "Abundante" };
 const UNIT_LABELS: Record<string, string> = { rollo: "rollo(s)", unidad: "unidad(es)", kg: "kg" };
@@ -298,6 +299,8 @@ export function PackingPlanPage({ moveId }: { moveId: string }) {
               </div>
             ) : null}
           </section>
+
+          <BoxLabelsDownload moveId={moveId} rooms={data.rooms} contentLevel={level} />
 
           <form role="search" aria-label="Filtrar cajas" onSubmit={(e) => e.preventDefault()} className="grid gap-3 sm:grid-cols-4 sm:items-end">
             <div className="space-y-1">

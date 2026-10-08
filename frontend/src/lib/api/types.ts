@@ -51,4 +51,12 @@ export const ROOM_TYPES: readonly RoomType[] = [
   "terraza",
   "otro",
 ];
+/** Formatos de las etiquetas de cajas (spec 08 §4). */
+export type LabelLayout = "sheet_a4" | "single_a6";
+export interface BoxLabelsOptions {
+  layout: LabelLayout;
+  contentLevel: ContentLevel;
+  roomId?: string;
+}
+
 export const CONTENT_LEVELS: readonly ContentLevel[] = ["minimalista", "normal", "abundante"];

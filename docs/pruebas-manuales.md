@@ -1,14 +1,14 @@
 # Guía de pruebas manuales — MoveEasy (frontend + API en local)
 
 > Entregable de `specs/04-frontend.md` (§9), ampliado con el bloque L de `specs/03b-cost-controls.md` y con los
-> bloques M a R de `specs/06-inventario-y-cajas.md` (§12), el bloque S de `specs/05a-supabase-pro-local.md` el bloque T de `specs/07a-assistant-chat-base.md` (el asistente de chat), el bloque U de `specs/07b-assistant-read-tools.md` (sus herramientas de lectura) y el bloque V de `specs/08-box-labels-pdf.md` (etiquetas de cajas en PDF). Redactada a partir de **lo realmente implementado** y con
+> bloques M a R de `specs/06-inventario-y-cajas.md` (§12), el bloque S de `specs/05a-supabase-pro-local.md` el bloque T de `specs/07a-assistant-chat-base.md` (el asistente de chat), el bloque U de `specs/07b-assistant-read-tools.md` (sus herramientas de lectura) y el bloque V de `specs/08-box-labels-pdf.md` (etiquetas de cajas en PDF) y el bloque W de `specs/09-move-planner.md` (planificador de mudanza). Redactada a partir de **lo realmente implementado** y con
 > cada caso **ejecutado por quien la redacta** (spec 04 y 03b el 2026-10-03; spec 06 el 2026-10-04): con Playwright
 > (Chrome real, mismos pasos y textos que se describen aquí), `curl` o `psql`, según el caso. La línea
 > «Verificado por el autor» de cada caso dice cómo. Lo que no se pudo comprobar en local está marcado como
 > **no verificable en local** o **pendiente de ejecución por el autor**, con el motivo. Los casos reutilizables en
 > producción llevan **[prod]** en el título (bloques O, P y Q).
 >
-> **Casos ejecutados: 123 de 142; pendientes del autor: 19.** (Cómo se cuentan: §5.3.)
+> **Casos ejecutados: 123 de 156; pendientes del autor: 33.** (Cómo se cuentan: §5.3.)
 
 ## 1. Requisitos previos
 
@@ -89,8 +89,9 @@ restáurala** (`cp .env.dev.bak .env.dev && make dev`). Un cambio de `.env.dev` 
 | **P-11** | Recorrer los bloques M a R sin topar con los límites por IP (registro 5/hora, análisis 10/minuto, escrituras 120/minuto) | `RATE_LIMIT_REGISTER=1000/hour`, `RATE_LIMIT_REFRESH=1000/minute`, `RATE_LIMIT_ANALYZE=1000/minute`, `RATE_LIMIT_ANALYZE_USER=1000/minute`, `RATE_LIMIT_PACKING=1000/minute`, `RATE_LIMIT_LOGIN_IP=1000/15 minutes`, `RATE_LIMIT_WRITE_USER=1000/minute`, `RATE_LIMIT_WRITE_IP=1000/minute` (una línea cada una) | `make dev` |
 | **P-12** | Límite de escrituras por usuario bajo (PM-Q06) | P-11 y, **al final**, `RATE_LIMIT_WRITE_USER=5/minute` | `make dev` |
 | **P-13** | Límite de descargas de etiquetas bajo (PM-V06) | `RATE_LIMIT_BOX_LABELS=3/minute` | `make dev` |
+| **P-14** | Límite bajo de crear/actualizar/regenerar el planificador (PM-W12) | `RATE_LIMIT_PLANNER_REGENERATE=3/minute` | `make dev` |
 
-Para P-08…P-13 parte siempre de la copia: `cp .env.dev.bak .env.dev`, añade las dos líneas al final (la última gana
+Para P-08…P-14 parte siempre de la copia: `cp .env.dev.bak .env.dev`, añade las dos líneas al final (la última gana
 sobre la línea vacía de `.env.example`) y ejecuta `make dev`.
 
 **Comandos para restablecer estado** (en la BD local de dev; en pro usa `-p moveeasy-pro`, `--profile pro`,
@@ -1555,6 +1556,138 @@ chat() { curl -s -w ' HTTP %{http_code}\n' -X POST localhost:8000/api/v1/assista
 - ☐ OK  ☐ KO  Notas: ______
 
 
+### Bloque W — Planificador de mudanza (spec 09)
+
+> Cada mudanza tiene su planificador (`/moves/<id>/planner`, enlazado desde el detalle de la mudanza). Los casos con `curl`
+> usan los usuarios de `make seed-demo` (`demo@moveeasy.dev` y `demo2@moveeasy.dev`, contraseña `Demo-Mudanza-2026`).
+> Todo el bloque se ejecuta en dev. Para ver tareas «vencidas» sin esperar días puedes poner una fecha de mudanza muy
+> cercana (hoy o mañana): las tareas de fases lejanas se comprimen a hoy (no vencen), así que las vencidas aparecen al
+> **dejar pasar días** (o al repetir el caso un día después con las tareas sin hacer). Preámbulo de los casos con `curl`:
+>
+> ```bash
+> API=http://localhost:8000/api/v1
+> token() { curl -s -X POST $API/auth/login -H 'content-type: application/json' -d "{\"email\":\"$1\",\"password\":\"Demo-Mudanza-2026\"}" | python3 -c 'import sys,json; print(json.load(sys.stdin)["access_token"])'; }
+> A=$(token demo@moveeasy.dev); B=$(token demo2@moveeasy.dev)
+> MOVE_A=$(curl -s $API/moves -H "authorization: Bearer $A" | python3 -c 'import sys,json; print(json.load(sys.stdin)[0]["id"])')
+> ```
+
+> Estado de este bloque: los casos **no han sido ejecutados a mano todavía** (quedan **pendientes de ejecución por el
+> autor**); lo que cubren sí está probado de forma automática (ver la trazabilidad de la spec 09): unitarios del dominio
+> (con propiedades) y de la aplicación, repositorios SQL con Postgres real, la API con dos usuarios y Vitest con axe.
+
+#### PM-W01 · Crear el planificador con una fecha lejana
+- **Valida:** spec 09 CA-1, CA-2, CA-11; §5.1 y §5.2.
+- **Precondiciones:** dev con `make seed-demo`; sesión iniciada como `demo@moveeasy.dev`.
+- **Pasos:** 1. **Mis mudanzas → Mi mudanza de prueba** y pulsa **Planificador**. 2. Pulsa **Crear mi planificador** sin tocar nada. 3. Escribe una fecha **pasada** (o borra la fecha) y repite. 4. Pon una fecha **dentro de 70 días**, elige «Con una empresa de mudanza» y marca «Tengo mascotas». 5. **Crear mi planificador**. 6. Mira las secciones y la barra de progreso. 7. Recarga la página.
+- **Esperado:** 2 y 3. El foco va al campo de fecha y aparece su error asociado («Indica la fecha de la mudanza.» / «La fecha no puede ser anterior a hoy.»); no se envía nada al servidor. 5. «Planificador creado con N tareas.» (unas 35). 6. Cinco secciones con encabezado (2 meses antes, 1 mes antes, 1 semana antes, Día de la mudanza, Después de la mudanza); cada tarea es una casilla con su título y su «Fecha límite»; ninguna lleva «Ajustada por poco margen»; salen las de mascotas y las de empresa, y **no** las de furgoneta. La barra dice «0 de N tareas completadas (0 %)». 7. Todo sigue igual (persistido).
+- **Verificado por el autor:** **Pendiente de ejecución por el autor.**
+- ☐ OK  ☐ KO  Notas: ______
+
+#### PM-W02 · Crear con poco margen (10 días)
+- **Valida:** spec 09 CA-3, §5.2 (compresión), caso límite 2.
+- **Precondiciones:** una mudanza sin planificador (crea otra desde «Mis mudanzas»).
+- **Pasos:** 1. Planificador → fecha **dentro de 10 días**, perfil por defecto. 2. Crear. 3. Mira las tareas de «2 meses antes» y «1 mes antes».
+- **Esperado:** 3. Esas tareas siguen en **su fase** pero con fecha límite **de hoy** y el texto «Ajustada por poco margen»; llevan «⏰ Vence pronto» (icono y texto). Las de «1 semana antes», «Día de la mudanza» y «Después» conservan su fecha. Con el perfil por defecto aparecen más tareas (por ejemplo, las de empresa y las de furgoneta a la vez): es intencionado.
+- **Verificado por el autor:** **Pendiente de ejecución por el autor.**
+- ☐ OK  ☐ KO  Notas: ______
+
+#### PM-W03 · Marcar y desmarcar tareas (aria-live, progreso y persistencia)
+- **Valida:** spec 09 CA-5, CA-11; casos 10 y 18.
+- **Precondiciones:** PM-W01 hecho.
+- **Pasos:** 1. Con el teclado, `Tab` hasta la primera casilla y pulsa la barra espaciadora. 2. Marca otra con el ratón. 3. Desmarca la primera. 4. Pulsa **Omitir** en una tercera y luego **Recuperar tarea**. 5. Recarga la página y abre la mudanza desde otro navegador con la misma cuenta. 6. Con un lector de pantalla repite el paso 1.
+- **Esperado:** 1. La casilla se marca y el foco **no se mueve**; una región `aria-live="polite"` anuncia «Tarea completada. 1 de N»; la barra sube (`role="progressbar"` con valor y texto «1 de N tareas completadas (x %)»). 3. «Tarea marcada como pendiente. …». 4. «Tarea omitida…» y la tarea muestra «Omitida» con texto; las omitidas no cuentan en el denominador. 5. El estado persiste entre recargas y dispositivos. 6. El lector anuncia una vez cada cambio.
+- **Verificado por el autor:** **Pendiente de ejecución por el autor** (teclado y `aria-live` están automatizados en Vitest; falta el lector de pantalla).
+- ☐ OK  ☐ KO  Notas: ______
+
+#### PM-W04 · Reprogramar una tarea y restablecer la fecha
+- **Valida:** spec 09 §5.5, caso límite 11.
+- **Precondiciones:** PM-W01 hecho.
+- **Pasos:** 1. En una tarea de plantilla abre **Nota y fecha**. 2. Pon una fecha pasada y **Cambiar fecha**. 3. Pon una fecha posterior a 60 días después de la mudanza. 4. Pon una fecha válida (dentro del rango). 5. Pulsa **Restablecer fecha**.
+- **Esperado:** 2 y 3. Error asociado al campo («La fecha no puede ser anterior a hoy.» / «…no puede superar los 60 días posteriores a la mudanza.») y no se envía nada. 4. La tarea muestra «Reprogramada», la nueva fecha y el anuncio «Fecha cambiada al …». 5. Vuelve la fecha calculada y desaparece «Reprogramada».
+- **Verificado por el autor:** **Pendiente de ejecución por el autor.**
+- ☐ OK  ☐ KO  Notas: ______
+
+#### PM-W05 · Tarea personalizada y texto hostil
+- **Valida:** spec 09 CA-6, CA-10; casos límite 12, 13 y 14.
+- **Precondiciones:** PM-W01 hecho.
+- **Pasos:** 1. En «Añadir una tarea propia» pulsa **Añadir tarea** vacío. 2. Escribe el título `<b>Llamar</b> al casero 🍷` y una fecha a 5 días de la mudanza; añade. 3. Añade una nota `<script>alert(1)</script>` a esa tarea (Nota y fecha → Guardar nota). 4. Intenta **Borrar** una tarea de plantilla (no hay botón) y **Omítela**. 5. Borra tu tarea propia. 6. Con `curl` intenta borrar una de plantilla: `curl -s -w '\n%{http_code}\n' -X DELETE "$API/moves/$MOVE_A/planner/items/<id de plantilla>" -H "authorization: Bearer $A"`.
+- **Esperado:** 1. El foco va al título con su error. 2. La tarea aparece como casilla con el título **literal** (sin negrita) y la etiqueta «Tarea propia»; está en la fase que corresponde a su fecha. 3. La nota sale como texto, sin ejecutar nada. 4. Solo las propias tienen «Borrar»; las de plantilla se omiten. 5. «Tarea borrada.» 6. `422` con `TEMPLATE_ITEM_NOT_DELETABLE`.
+- **Verificado por el autor:** **Pendiente de ejecución por el autor.**
+- ☐ OK  ☐ KO  Notas: ______
+
+#### PM-W06 · Cambiar la fecha con tareas hechas, omitidas, reprogramadas y propias
+- **Valida:** spec 09 CA-4, caso límite 6.
+- **Precondiciones:** PM-W03 a PM-W05 hechos (hay tareas hechas, una omitida, una reprogramada y una propia).
+- **Pasos:** 1. Pulsa **Cambiar fecha o datos**. 2. Cambia la fecha a **14 días más tarde** y pulsa **Revisar cambios**. 3. Lee el diálogo. 4. **Cancelar** y comprueba que nada cambió. 5. Repite 2 y pulsa **Aplicar cambios**. 6. Comprueba cada tipo de tarea.
+- **Esperado:** 3. Un diálogo (foco dentro, `Esc` lo cierra) resume el efecto: «Se actualizarán N fechas o textos de tareas pendientes. Lo que ya has hecho, omitido, reprogramado o añadido tú no se toca.» 4. Cancelar no guarda nada. 6. Las **hechas** y **omitidas** conservan su estado y fecha; la **reprogramada** conserva la fecha que elegiste; la **propia** no cambia; las demás pendientes se desplazan 14 días. Aparece «Planificador actualizado…».
+- **Verificado por el autor:** **Pendiente de ejecución por el autor.**
+- ☐ OK  ☐ KO  Notas: ______
+
+#### PM-W07 · Cambiar el perfil (se añaden y se quitan tareas)
+- **Valida:** spec 09 CA-4, §5.4, caso límite 7.
+- **Precondiciones:** planificador con «Tengo mascotas» marcado (PM-W01); marca como **hecha** «Organiza dónde estarán tus mascotas durante la mudanza».
+- **Pasos:** 1. **Cambiar fecha o datos** → desmarca «Tengo mascotas» y marca «Me cambio de municipio». 2. **Revisar cambios**. 3. Aplica.
+- **Esperado:** 2. El diálogo dice cuántas tareas se añaden (empadronamiento, centro de salud…) y cuántas pendientes se quitan (veterinario, chip). 3. Desaparecen las pendientes de mascotas, **se conserva la hecha** y aparecen las del cambio de municipio.
+- **Verificado por el autor:** **Pendiente de ejecución por el autor.**
+- ☐ OK  ☐ KO  Notas: ______
+
+#### PM-W08 · Calcular las cajas y regenerar (aparece la tarea de frágiles)
+- **Valida:** spec 09 CA-2, §5.3 (hechos), caso límite 5.
+- **Precondiciones:** una mudanza **sin objetos** con planificador creado.
+- **Pasos:** 1. Comprueba que **no** está «Compra protección extra para objetos frágiles». 2. Añade a una habitación objetos delicados (por ejemplo 12 «Vaso/copa») y mira **Plan de cajas** para confirmar que hay cajas delicadas. 3. Vuelve al planificador y pulsa **Actualizar con mi plan de cajas**. 4. Pulsa otra vez.
+- **Esperado:** 1. No está. 3. «Checklist actualizado: 1 añadidas, 0 actualizadas, 0 quitadas.» y aparece la tarea con el enlace «Estimar cajas». 4. «El checklist ya estaba al día.» (idempotente). Con una mudanza de más de 60 cajas en «Por mi cuenta» aparece además «Valora contratar ayuda profesional».
+- **Verificado por el autor:** **Pendiente de ejecución por el autor.**
+- ☐ OK  ☐ KO  Notas: ______
+
+#### PM-W09 · Otro usuario no ve ni toca el planificador de una mudanza ajena [prod]
+- **Valida:** spec 09 CA-8; OWASP A01 (IDOR); casos límite 15.
+- **Precondiciones:** preámbulo del bloque; la mudanza `MOVE_A` de A tiene planificador (PM-W01).
+- **Pasos:** 1. Como A: `curl -s $API/moves/$MOVE_A/planner/items -H "authorization: Bearer $A"` y anota un `id` de tarea (`ITEM_A`). 2. Como **B**, con el mismo `MOVE_A`: `curl -s -w '\n%{http_code}\n' $API/moves/$MOVE_A/planner -H "authorization: Bearer $B"`; repite con `/items`, `/progress` y `-X PATCH .../items/$ITEM_A -d '{"note":"hack"}'`. 3. Como B con un `move_id` inventado (`00000000-0000-4000-8000-000000000000`). 4. Sin cabecera `Authorization`. 5. Como A comprueba que la nota de la tarea no cambió.
+- **Esperado:** 2 y 3. **El mismo** `404 NOT_FOUND` en ambos casos (no se revela si la mudanza o la tarea existen). 4. `401 UNAUTHORIZED`. 5. La nota sigue vacía.
+- **Verificado por el autor:** **Pendiente de ejecución por el autor.**
+- ☐ OK  ☐ KO  Notas: ______
+
+#### PM-W10 · Dos pestañas a la vez: conflicto de versión
+- **Valida:** spec 09 CA-9, caso límite 9.
+- **Precondiciones:** planificador creado.
+- **Pasos:** 1. Abre el planificador en **dos pestañas**. 2. En la pestaña 1: **Cambiar fecha o datos** → marca «Necesito un trastero» → Revisar → Aplicar. 3. En la pestaña 2 (sin recargar): marca «Tengo niños en edad escolar» → Revisar cambios → Aplicar cambios. 4. Con `curl` envía un `PUT` sin `expected_version`: `curl -s -w '\n%{http_code}\n' -X PUT "$API/moves/$MOVE_A/planner" -H "authorization: Bearer $A" -H 'content-type: application/json' -d '{"move_date":"2027-03-01"}'`.
+- **Esperado:** 3. El diálogo se cierra y un aviso explica «El planificador ha cambiado en otra pestaña o dispositivo. Hemos recargado los datos…»; la pantalla muestra ya el cambio de la pestaña 1 y no se perdió nada. 4. `422 VALIDATION_ERROR` (falta `expected_version`).
+- **Verificado por el autor:** **Pendiente de ejecución por el autor.**
+- ☐ OK  ☐ KO  Notas: ______
+
+#### PM-W11 · Borrar el planificador (y en cascada)
+- **Valida:** spec 09 D9, CA-8; borrado de cuenta.
+- **Precondiciones:** una mudanza con planificador y tareas propias.
+- **Pasos:** 1. **Eliminar planificador**, **Cancelar** en el diálogo. 2. **Eliminar planificador** y confirma. 3. Comprueba en la BD: `$PSQL -c "SELECT count(*) FROM moveeasy.checklist_items;"`. 4. Crea otro planificador y **borra la mudanza** desde «Mis mudanzas»; repite la consulta. 5. (Opcional, con un usuario de prueba) crea un planificador y **borra la cuenta**.
+- **Esperado:** 1. No se borra nada. 2. «Planificador eliminado.» y vuelve el formulario de alta; el contador de tareas de esa mudanza es 0 y la mudanza sigue existiendo. 4 y 5. Al borrar la mudanza o la cuenta desaparecen planificador y tareas.
+- **Verificado por el autor:** **Pendiente de ejecución por el autor.**
+- ☐ OK  ☐ KO  Notas: ______
+
+#### PM-W12 · Límite de peticiones (429)
+- **Valida:** spec 09 §6, OWASP A04.
+- **Precondiciones:** preparación **P-14** (`RATE_LIMIT_PLANNER_REGENERATE=3/minute`).
+- **Pasos:** 1. En el planificador pulsa **Actualizar con mi plan de cajas** cuatro veces seguidas (o `for i in 1 2 3 4; do curl -s -o /dev/null -w '%{http_code}\n' -X POST "$API/moves/$MOVE_A/planner/regenerate" -H "authorization: Bearer $A"; done`).
+- **Esperado:** `200 200 200 429` con `Retry-After`; en pantalla «Demasiadas peticiones. Espera N segundos y vuelve a intentarlo.» Las lecturas (listar, progreso) siguen funcionando.
+- **Verificado por el autor:** **Pendiente de ejecución por el autor.**
+- ☐ OK  ☐ KO  Notas: ______
+
+#### PM-W13 · Asistente y ayuda contextual
+- **Valida:** spec 09 §8 (chat y ayudas de campo).
+- **Precondiciones:** planificador creado; sesión iniciada.
+- **Pasos:** 1. En una tarea con pregunta (p. ej. «Compra cajas y material de embalaje») pulsa **Preguntar al asistente**. 2. No pulses Enviar; cierra con `Esc`. 3. Abre el asistente y, en el formulario de alta (o en «Cambiar fecha o datos»), enfoca «¿Cómo te vas a mudar?» y «Tengo mascotas».
+- **Esperado:** 1. Se abre el panel con la pregunta escrita en «Tu mensaje» y el foco en el campo; **no se envía sola**. 3. El chat indica «Pregunta sobre el campo: …» (por la leyenda del grupo o de la casilla) y su respuesta usa la ayuda del catálogo.
+- **Verificado por el autor:** **Pendiente de ejecución por el autor.**
+- ☐ OK  ☐ KO  Notas: ______
+
+#### PM-W14 · Accesibilidad del planificador
+- **Valida:** spec 09 CA-11; WCAG AA.
+- **Precondiciones:** planificador con tareas y alguna vencida o próxima; extensión axe o Lighthouse.
+- **Pasos:** 1. Recorre toda la pantalla solo con el teclado (formulario, filtros, casillas, «Nota y fecha», botones). 2. Observa el foco. 3. Pasa axe. 4. Comprueba que la urgencia («Vencida», «Vence pronto»), «Hecha», «Omitida» y «Ajustada por poco margen» se leen sin depender del color (modo escala de grises). 5. Activa «Reducir movimiento» en el sistema.
+- **Esperado:** 1. Todo es alcanzable y operable; los controles tienen nombre accesible (`fieldset/legend` en las preguntas). 2. Contorno azul grueso visible. 3. Sin violaciones *serious*/*critical*. 4. Todo lleva icono **y** texto. 5. No hay animaciones.
+- **Verificado por el autor:** **Pendiente de ejecución por el autor.**
+- ☐ OK  ☐ KO  Notas: ______
+
+
 ## 5. Registro de resultados y hallazgos
 
 ### 5.1 Plantilla de registro (copia esta tabla en tu informe)
@@ -1611,14 +1744,14 @@ tuyos.
 El encabezado de la guía dice «Casos ejecutados: N de M; pendientes del autor: K». **M** es el número de casos
 (`grep -c '^#### PM-' docs/pruebas-manuales.md`), **N** los que llevan «Verificado por el autor: ✔» (aunque una parte
 concreta sea no verificable en local, y así se indica en el caso) y **K = M − N** los que no pueden ejecutarse sin
-algo que el autor aún no tiene. Hoy son 19: PM-E07 (Gemini real, spec 04), PM-J03 (lector de pantalla, spec 04),
+algo que el autor aún no tiene. Hoy son 33: PM-E07 (Gemini real, spec 04), PM-J03 (lector de pantalla, spec 04),
 PM-M06 y PM-M07 (Gemini real, spec 06), PM-R05 (lector de pantalla, spec 06), PM-S07 (fallos reales de
-Supabase, spec 05a) PM-T10 a PM-T13 (Gemini real y Supabase, spec 07a), PM-U06 (Gemini real, spec 07b) y PM-V01 a PM-V08 (etiquetas de cajas, spec 08: redactados y automatizados, sin ejecutar a mano todavía). Ningún caso se marca ☐ OK sin que
+Supabase, spec 05a) PM-T10 a PM-T13 (Gemini real y Supabase, spec 07a), PM-U06 (Gemini real, spec 07b) PM-V01 a PM-V08 (etiquetas de cajas, spec 08) y PM-W01 a PM-W14 (planificador, spec 09): estos últimos, redactados y automatizados, sin ejecutar a mano todavía. Ningún caso se marca ☐ OK sin que
 alguien lo haya ejecutado: las casillas son para quien repita la guía.
 
 ## 6. Trazabilidad
 
-Leyenda: **PM-xx** = caso manual de esta guía (los bloques M a R son de la spec 06; la L es de la 03b; la T, de la 07a; la U, de la 07b; la V, de la 08); **Auto** = lo cubren los tests automáticos del repo (`pytest`,
+Leyenda: **PM-xx** = caso manual de esta guía (los bloques M a R son de la spec 06; la L es de la 03b; la T, de la 07a; la U, de la 07b; la V, de la 08; la W, de la 09); **Auto** = lo cubren los tests automáticos del repo (`pytest`,
 `vitest`, `e2e`), sin paso manual útil; **NVL** = no verificable en local (queda para la Fase B).
 
 ### Spec 06 — Inventario por habitación, análisis ampliado y plan de cajas
@@ -1643,6 +1776,25 @@ Leyenda: **PM-xx** = caso manual de esta guía (los bloques M a R son de la spec
 | CA-16 cero violaciones axe *serious*/*critical* y flujo completo con teclado | PM-R01, PM-R02, PM-R03, PM-R04; lector de pantalla PM-R05 (**NVL** por el autor) |
 | CA-17 esta guía: bloques M a R, trazabilidad y plantilla de evaluación | **Parcial: 103 de 108 casos ejecutados al cerrar la spec 06** (el recuento actual está en el encabezado). Pendientes del autor: PM-M06, PM-M07 (Gemini real), PM-R05 (lector de pantalla) y, de las specs anteriores, PM-E07 y PM-J03. La plantilla de evaluación (§7) y la medición de coste (§8) están redactadas y **sin rellenar** (requieren fotos y clave reales) |
 | CA-18 README: inventario, catálogo ampliado y limitaciones | README «Inventario por habitación (spec 06)»; Auto (`tests/architecture`) |
+
+### Spec 09 — Planificador de mudanza
+
+| Criterio | Casos / cobertura |
+|---|---|
+| CA-1 `PUT /planner` crea el planificador y el checklist en las cinco fases con resumen | PM-W01; Auto (`test_planner_api.py`, `test_planner.py`) |
+| CA-2 personalización determinista según perfil y hechos del plan | PM-W01, PM-W08; Auto (`test_planner_rules.py` con propiedades, API) |
+| CA-3 con poco margen se comprime a hoy sin cambiar de fase | PM-W02; Auto (`test_ca3_*`, `DueDateCalculator`) |
+| CA-4 cambiar fecha o perfil reconcilia sin perder el trabajo del usuario y es idempotente | PM-W06, PM-W07; Auto (matriz de `reconcile`, propiedad de idempotencia, API) |
+| CA-5 el estado persiste y `completed_at` y el progreso se actualizan | PM-W03; Auto |
+| CA-6 tareas propias: añadir, editar nota y fecha, borrar, dentro de los límites | PM-W05; Auto |
+| CA-7 `GET /progress` coherente con las tareas | PM-W03; Auto (`test_ca7_*`) |
+| CA-8 aislamiento entre usuarios (404 uniforme) y 401 sin autenticar | PM-W09; Auto (dos usuarios, Postgres real) |
+| CA-9 dos escrituras concurrentes no se pisan (409 por versión) | PM-W10; Auto (concurrencia real contra Postgres) |
+| CA-10 texto saneado y pintado como texto; logs sin notas ni títulos | PM-W05, PM-W11; Auto (`test_ca10_*`) |
+| CA-11 UI con teclado, ARIA, sin depender del color y contraste AA | PM-W03, PM-W14 (lector de pantalla: **NVL** por el autor); Auto (Vitest, axe) |
+| CA-12 catálogo validado al arrancar y en CI | Auto (`test_planner_catalog.py`, `test_task_catalog.py`, arranque fail-fast) |
+| CA-13 `ChecklistReader` de solo lectura filtrado por propietario | Auto (`test_planner_layers.py`) |
+| CA-14 cobertura ≥ 80 % en domain y application, lint y CI en verde | Auto (`make lint`, `make test`, `make web-test`); CI: **NVL** (GitHub Actions) |
 
 ### Spec 08 — Etiquetas de cajas en PDF
 

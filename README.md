@@ -519,6 +519,7 @@ puede asignar `owner_id`, `source` ni `status`):
 | `POST /api/v1/rooms/{id}/items/import` | Guarda una propuesta de forma **atómica**: `mode` `add` o `replace_ai` (devuelve `item_ids` en el orden de la propuesta) |
 | `GET /api/v1/moves/{id}/packing-plan?content_level=` | Plan de cajas, calculado en cada petición a partir del inventario (no se guarda) |
 | `GET /api/v1/moves/{id}/box-labels.pdf` | PDF de etiquetas de las cajas (spec 08, sección siguiente) |
+| `/api/v1/moves/{id}/planner…` | Planificador de mudanza: checklist por fases (spec 09, más abajo) |
 | `GET /api/v1/catalog?q=` | Catálogo con búsqueda; `ETag` = hash del contenido, `304` con `If-None-Match` |
 
 Códigos nuevos: `RESOURCE_LIMIT_REACHED` (409, límite de mudanzas, habitaciones, objetos o cajas del plan, sin guardado
@@ -647,6 +648,77 @@ en el bloque V de [`docs/pruebas-manuales.md`](docs/pruebas-manuales.md).
 - **OWASP:** A01 propiedad comprobada en el caso de uso y 404 uniforme (test con dos usuarios); A03 sin `Paragraph` con
   texto de usuario y nombre de fichero fijo; A04 límites, tiempo máximo, generación fuera del bucle de eventos y rate
   limit; A05 cabeceras de descarga; A06 versión fijada y `pip-audit` en el CI; A09 logs sin contenido.
+
+## Planificador de mudanza (spec 09)
+
+Desde **Mis mudanzas → Planificador** cada mudanza tiene un **checklist personalizado por fases**: 2 meses antes, 1 mes
+antes, 1 semana antes, el día de la mudanza y después. Indicas la fecha y unas pocas preguntas de contexto (solo
+opciones y casillas: cómo te mudas, si la vivienda es alquilada, ascensores, mascotas, niños, trastero y cambio de
+municipio) y se generan unas 35 tareas con **fecha límite calculada**. Puedes marcarlas, omitirlas, reprogramarlas,
+anotarlas y añadir tareas propias; el progreso queda guardado.
+
+- **Determinista, sin IA ni coste:** las tareas salen de un catálogo versionado en el repositorio
+  (`data/planner/task_catalog.v1.json`, 44 plantillas) con reglas sencillas (`all`/`any`, `eq`, `in`, `is_true`, `gte`).
+  Un dato que no sabes («No lo sé») **sobreincluye** tareas: mejor una de más que olvidar una necesaria.
+- **Poco margen:** si una fecha ya pasó, la tarea se muestra con fecha de hoy y la etiqueta «Ajustada por poco margen»,
+  sin cambiar de fase. Las tareas de gestiones se mueven al día hábil más cercano (sin festivos).
+- **Tu trabajo está a salvo:** al cambiar la fecha o el perfil, o con **«Actualizar con mi plan de cajas»** (añade, por
+  ejemplo, la protección para frágiles cuando ya has calculado las cajas), solo se recalculan las tareas *pendientes*
+  que no hayas reprogramado; lo hecho, omitido, reprogramado y tus tareas propias no se tocan. Antes de aplicar un cambio
+  se muestra un resumen («se añadirán 3 tareas, se quitarán 2…»).
+- **Una por mudanza**, con su propia fecha (no se sincroniza con la fecha de la mudanza del inventario).
+
+| Endpoint (`/api/v1/moves/{move_id}/planner…`) | Qué hace |
+|---|---|
+| `PUT ` | Crea o actualiza fecha + perfil y reconcilia. Al actualizar exige `expected_version` (409 `VERSION_CONFLICT` si otra pestaña se adelantó). `?dry_run=true` solo calcula el efecto |
+| `GET `, `DELETE ` | Fecha, perfil y versión; borra el planificador y sus tareas |
+| `GET /items?phase=&status=&urgency=` | Tareas ordenadas (fecha, prioridad, orden del catálogo) con su urgencia (`overdue`, `due_soon`, `upcoming`) |
+| `PATCH /items/{id}` | `status`, `note`, `due_date` o `reset_due_date` |
+| `POST /items`, `DELETE /items/{id}` | Tareas propias (máx. 100; 300 en total). Las de plantilla no se borran: se omiten |
+| `POST /regenerate` | Reconcilia con el catálogo y el plan de cajas actuales |
+| `GET /progress` | Totales, porcentaje, desglose por fase, vencidas y próximas |
+
+Errores con el formato estándar: 401, 404 `NOT_FOUND` (mudanza o tarea de otro usuario, indistinguible de una
+inexistente) o `PLANNER_NOT_FOUND`, 409 `VERSION_CONFLICT` / `LIMIT_REACHED`, 422 (`INVALID_MOVE_DATE`,
+`INVALID_DUE_DATE`, `TEMPLATE_ITEM_NOT_DELETABLE`, `VALIDATION_ERROR`) y 429 `RATE_LIMITED` con `Retry-After`.
+
+**Cómo probarlo** (dev: `make dev && make seed-demo`, usuario `demo@moveeasy.dev` / `Demo-Mudanza-2026`):
+
+```bash
+API=http://localhost:8000/api/v1
+TOKEN=$(curl -s -X POST $API/auth/login -H 'content-type: application/json' \
+  -d '{"email":"demo@moveeasy.dev","password":"Demo-Mudanza-2026"}' | python3 -c 'import sys,json; print(json.load(sys.stdin)["access_token"])')
+MOVE=$(curl -s $API/moves -H "authorization: Bearer $TOKEN" | python3 -c 'import sys,json; print(json.load(sys.stdin)[0]["id"])')
+FECHA=$(python3 -c 'import datetime; print(datetime.date.today()+datetime.timedelta(days=70))')
+curl -s -X PUT "$API/moves/$MOVE/planner" -H "authorization: Bearer $TOKEN" -H 'content-type: application/json' \
+  -d "{\"move_date\": \"$FECHA\", \"profile\": {\"moving_mode\": \"company\", \"has_pets\": true}}"
+curl -s "$API/moves/$MOVE/planner/progress" -H "authorization: Bearer $TOKEN"
+```
+
+O desde la interfaz (`http://localhost:3000`, y `:3001` en `make pro` / `make pro-supabase`): detalle de la mudanza →
+**Planificador**. Los pasos manuales completos (fecha lejana y con poco margen, marcar, reprogramar, tareas propias,
+cambiar fecha o perfil, regenerar, dos usuarios, borrar) están en el bloque W de
+[`docs/pruebas-manuales.md`](docs/pruebas-manuales.md).
+
+**Decisiones y límites (v1):**
+- **Privacidad:** el perfil son solo enums y booleanos (nada de nombres ni edades). Las notas y los títulos de tus
+  tareas se guardan como texto plano, se sanean (NFC, sin caracteres de control) y se pintan siempre como texto; **no
+  se escriben en logs** (solo ids, contadores y duración). Todo se borra con la mudanza o con la cuenta.
+- **Contenido:** los textos del catálogo son orientativos y **no afirman plazos legales**: remiten a comprobarlos con el
+  organismo, el ayuntamiento o el contrato. No hay festivos locales, recordatorios, PDF ni exportación a calendario.
+- **Catálogo versionado:** se valida al arrancar (la app no arranca con uno inválido) y en el CI
+  (`tests/integration/infrastructure/test_task_catalog.py`): ids únicos, desfases dentro de su fase, solo campos y
+  operadores permitidos y `guide_topic` existente en el corpus del asistente.
+- **Concurrencia:** `version` optimista; dos pestañas no se pisan (la segunda recibe un aviso y se recarga).
+- **Hoy:** se calcula con `PLANNER_TIMEZONE` (por defecto `Europe/Madrid`).
+- **Asistente:** cada tarea con pregunta tiene «Preguntar al asistente» (abre el chat con la pregunta escrita, sin
+  enviarla) y los campos del cuestionario tienen ayuda contextual. Habilita las herramientas de la spec 07c: el puerto
+  `ChecklistReader` es de solo lectura y filtra siempre por propietario.
+- **OWASP:** A01 el propietario sale del token y se filtra en la consulta, 404 uniforme (test con dos usuarios); A03
+  esquemas estrictos, saneado y renderizado como texto, sin `dangerouslySetInnerHTML`; A04 límites de tareas, límites
+  de peticiones (`PUT`/regenerar leen el plan de cajas), transacción única y versión optimista; A05 catálogo validado al
+  arrancar; A08 condiciones con lista blanca de campos y operadores, sin `eval`; A09 logs sin contenido; privacidad: solo
+  booleanos, borrado propio y en cascada; A06 sin dependencias nuevas.
 
 ## Asistente de chat (spec 07a)
 
@@ -810,7 +882,7 @@ src/moveeasy/
   interfaces/api/  # FastAPI: routers, schemas, errores, guardia de tamaño, rate limit y auth
   interfaces/cli/  # seed_demo (usuarios y mudanzas de ejemplo, solo dev) y set_quota
   main.py          # construye la app; los adaptadores los elige interfaces/api/composition.py
-data/              # catálogo de volúmenes y reglas de embalaje versionados (con sus ficheros .lock.json)
+data/              # catálogo de volúmenes, reglas de embalaje y planner/ (catálogo de tareas) versionados
 specs/             # especificaciones SDD
 scripts/           # docker_smoke.sh (smoke de la imagen runtime, usado por el CI)
 Dockerfile         # stages dev y runtime

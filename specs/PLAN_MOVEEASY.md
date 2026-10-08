@@ -213,3 +213,16 @@ Supuesto de horas: **lun–jue 1,5 h**, **sáb 3 h**, viernes y domingos libres 
 - [x] Documentación: README, bloque V de la guía de pruebas manuales y trazabilidad
 - [ ] Pendiente del autor: PM-V01 a PM-V08 (revisión visual del PDF impreso, lector de pantalla) y CI en verde en GitHub Actions al abrir la PR
 
+## Spec 09 — Planificador de mudanza (checklist por fases)
+
+- [x] Paso 0 y 1: mapeo del repo y spec cerrada (v1.0). Un planificador por mudanza; fecha independiente de `Move.move_date`
+- [x] Catálogo versionado de 44 tareas (`data/planner/task_catalog.v1.json`) y validador con carga fail-fast
+- [x] Dominio: condiciones, fechas (día hábil y compresión), saneado, urgencia, progreso y `reconcile` idempotente
+- [x] Aplicación: casos de uso y puertos (`ChecklistReader` de solo lectura), versión optimista y vista previa
+- [x] Infraestructura: migración 0007, repositorios SQL y `PlanFactsProvider` sobre el plan de cajas
+- [x] API: `/moves/{id}/planner` (PUT, GET, DELETE, items, regenerate, progress) con límites y errores
+- [x] Frontend: formulario, lista por fases, progreso, filtros, tareas propias, confirmación con vista previa y 409
+- [x] Integración con el chat (pregunta precargada sin enviar) y ayudas de campo (catálogo 1.1.0)
+- [x] Documentación: README, bloque W de la guía de pruebas manuales y trazabilidad
+- [ ] Pendiente del autor: PM-W01 a PM-W14 (revisión visual, lector de pantalla) y CI en verde en GitHub Actions al abrir la PR
+

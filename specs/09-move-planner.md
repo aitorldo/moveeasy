@@ -358,3 +358,22 @@ Reglas de validación: `id` único en kebab-case; `offset_days` dentro del rango
 4. **Identificadores:** `owner_id` en lugar de `user_id`.
 5. **Catálogo:** `app_link` ∈ {`box_labels`, `box_estimate`}, ambos llevan a `/moves/{id}/packing`. Una condición puede ser una hoja suelta, un `all` o un `any`. `category` ∈ {`logistica`, `embalaje`, `tramites`, `hogar`, `familia`, `mascotas`}.
 6. **Hechos del plan:** se leen con el nivel de contenido `normal`.
+
+## 18. Ajustes al implementar (v1.0 final)
+
+Decisiones menores tomadas al codificar; ninguna cambia un criterio de aceptación.
+
+1. **Vista previa (`dry_run`)**: `PUT .../planner?dry_run=true` calcula `{created, updated, removed, kept}` sin guardar nada. Es lo que alimenta el diálogo de confirmación del §8 («se añadirán 3 y se quitarán 2 tareas pendientes»). La respuesta lleva `applied: false`. Crear con `dry_run` tampoco crea el planificador.
+2. **Versión**: `regenerate` también incrementa `version` (con control optimista): dos regeneraciones simultáneas, o una regeneración y un `PUT` a la vez, no se pisan (409 `VERSION_CONFLICT`). Actualizar con `expected_version` y crear con `expected_version` (el cliente creía que existía) devuelven 409; actualizar sin él, 422.
+3. **Respuesta de `PUT` y `regenerate`**: `{planner, summary, applied}`; `PUT` devuelve 201 al crear y 200 al actualizar o en la vista previa.
+4. **Códigos de error nuevos** (formato estándar): `PLANNER_NOT_FOUND`, `VERSION_CONFLICT`, `LIMIT_REACHED`, `TEMPLATE_ITEM_NOT_DELETABLE`, `INVALID_MOVE_DATE` e `INVALID_DUE_DATE` (422). Una mudanza o tarea ajena es `NOT_FOUND`; `PLANNER_NOT_FOUND` solo si la mudanza es del usuario.
+5. **Límites de peticiones** (por usuario, tras autenticar): `RATE_LIMIT_PLANNER_REGENERATE` (6/min) para `PUT` y `regenerate`, que leen el plan de cajas, y `RATE_LIMIT_PLANNER_WRITE` (60/min) para el resto de escrituras. Los `PUT` también pasan por la guardia de cuerpo e IP de las escrituras del inventario.
+6. **Puerto del catálogo**: se llama `TaskCatalogRepository` (el nombre `TaskCatalog` es la entidad del dominio). `ChecklistReader` solo tiene `get_item` y `list_items`.
+7. **Hechos del plan**: `has_fragile_items` = hay cajas delicadas en el plan `normal` (incluye el contenido delicado **estimado** de la spec 02, no solo objetos marcados como frágiles); sin objetos, plan demasiado grande o inventario inválido → `PlanFacts()` (nunca falla el alta).
+8. **`GET /planner/progress`**: `next_pending` son las 5 pendientes con la fecha más temprana (las vencidas incluidas, porque son las más urgentes). El frontend calcula el progreso en local con las mismas fórmulas para que la barra responda al instante.
+9. **Zona horaria**: `PLANNER_TIMEZONE` (por defecto `Europe/Madrid`) se valida al arrancar; «hoy» sale de `Clock` + esa zona.
+10. **Catálogo**: 44 tareas (10 en `2_months`, 11 en `1_month`, 9 en `1_week`, 6 en `d_day`, 8 en `after`). Los textos no afirman plazos legales (test automático) y `guide_topic` es el `id` de un documento del corpus (las tareas de trámites llevan `null`: no hay guías de trámites).
+11. **Ayudas de campo (07a)**: ruta `/moves/[id]/planner` con 14 campos; el catálogo pasa a la versión 1.1.0.
+12. **Chat**: `AssistantProvider` expone `draft`, `setDraft` y `openWith(texto)`; el botón «Preguntar al asistente» escribe la pregunta y abre el panel **sin enviarla**.
+13. **CORS**: se añade `PUT` a los métodos admitidos.
+

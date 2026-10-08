@@ -505,6 +505,8 @@ def test_e2e_relaxes_only_the_api_limits_that_a_suite_would_exhaust_and_runs_pla
         "RATE_LIMIT_WRITE_USER",  # spec 06: las escrituras del inventario también se relajan
         "RATE_LIMIT_WRITE_IP",
         "ANALYSIS_DAILY_QUOTA_PER_USER=3",
+        "REGISTRATION_MODE=open",  # spec 03c: por defecto el registro está cerrado
+        "CAPTCHA_PROVIDER=disabled",
     ):
         assert name in block
     assert (

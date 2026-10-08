@@ -17,19 +17,32 @@ export function generateNonce(): string {
   return btoa(String.fromCharCode(...bytes));
 }
 
+export const TURNSTILE_ORIGIN = "https://challenges.cloudflare.com";
+
 /**
  * CSP estricta en pro: scripts propios con nonce (sin unsafe-inline ni unsafe-eval), conexiones
  * solo al mismo origen e imágenes propias o `blob:` (vista previa). En dev se relaja solo lo
  * que exige el servidor de desarrollo: `unsafe-eval` (React) y el websocket de recarga.
  */
-export function buildCsp({ nonce, dev }: { nonce: string; dev: boolean }): string {
+export function buildCsp({
+  nonce,
+  dev,
+  captcha = false,
+}: {
+  nonce: string;
+  dev: boolean;
+  /** Solo la pantalla de registro (spec 03c): permite el widget de Cloudflare Turnstile. */
+  captcha?: boolean;
+}): string {
+  const turnstile = captcha ? [TURNSTILE_ORIGIN] : [];
   const directives: Record<string, string[]> = {
     "default-src": ["'self'"],
-    "script-src": ["'self'", `'nonce-${nonce}'`, ...(dev ? ["'unsafe-eval'"] : [])],
+    "script-src": ["'self'", `'nonce-${nonce}'`, ...turnstile, ...(dev ? ["'unsafe-eval'"] : [])],
     "style-src": ["'self'"],
     "img-src": ["'self'", "blob:"],
     "font-src": ["'self'"],
-    "connect-src": ["'self'", ...(dev ? ["ws:", "wss:"] : [])],
+    "connect-src": ["'self'", ...turnstile, ...(dev ? ["ws:", "wss:"] : [])],
+    ...(captcha ? { "frame-src": [TURNSTILE_ORIGIN] } : {}),
     "object-src": ["'none'"],
     "base-uri": ["'self'"],
     "form-action": ["'self'"],

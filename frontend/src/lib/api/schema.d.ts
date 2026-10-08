@@ -44,6 +44,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/config/public": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Public Config
+         * @description Modo de registro y datos públicos del captcha (spec 03c §5.4). Sin autenticación y sin
+         *     caché: solo `open`, `provider` y `site_key`; nunca secretos.
+         */
+        get: operations["public_config_api_v1_config_public_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/register": {
         parameters: {
             query?: never;
@@ -1345,6 +1366,23 @@ export interface components {
             /** Volume M3 */
             volume_m3: string;
         };
+        /** PublicConfigCaptcha */
+        PublicConfigCaptcha: {
+            /** Provider */
+            provider: string;
+            /** Site Key */
+            site_key: string;
+        };
+        /** PublicConfigRegistration */
+        PublicConfigRegistration: {
+            /** Open */
+            open: boolean;
+            captcha: components["schemas"]["PublicConfigCaptcha"] | null;
+        };
+        /** PublicConfigResponse */
+        PublicConfigResponse: {
+            registration: components["schemas"]["PublicConfigRegistration"];
+        };
         /** ReadyResponse */
         ReadyResponse: {
             /** Status */
@@ -1359,6 +1397,8 @@ export interface components {
             email: string;
             /** Password */
             password: string;
+            /** Captcha Token */
+            captcha_token?: string | null;
         };
         /** RegisterResponse */
         RegisterResponse: {
@@ -1689,6 +1729,26 @@ export interface operations {
             };
         };
     };
+    public_config_api_v1_config_public_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicConfigResponse"];
+                };
+            };
+        };
+    };
     register_api_v1_auth_register_post: {
         parameters: {
             query?: never;
@@ -1720,7 +1780,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description FORBIDDEN (Origin no permitido) */
+            /** @description FORBIDDEN (Origin no permitido) | REGISTRATION_CLOSED */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -1738,7 +1798,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description VALIDATION_ERROR */
+            /** @description VALIDATION_ERROR | CAPTCHA_REQUIRED | CAPTCHA_FAILED */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -1756,7 +1816,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description SERVICE_UNAVAILABLE */
+            /** @description SERVICE_UNAVAILABLE | CAPTCHA_UNAVAILABLE */
             503: {
                 headers: {
                     [name: string]: unknown;
@@ -1798,7 +1858,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description FORBIDDEN (Origin no permitido) */
+            /** @description FORBIDDEN (Origin no permitido) | REGISTRATION_CLOSED */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -1816,7 +1876,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description VALIDATION_ERROR */
+            /** @description VALIDATION_ERROR | CAPTCHA_REQUIRED | CAPTCHA_FAILED */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -1834,7 +1894,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description SERVICE_UNAVAILABLE */
+            /** @description SERVICE_UNAVAILABLE | CAPTCHA_UNAVAILABLE */
             503: {
                 headers: {
                     [name: string]: unknown;
@@ -1874,7 +1934,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description FORBIDDEN (Origin no permitido) */
+            /** @description FORBIDDEN (Origin no permitido) | REGISTRATION_CLOSED */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -1892,7 +1952,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description VALIDATION_ERROR */
+            /** @description VALIDATION_ERROR | CAPTCHA_REQUIRED | CAPTCHA_FAILED */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -1910,7 +1970,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description SERVICE_UNAVAILABLE */
+            /** @description SERVICE_UNAVAILABLE | CAPTCHA_UNAVAILABLE */
             503: {
                 headers: {
                     [name: string]: unknown;
@@ -1948,7 +2008,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description FORBIDDEN (Origin no permitido) */
+            /** @description FORBIDDEN (Origin no permitido) | REGISTRATION_CLOSED */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -1966,7 +2026,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description VALIDATION_ERROR */
+            /** @description VALIDATION_ERROR | CAPTCHA_REQUIRED | CAPTCHA_FAILED */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -1984,7 +2044,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description SERVICE_UNAVAILABLE */
+            /** @description SERVICE_UNAVAILABLE | CAPTCHA_UNAVAILABLE */
             503: {
                 headers: {
                     [name: string]: unknown;

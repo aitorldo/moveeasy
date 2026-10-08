@@ -123,10 +123,11 @@ web-test: check-docker dev-env ## Frontend: Vitest con cobertura (>= 80 % en lib
 # Los límites por IP de la API (registro, refresh...) y la cuota diaria harían fallar una suite que
 # crea decenas de usuarios: aquí se relajan SOLO para el e2e (variables del shell > .env.dev). La cuota
 # queda en 3 para poder agotarla. `make dev` restablece los valores de .env.dev. Los límites de login
-# por (email, IP) se dejan como están: el e2e los prueba. Requiere Node.js en el host (y Chrome).
+# por (email, IP) se dejan como están: el e2e los prueba. El registro se abre sin captcha (solo dev, spec 03c):
+# la suite crea los usuarios por la UI y la API. Requiere Node.js en el host (y Chrome).
 e2e: check-docker dev-env ## Playwright contra el stack de dev (relaja los límites de la API; luego `make dev` los restablece). Requiere Node.js y Chrome
 	@command -v $(firstword $(NPX)) >/dev/null 2>&1 || { echo "make e2e necesita Node.js ($(NPX)) en el host."; exit 1; }
-	@RATE_LIMIT_REGISTER=1000/hour RATE_LIMIT_REFRESH=1000/minute RATE_LIMIT_ANALYZE=1000/minute \
+	@REGISTRATION_MODE=open CAPTCHA_PROVIDER=disabled RATE_LIMIT_REGISTER=1000/hour RATE_LIMIT_REFRESH=1000/minute RATE_LIMIT_ANALYZE=1000/minute \
 	  RATE_LIMIT_ANALYZE_USER=1000/minute RATE_LIMIT_PACKING=1000/minute RATE_LIMIT_LOGIN_IP="1000/15 minutes" \
 	  RATE_LIMIT_WRITE_USER=1000/minute RATE_LIMIT_WRITE_IP=1000/minute \
 	  ANALYSIS_DAILY_QUOTA_PER_USER=3 $(DEV) up -d --build --wait || { echo "dev no arrancó. Mira los logs: make logs ENV=dev"; exit 1; }

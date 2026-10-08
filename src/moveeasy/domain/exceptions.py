@@ -85,3 +85,7 @@ class InvalidDueDateError(DomainError, ValueError):
 
 class InvalidPlannerTextError(DomainError, ValueError):
     """Título o nota vacíos, demasiado largos o con contenido no admitido."""
+
+
+class ExpectedVersionRequiredError(DomainError, ValueError):
+    """Actualizar un planificador existente exige `expected_version` (spec 09 caso 9)."""

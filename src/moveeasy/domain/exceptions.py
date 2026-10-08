@@ -37,3 +37,12 @@ class WeakPasswordError(DomainError, ValueError):
     def __init__(self, reason: WeakPasswordReason) -> None:
         self.reason = reason
         super().__init__(f"Contraseña no válida: {reason.name}")
+
+
+class NoBoxesMatchError(DomainError):
+    """No hay cajas que etiquetar: la mudanza no tiene cajas o los filtros no devuelven ninguna
+    (spec 08 §5.1)."""
+
+
+class TooManyBoxesError(DomainError):
+    """Se piden más etiquetas que el máximo por PDF (spec 08 §5.5)."""

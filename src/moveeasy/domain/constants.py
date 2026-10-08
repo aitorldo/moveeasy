@@ -63,3 +63,10 @@ DEFAULT_MAX_OBJECT_VOLUME_M3 = Decimal("25")
 # Máximo de cajas de un plan: acota el trabajo y el tamaño de la respuesta (una casa real ronda
 # las cientos de cajas). Configurable; se rechaza con un error de límite de recursos.
 DEFAULT_MAX_PLAN_BOXES = 5000
+
+# Spec 08 (etiquetas de cajas)
+MAX_ITEMS_PER_LABEL = 8  # líneas de contenido por etiqueta; el resto se resume
+DEFAULT_MAX_BOXES_PER_PDF = 200
+LABEL_NAME_MAX_CHARS = 60  # nombre de objeto: 2 líneas de ~30 caracteres
+LABEL_ROOM_MAX_CHARS = 30
+LABEL_MOVE_MAX_CHARS = 40

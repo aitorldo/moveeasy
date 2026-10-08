@@ -16,6 +16,7 @@ from moveeasy.domain.enums import ImportMode, RoomType
 from moveeasy.domain.inventory import Move, Room, RoomItem
 from moveeasy.domain.labels import BoxLabel, LabelLayout
 from moveeasy.domain.packing import PackingRules
+from moveeasy.domain.planner import TaskCatalog
 from moveeasy.domain.session import RefreshToken
 from moveeasy.domain.user import Email, User
 from moveeasy.domain.value_objects import ImageInput
@@ -297,3 +298,11 @@ class LabelRenderer(ABC):
 
     @abstractmethod
     def render(self, labels: Sequence[BoxLabel], layout: LabelLayout) -> bytes: ...
+
+
+class TaskCatalogRepository(ABC):
+    """Catálogo versionado de tareas del planificador (spec 09 §7), validado al arrancar."""
+
+    @abstractmethod
+    def get_catalog(self) -> TaskCatalog:
+        """Síncrono: el catálogo vive en memoria."""

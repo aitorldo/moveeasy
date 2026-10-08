@@ -46,3 +46,42 @@ class NoBoxesMatchError(DomainError):
 
 class TooManyBoxesError(DomainError):
     """Se piden más etiquetas que el máximo por PDF (spec 08 §5.5)."""
+
+
+# --- Spec 09 (planificador de mudanza) ---
+
+
+class InvalidTaskCatalogError(DomainError, ValueError):
+    """El catálogo de tareas del planificador incumple sus reglas (nombra la tarea y el campo)."""
+
+
+class PlannerNotFoundError(DomainError):
+    """La mudanza no tiene planificador todavía."""
+
+
+class VersionConflictError(DomainError):
+    """`expected_version` no coincide con la versión guardada (otra pestaña se adelantó)."""
+
+
+class InvalidMoveDateError(DomainError, ValueError):
+    """La fecha de mudanza está fuera de [hoy, hoy + 730 días] (spec 09 §5.1)."""
+
+
+class ItemNotFoundError(DomainError):
+    """La tarea no existe o es de otro usuario (indistinguibles, spec 09 §6)."""
+
+
+class LimitReachedError(DomainError):
+    """Se alcanzó el máximo de tareas personalizadas o totales del planificador."""
+
+
+class TemplateItemNotDeletableError(DomainError):
+    """Las tareas de plantilla no se borran: se omiten (spec 09 §5.5)."""
+
+
+class InvalidDueDateError(DomainError, ValueError):
+    """La fecha límite está fuera de [hoy, fecha de mudanza + 60 días]."""
+
+
+class InvalidPlannerTextError(DomainError, ValueError):
+    """Título o nota vacíos, demasiado largos o con contenido no admitido."""

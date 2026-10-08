@@ -621,6 +621,36 @@ describe("estado de las consultas a los datos", () => {
     expect(announcement()).toContain("Dos habitaciones y una caja."); // al final, la respuesta entera
   });
 
+  it.each([
+    ["get_move_overview", "Consultando tu panorama de mudanza…", "Panorama de mudanza consultado"],
+    ["list_checklist_tasks", "Revisando tu checklist…", "Checklist consultado"],
+    ["get_upcoming_tasks", "Buscando tareas próximas…", "Tareas próximas consultadas"],
+    ["get_task_details", "Consultando el detalle de la tarea…", "Detalle de la tarea consultado"],
+    ["search_checklist_tasks", "Buscando en tu checklist…", "Búsqueda en tu checklist realizada"],
+  ])("test_ac15_%s: la etiqueta en español es texto visible y se anuncia con aria-live", async (tool, label, doneLabel) => {
+    const stream = controlled();
+    chatReturns(() => stream.response);
+    renderChat();
+    const { user } = await openPanel();
+    await ask(user, "¿Qué me toca esta semana?");
+    const heard: string[] = [];
+    const watcher = new MutationObserver(() => {
+      const text = announcement().replace(/^\|/, "");
+      if (text && heard.at(-1) !== text) heard.push(text);
+    });
+    watcher.observe(document.body, { subtree: true, childList: true, characterData: true });
+    stream.push(running(label, tool));
+    expect(await inChat().findByText(label)).toBeVisible();
+    stream.push(consulted(doneLabel, tool));
+    stream.push(token("Te toca esto."));
+    stream.push(done());
+    stream.close();
+    await inChat().findByText("Te toca esto.");
+    watcher.disconnect();
+    expect(heard).toContain(label);
+    expect(inChat().getByText(new RegExp(`Consultado en tus datos: ${doneLabel}`))).toBeVisible();
+  });
+
   it("una consulta fallida se anuncia y se muestra, y la respuesta sigue", async () => {
     chatReturns(() =>
       sse(
@@ -697,8 +727,40 @@ describe("preguntas sugeridas", () => {
       "¿Por qué salen tantas cajas?",
       "¿Qué tengo de frágil?",
       "¿Cómo empaqueto la vajilla?",
+      "¿Qué me toca hacer esta semana?",
+      "¿Cuánto llevo hecho de mi checklist?",
     ]);
     expect(chips.every((c) => c.tagName === "BUTTON" && c.getAttribute("type") === "button")).toBe(true);
+  });
+
+  it("test_ac15_six_chips_have_unique_accessible_names_a_logical_tab_order_and_wrap_on_small_screens", async () => {
+    chatReturns(() => sse(token("ok"), done()));
+    renderChat();
+    const { user } = await openPanel();
+    const list = screen.getByRole("list", { name: "Preguntas sugeridas" });
+    const chips = within(list).getAllByRole("button");
+    expect(chips).toHaveLength(6);
+    expect(new Set(chips.map((c) => c.getAttribute("aria-label") ?? c.textContent)).size).toBe(6);
+    expect(list.className).toContain("flex-wrap"); // en móvil pasan a otra línea, sin scroll horizontal
+    expect(screen.getByRole("list", { name: "Conversación" }).className).toContain("overflow-y-auto");
+    // orden de tabulación = orden visual: de la última sugerida hacia atrás con Mayús+Tab
+    screen.getByRole("textbox", { name: "Tu mensaje" }).focus();
+    const seen: (string | null)[] = [];
+    for (let n = 0; n < 6; n++) {
+      await user.tab({ shift: true });
+      seen.unshift(document.activeElement?.textContent ?? null);
+    }
+    expect(seen).toEqual(chips.map((c) => c.textContent));
+  });
+
+  it("test_ac15_the_checklist_chips_are_sent_as_ordinary_messages_with_the_current_screen", async () => {
+    chatReturns(() => sse(token("Te toca esto."), done()));
+    renderChat();
+    const { user } = await openPanel();
+    await user.click(screen.getByRole("button", { name: "¿Qué me toca hacer esta semana?" }));
+    await inChat().findByText("Te toca esto.");
+    expect(bodies[0]?.messages).toEqual([{ role: "user", content: "¿Qué me toca hacer esta semana?" }]);
+    expect(bodies[0]?.screen_context.route).toBeTruthy();
   });
 
   it("al pulsar una se envía como un mensaje normal y desaparecen", async () => {

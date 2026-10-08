@@ -40,7 +40,7 @@ LIMIT_NOTE = (
 )
 
 
-class _ChecklistTool(AssistantTool):
+class ChecklistTool(AssistantTool):
     def __init__(
         self,
         moves: MoveReader,
@@ -53,7 +53,7 @@ class _ChecklistTool(AssistantTool):
         self._calendar, self._limits = calendar, limits
 
 
-class ListChecklistTasks(_ChecklistTool):
+class ListChecklistTasks(ChecklistTool):
     PHASE = EnumArg("phase", "Fase del checklist.", tuple(p.value for p in Phase))
     STATUS = EnumArg("status", "Estado de la tarea.", tuple(s.value for s in ItemStatus))
     URGENCY = EnumArg(
@@ -118,7 +118,7 @@ def _empty(no_planner: ToolResult) -> ToolResult:
     return no_planner
 
 
-class GetUpcomingTasks(_ChecklistTool):
+class GetUpcomingTasks(ChecklistTool):
     WITHIN = IntArg("within_days", "Cuántos días hacia delante mirar desde hoy.", 1, 60, 7)
     OVERDUE = BoolArg("include_overdue", "Incluir también las tareas ya vencidas.", True)
     LIMIT = IntArg("limit", "Máximo de tareas a devolver.", 1, MAX_TOOL_RESULT_ITEMS, 10)

@@ -245,6 +245,124 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/moves/{move_id}/box-labels.pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Box Labels
+         * @description Etiquetas imprimibles de las cajas (spec 08). El PDF se genera en memoria y no se guarda;
+         *     se calcula siempre con el inventario actual y conserva la numeración global al filtrar.
+         */
+        get: operations["box_labels_api_v1_moves__move_id__box_labels_pdf_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/moves/{move_id}/planner": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Planner */
+        get: operations["get_planner_api_v1_moves__move_id__planner_get"];
+        /**
+         * Upsert Planner
+         * @description Crea o actualiza fecha y perfil y reconcilia el checklist. En una actualización exige
+         *     `expected_version`. Con `dry_run=true` solo calcula el efecto (cuántas tareas se añaden, cambian
+         *     o quitan) para el diálogo de confirmación; no guarda nada.
+         */
+        put: operations["upsert_planner_api_v1_moves__move_id__planner_put"];
+        post?: never;
+        /** Delete Planner */
+        delete: operations["delete_planner_api_v1_moves__move_id__planner_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/moves/{move_id}/planner/items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Items */
+        get: operations["list_items_api_v1_moves__move_id__planner_items_get"];
+        put?: never;
+        /** Create Item */
+        post: operations["create_item_api_v1_moves__move_id__planner_items_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/moves/{move_id}/planner/items/{item_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete Item */
+        delete: operations["delete_item_api_v1_moves__move_id__planner_items__item_id__delete"];
+        options?: never;
+        head?: never;
+        /** Update Item */
+        patch: operations["update_item_api_v1_moves__move_id__planner_items__item_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/moves/{move_id}/planner/regenerate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Regenerate
+         * @description Reconcilia con el catálogo y los hechos actuales del plan de cajas.
+         */
+        post: operations["regenerate_api_v1_moves__move_id__planner_regenerate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/moves/{move_id}/planner/progress": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Progress */
+        get: operations["progress_api_v1_moves__move_id__planner_progress_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/rooms/{room_id}": {
         parameters: {
             query?: never;
@@ -408,6 +526,12 @@ export interface components {
              */
             resets_at: string;
         };
+        /**
+         * AppLink
+         * @description Pantallas de MoveEasy a las que una tarea puede enlazar (lista cerrada).
+         * @enum {string}
+         */
+        AppLink: "box_labels" | "box_estimate";
         /** Body_analyze_room_api_v1_rooms_analyze_post */
         Body_analyze_room_api_v1_rooms_analyze_post: {
             /** File */
@@ -511,6 +635,11 @@ export interface components {
             /** Items */
             items: components["schemas"]["CatalogItemResponse"][];
         };
+        /**
+         * Category
+         * @enum {string}
+         */
+        Category: "logistica" | "embalaje" | "tramites" | "hogar" | "familia" | "mascotas";
         /** CategoryGroupResponse */
         CategoryGroupResponse: {
             category: components["schemas"]["ItemCategory"];
@@ -735,6 +864,11 @@ export interface components {
             /** Environment */
             environment: string;
         };
+        /**
+         * HousingOrigin
+         * @enum {string}
+         */
+        HousingOrigin: "rented" | "owned" | "other" | "unknown";
         /** ImportItemsRequest */
         ImportItemsRequest: {
             mode: components["schemas"]["ImportMode"];
@@ -835,6 +969,16 @@ export interface components {
              */
             updated_at: string;
         };
+        /**
+         * ItemStatus
+         * @enum {string}
+         */
+        ItemStatus: "pending" | "done" | "skipped";
+        /**
+         * LabelLayout
+         * @enum {string}
+         */
+        LabelLayout: "sheet_a4" | "single_a6";
         /** LoginRequest */
         LoginRequest: {
             /** Email */
@@ -909,6 +1053,11 @@ export interface components {
              */
             updated_at: string;
         };
+        /**
+         * MovingMode
+         * @enum {string}
+         */
+        MovingMode: "company" | "self" | "mixed" | "unknown";
         /** OmittedRoomResponse */
         OmittedRoomResponse: {
             /**
@@ -964,6 +1113,203 @@ export interface components {
             /** Warnings */
             warnings: string[];
         };
+        /**
+         * Phase
+         * @enum {string}
+         */
+        Phase: "2_months" | "1_month" | "1_week" | "d_day" | "after";
+        /** PlannerItemCreateRequest */
+        PlannerItemCreateRequest: {
+            /** Title */
+            title: string;
+            /**
+             * Due Date
+             * Format: date
+             */
+            due_date: string;
+            /**
+             * Note
+             * @default
+             */
+            note: string;
+        };
+        /** PlannerItemResponse */
+        PlannerItemResponse: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Template Id */
+            template_id: string | null;
+            /** Title */
+            title: string;
+            /** Description */
+            description: string;
+            phase: components["schemas"]["Phase"];
+            /**
+             * Due Date
+             * Format: date
+             */
+            due_date: string;
+            status: components["schemas"]["ItemStatus"];
+            priority: components["schemas"]["Priority"];
+            category: components["schemas"]["Category"] | null;
+            /** Is Custom */
+            is_custom: boolean;
+            /** Compressed */
+            compressed: boolean;
+            /** Due Date Overridden */
+            due_date_overridden: boolean;
+            /** Note */
+            note: string;
+            /** Guide Topic */
+            guide_topic: string | null;
+            /** Assistant Prompt */
+            assistant_prompt: string | null;
+            app_link: components["schemas"]["AppLink"] | null;
+            /** Completed At */
+            completed_at: string | null;
+            /** Sort Order */
+            sort_order: number;
+            urgency: components["schemas"]["Urgency"] | null;
+        };
+        /** PlannerItemUpdateRequest */
+        PlannerItemUpdateRequest: {
+            status?: components["schemas"]["ItemStatus"] | null;
+            /** Note */
+            note?: string | null;
+            /** Due Date */
+            due_date?: string | null;
+            /**
+             * Reset Due Date
+             * @default false
+             */
+            reset_due_date: boolean;
+        };
+        /** PlannerPhaseProgress */
+        PlannerPhaseProgress: {
+            phase: components["schemas"]["Phase"];
+            /** Total */
+            total: number;
+            /** Done */
+            done: number;
+            /** Skipped */
+            skipped: number;
+        };
+        /**
+         * PlannerProfile
+         * @description Solo enums y booleanos (D4): ni texto libre, ni nombres ni edades.
+         */
+        PlannerProfile: {
+            /** @default unknown */
+            moving_mode: components["schemas"]["MovingMode"];
+            /** @default unknown */
+            housing_origin: components["schemas"]["HousingOrigin"];
+            /** @default unknown */
+            elevator_origin: components["schemas"]["Tri"];
+            /** @default unknown */
+            elevator_destination: components["schemas"]["Tri"];
+            /**
+             * Change Municipality
+             * @default false
+             */
+            change_municipality: boolean;
+            /**
+             * Has Pets
+             * @default false
+             */
+            has_pets: boolean;
+            /**
+             * Has School Children
+             * @default false
+             */
+            has_school_children: boolean;
+            /**
+             * Needs Storage
+             * @default false
+             */
+            needs_storage: boolean;
+        };
+        /** PlannerProgressResponse */
+        PlannerProgressResponse: {
+            /** Total */
+            total: number;
+            /** Done */
+            done: number;
+            /** Skipped */
+            skipped: number;
+            /** Percent Done */
+            percent_done: number;
+            /** Overdue */
+            overdue: number;
+            /** By Phase */
+            by_phase: components["schemas"]["PlannerPhaseProgress"][];
+            /** Next Pending */
+            next_pending: components["schemas"]["PlannerItemResponse"][];
+        };
+        /** PlannerResponse */
+        PlannerResponse: {
+            /**
+             * Move Id
+             * Format: uuid
+             */
+            move_id: string;
+            /**
+             * Move Date
+             * Format: date
+             */
+            move_date: string;
+            profile: components["schemas"]["PlannerProfile"];
+            /** Version */
+            version: number;
+            /** Catalog Version */
+            catalog_version: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** PlannerSummary */
+        PlannerSummary: {
+            /** Created */
+            created: number;
+            /** Updated */
+            updated: number;
+            /** Removed */
+            removed: number;
+            /** Kept */
+            kept: number;
+        };
+        /** PlannerUpsertRequest */
+        PlannerUpsertRequest: {
+            /**
+             * Move Date
+             * Format: date
+             */
+            move_date: string;
+            profile?: components["schemas"]["PlannerProfile"];
+            /** Expected Version */
+            expected_version?: number | null;
+        };
+        /** PlannerUpsertResponse */
+        PlannerUpsertResponse: {
+            planner: components["schemas"]["PlannerResponse"];
+            summary: components["schemas"]["PlannerSummary"];
+            /** Applied */
+            applied: boolean;
+        };
+        /**
+         * Priority
+         * @enum {string}
+         */
+        Priority: "high" | "normal" | "low";
         /**
          * ProposalItemIn
          * @description Un objeto de la propuesta. Sin volúmenes: los calcula el backend (RN-2).
@@ -1214,6 +1560,11 @@ export interface components {
             /** Expires In */
             expires_in: number;
         };
+        /**
+         * Tri
+         * @enum {string}
+         */
+        Tri: "yes" | "no" | "unknown";
         /** UpdateItemRequest */
         UpdateItemRequest: {
             /** Name */
@@ -1246,6 +1597,11 @@ export interface components {
             name?: string | null;
             room_type?: components["schemas"]["RoomType"] | null;
         };
+        /**
+         * Urgency
+         * @enum {string}
+         */
+        Urgency: "overdue" | "due_soon" | "upcoming";
         /** UserResponse */
         UserResponse: {
             /**
@@ -2348,6 +2704,715 @@ export interface operations {
                 };
             };
             /** @description VALIDATION_ERROR */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description RATE_LIMITED */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    box_labels_api_v1_moves__move_id__box_labels_pdf_get: {
+        parameters: {
+            query?: {
+                layout?: components["schemas"]["LabelLayout"];
+                content_level?: components["schemas"]["ContentLevel"];
+                room_id?: string | null;
+                box_ids?: string[];
+            };
+            header?: never;
+            path: {
+                move_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description PDF con una etiqueta por caja */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": unknown;
+                };
+            };
+            /** @description UNAUTHORIZED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description NOT_FOUND (también los recursos de otro usuario) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description RESOURCE_LIMIT_REACHED */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VALIDATION_ERROR, NO_BOXES_MATCH, TOO_MANY_BOXES */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description RATE_LIMITED */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description LABEL_RENDER_FAILED */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_planner_api_v1_moves__move_id__planner_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                move_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlannerResponse"];
+                };
+            };
+            /** @description UNAUTHORIZED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description NOT_FOUND (también mudanzas y tareas de otro usuario) o PLANNER_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VERSION_CONFLICT o LIMIT_REACHED */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VALIDATION_ERROR, INVALID_MOVE_DATE, INVALID_DUE_DATE o TEMPLATE_ITEM_NOT_DELETABLE */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description RATE_LIMITED */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    upsert_planner_api_v1_moves__move_id__planner_put: {
+        parameters: {
+            query?: {
+                dry_run?: boolean;
+            };
+            header?: never;
+            path: {
+                move_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlannerUpsertRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlannerUpsertResponse"];
+                };
+            };
+            /** @description Planificador creado */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlannerUpsertResponse"];
+                };
+            };
+            /** @description UNAUTHORIZED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description NOT_FOUND (también mudanzas y tareas de otro usuario) o PLANNER_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VERSION_CONFLICT o LIMIT_REACHED */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VALIDATION_ERROR, INVALID_MOVE_DATE, INVALID_DUE_DATE o TEMPLATE_ITEM_NOT_DELETABLE */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description RATE_LIMITED */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    delete_planner_api_v1_moves__move_id__planner_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                move_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description UNAUTHORIZED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description NOT_FOUND (también mudanzas y tareas de otro usuario) o PLANNER_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VERSION_CONFLICT o LIMIT_REACHED */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VALIDATION_ERROR, INVALID_MOVE_DATE, INVALID_DUE_DATE o TEMPLATE_ITEM_NOT_DELETABLE */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description RATE_LIMITED */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    list_items_api_v1_moves__move_id__planner_items_get: {
+        parameters: {
+            query?: {
+                phase?: components["schemas"]["Phase"] | null;
+                status?: components["schemas"]["ItemStatus"] | null;
+                urgency?: components["schemas"]["Urgency"] | null;
+            };
+            header?: never;
+            path: {
+                move_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlannerItemResponse"][];
+                };
+            };
+            /** @description UNAUTHORIZED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description NOT_FOUND (también mudanzas y tareas de otro usuario) o PLANNER_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VERSION_CONFLICT o LIMIT_REACHED */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VALIDATION_ERROR, INVALID_MOVE_DATE, INVALID_DUE_DATE o TEMPLATE_ITEM_NOT_DELETABLE */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description RATE_LIMITED */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    create_item_api_v1_moves__move_id__planner_items_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                move_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlannerItemCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlannerItemResponse"];
+                };
+            };
+            /** @description UNAUTHORIZED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description NOT_FOUND (también mudanzas y tareas de otro usuario) o PLANNER_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VERSION_CONFLICT o LIMIT_REACHED */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VALIDATION_ERROR, INVALID_MOVE_DATE, INVALID_DUE_DATE o TEMPLATE_ITEM_NOT_DELETABLE */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description RATE_LIMITED */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    delete_item_api_v1_moves__move_id__planner_items__item_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                move_id: string;
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description UNAUTHORIZED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description NOT_FOUND (también mudanzas y tareas de otro usuario) o PLANNER_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VERSION_CONFLICT o LIMIT_REACHED */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VALIDATION_ERROR, INVALID_MOVE_DATE, INVALID_DUE_DATE o TEMPLATE_ITEM_NOT_DELETABLE */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description RATE_LIMITED */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    update_item_api_v1_moves__move_id__planner_items__item_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                move_id: string;
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlannerItemUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlannerItemResponse"];
+                };
+            };
+            /** @description UNAUTHORIZED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description NOT_FOUND (también mudanzas y tareas de otro usuario) o PLANNER_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VERSION_CONFLICT o LIMIT_REACHED */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VALIDATION_ERROR, INVALID_MOVE_DATE, INVALID_DUE_DATE o TEMPLATE_ITEM_NOT_DELETABLE */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description RATE_LIMITED */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    regenerate_api_v1_moves__move_id__planner_regenerate_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                move_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlannerUpsertResponse"];
+                };
+            };
+            /** @description UNAUTHORIZED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description NOT_FOUND (también mudanzas y tareas de otro usuario) o PLANNER_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VERSION_CONFLICT o LIMIT_REACHED */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VALIDATION_ERROR, INVALID_MOVE_DATE, INVALID_DUE_DATE o TEMPLATE_ITEM_NOT_DELETABLE */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description RATE_LIMITED */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    progress_api_v1_moves__move_id__planner_progress_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                move_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlannerProgressResponse"];
+                };
+            };
+            /** @description UNAUTHORIZED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description NOT_FOUND (también mudanzas y tareas de otro usuario) o PLANNER_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VERSION_CONFLICT o LIMIT_REACHED */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VALIDATION_ERROR, INVALID_MOVE_DATE, INVALID_DUE_DATE o TEMPLATE_ITEM_NOT_DELETABLE */
             422: {
                 headers: {
                     [name: string]: unknown;

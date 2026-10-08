@@ -44,6 +44,32 @@ TOOL_LABELS: dict[str, ToolLabels] = {
         "Estimación de cajas consultada",
         "No se pudo consultar la estimación de cajas",
     ),
+    # Spec 07c: checklist del planificador
+    "get_move_overview": ToolLabels(
+        "Consultando tu panorama de mudanza…",
+        "Panorama de mudanza consultado",
+        "No se pudo consultar tu panorama de mudanza",
+    ),
+    "list_checklist_tasks": ToolLabels(
+        "Revisando tu checklist…",
+        "Checklist consultado",
+        "No se pudo consultar tu checklist",
+    ),
+    "get_upcoming_tasks": ToolLabels(
+        "Buscando tareas próximas…",
+        "Tareas próximas consultadas",
+        "No se pudieron consultar tus tareas próximas",
+    ),
+    "get_task_details": ToolLabels(
+        "Consultando el detalle de la tarea…",
+        "Detalle de la tarea consultado",
+        "No se pudo consultar el detalle de la tarea",
+    ),
+    "search_checklist_tasks": ToolLabels(
+        "Buscando en tu checklist…",
+        "Búsqueda en tu checklist realizada",
+        "No se pudo buscar en tu checklist",
+    ),
     "list_fragile_items": ToolLabels(
         "Buscando tus objetos frágiles…",
         "Objetos frágiles consultados",

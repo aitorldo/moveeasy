@@ -9,7 +9,7 @@ from moveeasy.application.assistant.tools import AssistantTool
 from moveeasy.infrastructure.config import Settings
 from moveeasy.interfaces.api.composition import build_adapters
 
-NAMES = [
+READ_TOOLS_07B = [
     "explain_box_estimate",
     "get_box_contents",
     "get_room_objects",
@@ -17,6 +17,14 @@ NAMES = [
     "list_fragile_items",
     "list_rooms",
 ]
+CHECKLIST_TOOLS_07C = [
+    "get_move_overview",
+    "get_task_details",
+    "get_upcoming_tasks",
+    "list_checklist_tasks",
+    "search_checklist_tasks",
+]
+NAMES = sorted(READ_TOOLS_07B + CHECKLIST_TOOLS_07C)
 
 
 def registry(**settings):
@@ -24,7 +32,7 @@ def registry(**settings):
     return adapters.assistant_factory._tools  # noqa: SLF001
 
 
-def test_the_six_read_tools_are_registered_with_unique_names():
+def test_the_eleven_read_tools_are_registered_with_unique_names():
     tools = registry()
     assert not tools.is_empty()
     assert [spec.name for spec in tools.specs()] == NAMES  # ordenadas y sin duplicados
@@ -45,6 +53,20 @@ def test_tools_are_registered_once_and_unknown_names_do_not_resolve():
     assert isinstance(tools.get("list_boxes"), AssistantTool)
     with pytest.raises(ValueError):
         tools.register(tools.get("list_rooms"))  # nombre duplicado
+
+
+def test_07c_the_five_checklist_tools_are_registered_and_never_take_user_id_or_move_id():
+    tools = registry()
+    for name in CHECKLIST_TOOLS_07C:
+        schema = tools.get(name).spec.input_schema  # type: ignore[union-attr]
+        assert schema["additionalProperties"] is False, name
+        assert "user_id" not in json.dumps(schema) and "move_id" not in json.dumps(schema), name
+
+
+def test_07c_the_checklist_tools_use_the_same_limits_as_the_07b_ones():
+    tools = registry(assistant_tool_max_items=7, assistant_tool_max_result_chars=1234)
+    assert tools.get("list_checklist_tasks")._limits == ToolLimits(7, 1234)  # noqa: SLF001
+    assert tools.get("search_checklist_tasks")._limits == ToolLimits(7, 1234)  # noqa: SLF001
 
 
 def test_the_limits_come_from_the_settings():

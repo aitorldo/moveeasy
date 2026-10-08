@@ -11,7 +11,21 @@ SRC = Path(__file__).resolve().parents[2] / "src" / "moveeasy"
 PACKAGE = SRC / "application" / "assistant" / "read_tools"
 
 # Puertos de solo lectura que las herramientas SÍ pueden importar (07b-D-B8, D-B15)
-ALLOWED_PORTS = {"MoveReader", "RoomReader", "ItemReader", "PackingRulesRepository"}
+ALLOWED_PORTS = {
+    "MoveReader",
+    "RoomReader",
+    "ItemReader",
+    "PackingRulesRepository",
+    "TaskCatalogRepository",  # 07c: solo `get_catalog()` (test_checklist_tools_layers)
+}
+# Spec 07c §4: lista BLANCA explícita de lo que las herramientas del checklist importan de la 09.
+# No se relaja la prohibición general sobre `moveeasy.application.planner.*`: lo que no esté aquí
+# (ChecklistRepository, PlannerRepository, PlanFactsProvider, los casos de uso...) sigue prohibido.
+ALLOWED_PLANNER_IMPORTS = {
+    ("moveeasy.application.planner.ports", "ChecklistReader"),
+    ("moveeasy.application.planner.ports", "PlannerReader"),
+    ("moveeasy.application.planner.calendar", "LocalCalendar"),
+}
 # Casos de uso que las herramientas pueden reutilizar (no calculan nada propio, 07b-D4)
 ALLOWED_USE_CASES = {"moveeasy.application.build_packing_plan"}
 # Todo lo que sea un puerto con escritura o el estado de otros módulos
@@ -47,6 +61,8 @@ def imported_names(source: str) -> list[tuple[str, str]]:
 def write_port_offenders(source: str) -> list[str]:
     bad = []
     for module, name in imported_names(source):
+        if (module, name) in ALLOWED_PLANNER_IMPORTS:
+            continue
         if module.startswith(("moveeasy.infrastructure", "moveeasy.interfaces")):
             bad.append(f"{module}.{name}".rstrip("."))
         elif module == "moveeasy.application.ports" and (

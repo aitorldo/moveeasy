@@ -25,6 +25,7 @@ from moveeasy.application.errors import (
     InvalidEstimatedVolumeError,
     InvalidVisionResponseError,
     ItemNotResolvableError,
+    LabelRenderError,
     QuotaExceededError,
     ResourceLimitReachedError,
     ResourceNotFoundError,
@@ -41,7 +42,9 @@ from moveeasy.domain.exceptions import (
     InvalidEmailError,
     InvalidImageError,
     InvalidInventoryError,
+    NoBoxesMatchError,
     PlanTooLargeError,
+    TooManyBoxesError,
     WeakPasswordError,
 )
 from moveeasy.interfaces.api.rate_limiting import (
@@ -269,6 +272,23 @@ def register_exception_handlers(app: FastAPI) -> None:
     app.add_exception_handler(
         PlanTooLargeError,
         _vision_handler(409, "RESOURCE_LIMIT_REACHED", "Has alcanzado el límite permitido."),
+    )
+    # Etiquetas de cajas (spec 08 §6): errores de negocio -> 422; el fallo del motor -> 500 genérico
+    app.add_exception_handler(
+        NoBoxesMatchError,
+        _vision_handler(422, "NO_BOXES_MATCH", "No hay cajas que etiquetar con ese filtro."),
+    )
+    app.add_exception_handler(
+        TooManyBoxesError,
+        _vision_handler(
+            422, "TOO_MANY_BOXES", "Hay demasiadas cajas para un solo PDF. Filtra por habitación."
+        ),
+    )
+    app.add_exception_handler(
+        LabelRenderError,
+        _vision_handler(
+            500, "LABEL_RENDER_FAILED", "No se pudieron generar las etiquetas. Inténtalo de nuevo."
+        ),
     )
     # Autenticación (spec 03). Mensajes genéricos: no revelan si el email existe ni qué falló.
     app.add_exception_handler(

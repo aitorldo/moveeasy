@@ -25,6 +25,7 @@ from moveeasy.application.ports import (
     IdGenerator,
     ImageSanitizer,
     ItemRepository,
+    LabelRenderer,
     MoveRepository,
     PackingRulesRepository,
     PasswordHasher,
@@ -66,6 +67,7 @@ from moveeasy.infrastructure.packing_rules import (
     PackingRulesLoadError,
     ensure_rules_match_catalog,
 )
+from moveeasy.infrastructure.pdf.reportlab_renderer import ReportLabLabelRenderer
 from moveeasy.infrastructure.persistence.engine import create_engine
 from moveeasy.infrastructure.persistence.knowledge_store import (
     PgVectorKnowledgeStore,
@@ -125,6 +127,7 @@ class Adapters:
     move_repository: MoveRepository
     room_repository: RoomRepository
     item_repository: ItemRepository
+    label_renderer: LabelRenderer  # spec 08
     # --- Asistente (spec 07a) ---
     assistant_factory: AssistantFactory
     feedback_repository: FeedbackRepository
@@ -320,6 +323,7 @@ def build_adapters(
         move_repository=moves,
         room_repository=rooms,
         item_repository=inventory_items,
+        label_renderer=ReportLabLabelRenderer(),
         assistant_factory=assistant_factory,
         feedback_repository=feedback,
         field_help_catalog=field_help,

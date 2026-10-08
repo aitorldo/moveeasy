@@ -152,6 +152,12 @@ class Settings(BaseSettings):
     # Escrituras del inventario: por usuario (tras autenticar) y por IP, y tope del cuerpo
     rate_limit_write_user: str = "60/minute"
     rate_limit_write_ip: str = "120/minute"
+    # Etiquetas de cajas en PDF (spec 08 §5.5): tope de etiquetas, tiempo y tamaño del PDF, y
+    # límite de peticiones por usuario (tras autenticar)
+    max_boxes_per_pdf: int = Field(default=200, ge=1, le=2000)
+    label_render_timeout_s: float = Field(default=15.0, gt=0, le=120)
+    max_label_pdf_bytes: int = Field(default=10 * 1024 * 1024, gt=0, le=64 * 1024 * 1024)
+    rate_limit_box_labels: str = "10/minute"
     max_body_bytes_inventory: int = Field(default=256 * 1024, gt=0)
     # Path de la cookie de refresh: el que ve el navegador (si Next.js reenviara la API bajo
     # otra ruta, se ajusta aquí).
@@ -258,6 +264,7 @@ class Settings(BaseSettings):
         "rate_limit_analyze_user",
         "rate_limit_write_user",
         "rate_limit_write_ip",
+        "rate_limit_box_labels",
     )
     @classmethod
     def _valid_rate_limit(cls, value: str) -> str:

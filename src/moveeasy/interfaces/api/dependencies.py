@@ -13,6 +13,7 @@ from moveeasy.application.build_packing_plan import BuildPackingPlan
 from moveeasy.application.delete_account import DeleteAccount
 from moveeasy.application.errors import InvalidAccessTokenError
 from moveeasy.application.estimate_packing import EstimatePacking
+from moveeasy.application.generate_box_labels import GenerateBoxLabels
 from moveeasy.application.get_current_user import GetCurrentUser
 from moveeasy.application.inventory import (
     AddItem,
@@ -347,4 +348,26 @@ def get_build_packing_plan(request: Request, settings: SettingsDep) -> BuildPack
     return BuildPackingPlan(
         s.move_repository, s.room_repository, s.item_repository,
         s.catalog_repository, s.packing_rules_repository, max_boxes=settings.max_plan_boxes,
+    )  # fmt: skip
+
+
+# --- Etiquetas de cajas en PDF (spec 08) ------------------------------------------------------
+
+
+def enforce_box_labels_limit(user_id: CurrentUserId, request: Request) -> None:
+    """Spec 08 §5.5: límite por usuario (después de autenticar); la generación cuesta CPU."""
+    request.app.state.box_labels_limiter.check(str(user_id))
+
+
+def get_generate_box_labels(
+    request: Request,
+    settings: SettingsDep,
+    plan: Annotated[BuildPackingPlan, Depends(get_build_packing_plan)],
+) -> GenerateBoxLabels:
+    s = request.app.state
+    return GenerateBoxLabels(
+        s.move_repository, plan, s.label_renderer,
+        max_boxes=settings.max_boxes_per_pdf,
+        render_timeout_s=settings.label_render_timeout_s,
+        max_pdf_bytes=settings.max_label_pdf_bytes,
     )  # fmt: skip

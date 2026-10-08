@@ -196,6 +196,9 @@ ve `POSTGRES_PASSWORD`, la de `dev` no ve `GEMINI_API_KEY`).
 | `MAX_PLAN_BOXES` | `5000` | Máximo de cajas de un plan de cajas; si se supera, 409 `RESOURCE_LIMIT_REACHED` |
 | `UNCATALOGED_VOLUME_MIN_M3`, `UNCATALOGED_VOLUME_MAX_M3` | `0.01`, `3.00` | Cota del volumen de un objeto sin catalogar calculado por dimensiones (RN-2) |
 | `RATE_LIMIT_WRITE_USER`, `RATE_LIMIT_WRITE_IP` | `60/minute`, `120/minute` | Escrituras del inventario (crear, editar, borrar, importar) por usuario y por IP |
+| `MAX_BOXES_PER_PDF` | `200` | Máximo de etiquetas por PDF (spec 08); si se supera, 422 `TOO_MANY_BOXES` (usa filtros) |
+| `LABEL_RENDER_TIMEOUT_S`, `MAX_LABEL_PDF_BYTES` | `15`, `10485760` (10 MB) | Tiempo y tamaño máximos de la generación del PDF; si se superan, 500 `LABEL_RENDER_FAILED` |
+| `RATE_LIMIT_BOX_LABELS` | `10/minute` | Descargas de etiquetas por usuario (tras autenticar). Superarlo: 429 `RATE_LIMITED` con `Retry-After` |
 | `MAX_BODY_BYTES_INVENTORY` | `262144` (256 KB) | Tope del cuerpo JSON de las escrituras del inventario |
 | `TRUSTED_PROXY_HOPS` | `0` | Proxies de confianza delante de la app. `0` ignora `X-Forwarded-For` (IP del socket). En Cloud Run con URL directa, `1` |
 

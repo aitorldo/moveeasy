@@ -466,6 +466,15 @@ class AdminSettings(BaseSettings):
         return self.database_url
 
 
+class CreateUserSettings(AdminSettings):
+    """Lo que necesita `create_user` (spec 03c): la BD y los parámetros de Argon2, para que el hash
+    sea idéntico al del registro de la API. No exige APP_ENV, JWT_SECRET ni la clave de Gemini."""
+
+    argon2_time_cost: int = Field(default=3, gt=0)
+    argon2_memory_cost_kib: int = Field(default=65536, gt=0)
+    argon2_parallelism: int = Field(default=4, gt=0)
+
+
 class IngestSettings(BaseSettings):
     """Lo único que necesita la ingesta de conocimiento (mínimo privilegio): la BD, el entorno, la
     clave de Gemini (solo pro) y el modelo de embeddings. No exige JWT_SECRET ni las cuotas."""
@@ -542,6 +551,13 @@ def get_migration_settings() -> MigrationSettings:
 def get_ingest_settings() -> IngestSettings:
     try:
         return IngestSettings()
+    except ValidationError as exc:
+        raise ConfigurationError(_describe(exc)) from None
+
+
+def get_create_user_settings() -> CreateUserSettings:
+    try:
+        return CreateUserSettings()
     except ValidationError as exc:
         raise ConfigurationError(_describe(exc)) from None
 

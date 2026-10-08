@@ -140,3 +140,11 @@ class CatalogKeyUnknownError(ApplicationError):
 class ItemNotResolvableError(ApplicationError):
     """La acción pedida no se puede aplicar al objeto (no está pendiente de revisión o faltan
     los datos que la acción necesita)."""
+
+
+class LabelRenderError(ApplicationError):
+    """No se pudo generar el PDF de etiquetas (fallo del motor, tiempo o tamaño excedidos).
+    Mensaje genérico: sin detalles internos (spec 08 §6)."""
+
+    def __init__(self) -> None:
+        super().__init__("No se pudieron generar las etiquetas")

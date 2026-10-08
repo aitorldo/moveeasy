@@ -70,6 +70,7 @@ forbidden_modules = [
     "PIL",
     "httpx",
     "limits",
+    "reportlab",  # motor de PDF: solo tras el puerto LabelRenderer (spec 08)
 ]
 
 [[tool.importlinter.contracts]]
@@ -97,6 +98,7 @@ forbidden_modules = [
     "PIL",
     "httpx",
     "limits",
+    "reportlab",  # motor de PDF: solo tras el puerto LabelRenderer (spec 08)
 ]
 
 [[tool.importlinter.contracts]]

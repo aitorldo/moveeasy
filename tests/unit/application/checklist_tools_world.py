@@ -107,6 +107,8 @@ class ChecklistWorld:
     def task(self, move: Move, **kw: Any) -> ChecklistItem:
         base = make_unit_item(**kw)
         item = replace(base, owner_id=move.owner_id, move_id=move.id, id=kw.get("id_") or uuid4())
+        if item.is_custom:  # las propias no tienen categoría de catálogo (spec 09)
+            item = replace(item, category=None)
         self.store.items[item.id] = item
         return item
 

@@ -800,6 +800,38 @@ caja 3?» o «¿qué tengo de frágil?».
 - **Pendiente de ti:** con Gemini real hay que comprobar que el modelo configurado admite *function calling* con
   *streaming* (`pytest -m external`, guía PM-U05); si no, `ASSISTANT_LLM_MODEL=gemini-3.8-flash`.
 
+### Herramientas del checklist: «¿qué me toca esta semana?» (spec 07c)
+
+Con el planificador creado (spec 09), el asistente consulta también **tu checklist** con cinco herramientas más, igual
+de **solo lectura**: `get_move_overview` (fecha, días que faltan, fase, progreso, vencidas y siguiente tarea),
+`list_checklist_tasks` (filtros por fase, estado, urgencia, categoría y propias), `get_upcoming_tasks` (vencidas y
+próximos días), `get_task_details` (detalle y **por qué** te aparece la tarea) y `search_checklist_tasks` (búsqueda por
+palabras, sin distinguir mayúsculas ni tildes). Preguntas de ejemplo: «¿qué me toca esta semana?», «¿cuánto llevo
+hecho?», «¿cuántos días me quedan?», «¿tengo tareas vencidas?», «¿tengo algo del banco?», «¿por qué tengo la tarea de las
+mascotas?».
+
+- **Una sola mudanza por consulta**, la que estás viendo o, si no, la última que modificaste (la misma regla que las
+  herramientas de cajas). Ninguna herramienta recibe `move_id` ni `user_id`; el resultado indica `other_moves_exist`. Una
+  tarea de **otra** mudanza tuya se comporta como una ajena: `found:false`.
+- **Sin planificador**: todas responden `has_planner:false` (y `other_moves_exist`) sin error, y el asistente te sugiere
+  crearlo desde la pantalla de la mudanza.
+- **El modelo no calcula fechas ni cifras**: `days_from_today`, `urgency`, `percent_done` y los recuentos salen de las
+  mismas funciones de dominio que usa el planificador (hay tests que comparan ambas salidas con `GET /planner/progress`).
+- **Privacidad**: el perfil (mascotas, niños…) **no se expone**; solo aparece como motivo puntual al preguntar por una tarea
+  («Indicaste que tienes mascotas»). Las notas solo salen en `get_task_details`. Títulos y notas son texto del usuario:
+  llegan al modelo como **datos** delimitados (nunca como instrucciones) y no se escriben en logs. Las herramientas no
+  recalculan el plan de cajas (si una tarea depende de él lo indican con `depends_on_box_estimate`).
+- **Resultados acotados**: el tope efectivo es el de caracteres (`ASSISTANT_TOOL_MAX_RESULT_CHARS`); un resultado
+  recortado conserva lo más urgente y trae `truncated:true` y `total_matching` real. El asistente debe acotar con filtros.
+- **Interfaz**: cuatro etiquetas nuevas de estado en español («Revisando tu checklist…»…) anunciadas con `aria-live`, y
+  **dos preguntas sugeridas** más (seis en total, siempre visibles).
+- **Arquitectura**: solo se registraron herramientas: `AskAssistant`, el agente y los puertos de la 07a/07b no cambian. Un
+  test de arquitectura limita lo que importan a una lista blanca de puertos de lectura (`ChecklistReader`,
+  `PlannerReader`, `TaskCatalogRepository`, `LocalCalendar`).
+- **Limitaciones**: en dev el modelo es el *fake* y no llama a herramientas (se prueban con modelos de guion en los tests
+  y con Gemini real en pro); en pantallas muy bajas (p. ej. 360×640) los dos últimos chips obligan a desplazar el panel.
+  Evaluación manual con el modelo real: [`docs/evaluacion-asistente-checklist.md`](docs/evaluacion-asistente-checklist.md).
+
 ### Privacidad y uso de IA
 
 - **Qué se envía a Google (Gemini).** Cada mensaje del chat se envía a la API de Gemini junto con el resto de la

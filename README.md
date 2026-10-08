@@ -336,11 +336,12 @@ Autenticación propia con email y contraseña (Argon2id). El **access token** es
 rotatorio y se guarda hasheado en la BD; viaja en una cookie `HttpOnly` (`Secure` en pro, `SameSite=Lax`,
 `Path=/api/v1/auth`, configurable con `REFRESH_COOKIE_PATH`). Todo `/api/v1/auth/*` y `/api/v1/users/*`
 responde con `Cache-Control: no-store`. **Todo endpoint es privado salvo los públicos**: `/api/v1/auth/*` y
-`/health*` (y `/docs` en dev); un test recorre las rutas de la app y falla si aparece una privada sin autenticar.
+`/api/v1/config/public`, `/health*` (y `/docs` en dev); un test recorre las rutas de la app y falla si aparece una privada sin autenticar.
 
 | Método y ruta | Auth | Éxito | Errores |
 |---|---|---|---|
-| `POST /api/v1/auth/register` `{email, password}` | No | `201` `{id, email}` | `409 EMAIL_ALREADY_REGISTERED`, `422`, `429` |
+| `POST /api/v1/auth/register` `{email, password, captcha_token?}` | No | `201` `{id, email}` | `403 REGISTRATION_CLOSED`, `409 EMAIL_ALREADY_REGISTERED`, `422` (`CAPTCHA_REQUIRED`, `CAPTCHA_FAILED`), `429`, `503 CAPTCHA_UNAVAILABLE` (spec 03c) |
+| `GET /api/v1/config/public` | No | `200` `{registration: {open, captcha: {provider, site_key} \| null}}`, `Cache-Control: no-store` | — |
 | `POST /api/v1/auth/login` `{email, password}` | No | `200` `{access_token, token_type, expires_in}` + cookie de refresh | `401 INVALID_CREDENTIALS` (mensaje único), `429` |
 | `POST /api/v1/auth/refresh` | Cookie | `200` nuevo access + cookie rotada | `401 INVALID_REFRESH_TOKEN` (caducado, revocado o **reutilizado**), `403` (`Origin` no permitido), `429` |
 | `POST /api/v1/auth/logout` | Cookie | `204` (idempotente; borra la cookie y revoca la sesión) | `403` (`Origin` no permitido) |
@@ -369,6 +370,35 @@ curl -s -H "Authorization: Bearer $ACCESS" localhost:8000/api/v1/users/me
 - **Logs de seguridad:** registro, login (correcto, fallido o limitado), reutilización de refresh, logout y
   borrado de cuenta, con `user_id` o el email **hasheado** (HMAC) y la IP. Nunca contraseñas, tokens ni la
   cabecera `Authorization`.
+
+### Control de registro y captcha (spec 03c)
+
+El registro público tiene dos modos, fijados al **arrancar** con `REGISTRATION_MODE` (cambiarlo = cambiar la variable y
+reiniciar; no hace falta reconstruir el frontend, que lo pregunta a `GET /api/v1/config/public`):
+
+- **`closed`** (por defecto, también si falta la variable): `POST /auth/register` responde siempre `403 REGISTRATION_CLOSED`,
+  sea cual sea el cuerpo, y no revela si un email existe. Las cuentas las crea el operador con `make create-user`.
+  El login, el refresh y el resto de la API funcionan igual.
+- **`open`**: el registro exige un token de **Cloudflare Turnstile** verificado en servidor. Orden: modo → límite por IP →
+  límite por email → validación local → captcha → registro. Un valor de modo no válido, o `open` en pro sin
+  `CAPTCHA_PROVIDER=turnstile` y sus dos claves, **impide arrancar**. En dev se admite `open` con `CAPTCHA_PROVIDER=disabled`
+  (sin widget; el arranque lo avisa en el log).
+
+Al arrancar, la API registra una línea con el modo activo (`registro: modo=closed captcha=disabled`), sin secretos.
+
+```bash
+make create-user EMAIL=ana@example.com QUOTA=5          # dev: contraseña por prompt oculto (o MOVEEASY_NEW_USER_PASSWORD)
+make create-user-pro EMAIL=ana@example.com QUOTA=5      # Supabase: pide escribir «pro» para confirmar
+```
+
+`create_user` reutiliza el registro de la spec 03 (misma política de contraseñas y hash) y, con `QUOTA`, el override de
+cuota de la 03b. La contraseña nunca va por argumentos ni se imprime ni se registra; no hay SQL directo.
+
+**Privacidad:** en modo `open` el navegador carga el script de **Cloudflare Turnstile** (tercero) solo en la pantalla de
+registro, desde su URL oficial, y la CSP lo permite solo en esa ruta. El servidor no envía la IP del usuario a Cloudflare.
+La pantalla de registro lo indica. **Riesgo residual:** el `409 EMAIL_ALREADY_REGISTERED` sigue revelando que un email
+existe, pero solo tras superar el captcha y el límite por IP y por email. Procedimientos de cierre/apertura y checklist:
+[`docs/pruebas-manuales.md`](docs/pruebas-manuales.md), bloque Y.
 
 ### Controles de coste del análisis (spec 03b)
 Con el registro abierto, el gasto en Gemini está acotado por tres mandos, sin tocar código:

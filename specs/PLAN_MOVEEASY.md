@@ -236,3 +236,15 @@ Supuesto de horas: **lun–jue 1,5 h**, **sáb 3 h**, viernes y domingos libres 
 - [x] Documentación: README, bloque X de la guía de pruebas manuales y `docs/evaluacion-asistente-checklist.md`
 - [ ] Pendiente del autor: verificación en pro (smoke IDOR con dos usuarios y dos mudanzas del mismo usuario, PM-X02 a PM-X09) y evaluación manual con Gemini real
 
+
+## Spec 03c — Control de registro y captcha
+
+- [x] Spec 03c cerrada en v1.1 con el mapeo al repo
+- [x] Dominio y aplicación: `RegistrationMode`, errores, puertos `RegistrationSettings` y `CaptchaVerifier`, `RegisterUserPublic` y `GetPublicConfig`
+- [x] Ajustes de arranque con validaciones fail-fast (modo, captcha, claves)
+- [x] `TurnstileCaptchaVerifier` y `DisabledCaptchaVerifier` probados con servidor simulado
+- [x] API: guarda de modo cerrado, límite por email, `captcha_token`, `/api/v1/config/public` y mapeo de errores
+- [x] CLI `create_user` y targets `make create-user` / `make create-user-pro`
+- [x] Frontend: pantalla cerrada/abierta, cargador propio de Turnstile, accesibilidad y CSP solo en `/register`
+- [x] Documentación: README, bloque Y de la guía de pruebas manuales, runbook y checklist
+- [ ] Pendiente del autor: verificación manual con claves de prueba y reales (PM-Y01 a PM-Y12), creación de sus dos cuentas en dev y pro

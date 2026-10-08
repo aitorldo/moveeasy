@@ -17,6 +17,8 @@ export function ConfirmDialog({
   error,
   onConfirm,
   onCancel,
+  pendingLabel = "Borrando…",
+  tone = "danger",
 }: {
   title: string;
   children: ReactNode;
@@ -25,6 +27,10 @@ export function ConfirmDialog({
   error?: string | null;
   onConfirm: () => void;
   onCancel: () => void;
+  /** Texto del botón mientras se ejecuta (por defecto el de un borrado). */
+  pendingLabel?: string;
+  /** `primary` para confirmar un cambio que no destruye nada. */
+  tone?: "danger" | "primary";
 }) {
   return (
     <Modal title={title} onClose={pending ? () => undefined : onCancel}>
@@ -45,9 +51,11 @@ export function ConfirmDialog({
           onClick={onConfirm}
           disabled={pending}
           aria-busy={pending || undefined}
-          className="rounded bg-red-800 px-4 py-2 font-medium text-white hover:bg-red-900 disabled:cursor-not-allowed disabled:bg-slate-600"
+          className={`rounded px-4 py-2 font-medium text-white disabled:cursor-not-allowed disabled:bg-slate-600 ${
+            tone === "danger" ? "bg-red-800 hover:bg-red-900" : "bg-blue-800 hover:bg-blue-900"
+          }`}
         >
-          {pending ? "Borrando…" : confirmLabel}
+          {pending ? pendingLabel : confirmLabel}
         </button>
       </div>
     </Modal>

@@ -99,6 +99,12 @@ export function MoveDetailPage({ moveId }: { moveId: string }) {
           </h2>
           <div className="flex flex-wrap gap-2">
           <Link
+            href={`/moves/${encodeURIComponent(moveId)}/planner`}
+            className="rounded border border-blue-800 px-4 py-2 font-medium text-blue-900 hover:bg-blue-50"
+          >
+            Planificador
+          </Link>
+          <Link
             href={`/moves/${encodeURIComponent(moveId)}/packing`}
             className="rounded border border-blue-800 px-4 py-2 font-medium text-blue-900 hover:bg-blue-50"
           >

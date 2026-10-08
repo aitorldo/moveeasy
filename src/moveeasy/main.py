@@ -21,6 +21,7 @@ from moveeasy.interfaces.api.routers import (
     items,
     moves,
     packing,
+    planner,
     rooms,
     users,
 )
@@ -94,6 +95,10 @@ def create_app(
     app.state.room_repository = adapters.room_repository
     app.state.item_repository = adapters.item_repository
     app.state.label_renderer = adapters.label_renderer
+    app.state.planner_repository = adapters.planner_repository
+    app.state.checklist_repository = adapters.checklist_repository
+    app.state.task_catalog = adapters.task_catalog
+    app.state.plan_facts_provider = adapters.plan_facts_provider
     app.state.assistant_factory = adapters.assistant_factory
     app.state.feedback_repository = adapters.feedback_repository
     app.state.field_help_catalog = adapters.field_help_catalog
@@ -106,6 +111,8 @@ def create_app(
     app.state.analyze_user_limiter = HitLimiter(settings.rate_limit_analyze_user)
     app.state.write_user_limiter = HitLimiter(settings.rate_limit_write_user)  # RN-13
     app.state.box_labels_limiter = HitLimiter(settings.rate_limit_box_labels)  # spec 08 §5.5
+    app.state.planner_write_limiter = HitLimiter(settings.rate_limit_planner_write)  # spec 09
+    app.state.planner_regenerate_limiter = HitLimiter(settings.rate_limit_planner_regenerate)
     # Chat: por usuario y minuto (07a RN-17), contador propio
     app.state.assistant_user_limiter = HitLimiter(
         f"{settings.assistant_rate_limit_per_minute}/minute"
@@ -160,7 +167,7 @@ def create_app(
         RequestGuardMiddleware,
         path="/api/v1/(inventario)",
         path_pattern=INVENTORY_WRITE_PATHS,
-        methods=("POST", "PATCH", "DELETE"),
+        methods=("POST", "PUT", "PATCH", "DELETE"),  # PUT: planificador (spec 09)
         max_body_bytes=settings.max_body_bytes_inventory,
         rate_limit=settings.rate_limit_write_ip,
         trusted_proxy_hops=settings.trusted_proxy_hops,
@@ -180,7 +187,7 @@ def create_app(
         CORSMiddleware,
         allow_origins=settings.allowed_origins,
         allow_origin_regex=None if pro else DEV_ORIGIN_REGEX,
-        allow_methods=["GET", "POST", "PATCH", "DELETE"],
+        allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
         allow_headers=["Authorization", "Content-Type"],
         allow_credentials=True,  # cookie de refresh (los orígenes son una lista explícita)
     )
@@ -191,6 +198,7 @@ def create_app(
     app.include_router(rooms.router)
     app.include_router(catalog.router)
     app.include_router(moves.router)
+    app.include_router(planner.router)
     app.include_router(inventory_rooms.router)
     app.include_router(items.router)
     app.include_router(packing.router)

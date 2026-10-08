@@ -1,0 +1,855 @@
+{
+  "catalog_version": 1,
+  "tasks": [
+    {
+      "id": "fijar-fecha-y-modalidad",
+      "title": "Confirma la fecha y cómo te vas a mudar",
+      "description": "Cierra la fecha y decide si contratarás una empresa, te mudarás por tu cuenta o combinarás ambas opciones. De eso dependen casi todas las demás tareas.",
+      "phase": "2_months",
+      "offset_days": -60,
+      "category": "logistica",
+      "priority": "high",
+      "business_day": false,
+      "sort_order": 10,
+      "condition": null,
+      "guide_topic": null,
+      "assistant_prompt": "¿Cómo decido entre contratar una empresa de mudanza o hacerla por mi cuenta?",
+      "app_link": null,
+      "est_minutes": 20
+    },
+    {
+      "id": "revisar-contrato-alquiler",
+      "title": "Revisa el preaviso y las condiciones de entrega del alquiler",
+      "description": "Lee en tu contrato el preaviso y las condiciones para devolver la vivienda. Si tienes dudas sobre plazos u obligaciones, consúltalas con tu casero o con un profesional.",
+      "phase": "2_months",
+      "offset_days": -60,
+      "category": "tramites",
+      "priority": "high",
+      "business_day": true,
+      "sort_order": 20,
+      "condition": {
+        "field": "housing_origin",
+        "op": "in",
+        "value": [
+          "rented"
+        ]
+      },
+      "guide_topic": null,
+      "assistant_prompt": "¿Qué debería revisar en mi contrato de alquiler antes de dejar la vivienda?",
+      "app_link": null,
+      "est_minutes": 30
+    },
+    {
+      "id": "triaje-y-venta",
+      "title": "Haz inventario y decide qué vender, donar o tirar",
+      "description": "Recorre las habitaciones y separa lo que te llevas de lo que vendes, donas o desechas. Cuanto menos cargues, menos cajas y menos coste.",
+      "phase": "2_months",
+      "offset_days": -50,
+      "category": "hogar",
+      "priority": "normal",
+      "business_day": false,
+      "sort_order": 30,
+      "condition": null,
+      "guide_topic": "usar-moveeasy-inventario-y-cajas",
+      "assistant_prompt": "¿Cómo organizo el triaje de mis cosas antes de una mudanza?",
+      "app_link": null,
+      "est_minutes": 90
+    },
+    {
+      "id": "pedir-presupuestos-empresas",
+      "title": "Pide presupuestos a varias empresas de mudanza",
+      "description": "Solicita presupuestos a varias empresas con la misma información para poder compararlos. Pregunta qué incluyen y qué cobertura ofrecen.",
+      "phase": "2_months",
+      "offset_days": -55,
+      "category": "logistica",
+      "priority": "high",
+      "business_day": true,
+      "sort_order": 40,
+      "condition": {
+        "field": "moving_mode",
+        "op": "in",
+        "value": [
+          "company",
+          "mixed"
+        ]
+      },
+      "guide_topic": null,
+      "assistant_prompt": "¿Qué debo preguntar al pedir presupuestos a empresas de mudanza?",
+      "app_link": null,
+      "est_minutes": 60
+    },
+    {
+      "id": "reservar-empresa",
+      "title": "Reserva la empresa de mudanza",
+      "description": "Elige la empresa y confirma por escrito la fecha, el precio y lo que incluye el servicio. Las fechas más demandadas se agotan con antelación.",
+      "phase": "2_months",
+      "offset_days": -45,
+      "category": "logistica",
+      "priority": "high",
+      "business_day": true,
+      "sort_order": 50,
+      "condition": {
+        "field": "moving_mode",
+        "op": "in",
+        "value": [
+          "company",
+          "mixed"
+        ]
+      },
+      "guide_topic": null,
+      "assistant_prompt": "¿Qué debo preguntar al contratar una empresa de mudanza?",
+      "app_link": null,
+      "est_minutes": 30
+    },
+    {
+      "id": "reservar-furgoneta",
+      "title": "Reserva la furgoneta o vehículo de carga",
+      "description": "Reserva un vehículo con capacidad suficiente para tu volumen y comprueba qué carné y qué seguro necesitas. Los fines de semana se llenan pronto.",
+      "phase": "2_months",
+      "offset_days": -45,
+      "category": "logistica",
+      "priority": "high",
+      "business_day": true,
+      "sort_order": 60,
+      "condition": {
+        "field": "moving_mode",
+        "op": "in",
+        "value": [
+          "self",
+          "mixed"
+        ]
+      },
+      "guide_topic": null,
+      "assistant_prompt": "¿Cómo calculo qué tamaño de furgoneta necesito para mi mudanza?",
+      "app_link": "box_estimate",
+      "est_minutes": 30
+    },
+    {
+      "id": "gestionar-colegio",
+      "title": "Gestiona matrícula o traslado de colegio",
+      "description": "Si cambias de municipio, infórmate en el centro actual y en el nuevo sobre el traslado y los plazos de matrícula. Cada administración tiene sus fechas: confírmalas con ellos.",
+      "phase": "2_months",
+      "offset_days": -55,
+      "category": "familia",
+      "priority": "high",
+      "business_day": true,
+      "sort_order": 70,
+      "condition": {
+        "all": [
+          {
+            "field": "has_school_children",
+            "op": "is_true"
+          },
+          {
+            "field": "change_municipality",
+            "op": "is_true"
+          }
+        ]
+      },
+      "guide_topic": "mudanza-con-ninos-y-mascotas",
+      "assistant_prompt": "¿Qué gestiones debo hacer con el colegio al cambiar de municipio con niños?",
+      "app_link": null,
+      "est_minutes": 60
+    },
+    {
+      "id": "valorar-trastero",
+      "title": "Valora un trastero o guardamuebles",
+      "description": "Compara opciones de almacenaje por tamaño, acceso y condiciones de contrato. Calcula antes cuánto volumen necesitas guardar.",
+      "phase": "2_months",
+      "offset_days": -45,
+      "category": "logistica",
+      "priority": "normal",
+      "business_day": false,
+      "sort_order": 80,
+      "condition": {
+        "field": "needs_storage",
+        "op": "is_true"
+      },
+      "guide_topic": null,
+      "assistant_prompt": "¿Cómo elijo el tamaño de un trastero para guardar muebles durante una mudanza?",
+      "app_link": "box_estimate",
+      "est_minutes": 45
+    },
+    {
+      "id": "seguro-de-mudanza",
+      "title": "Revisa la cobertura de seguro de la mudanza y de tu hogar",
+      "description": "Pregunta qué cubre el seguro de la empresa y qué queda fuera, y comprueba si tu seguro de hogar cubre el traslado. Anota el valor de lo más delicado.",
+      "phase": "2_months",
+      "offset_days": -40,
+      "category": "tramites",
+      "priority": "normal",
+      "business_day": true,
+      "sort_order": 90,
+      "condition": {
+        "field": "moving_mode",
+        "op": "in",
+        "value": [
+          "company",
+          "mixed"
+        ]
+      },
+      "guide_topic": null,
+      "assistant_prompt": "¿Qué debería cubrir el seguro de una mudanza con empresa?",
+      "app_link": null,
+      "est_minutes": 30
+    },
+    {
+      "id": "veterinario-mascotas",
+      "title": "Prepara documentación y transporte de tus mascotas",
+      "description": "Revisa con tu veterinario la documentación y las vacunas y prepara un transportín adecuado. Si el viaje es largo, pregunta cómo hacerlo más llevadero para el animal.",
+      "phase": "2_months",
+      "offset_days": -35,
+      "category": "mascotas",
+      "priority": "normal",
+      "business_day": true,
+      "sort_order": 100,
+      "condition": {
+        "field": "has_pets",
+        "op": "is_true"
+      },
+      "guide_topic": "mudanza-con-ninos-y-mascotas",
+      "assistant_prompt": "¿Cómo preparo a mi mascota para una mudanza?",
+      "app_link": null,
+      "est_minutes": 45
+    },
+    {
+      "id": "comprar-material-embalaje",
+      "title": "Compra cajas y material de embalaje",
+      "description": "Consigue cajas, cinta, papel y protecciones antes de empezar a embalar. El cálculo de cajas de MoveEasy te orienta sobre cuántas necesitas de cada tamaño.",
+      "phase": "1_month",
+      "offset_days": -28,
+      "category": "embalaje",
+      "priority": "high",
+      "business_day": false,
+      "sort_order": 110,
+      "condition": null,
+      "guide_topic": "materiales-de-embalaje",
+      "assistant_prompt": "¿Qué material de embalaje necesito y cuántas cajas debería comprar?",
+      "app_link": "box_estimate",
+      "est_minutes": 60
+    },
+    {
+      "id": "proteccion-fragiles",
+      "title": "Compra protección extra para objetos frágiles",
+      "description": "Tienes objetos delicados en tu plan: prepara papel de burbujas, separadores y cajas resistentes. Márcalos como frágiles para que se manipulen con cuidado.",
+      "phase": "1_month",
+      "offset_days": -28,
+      "category": "embalaje",
+      "priority": "high",
+      "business_day": false,
+      "sort_order": 120,
+      "condition": {
+        "field": "facts.has_fragile_items",
+        "op": "is_true"
+      },
+      "guide_topic": "objetos-fragiles-y-rotulado",
+      "assistant_prompt": "¿Cómo protejo objetos frágiles para una mudanza?",
+      "app_link": "box_estimate",
+      "est_minutes": 30
+    },
+    {
+      "id": "empezar-embalar-no-esencial",
+      "title": "Empieza a embalar lo que no usas a diario",
+      "description": "Embala primero libros, decoración y ropa de otra temporada. Así repartes el esfuerzo y la última semana es más tranquila.",
+      "phase": "1_month",
+      "offset_days": -25,
+      "category": "embalaje",
+      "priority": "normal",
+      "business_day": false,
+      "sort_order": 130,
+      "condition": null,
+      "guide_topic": "peso-maximo-por-caja",
+      "assistant_prompt": "¿Por dónde empiezo a embalar y qué debo dejar para el final?",
+      "app_link": null,
+      "est_minutes": 120
+    },
+    {
+      "id": "baja-suministros",
+      "title": "Gestiona la baja o el cambio de titularidad de luz, agua, gas e internet",
+      "description": "Contacta con cada compañía para darte de baja o cambiar la titularidad en la fecha que corresponda. Pregunta por los plazos de aviso, porque varían según el contrato.",
+      "phase": "1_month",
+      "offset_days": -21,
+      "category": "tramites",
+      "priority": "high",
+      "business_day": true,
+      "sort_order": 140,
+      "condition": null,
+      "guide_topic": null,
+      "assistant_prompt": "¿Qué pasos sigo para dar de baja o traspasar los suministros de mi vivienda?",
+      "app_link": null,
+      "est_minutes": 60
+    },
+    {
+      "id": "alta-suministros-nueva",
+      "title": "Contrata el alta de suministros e internet en la vivienda nueva",
+      "description": "Pide el alta de luz, agua, gas e internet para que funcionen cuando llegues. Si necesitas instalación de internet, consulta con antelación la disponibilidad.",
+      "phase": "1_month",
+      "offset_days": -21,
+      "category": "tramites",
+      "priority": "high",
+      "business_day": true,
+      "sort_order": 150,
+      "condition": null,
+      "guide_topic": null,
+      "assistant_prompt": "¿Qué necesito para dar de alta los suministros en una vivienda nueva?",
+      "app_link": null,
+      "est_minutes": 60
+    },
+    {
+      "id": "permiso-via-publica",
+      "title": "Consulta si necesitas permiso para reservar aparcamiento del camión",
+      "description": "Algunos ayuntamientos piden autorización para reservar espacio en la vía pública. Consulta con el tuyo o con la empresa de mudanza si hace falta y con cuánta antelación.",
+      "phase": "1_month",
+      "offset_days": -21,
+      "category": "tramites",
+      "priority": "normal",
+      "business_day": true,
+      "sort_order": 160,
+      "condition": null,
+      "guide_topic": null,
+      "assistant_prompt": "¿Necesito permiso para aparcar el camión de mudanza delante del portal?",
+      "app_link": null,
+      "est_minutes": 20
+    },
+    {
+      "id": "avisar-banco-seguros",
+      "title": "Avisa de tu cambio de domicilio a banco, seguros y suscripciones",
+      "description": "Haz una lista de las entidades y servicios que envían correo o facturas a tu dirección y avísalas del cambio. Empieza por el banco y los seguros.",
+      "phase": "1_month",
+      "offset_days": -20,
+      "category": "tramites",
+      "priority": "normal",
+      "business_day": true,
+      "sort_order": 170,
+      "condition": null,
+      "guide_topic": null,
+      "assistant_prompt": "¿A quién tengo que avisar de mi cambio de domicilio?",
+      "app_link": null,
+      "est_minutes": 45
+    },
+    {
+      "id": "reservar-ascensor",
+      "title": "Reserva el ascensor o montacargas si tu comunidad lo exige",
+      "description": "Consulta con el administrador o la comunidad si hay normas o un turno para usar el ascensor en mudanzas. Pregunta también si piden protección en las zonas comunes.",
+      "phase": "1_month",
+      "offset_days": -14,
+      "category": "logistica",
+      "priority": "normal",
+      "business_day": true,
+      "sort_order": 180,
+      "condition": {
+        "any": [
+          {
+            "field": "elevator_origin",
+            "op": "in",
+            "value": [
+              "yes"
+            ]
+          },
+          {
+            "field": "elevator_destination",
+            "op": "in",
+            "value": [
+              "yes"
+            ]
+          }
+        ]
+      },
+      "guide_topic": null,
+      "assistant_prompt": "¿Cómo reservo el ascensor para una mudanza en un edificio?",
+      "app_link": null,
+      "est_minutes": 15
+    },
+    {
+      "id": "cambio-centro-salud",
+      "title": "Gestiona el cambio de centro de salud",
+      "description": "Si cambias de municipio, infórmate de cómo cambiar de centro de salud y qué documentos pide tu servicio de salud. Anota las citas pendientes.",
+      "phase": "1_month",
+      "offset_days": -14,
+      "category": "tramites",
+      "priority": "normal",
+      "business_day": true,
+      "sort_order": 190,
+      "condition": {
+        "field": "change_municipality",
+        "op": "is_true"
+      },
+      "guide_topic": null,
+      "assistant_prompt": "¿Cómo cambio de centro de salud al mudarme a otro municipio?",
+      "app_link": null,
+      "est_minutes": 30
+    },
+    {
+      "id": "organizar-ayuda",
+      "title": "Organiza ayuda para cargar y descargar",
+      "description": "Pide ayuda a familiares o amigos con tiempo y acuerda horarios y turnos. Decide quién coordina y quién conduce.",
+      "phase": "1_month",
+      "offset_days": -14,
+      "category": "logistica",
+      "priority": "normal",
+      "business_day": false,
+      "sort_order": 200,
+      "condition": {
+        "field": "moving_mode",
+        "op": "in",
+        "value": [
+          "self",
+          "mixed"
+        ]
+      },
+      "guide_topic": null,
+      "assistant_prompt": "¿Cuántas personas necesito para cargar y descargar una mudanza?",
+      "app_link": null,
+      "est_minutes": 30
+    },
+    {
+      "id": "valorar-ayuda-extra",
+      "title": "Valora contratar ayuda profesional: tienes muchas cajas",
+      "description": "Tu plan incluye un volumen importante de cajas para hacerlo solo. Valora contratar mozos por horas o una empresa para la parte más pesada.",
+      "phase": "1_month",
+      "offset_days": -14,
+      "category": "logistica",
+      "priority": "normal",
+      "business_day": false,
+      "sort_order": 210,
+      "condition": {
+        "all": [
+          {
+            "field": "moving_mode",
+            "op": "in",
+            "value": [
+              "self"
+            ]
+          },
+          {
+            "field": "facts.total_boxes",
+            "op": "gte",
+            "value": 60
+          }
+        ]
+      },
+      "guide_topic": null,
+      "assistant_prompt": "¿Merece la pena contratar ayuda por horas si me mudo por mi cuenta con muchas cajas?",
+      "app_link": "box_estimate",
+      "est_minutes": 30
+    },
+    {
+      "id": "confirmar-con-empresa",
+      "title": "Confirma fecha, hora y condiciones con la empresa",
+      "description": "Vuelve a confirmar por escrito la fecha, la hora de llegada, las direcciones y el precio acordado. Aclara cualquier cambio de último momento.",
+      "phase": "1_week",
+      "offset_days": -7,
+      "category": "logistica",
+      "priority": "high",
+      "business_day": true,
+      "sort_order": 220,
+      "condition": {
+        "field": "moving_mode",
+        "op": "in",
+        "value": [
+          "company",
+          "mixed"
+        ]
+      },
+      "guide_topic": null,
+      "assistant_prompt": "¿Qué debo confirmar con la empresa de mudanza una semana antes?",
+      "app_link": null,
+      "est_minutes": 20
+    },
+    {
+      "id": "reenvio-postal",
+      "title": "Valora el reenvío postal de tu correo",
+      "description": "Infórmate de si el servicio postal ofrece reenvío temporal de correspondencia y de sus condiciones. Puede ayudarte mientras actualizas tu dirección.",
+      "phase": "1_week",
+      "offset_days": -7,
+      "category": "tramites",
+      "priority": "low",
+      "business_day": true,
+      "sort_order": 230,
+      "condition": null,
+      "guide_topic": null,
+      "assistant_prompt": "¿Cómo funciona el reenvío postal al cambiar de domicilio?",
+      "app_link": null,
+      "est_minutes": 15
+    },
+    {
+      "id": "embalar-resto",
+      "title": "Embala el resto de habitaciones",
+      "description": "Embala lo que queda, habitación por habitación, sin pasar del peso que puedas levantar. Deja a mano solo lo que uses estos días.",
+      "phase": "1_week",
+      "offset_days": -6,
+      "category": "embalaje",
+      "priority": "high",
+      "business_day": false,
+      "sort_order": 240,
+      "condition": null,
+      "guide_topic": "peso-maximo-por-caja",
+      "assistant_prompt": "¿Cómo distribuyo el peso al llenar las cajas?",
+      "app_link": null,
+      "est_minutes": 180
+    },
+    {
+      "id": "etiquetar-cajas",
+      "title": "Etiqueta cada caja (habitación, contenido, frágil)",
+      "description": "Rotula cada caja con su habitación de destino y un número, y marca las frágiles. MoveEasy puede generarte etiquetas imprimibles a partir de tu plan de cajas.",
+      "phase": "1_week",
+      "offset_days": -5,
+      "category": "embalaje",
+      "priority": "high",
+      "business_day": false,
+      "sort_order": 250,
+      "condition": null,
+      "guide_topic": "como-etiquetar-las-cajas",
+      "assistant_prompt": "¿Cómo etiqueto las cajas para desembalar más rápido?",
+      "app_link": "box_labels",
+      "est_minutes": 45
+    },
+    {
+      "id": "confirmar-acceso-y-aparcamiento",
+      "title": "Confirma el acceso y el aparcamiento del camión",
+      "description": "Comprueba que habrá sitio para el vehículo y que los accesos (portal, escaleras, ascensor) estarán libres. Avisa a vecinos o a la comunidad si hace falta.",
+      "phase": "1_week",
+      "offset_days": -3,
+      "category": "logistica",
+      "priority": "normal",
+      "business_day": false,
+      "sort_order": 260,
+      "condition": null,
+      "guide_topic": null,
+      "assistant_prompt": "¿Qué debo preparar para facilitar el acceso del camión de mudanza?",
+      "app_link": null,
+      "est_minutes": 20
+    },
+    {
+      "id": "desmontar-muebles",
+      "title": "Desmonta los muebles y guarda los tornillos etiquetados",
+      "description": "Desmonta lo que sea necesario y guarda tornillos y piezas pequeñas en bolsas rotuladas, pegadas al mueble. Haz fotos del montaje si es complejo.",
+      "phase": "1_week",
+      "offset_days": -3,
+      "category": "hogar",
+      "priority": "normal",
+      "business_day": false,
+      "sort_order": 270,
+      "condition": null,
+      "guide_topic": "colchones-y-muebles-desmontables",
+      "assistant_prompt": "¿Cómo desmonto y protejo los muebles para trasladarlos?",
+      "app_link": null,
+      "est_minutes": 90
+    },
+    {
+      "id": "caja-de-supervivencia",
+      "title": "Prepara la caja de supervivencia (lo esencial de las primeras 24 h)",
+      "description": "Reúne lo imprescindible para el primer día: cargadores, aseo, medicamentos, ropa de cambio y algo de comer. Viaja contigo, no en el camión.",
+      "phase": "1_week",
+      "offset_days": -3,
+      "category": "embalaje",
+      "priority": "high",
+      "business_day": false,
+      "sort_order": 280,
+      "condition": null,
+      "guide_topic": "caja-de-supervivencia",
+      "assistant_prompt": "¿Qué incluyo en la caja de supervivencia del primer día?",
+      "app_link": null,
+      "est_minutes": 30
+    },
+    {
+      "id": "descongelar-nevera",
+      "title": "Vacía y descongela la nevera y el congelador",
+      "description": "Consume o reparte lo perecedero y deja la nevera vacía y seca antes del traslado. Consulta el manual por si pide un tiempo de reposo antes de volver a enchufarla.",
+      "phase": "1_week",
+      "offset_days": -2,
+      "category": "hogar",
+      "priority": "normal",
+      "business_day": false,
+      "sort_order": 290,
+      "condition": null,
+      "guide_topic": "electrodomesticos",
+      "assistant_prompt": "¿Cómo preparo la nevera y el congelador para una mudanza?",
+      "app_link": null,
+      "est_minutes": 60
+    },
+    {
+      "id": "documentos-y-valores",
+      "title": "Aparta documentos y objetos de valor para llevarlos tú",
+      "description": "Guarda documentación, joyas, dinero y dispositivos importantes en una bolsa que lleves contigo. No los metas en el camión.",
+      "phase": "1_week",
+      "offset_days": -2,
+      "category": "hogar",
+      "priority": "high",
+      "business_day": false,
+      "sort_order": 300,
+      "condition": null,
+      "guide_topic": "documentos-y-objetos-de-valor",
+      "assistant_prompt": "¿Qué documentos y objetos de valor debo llevar yo mismo en la mudanza?",
+      "app_link": null,
+      "est_minutes": 20
+    },
+    {
+      "id": "mascotas-dia-d",
+      "title": "Organiza dónde estarán tus mascotas durante la mudanza",
+      "description": "Deja a tus mascotas con alguien de confianza o en una habitación cerrada y tranquila, con agua y comida. Con puertas abiertas y mucho movimiento pueden asustarse o escapar.",
+      "phase": "d_day",
+      "offset_days": 0,
+      "category": "mascotas",
+      "priority": "high",
+      "business_day": false,
+      "sort_order": 310,
+      "condition": {
+        "field": "has_pets",
+        "op": "is_true"
+      },
+      "guide_topic": "mudanza-con-ninos-y-mascotas",
+      "assistant_prompt": "¿Dónde es mejor tener a mi mascota el día de la mudanza?",
+      "app_link": null,
+      "est_minutes": 15
+    },
+    {
+      "id": "revisar-carga",
+      "title": "Revisa con los operarios qué se carga y qué es frágil",
+      "description": "Antes de cargar, recorre la vivienda con los operarios y señala lo frágil, lo que no va y lo que va en tu coche. Confirma qué cosas necesitan protección.",
+      "phase": "d_day",
+      "offset_days": 0,
+      "category": "logistica",
+      "priority": "high",
+      "business_day": false,
+      "sort_order": 320,
+      "condition": {
+        "field": "moving_mode",
+        "op": "in",
+        "value": [
+          "company",
+          "mixed"
+        ]
+      },
+      "guide_topic": "dia-de-la-mudanza",
+      "assistant_prompt": "¿Qué debo indicar a los operarios antes de que carguen el camión?",
+      "app_link": null,
+      "est_minutes": 20
+    },
+    {
+      "id": "ultima-revision-antigua",
+      "title": "Última revisión de la vivienda: armarios, trastero, contadores, ventanas",
+      "description": "Antes de salir, recorre cada estancia: armarios, trastero y balcón. Apunta las lecturas de los contadores y comprueba ventanas y luces.",
+      "phase": "d_day",
+      "offset_days": 0,
+      "category": "hogar",
+      "priority": "high",
+      "business_day": false,
+      "sort_order": 330,
+      "condition": null,
+      "guide_topic": "dia-de-la-mudanza",
+      "assistant_prompt": "¿Qué reviso en la vivienda antigua antes de irme?",
+      "app_link": null,
+      "est_minutes": 30
+    },
+    {
+      "id": "entregar-llaves",
+      "title": "Entrega las llaves y deja la vivienda limpia",
+      "description": "Deja la vivienda como pida tu contrato y entrega todas las llaves. Si puedes, haz fotos del estado en que la dejas.",
+      "phase": "d_day",
+      "offset_days": 0,
+      "category": "hogar",
+      "priority": "high",
+      "business_day": false,
+      "sort_order": 340,
+      "condition": null,
+      "guide_topic": "dia-de-la-mudanza",
+      "assistant_prompt": "¿Cómo dejo la vivienda y entrego las llaves sin problemas?",
+      "app_link": null,
+      "est_minutes": 60
+    },
+    {
+      "id": "indicar-habitaciones-nueva",
+      "title": "Indica en qué habitación va cada caja en la vivienda nueva",
+      "description": "Al llegar, explica a quien descarga dónde va cada caja y cada mueble. Con las etiquetas por habitación se hace en minutos.",
+      "phase": "d_day",
+      "offset_days": 0,
+      "category": "logistica",
+      "priority": "high",
+      "business_day": false,
+      "sort_order": 350,
+      "condition": null,
+      "guide_topic": "dia-de-la-mudanza",
+      "assistant_prompt": "¿Cómo organizo la descarga en la vivienda nueva?",
+      "app_link": "box_labels",
+      "est_minutes": 15
+    },
+    {
+      "id": "revisar-danos",
+      "title": "Revisa el estado de los muebles antes de firmar la conformidad",
+      "description": "Antes de firmar el albarán de entrega, revisa los muebles y las cajas y anota cualquier daño en el propio documento. Haz fotos.",
+      "phase": "d_day",
+      "offset_days": 0,
+      "category": "logistica",
+      "priority": "high",
+      "business_day": false,
+      "sort_order": 360,
+      "condition": {
+        "field": "moving_mode",
+        "op": "in",
+        "value": [
+          "company",
+          "mixed"
+        ]
+      },
+      "guide_topic": "dia-de-la-mudanza",
+      "assistant_prompt": "¿Qué debo comprobar antes de firmar la conformidad de la mudanza?",
+      "app_link": null,
+      "est_minutes": 30
+    },
+    {
+      "id": "devolver-furgoneta",
+      "title": "Devuelve la furgoneta o vehículo alquilado",
+      "description": "Devuelve el vehículo en el plazo y estado pactados, y haz fotos al entregarlo. Revisa las condiciones de combustible y limpieza.",
+      "phase": "after",
+      "offset_days": 1,
+      "category": "logistica",
+      "priority": "high",
+      "business_day": true,
+      "sort_order": 370,
+      "condition": {
+        "field": "moving_mode",
+        "op": "in",
+        "value": [
+          "self",
+          "mixed"
+        ]
+      },
+      "guide_topic": null,
+      "assistant_prompt": "¿Qué reviso al devolver una furgoneta de alquiler?",
+      "app_link": null,
+      "est_minutes": 45
+    },
+    {
+      "id": "desembalar-prioridades",
+      "title": "Desembala primero cocina, baño y dormitorios",
+      "description": "Empieza por las estancias que necesitas a diario. El resto puede esperar unos días sin prisas.",
+      "phase": "after",
+      "offset_days": 3,
+      "category": "hogar",
+      "priority": "normal",
+      "business_day": false,
+      "sort_order": 380,
+      "condition": null,
+      "guide_topic": "dia-de-la-mudanza",
+      "assistant_prompt": "¿Por dónde empiezo a desembalar en la vivienda nueva?",
+      "app_link": null,
+      "est_minutes": 180
+    },
+    {
+      "id": "empadronamiento",
+      "title": "Gestiona el empadronamiento en tu nuevo municipio",
+      "description": "Infórmate en tu nuevo ayuntamiento de cómo y con qué documentos se hace el empadronamiento. Los requisitos y plazos los fija cada administración.",
+      "phase": "after",
+      "offset_days": 7,
+      "category": "tramites",
+      "priority": "high",
+      "business_day": true,
+      "sort_order": 390,
+      "condition": {
+        "field": "change_municipality",
+        "op": "is_true"
+      },
+      "guide_topic": null,
+      "assistant_prompt": "¿Cómo me empadrono en un nuevo municipio?",
+      "app_link": null,
+      "est_minutes": 60
+    },
+    {
+      "id": "actualizar-direccion-organismos",
+      "title": "Actualiza tu dirección en organismos y en la documentación del vehículo",
+      "description": "Revisa dónde consta tu domicilio: organismos públicos, documentación del vehículo, empresa y entidades. Consulta en cada organismo cómo y en qué plazo hacerlo.",
+      "phase": "after",
+      "offset_days": 7,
+      "category": "tramites",
+      "priority": "high",
+      "business_day": true,
+      "sort_order": 400,
+      "condition": null,
+      "guide_topic": null,
+      "assistant_prompt": "¿Dónde tengo que actualizar mi dirección tras una mudanza?",
+      "app_link": null,
+      "est_minutes": 60
+    },
+    {
+      "id": "reclamar-danos",
+      "title": "Si hay daños, comunícalos y reclámalos",
+      "description": "Si detectas daños, comunícalos a la empresa por escrito cuanto antes y conserva fotos y el albarán. Comprueba en tu contrato y seguro cómo y cuándo reclamar.",
+      "phase": "after",
+      "offset_days": 7,
+      "category": "logistica",
+      "priority": "normal",
+      "business_day": true,
+      "sort_order": 410,
+      "condition": {
+        "field": "moving_mode",
+        "op": "in",
+        "value": [
+          "company",
+          "mixed"
+        ]
+      },
+      "guide_topic": null,
+      "assistant_prompt": "¿Cómo reclamo daños a una empresa de mudanza?",
+      "app_link": null,
+      "est_minutes": 45
+    },
+    {
+      "id": "chip-mascotas",
+      "title": "Actualiza la dirección en el chip y registros de tus mascotas",
+      "description": "Actualiza tu dirección y tus datos de contacto en el registro del microchip y en el censo que corresponda. Consulta a tu veterinario o a tu ayuntamiento cómo hacerlo.",
+      "phase": "after",
+      "offset_days": 14,
+      "category": "mascotas",
+      "priority": "normal",
+      "business_day": true,
+      "sort_order": 420,
+      "condition": {
+        "field": "has_pets",
+        "op": "is_true"
+      },
+      "guide_topic": "mudanza-con-ninos-y-mascotas",
+      "assistant_prompt": "¿Dónde actualizo la dirección del microchip de mi mascota?",
+      "app_link": null,
+      "est_minutes": 20
+    },
+    {
+      "id": "reciclar-cajas",
+      "title": "Recicla o reutiliza las cajas",
+      "description": "Aplana las cajas y llévalas al contenedor de papel y cartón o ofrécelas a quien vaya a mudarse. El plástico y el papel de burbujas, en su contenedor.",
+      "phase": "after",
+      "offset_days": 14,
+      "category": "embalaje",
+      "priority": "low",
+      "business_day": false,
+      "sort_order": 430,
+      "condition": null,
+      "guide_topic": null,
+      "assistant_prompt": "¿Cómo reciclo o reutilizo las cajas de la mudanza?",
+      "app_link": null,
+      "est_minutes": 20
+    },
+    {
+      "id": "recuperar-fianza",
+      "title": "Reclama la devolución de la fianza",
+      "description": "Pide a tu casero la devolución de la fianza y guarda las fotos del estado de entrega. Revisa en tu contrato los plazos y qué se puede descontar.",
+      "phase": "after",
+      "offset_days": 30,
+      "category": "tramites",
+      "priority": "normal",
+      "business_day": true,
+      "sort_order": 440,
+      "condition": {
+        "field": "housing_origin",
+        "op": "in",
+        "value": [
+          "rented"
+        ]
+      },
+      "guide_topic": null,
+      "assistant_prompt": "¿Cómo reclamo la devolución de la fianza de mi alquiler?",
+      "app_link": null,
+      "est_minutes": 30
+    }
+  ]
+}

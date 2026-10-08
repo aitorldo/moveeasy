@@ -36,6 +36,18 @@ export type PlanBox = S["BoxResponse"];
 export type BoxContent = S["BoxContentResponse"];
 export type OutsideItem = S["OutsideItemResponse"];
 export type EstimatedLine = S["EstimatedLineResponse"];
+export type Planner = S["PlannerResponse"];
+export type PlannerProfile = S["PlannerProfile"];
+export type PlannerUpsertBody = S["PlannerUpsertRequest"];
+export type PlannerUpsertResult = S["PlannerUpsertResponse"];
+export type PlannerSummary = S["PlannerSummary"];
+export type PlannerItem = S["PlannerItemResponse"];
+export type PlannerItemPatch = S["PlannerItemUpdateRequest"];
+export type PlannerItemCreate = S["PlannerItemCreateRequest"];
+export type PlannerProgress = S["PlannerProgressResponse"];
+export type PlannerPhase = S["Phase"];
+export type PlannerStatus = S["ItemStatus"];
+export type PlannerUrgency = S["Urgency"];
 export type HealthLive = S["HealthResponse"];
 export type HealthReady = S["ReadyResponse"];
 
@@ -60,3 +72,5 @@ export interface BoxLabelsOptions {
 }
 
 export const CONTENT_LEVELS: readonly ContentLevel[] = ["minimalista", "normal", "abundante"];
+
+export const PLANNER_PHASES: readonly PlannerPhase[] = ["2_months", "1_month", "1_week", "d_day", "after"];

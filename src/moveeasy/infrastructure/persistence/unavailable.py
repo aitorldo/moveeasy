@@ -12,6 +12,10 @@ from moveeasy.application.assistant.ports import (
 )
 from moveeasy.application.dto import ReservationOutcome
 from moveeasy.application.errors import StorageUnavailableError
+from moveeasy.application.planner.ports import (
+    ChecklistRepository,
+    PlannerRepository,
+)
 from moveeasy.application.ports import (
     ItemRepository,
     MoveRepository,
@@ -187,3 +191,38 @@ class UnavailableKnowledgeStore(KnowledgeStore):
 class UnavailableFeedbackRepository(FeedbackRepository):
     async def add(self, feedback: Any) -> None:
         await _down()
+
+
+class UnavailablePlannerRepository(PlannerRepository):
+    async def get(self, owner_id: UUID, move_id: UUID) -> Any:
+        await _down()
+
+    async def create(self, planner: Any, items: Any) -> None:
+        await _down()
+
+    async def update(self, planner: Any, expected_version: int, changes: Any) -> None:
+        await _down()
+
+    async def delete(self, owner_id: UUID, move_id: UUID) -> bool:
+        await _down()
+        return False
+
+
+class UnavailableChecklistRepository(ChecklistRepository):
+    async def get_item(self, owner_id: UUID, move_id: UUID, item_id: UUID) -> Any:
+        await _down()
+
+    async def list_items(self, owner_id: UUID, move_id: UUID) -> list[Any]:
+        await _down()
+        return []
+
+    async def add_custom(self, item: Any, max_custom: int, max_total: int) -> None:
+        await _down()
+
+    async def save_item(self, item: Any) -> bool:
+        await _down()
+        return False
+
+    async def delete_custom(self, owner_id: UUID, move_id: UUID, item_id: UUID) -> bool:
+        await _down()
+        return False

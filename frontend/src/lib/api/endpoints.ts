@@ -2,6 +2,16 @@ import type { ApiClient } from "./client";
 import type { components } from "./schema";
 import type {
   AddItemBody,
+  Planner,
+  PlannerItem,
+  PlannerItemCreate,
+  PlannerItemPatch,
+  PlannerPhase,
+  PlannerProgress,
+  PlannerStatus,
+  PlannerUpsertBody,
+  PlannerUpsertResult,
+  PlannerUrgency,
   BoxLabelsOptions,
   Catalog,
   CreateMoveBody,
@@ -94,6 +104,37 @@ export function createEndpoints(client: Pick<ApiClient, "request" | "stream" | "
       if (opts.roomId) query.set("room_id", opts.roomId);
       return client.download(`/api/v1/moves/${id(moveId)}/box-labels.pdf?${query.toString()}`, "application/pdf", { signal });
     },
+
+    // --- Planificador de mudanza (spec 09). Un planificador por mudanza; la fecha y el perfil se
+    // envían con `expected_version` en las actualizaciones (409 si otra pestaña se adelantó) ---
+    planner: (moveId: string, signal?: AbortSignal) =>
+      client.request<Planner>(`/api/v1/moves/${id(moveId)}/planner`, { signal }),
+    /** `dryRun` solo calcula el efecto (cuántas tareas se añaden o quitan): no guarda nada. */
+    upsertPlanner: (moveId: string, body: PlannerUpsertBody, dryRun = false) =>
+      client.request<PlannerUpsertResult>(`/api/v1/moves/${id(moveId)}/planner${dryRun ? "?dry_run=true" : ""}`, {
+        method: "PUT",
+        json: body,
+      }),
+    deletePlanner: (moveId: string) => client.request<void>(`/api/v1/moves/${id(moveId)}/planner`, { method: "DELETE" }),
+    plannerItems: (
+      moveId: string,
+      filters: { phase?: PlannerPhase; status?: PlannerStatus; urgency?: PlannerUrgency } = {},
+      signal?: AbortSignal,
+    ) => {
+      const query = new URLSearchParams(Object.entries(filters).filter(([, v]) => v !== undefined) as [string, string][]);
+      const suffix = query.size > 0 ? `?${query.toString()}` : "";
+      return client.request<PlannerItem[]>(`/api/v1/moves/${id(moveId)}/planner/items${suffix}`, { signal });
+    },
+    updatePlannerItem: (moveId: string, itemId: string, body: Partial<PlannerItemPatch>) =>
+      client.request<PlannerItem>(`/api/v1/moves/${id(moveId)}/planner/items/${id(itemId)}`, { method: "PATCH", json: body }),
+    createPlannerItem: (moveId: string, body: PlannerItemCreate) =>
+      client.request<PlannerItem>(`/api/v1/moves/${id(moveId)}/planner/items`, { method: "POST", json: body }),
+    deletePlannerItem: (moveId: string, itemId: string) =>
+      client.request<void>(`/api/v1/moves/${id(moveId)}/planner/items/${id(itemId)}`, { method: "DELETE" }),
+    regeneratePlanner: (moveId: string) =>
+      client.request<PlannerUpsertResult>(`/api/v1/moves/${id(moveId)}/planner/regenerate`, { method: "POST" }),
+    plannerProgress: (moveId: string, signal?: AbortSignal) =>
+      client.request<PlannerProgress>(`/api/v1/moves/${id(moveId)}/planner/progress`, { signal }),
 
     /** Chat del asistente (SSE): devuelve la respuesta para leer el *stream* con `readAssistantEvents`. */
     assistantChat: (body: components["schemas"]["ChatRequest"], signal?: AbortSignal) =>

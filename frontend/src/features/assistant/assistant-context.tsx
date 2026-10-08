@@ -87,7 +87,12 @@ export interface AssistantValue {
   /** Texto para la región `aria-live` (la respuesta completa al terminar, no cada token). */
   announcement: string;
   field: FocusedField | null;
+  /** Texto escrito en el campo del chat (el borrador vive aquí para poder precargarlo). */
+  draft: string;
+  setDraft: (text: string) => void;
   openPanel: () => void;
+  /** Abre el panel con una pregunta ya escrita y SIN enviarla: la persona decide si la manda. */
+  openWith: (text: string) => void;
   closePanel: () => void;
   send: (text: string) => Promise<void>;
   newConversation: () => void;
@@ -112,7 +117,9 @@ function describeField(element: Element): FocusedField | null {
   const id = holder?.getAttribute("data-help-id");
   if (!holder || !id) return null;
   const labels = (holder as HTMLInputElement).labels;
-  const label = labels?.[0]?.textContent?.trim() || holder.getAttribute("aria-label") || "este campo";
+  // Un grupo de opciones (fieldset) se nombra por su leyenda
+  const legend = holder.tagName === "FIELDSET" ? holder.querySelector("legend")?.textContent?.trim() : undefined;
+  const label = labels?.[0]?.textContent?.trim() || legend || holder.getAttribute("aria-label") || "este campo";
   return { id, label };
 }
 
@@ -127,6 +134,7 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const [turns, dispatch] = useReducer(reducer, []);
   const [open, setOpen] = useState(false);
+  const [draft, setDraft] = useState("");
   const [pending, setPending] = useState(false);
   const [blocked, setBlocked] = useState<string | null>(null);
   const [waitUntil, setWaitUntil] = useState<number | null>(null);
@@ -314,16 +322,27 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
       waitUntil,
       announcement,
       field,
+      draft,
+      setDraft,
       openPanel: () => setOpen(true),
+      openWith: (text: string) => {
+        setDraft(text.slice(0, MAX_MESSAGE_CHARS));
+        setOpen(true);
+      },
       closePanel: () => setOpen(false),
       send,
       newConversation,
       clearField: () => setField(null),
       rate,
     }),
-    [turns, open, pending, blocked, waitUntil, announcement, field, send, newConversation, rate],
+    [turns, open, draft, pending, blocked, waitUntil, announcement, field, send, newConversation, rate],
   );
   return <AssistantContext value={value}>{children}</AssistantContext>;
+}
+
+/** El chat si hay proveedor (las pantallas pueden usarse sin él, p. ej. en tests aislados). */
+export function useOptionalAssistant(): AssistantValue | null {
+  return useContext(AssistantContext);
 }
 
 export function useAssistant(): AssistantValue {

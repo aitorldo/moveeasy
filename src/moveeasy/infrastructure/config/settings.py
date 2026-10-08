@@ -3,6 +3,7 @@ import secrets
 from decimal import Decimal
 from functools import lru_cache
 from typing import Annotated, Literal
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from limits import parse as parse_rate_limit
 from pydantic import (
@@ -158,6 +159,13 @@ class Settings(BaseSettings):
     label_render_timeout_s: float = Field(default=15.0, gt=0, le=120)
     max_label_pdf_bytes: int = Field(default=10 * 1024 * 1024, gt=0, le=64 * 1024 * 1024)
     rate_limit_box_labels: str = "10/minute"
+    # Planificador de mudanza (spec 09): zona horaria de "hoy", límites por planificador y límites
+    # de peticiones por usuario (PUT/regenerar leen el plan de cajas: más caros que el resto)
+    planner_timezone: str = "Europe/Madrid"
+    max_planner_custom_items: int = Field(default=100, ge=1, le=1000)
+    max_planner_items: int = Field(default=300, ge=10, le=2000)
+    rate_limit_planner_write: str = "60/minute"
+    rate_limit_planner_regenerate: str = "6/minute"
     max_body_bytes_inventory: int = Field(default=256 * 1024, gt=0)
     # Path de la cookie de refresh: el que ve el navegador (si Next.js reenviara la API bajo
     # otra ruta, se ajusta aquí).
@@ -265,10 +273,21 @@ class Settings(BaseSettings):
         "rate_limit_write_user",
         "rate_limit_write_ip",
         "rate_limit_box_labels",
+        "rate_limit_planner_write",
+        "rate_limit_planner_regenerate",
     )
     @classmethod
     def _valid_rate_limit(cls, value: str) -> str:
         parse_rate_limit(value)  # ValueError si el formato es inválido: la app no arranca
+        return value
+
+    @field_validator("planner_timezone")
+    @classmethod
+    def _known_timezone(cls, value: str) -> str:
+        try:
+            ZoneInfo(value)
+        except (ZoneInfoNotFoundError, ValueError, OSError):
+            raise ValueError(f"PLANNER_TIMEZONE: zona horaria desconocida ({value!r})") from None
         return value
 
     @model_validator(mode="after")

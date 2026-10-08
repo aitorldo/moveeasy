@@ -1,5 +1,5 @@
 {
-  "version": "1.0.0",
+  "version": "1.1.0",
   "routes": {
     "/": {
       "fields": []
@@ -422,6 +422,172 @@
           "description": "Muestra únicamente las cajas delicadas, que llevan objetos frágiles y no se mezclan con las demás.",
           "examples": [],
           "common_mistakes": []
+        }
+      ]
+    },
+    "/moves/[id]/planner": {
+      "fields": [
+        {
+          "field_id": "planner_move_date",
+          "label": "Fecha de la mudanza",
+          "description": "Es el día en que te mudas. A partir de ella se calculan las fechas límite de cada tarea del checklist: unas van antes (hasta 2 meses) y otras después (hasta 60 días). Puedes cambiarla más adelante y se recalcularán las tareas pendientes sin tocar lo que ya hayas hecho.",
+          "examples": [
+            "15 de diciembre",
+            "Un sábado cercano si la empresa tiene hueco"
+          ],
+          "common_mistakes": [
+            "Poner una fecha pasada: no se admite",
+            "Poner una fecha muy lejana sin que esté cerrada: tendrás que cambiarla después"
+          ]
+        },
+        {
+          "field_id": "planner_moving_mode",
+          "label": "¿Cómo te vas a mudar?",
+          "description": "Indica si contratarás una empresa, te mudarás por tu cuenta o mezclarás ambas. Con empresa aparecen tareas como pedir presupuestos y revisar la carga; por tu cuenta, reservar furgoneta y organizar ayuda. Si no lo sabes aún, se muestran las de todas las opciones.",
+          "examples": [
+            "Con una empresa de mudanza",
+            "Por mi cuenta con ayuda de amigos"
+          ],
+          "common_mistakes": [
+            "Dejar «Aún no lo sé» y esperar un checklist más corto: se muestran más tareas, no menos"
+          ]
+        },
+        {
+          "field_id": "planner_housing_origin",
+          "label": "La vivienda actual es…",
+          "description": "Si vives de alquiler aparecen tareas como revisar el preaviso del contrato y reclamar la fianza. Si es tuya o prefieres no decirlo, esas tareas no aparecen o se muestran solo cuando hay duda.",
+          "examples": [
+            "Alquilada",
+            "En propiedad"
+          ],
+          "common_mistakes": [
+            "Marcar propiedad estando de alquiler: no verás la tarea de la fianza"
+          ]
+        },
+        {
+          "field_id": "planner_elevator_origin",
+          "label": "¿Hay ascensor en la vivienda actual?",
+          "description": "Sirve para saber si conviene reservar el ascensor o montacargas con la comunidad. Si tienes ascensor en cualquiera de las dos viviendas, aparecerá esa tarea.",
+          "examples": [
+            "Sí",
+            "No"
+          ],
+          "common_mistakes": [
+            "No avisar a la comunidad: algunas piden reservar turno para las mudanzas"
+          ]
+        },
+        {
+          "field_id": "planner_elevator_destination",
+          "label": "¿Hay ascensor en la vivienda nueva?",
+          "description": "Igual que la pregunta anterior pero para la vivienda a la que te mudas. Con ascensor en origen o destino se añade la tarea de reservarlo.",
+          "examples": [
+            "Sí",
+            "No lo sé todavía"
+          ],
+          "common_mistakes": [
+            "Dejar sin responder cuando ya lo sabes: perderás una tarea útil"
+          ]
+        },
+        {
+          "field_id": "planner_change_municipality",
+          "label": "Me cambio de municipio",
+          "description": "Márcalo si la vivienda nueva está en otro municipio. Añade tareas administrativas como el empadronamiento y el cambio de centro de salud, y la gestión del colegio si hay niños en edad escolar.",
+          "examples": [
+            "Pasar de Madrid a Alcalá de Henares"
+          ],
+          "common_mistakes": [
+            "Marcarlo al cambiar solo de barrio: añadiría tareas que no necesitas"
+          ]
+        },
+        {
+          "field_id": "planner_has_pets",
+          "label": "Tengo mascotas",
+          "description": "Añade tareas para preparar a tus mascotas: documentación y transporte, dónde estarán el día de la mudanza y actualizar la dirección de su chip.",
+          "examples": [
+            "Un perro",
+            "Dos gatos"
+          ],
+          "common_mistakes": [
+            "Olvidarlo: no aparecerá la tarea del veterinario"
+          ]
+        },
+        {
+          "field_id": "planner_has_school_children",
+          "label": "Hay niños en edad escolar",
+          "description": "Añade la tarea de gestionar matrícula o traslado de colegio cuando además cambias de municipio. Solo es una casilla: no hace falta indicar nombres ni edades.",
+          "examples": [
+            "Un hijo en primaria"
+          ],
+          "common_mistakes": [
+            "Escribir datos de los niños: no hace falta, solo marcar la casilla"
+          ]
+        },
+        {
+          "field_id": "planner_needs_storage",
+          "label": "Necesito un trastero o guardamuebles",
+          "description": "Márcalo si vas a guardar muebles o cajas durante un tiempo. Añade la tarea de valorar un trastero con antelación.",
+          "examples": [
+            "Guardar muebles hasta amueblar la casa nueva"
+          ],
+          "common_mistakes": [
+            "Dejarlo para el último momento: los trasteros pueden estar completos"
+          ]
+        },
+        {
+          "field_id": "planner_custom_title",
+          "label": "Título de la tarea propia",
+          "description": "Escribe qué quieres recordar, en pocas palabras (hasta 120 caracteres). Se guarda como texto: no se interpreta ningún formato.",
+          "examples": [
+            "Llamar al casero",
+            "Recoger las llaves del garaje"
+          ],
+          "common_mistakes": [
+            "Escribir datos sensibles como contraseñas: no hace falta"
+          ]
+        },
+        {
+          "field_id": "planner_custom_due_date",
+          "label": "Fecha límite de la tarea propia",
+          "description": "Elige hasta cuándo quieres hacerla: desde hoy hasta 60 días después de la mudanza. Según la fecha, la tarea se coloca en su fase.",
+          "examples": [
+            "Una semana antes de la mudanza"
+          ],
+          "common_mistakes": [
+            "Elegir una fecha pasada: no se admite"
+          ]
+        },
+        {
+          "field_id": "planner_custom_note",
+          "label": "Nota de la tarea propia",
+          "description": "Un apunte opcional de hasta 280 caracteres, por ejemplo un teléfono o un detalle. Se guarda como texto plano.",
+          "examples": [
+            "Preguntar por el horario de entrega"
+          ],
+          "common_mistakes": [
+            "Pasarse de 280 caracteres"
+          ]
+        },
+        {
+          "field_id": "planner_item_note",
+          "label": "Nota de una tarea",
+          "description": "Apunta lo que quieras recordar sobre esta tarea (hasta 280 caracteres): con quién has hablado, un número de referencia… Se guarda como texto plano y solo la ves tú.",
+          "examples": [
+            "Hablé con la empresa el lunes"
+          ],
+          "common_mistakes": [
+            "Escribir información muy personal: no hace falta"
+          ]
+        },
+        {
+          "field_id": "planner_item_due_date",
+          "label": "Fecha límite de una tarea",
+          "description": "Puedes mover la fecha de una tarea desde hoy hasta 60 días después de la mudanza. Una tarea reprogramada no cambia cuando modificas la fecha de la mudanza; puedes restablecer su fecha original cuando quieras.",
+          "examples": [
+            "Pasarla a la semana siguiente"
+          ],
+          "common_mistakes": [
+            "Dejarla en el pasado: se marcaría como vencida"
+          ]
         }
       ]
     }

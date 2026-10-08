@@ -113,7 +113,7 @@ export function AssistantWidget() {
   const input = useRef<HTMLTextAreaElement>(null);
   const list = useRef<HTMLUListElement>(null);
   const wasOpen = useRef(false);
-  const [draft, setDraft] = useState("");
+  const { draft, setDraft } = chat;
   const wait = useCountdown(chat.waitUntil);
 
   // Foco: al abrir, al campo de mensaje; al cerrar, de vuelta al botón que lo abrió

@@ -10,6 +10,23 @@ from moveeasy.domain.user import User
 class RegisterRequest(BaseModel):
     email: EmailStr
     password: str = Field(max_length=256)  # el dominio exige 12-128; esto acota lo que se parsea
+    # Obligatorio con captcha activo (spec 03c); lo valida el caso de uso, no el esquema, para que
+    # un token ausente o mal formado dé CAPTCHA_REQUIRED / CAPTCHA_FAILED y no un 422 genérico.
+    captcha_token: str | None = Field(default=None, max_length=4096)
+
+
+class PublicConfigCaptcha(BaseModel):
+    provider: str
+    site_key: str
+
+
+class PublicConfigRegistration(BaseModel):
+    open: bool
+    captcha: PublicConfigCaptcha | None
+
+
+class PublicConfigResponse(BaseModel):
+    registration: PublicConfigRegistration
 
 
 class LoginRequest(BaseModel):

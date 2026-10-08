@@ -16,7 +16,12 @@ from limits.strategies import MovingWindowRateLimiter
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from moveeasy.interfaces.api.client_ip import resolve_client_ip
-from moveeasy.interfaces.api.errors import IMAGE_TOO_LARGE, RATE_LIMITED, error_response
+from moveeasy.interfaces.api.errors import (
+    IMAGE_TOO_LARGE,
+    RATE_LIMITED,
+    REGISTRATION_CLOSED,
+    error_response,
+)
 
 
 def _content_length(scope: Scope) -> int | None:
@@ -147,3 +152,25 @@ class RequestGuardMiddleware:
                 raise
         if overflow and not started and not replaced:
             await _respond(scope, send, 413, self.too_large_error)
+
+
+class RegistrationModeGuard:
+    """Con el registro `closed`, `POST <path>` responde 403 uniforme ANTES de leer el cuerpo, de
+    limitar por IP o de validar nada (spec 03c §5.1): el 403 prevalece sobre cualquier 422 y no
+    se revela nada del cuerpo. El modo es configuración de arranque (D1)."""
+
+    def __init__(self, app: ASGIApp, *, path: str, is_open: bool) -> None:
+        self.app = app
+        self.path = path
+        self.is_open = is_open
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if (
+            self.is_open
+            or scope["type"] != "http"
+            or scope["method"] != "POST"
+            or scope["path"] != self.path
+        ):
+            await self.app(scope, receive, send)
+            return
+        await _respond(scope, send, 403, REGISTRATION_CLOSED)

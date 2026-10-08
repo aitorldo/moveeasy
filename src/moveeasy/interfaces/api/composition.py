@@ -28,6 +28,7 @@ from moveeasy.application.planner.ports import (
     PlannerRepository,
 )
 from moveeasy.application.ports import (
+    CaptchaVerifier,
     CatalogRepository,
     Clock,
     IdGenerator,
@@ -39,6 +40,7 @@ from moveeasy.application.ports import (
     PasswordHasher,
     ReadinessProbe,
     RefreshTokenRepository,
+    RegistrationSettings,
     RoomRepository,
     TaskCatalogRepository,
     TokenService,
@@ -113,9 +115,11 @@ from moveeasy.infrastructure.readiness import (
     FakeReadinessProbe,
     PostgresReadinessProbe,
 )
+from moveeasy.infrastructure.registration_settings import SettingsRegistrationSettings
 from moveeasy.infrastructure.security.argon2_hasher import Argon2PasswordHasher
 from moveeasy.infrastructure.security.jwt_service import JwtTokenService
 from moveeasy.infrastructure.system import SystemClock, UuidGenerator
+from moveeasy.infrastructure.turnstile import DisabledCaptchaVerifier, TurnstileCaptchaVerifier
 from moveeasy.interfaces.assistant_wiring import (
     AssistantFactory,
     ChecklistToolDeps,
@@ -141,6 +145,9 @@ class Adapters:
     refresh_token_repository: RefreshTokenRepository
     usage_quota_repository: UsageQuotaRepository
     session_issuer: SessionIssuer
+    # --- Control de registro (spec 03c) ---
+    registration_settings: RegistrationSettings
+    captcha_verifier: CaptchaVerifier
     # --- Inventario (spec 06) ---
     move_repository: MoveRepository
     room_repository: RoomRepository
@@ -174,6 +181,18 @@ def _load_data(
         logging.getLogger("moveeasy.startup").critical("startup_aborted: %s", exc)
         raise
     return catalog_repository, rules_repository
+
+
+def _captcha_verifier(settings: Settings) -> CaptchaVerifier:
+    """Único sitio donde se elige Turnstile / Disabled (spec 03c). `Settings` ya garantizó que
+    con `turnstile` hay clave secreta."""
+    if settings.captcha_provider != "turnstile" or settings.captcha_secret_key is None:
+        return DisabledCaptchaVerifier()
+    return TurnstileCaptchaVerifier(
+        settings.captcha_secret_key.get_secret_value(),
+        settings.captcha_allowed_hostnames,
+        settings.captcha_timeout_seconds,
+    )
 
 
 def _vision_analyzer(settings: Settings, catalog: CatalogRepository) -> VisionAnalyzer:
@@ -346,6 +365,8 @@ def build_adapters(
         readiness_probe=_readiness_probe(settings),
         clock=clock,
         id_generator=ids,
+        registration_settings=SettingsRegistrationSettings(settings),
+        captcha_verifier=_captcha_verifier(settings),
         password_hasher=Argon2PasswordHasher(
             time_cost=settings.argon2_time_cost,
             memory_cost_kib=settings.argon2_memory_cost_kib,

@@ -19,6 +19,7 @@ PUBLIC_ALWAYS = {
     ("POST", "/api/v1/auth/login"),
     ("POST", "/api/v1/auth/refresh"),
     ("POST", "/api/v1/auth/logout"),
+    ("GET", "/api/v1/config/public"),  # spec 03c: modo de registro y site key del captcha
     ("GET", "/health"),
     ("GET", "/health/live"),
     ("GET", "/health/ready"),

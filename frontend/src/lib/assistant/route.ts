@@ -24,6 +24,7 @@ export function screenFromPath(pathname: string): ScreenInfo {
       return { route: "/moves/[id]/rooms/[roomId]", moveId };
     }
     if (parts.length === 3 && parts[2] === "packing") return { route: "/moves/[id]/packing", moveId };
+    if (parts.length === 3 && parts[2] === "planner") return { route: "/moves/[id]/planner", moveId };
     return { route: "/", moveId: null };
   }
   const route = `/${parts.join("/")}`;

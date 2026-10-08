@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
 import { Alert } from "@/components/form";
+import { useOptionalAssistant } from "@/features/assistant/assistant-context";
 import { useApp } from "@/features/auth/session-context";
 import { useResource } from "@/features/common/use-resource";
 import { GuardedLink as Link } from "@/features/navigation/navigation-guard";
@@ -19,6 +20,7 @@ const NO_ITEMS: PlannerItem[] = [];
 export function PlannerPage({ moveId }: { moveId: string }) {
   const { api } = useApp();
   const router = useRouter();
+  const assistant = useOptionalAssistant();
   const move = useResource((signal) => api.getMove(moveId, signal), `move:${moveId}`);
   const planner = useResource((signal) => api.planner(moveId, signal), `planner:${moveId}`);
   const version = planner.data?.version ?? 0;
@@ -114,6 +116,7 @@ export function PlannerPage({ moveId }: { moveId: string }) {
       initialItems={items.data}
       initialStatus={flash}
       onChanged={planner.reload}
+      onAsk={assistant ? assistant.openWith : undefined}
       onDeleted={() => {
         setFlash("Planificador eliminado.");
         planner.reload();

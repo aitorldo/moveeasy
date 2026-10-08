@@ -105,9 +105,20 @@ def test_the_versioned_catalog_loads_and_covers_the_known_screens():
         "/moves/[id]",
         "/moves/[id]/rooms/[roomId]",
         "/moves/[id]/packing",
+        "/moves/[id]/planner",  # spec 09
     }
     assert catalog.get("/moves", "move_date") is not None  # el ejemplo de la spec (§1)
     assert sum(len(f) for f in catalog.known_routes().values()) >= 30
+
+
+def test_the_planner_screen_has_help_for_the_date_and_every_profile_question():
+    catalog = JsonFieldHelpCatalog(DEFAULT_FIELD_HELP_PATH)
+    fields = catalog.known_routes()["/moves/[id]/planner"]
+    assert {
+        "planner_move_date", "planner_moving_mode", "planner_housing_origin",
+        "planner_elevator_origin", "planner_elevator_destination", "planner_change_municipality",
+        "planner_has_pets", "planner_has_school_children", "planner_needs_storage",
+    } <= fields  # fmt: skip
 
 
 def test_every_help_text_is_in_spanish_and_never_asks_for_personal_data():

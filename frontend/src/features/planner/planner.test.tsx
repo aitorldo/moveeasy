@@ -7,6 +7,8 @@ import type { Planner, PlannerItem } from "@/lib/api/types";
 import { seriousViolations } from "@/test/axe";
 import { API, apps, errorBody, renderPrivate, resetNav, router } from "@/test/helpers";
 import { server } from "@/test/server";
+import { AssistantProvider } from "@/features/assistant/assistant-context";
+import { AssistantWidget } from "@/features/assistant/assistant-widget";
 import { PlannerPage } from "./planner-page";
 
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -484,5 +486,58 @@ describe("estados", () => {
     expect(await screen.findByText("Cargando el planificador…")).toBeInTheDocument();
     release();
     expect(await screen.findByRole("heading", { level: 1, name: "Planificador de la mudanza" })).toBeInTheDocument();
+  });
+});
+
+describe("integración con el chat (spec 09 §8)", () => {
+  const withChat = () =>
+    renderPrivate(
+      <AssistantProvider>
+        <PlannerPage moveId="m1" />
+        <AssistantWidget />
+      </AssistantProvider>,
+    );
+
+  it("test_ca11_ask_the_assistant_opens_the_chat_with_the_question_written_but_not_sent", async () => {
+    let chatCalls = 0;
+    server.use(http.post(`${API}/assistant/chat`, () => {
+      chatCalls += 1;
+      return new HttpResponse(null, { status: 500 });
+    }));
+    db.planner = planner();
+    seed();
+    withChat();
+    const u = userEvent.setup();
+    await screen.findByText("Reserva la empresa");
+    await u.click(screen.getByRole("button", { name: "Preguntar al asistente sobre: Comprar cajas" }));
+    const box = await screen.findByLabelText("Tu mensaje");
+    expect(box).toHaveValue("¿Cuántas cajas necesito?");
+    expect(box).toHaveFocus();
+    expect(chatCalls).toBe(0); // no se envía solo
+    expect(screen.getByRole("button", { name: "Enviar" })).toBeEnabled();
+  });
+
+  it("solo las tareas con pregunta ofrecen el botón", async () => {
+    db.planner = planner();
+    seed();
+    withChat();
+    await screen.findByText("Reserva la empresa");
+    expect(screen.getAllByRole("button", { name: /^Preguntar al asistente sobre:/ })).toHaveLength(1);
+  });
+
+  it("sin proveedor del chat la pantalla funciona y no ofrece el botón", async () => {
+    await ready();
+    expect(screen.queryByRole("button", { name: /Preguntar al asistente/ })).toBeNull();
+  });
+
+  it("al enfocar una pregunta del cuestionario el chat sabe de qué campo se habla (por su leyenda)", async () => {
+    withChat();
+    const u = userEvent.setup();
+    await screen.findByLabelText("Fecha de la mudanza");
+    await u.click(screen.getByRole("button", { name: "Abrir asistente" }));
+    await u.click(screen.getByRole("radio", { name: "Con una empresa de mudanza" }));
+    expect(await screen.findByText("¿Cómo te vas a mudar?", { selector: "strong" })).toBeInTheDocument();
+    await u.click(screen.getByRole("checkbox", { name: "Tengo mascotas" }));
+    expect(await screen.findByText("Tengo mascotas", { selector: "strong" })).toBeInTheDocument();
   });
 });

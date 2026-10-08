@@ -58,6 +58,7 @@ export function CustomItemForm({
         <input
           id={`${uid}-titulo`}
           ref={titleRef}
+          data-help-id="planner_custom_title"
           value={title}
           maxLength={MAX_TITLE}
           onChange={(e) => setTitle(e.target.value)}
@@ -78,6 +79,7 @@ export function CustomItemForm({
         <input
           id={`${uid}-fecha`}
           ref={dueRef}
+          data-help-id="planner_custom_due_date"
           type="date"
           value={due}
           onChange={(e) => setDue(e.target.value)}
@@ -97,6 +99,7 @@ export function CustomItemForm({
         </label>
         <textarea
           id={`${uid}-nota`}
+          data-help-id="planner_custom_note"
           value={note}
           rows={2}
           maxLength={MAX_NOTE}

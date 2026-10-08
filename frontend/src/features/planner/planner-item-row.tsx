@@ -136,6 +136,7 @@ export function PlannerItemRow({
             </label>
             <textarea
               id={`${uid}-nota`}
+              data-help-id="planner_item_note"
               value={note}
               rows={2}
               maxLength={MAX_NOTE}
@@ -164,6 +165,7 @@ export function PlannerItemRow({
             <div className="flex flex-wrap items-center gap-2">
               <input
                 id={`${uid}-fecha`}
+                data-help-id="planner_item_due_date"
                 type="date"
                 value={due}
                 onChange={(e) => setDue(e.target.value)}

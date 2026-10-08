@@ -16,6 +16,7 @@ from pydantic import (
 )
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
+from moveeasy.domain.registration import RegistrationMode
 from moveeasy.infrastructure.config.database_url import check_database_url
 
 LogLevel = Literal["CRITICAL", "ERROR", "WARNING", "INFO", "DEBUG"]
@@ -26,6 +27,8 @@ _ORIGIN = re.compile(
     r"https?://(?:[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?|\[[0-9A-Fa-f:]+\])(?::\d{1,5})?"
 )
 
+
+_HOSTNAME = re.compile(r"[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?")
 
 MIN_JWT_SECRET_BYTES = 32
 DEV_DAILY_QUOTA_PER_USER = 20
@@ -81,6 +84,16 @@ class Settings(BaseSettings):
     # POST /api/v1/packing/estimate (spec 02 §8): más permisivo, no consume cuota de LLM.
     rate_limit_packing: str = "30/minute"
     max_body_bytes_packing: int = Field(default=256 * 1024, gt=0)
+
+    # --- Control de registro y captcha (spec 03c) ---
+    # Ausente = `closed` (fail-closed); un valor no válido impide arrancar.
+    registration_mode: RegistrationMode = RegistrationMode.CLOSED
+    captcha_provider: Literal["turnstile", "disabled"] = "disabled"
+    captcha_site_key: str | None = None  # pública: se sirve en /config/public
+    captcha_secret_key: SecretStr | None = None  # SECRETO: nunca en logs ni respuestas
+    # Vacío = sin comprobación del hostname (aviso en logs al arrancar)
+    captcha_allowed_hostnames: Annotated[list[str], NoDecode] = []
+    captcha_timeout_seconds: float = Field(default=3, gt=0, le=30)
 
     # --- Autenticación (spec 03) ---
     # Obligatoria en `pro`. En dev, si falta, se genera una efímera (válida solo para un proceso).
@@ -221,6 +234,33 @@ class Settings(BaseSettings):
     def effective_log_level(self) -> LogLevel:
         return self.log_level or ("DEBUG" if self.app_env == "dev" else "INFO")
 
+    @field_validator("registration_mode", mode="before")
+    @classmethod
+    def _parse_registration_mode(cls, value: object) -> object:
+        return RegistrationMode.parse(value) if value is None or isinstance(value, str) else value
+
+    @field_validator("captcha_provider", mode="before")
+    @classmethod
+    def _normalize_captcha_provider(cls, value: object) -> object:
+        return value.strip().lower() if isinstance(value, str) else value
+
+    @field_validator("captcha_allowed_hostnames", mode="before")
+    @classmethod
+    def _split_hostnames(cls, value: object) -> object:
+        if isinstance(value, str):
+            return [h.strip().lower() for h in value.split(",") if h.strip()]
+        return value
+
+    @field_validator("captcha_allowed_hostnames")
+    @classmethod
+    def _valid_hostnames(cls, value: list[str]) -> list[str]:
+        if not all(_HOSTNAME.fullmatch(h) for h in value):
+            raise ValueError(
+                "CAPTCHA_ALLOWED_HOSTNAMES: cada entrada debe ser un nombre de host "
+                "(sin esquema, puerto, ruta ni '*')"
+            )
+        return value
+
     @field_validator("allowed_origins", mode="before")
     @classmethod
     def _split_origins(cls, value: object) -> object:
@@ -324,6 +364,37 @@ class Settings(BaseSettings):
         if missing:
             raise ValueError("con APP_ENV=pro son obligatorias: " + ", ".join(missing))
         return self
+
+    @model_validator(mode="after")
+    def _captcha_configuration(self) -> "Settings":
+        """Spec 03c §4.2: Turnstile exige ambas claves; `open` en pro exige Turnstile."""
+        if self.registration_mode is RegistrationMode.OPEN and self.app_env == "pro":
+            if self.captcha_provider != "turnstile":
+                raise ValueError(
+                    "con REGISTRATION_MODE=open y APP_ENV=pro, CAPTCHA_PROVIDER debe ser turnstile"
+                )
+        if self.captcha_provider == "turnstile":
+            missing = [
+                name
+                for name, value in (
+                    ("CAPTCHA_SITE_KEY", self.captcha_site_key),
+                    ("CAPTCHA_SECRET_KEY", self.captcha_secret_key),
+                )
+                if value is None
+                or not (value.get_secret_value() if isinstance(value, SecretStr) else value).strip()
+            ]
+            if missing:
+                raise ValueError(
+                    "con CAPTCHA_PROVIDER=turnstile son obligatorias: " + ", ".join(missing)
+                )
+        return self
+
+    @property
+    def registration_without_captcha(self) -> bool:
+        """`open` sin captcha (solo posible en dev): el arranque lo avisa en los logs."""
+        return (
+            self.registration_mode is RegistrationMode.OPEN and self.captcha_provider != "turnstile"
+        )
 
     @model_validator(mode="after")
     def _pro_database_urls(self) -> "Settings":

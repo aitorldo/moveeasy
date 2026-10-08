@@ -176,6 +176,11 @@ ve `POSTGRES_PASSWORD`, la de `dev` no ve `GEMINI_API_KEY`).
 | `ARGON2_TIME_COST`, `ARGON2_MEMORY_COST_KIB`, `ARGON2_PARALLELISM` | `3`, `65536`, `4` | Parámetros de Argon2id (reducibles solo en tests) |
 | `RATE_LIMIT_LOGIN`, `RATE_LIMIT_LOGIN_IP` | `5/15 minutes`, `30/15 minutes` | **Fallos** de login permitidos por (email, IP) y agregados por IP. El siguiente intento recibe 429 con `Retry-After`, aunque la contraseña sea correcta |
 | `RATE_LIMIT_REGISTER`, `RATE_LIMIT_REFRESH` | `5/hour`, `30/minute` | Peticiones por IP a `/auth/register` y `/auth/refresh` |
+| `REGISTRATION_MODE` | `closed` | `closed` (registro público inexistente, 403 `REGISTRATION_CLOSED`) u `open` (con captcha). Un valor no válido impide arrancar. Spec 03c |
+| `CAPTCHA_PROVIDER` | `disabled` | `turnstile` o `disabled`. `disabled` con `open` solo se admite en dev (el endpoint omite el captcha y se avisa en el log) |
+| `CAPTCHA_SITE_KEY`, `CAPTCHA_SECRET_KEY` | — | Claves de Cloudflare Turnstile (obligatorias con `turnstile`). La de sitio es pública (se sirve en `/config/public`); la secreta **nunca** va al repo, a los logs ni al frontend |
+| `CAPTCHA_ALLOWED_HOSTNAMES` | vacío | Hostnames aceptados en la respuesta de Turnstile (lista separada por comas). Vacío = sin comprobación (aviso al arrancar) |
+| `CAPTCHA_TIMEOUT_SECONDS` | `3` | Tiempo máximo de la llamada a `siteverify` |
 | `RATE_LIMIT_ANALYZE_USER` | `20/minute` | Análisis por usuario (se aplica tras autenticar, además del límite por IP) |
 | `ANALYSIS_DAILY_QUOTA_PER_USER` | `20` en dev (**obligatoria en pro**, sin valor por defecto; sugerido: `3`) | Análisis por usuario y día UTC (sin override). Se reserva de forma atómica antes de llamar a Gemini; solo se devuelve si el proveedor no está disponible (un timeout o una respuesta inválida **consumen** cuota). Al agotarse: 429 `QUOTA_EXCEEDED` con `Retry-After` |
 | `ANALYSIS_GLOBAL_DAILY_CAP` | `10000` en dev (**obligatoria en pro**, sin valor por defecto) | Tope global diario de análisis (spec 03b). Lo consumen solo los usuarios **sin** override de cuota; agotado: 429 `ANALYSIS_CAPACITY_REACHED`. `0` = ningún análisis para ellos |

@@ -113,3 +113,15 @@ def test_planner_routes_exist_are_private_and_never_take_a_user_id():
     assert found == EXPECTED_ROUTES
     assert not any(p in path for _, path in found for p in ("user_id", "owner"))
     assert unprotected_routes(app, PUBLIC_ALWAYS | PUBLIC_DEV_ONLY) == []
+
+
+def test_07c_planner_reader_only_reads_and_the_repository_extends_it():
+    from moveeasy.application.planner.ports import PlannerReader, PlannerRepository
+
+    assert abstract_methods(PlannerReader) == {"get"}
+    assert "owner_id" in inspect.signature(PlannerReader.get).parameters
+    assert (
+        issubclass(PlannerRepository, PlannerReader)
+        and PlannerReader not in PlannerRepository.__bases__[1:]
+    )
+    assert PlannerRepository not in PlannerReader.__mro__

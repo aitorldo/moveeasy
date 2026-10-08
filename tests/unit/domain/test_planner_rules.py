@@ -499,3 +499,66 @@ def test_property_reconcile_is_idempotent_and_never_touches_what_the_user_closed
     for original in closed.values():  # lo cerrado por el usuario sigue exactamente igual
         assert next(i for i in after if i.id == original.id) == original
     assert NOW  # (reloj fijo de los helpers)
+
+
+# --- Motivos de una tarea (spec 07c §5.4, D9) ---------------------------------------------------
+
+from moveeasy.domain.planner_rules import depends_on_facts, profile_reasons  # noqa: E402
+
+
+def reason_pairs(condition, profile):
+    return [(r.leaf.field, r.actual, r.assumed) for r in profile_reasons(condition, profile)]
+
+
+def test_07c_a_task_without_condition_has_no_reasons_and_no_fact_dependency():
+    assert profile_reasons(None, Profile()) == ()
+    assert depends_on_facts(None) is False
+
+
+def test_07c_a_satisfied_boolean_leaf_is_a_reason_and_an_unsatisfied_one_is_not():
+    assert reason_pairs(pets(), Profile(has_pets=True)) == [("has_pets", True, False)]
+    assert profile_reasons(pets(), Profile()) == ()
+
+
+def test_07c_an_enum_satisfied_only_by_unknown_is_marked_as_assumed():
+    company = Leaf("moving_mode", "in", ("company", "mixed"))
+    assert reason_pairs(company, Profile(moving_mode=MovingMode.COMPANY)) == [
+        ("moving_mode", "company", False)
+    ]
+    assert reason_pairs(company, Profile()) == [("moving_mode", "unknown", True)]
+    assert profile_reasons(company, Profile(moving_mode=MovingMode.SELF)) == ()
+
+
+def test_07c_fact_leaves_are_never_evaluated_nor_listed_but_are_reported():
+    both = AllOf((Leaf("moving_mode", "in", ("self",)), big()))
+    assert reason_pairs(both, Profile(moving_mode=MovingMode.SELF)) == [
+        ("moving_mode", "self", False)
+    ]
+    assert depends_on_facts(both) is True and depends_on_facts(pets()) is False
+    assert profile_reasons(fragile(), Profile()) == ()  # solo hechos: ningún motivo de perfil
+
+
+def test_07c_an_all_requires_every_profile_leaf_and_an_any_lists_only_the_satisfied_ones():
+    both = AllOf((pets(), Leaf("has_school_children", "is_true")))
+    assert profile_reasons(both, Profile(has_pets=True)) == ()
+    assert len(profile_reasons(both, Profile(has_pets=True, has_school_children=True))) == 2
+    either = AnyOf(
+        (Leaf("elevator_origin", "in", ("yes",)), Leaf("elevator_destination", "in", ("yes",)))
+    )
+    only_origin = Profile(elevator_origin=Tri.YES, elevator_destination=Tri.NO)
+    assert reason_pairs(either, only_origin) == [("elevator_origin", "yes", False)]
+    assert (
+        profile_reasons(either, Profile(elevator_origin=Tri.NO, elevator_destination=Tri.NO)) == ()
+    )
+
+
+def test_07c_an_any_with_a_fact_branch_holds_without_profile_reasons():
+    cond = AnyOf((pets(), fragile()))
+    assert profile_reasons(cond, Profile()) == ()  # la rama de hechos la sostiene
+    assert depends_on_facts(cond) is True
+
+
+def test_07c_the_evaluator_is_unchanged_for_the_same_conditions():
+    both = AllOf((Leaf("moving_mode", "in", ("self",)), big()))
+    assert EVAL.evaluate(both, Profile(moving_mode=MovingMode.SELF), PlanFacts(total_boxes=61))
+    assert not EVAL.evaluate(both, Profile(moving_mode=MovingMode.SELF), NO_FACTS)

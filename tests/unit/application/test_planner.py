@@ -763,3 +763,9 @@ async def test_an_item_deleted_between_read_and_write_is_not_found(pw):
         await pw.update_item.execute(ALICE, move_id, item.id, UpdateItemCommand(note="x"))
     with pytest.raises(ItemNotFoundError):
         await pw.delete_custom.execute(ALICE, move_id, custom.item.id)
+
+
+def test_07c_local_date_converts_an_instant_to_the_calendar_day_of_the_zone():
+    cal = LocalCalendar(MutableClock(), MADRID)
+    assert cal.local_date(datetime(2026, 10, 8, 22, 30, tzinfo=UTC)) == date(2026, 10, 9)
+    assert cal.local_date(datetime(2026, 10, 8, 21, 30, tzinfo=UTC)) == date(2026, 10, 8)

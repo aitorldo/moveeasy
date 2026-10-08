@@ -192,3 +192,108 @@ class RoomItemModel(Base):
     user_edited: Mapped[bool] = mapped_column(Boolean)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class PlannerModel(Base):
+    """Spec 09: planificador de mudanza, 1:1 con una mudanza (clave primaria = move_id)."""
+
+    __tablename__ = "planners"
+    __table_args__ = (
+        UniqueConstraint("move_id", "owner_id", name="planners_move_owner_key"),
+        ForeignKeyConstraint(
+            ["move_id", "owner_id"],
+            [f"{SCHEMA}.moves.id", f"{SCHEMA}.moves.owner_id"],
+            ondelete="CASCADE",
+            name="planners_move_owner_fkey",
+        ),
+        CheckConstraint("version >= 1", name="planners_version_positive"),
+        CheckConstraint("catalog_version >= 1", name="planners_catalog_version_positive"),
+        CheckConstraint(
+            "moving_mode IN ('company', 'self', 'mixed', 'unknown')", name="planners_moving_mode"
+        ),
+        CheckConstraint(
+            "housing_origin IN ('rented', 'owned', 'other', 'unknown')",
+            name="planners_housing_origin",
+        ),
+        CheckConstraint(
+            "elevator_origin IN ('yes', 'no', 'unknown') "
+            "AND elevator_destination IN ('yes', 'no', 'unknown')",
+            name="planners_elevator_values",
+        ),
+        Index("ix_planners_owner_id", "owner_id"),
+    )
+
+    move_id: Mapped[UUID] = mapped_column(primary_key=True)
+    owner_id: Mapped[UUID] = mapped_column()
+    move_date: Mapped[date] = mapped_column(Date)
+    moving_mode: Mapped[str] = mapped_column(String(8))
+    housing_origin: Mapped[str] = mapped_column(String(8))
+    elevator_origin: Mapped[str] = mapped_column(String(8))
+    elevator_destination: Mapped[str] = mapped_column(String(8))
+    change_municipality: Mapped[bool] = mapped_column(Boolean)
+    has_pets: Mapped[bool] = mapped_column(Boolean)
+    has_school_children: Mapped[bool] = mapped_column(Boolean)
+    needs_storage: Mapped[bool] = mapped_column(Boolean)
+    version: Mapped[int] = mapped_column(Integer)
+    catalog_version: Mapped[int] = mapped_column(Integer)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class ChecklistItemModel(Base):
+    __tablename__ = "checklist_items"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["move_id", "owner_id"],
+            [f"{SCHEMA}.planners.move_id", f"{SCHEMA}.planners.owner_id"],
+            ondelete="CASCADE",
+            name="checklist_items_planner_fkey",
+        ),
+        # Una tarea de plantilla por planificador (los NULL de las personalizadas no chocan)
+        UniqueConstraint("move_id", "template_id", name="checklist_items_move_template_key"),
+        CheckConstraint(
+            "char_length(title) BETWEEN 1 AND 120", name="checklist_items_title_length"
+        ),
+        CheckConstraint("char_length(note) <= 280", name="checklist_items_note_length"),
+        CheckConstraint(
+            "phase IN ('2_months', '1_month', '1_week', 'd_day', 'after')",
+            name="checklist_items_phase_values",
+        ),
+        CheckConstraint(
+            "status IN ('pending', 'done', 'skipped')", name="checklist_items_status_values"
+        ),
+        CheckConstraint(
+            "priority IN ('high', 'normal', 'low')", name="checklist_items_priority_values"
+        ),
+        CheckConstraint(
+            "is_custom = (template_id IS NULL)", name="checklist_items_custom_has_no_template"
+        ),
+        CheckConstraint(
+            "(status = 'done') = (completed_at IS NOT NULL)", name="checklist_items_completed_at"
+        ),
+        Index("ix_checklist_items_owner_id", "owner_id"),
+        Index("ix_checklist_items_move_due", "move_id", "due_date"),
+    )
+
+    id: Mapped[UUID] = mapped_column(primary_key=True)
+    move_id: Mapped[UUID] = mapped_column()
+    owner_id: Mapped[UUID] = mapped_column()
+    template_id: Mapped[str | None] = mapped_column(String(60), nullable=True)
+    title: Mapped[str] = mapped_column(String(120))
+    description: Mapped[str] = mapped_column(String(400))
+    phase: Mapped[str] = mapped_column(String(8))
+    due_date: Mapped[date] = mapped_column(Date)
+    status: Mapped[str] = mapped_column(String(8))
+    priority: Mapped[str] = mapped_column(String(8))
+    category: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    is_custom: Mapped[bool] = mapped_column(Boolean)
+    compressed: Mapped[bool] = mapped_column(Boolean)
+    due_date_overridden: Mapped[bool] = mapped_column(Boolean)
+    note: Mapped[str] = mapped_column(String(280))
+    guide_topic: Mapped[str | None] = mapped_column(String(60), nullable=True)
+    assistant_prompt: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    app_link: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    sort_order: Mapped[int] = mapped_column(Integer)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))

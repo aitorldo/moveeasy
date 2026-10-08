@@ -35,6 +35,9 @@ class User:
     async def post(self, path, json=None, **kw):
         return await self.client.post(f"{BASE}{path}", headers=self.headers, json=json, **kw)
 
+    async def put(self, path, json=None, **kw):
+        return await self.client.put(f"{BASE}{path}", headers=self.headers, json=json, **kw)
+
     async def patch(self, path, json=None, **kw):
         return await self.client.patch(f"{BASE}{path}", headers=self.headers, json=json, **kw)
 

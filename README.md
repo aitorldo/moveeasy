@@ -199,6 +199,9 @@ ve `POSTGRES_PASSWORD`, la de `dev` no ve `GEMINI_API_KEY`).
 | `MAX_BOXES_PER_PDF` | `200` | Máximo de etiquetas por PDF (spec 08); si se supera, 422 `TOO_MANY_BOXES` (usa filtros) |
 | `LABEL_RENDER_TIMEOUT_S`, `MAX_LABEL_PDF_BYTES` | `15`, `10485760` (10 MB) | Tiempo y tamaño máximos de la generación del PDF; si se superan, 500 `LABEL_RENDER_FAILED` |
 | `RATE_LIMIT_BOX_LABELS` | `10/minute` | Descargas de etiquetas por usuario (tras autenticar). Superarlo: 429 `RATE_LIMITED` con `Retry-After` |
+| `PLANNER_TIMEZONE` | `Europe/Madrid` | Zona horaria con la que se calcula «hoy» en el planificador (spec 09, D6). Un nombre desconocido impide arrancar |
+| `MAX_PLANNER_CUSTOM_ITEMS`, `MAX_PLANNER_ITEMS` | `100`, `300` | Tareas personalizadas y tareas totales por planificador; al superarlas, 409 `LIMIT_REACHED` |
+| `RATE_LIMIT_PLANNER_WRITE`, `RATE_LIMIT_PLANNER_REGENERATE` | `60/minute`, `6/minute` | Escrituras del planificador por usuario, y crear/actualizar/regenerar (leen el plan de cajas). Superarlos: 429 `RATE_LIMITED` con `Retry-After` |
 | `MAX_BODY_BYTES_INVENTORY` | `262144` (256 KB) | Tope del cuerpo JSON de las escrituras del inventario |
 | `TRUSTED_PROXY_HOPS` | `0` | Proxies de confianza delante de la app. `0` ignora `X-Forwarded-For` (IP del socket). En Cloud Run con URL directa, `1` |
 

@@ -1,7 +1,8 @@
 """Providers de dependencias. Las implementaciones se cablean en `main.create_app`."""
 
-from typing import Annotated
+from typing import Annotated, Any
 from uuid import UUID
+from zoneinfo import ZoneInfo
 
 from fastapi import Depends, HTTPException, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
@@ -34,6 +35,21 @@ from moveeasy.application.inventory import (
 from moveeasy.application.list_catalog import ListCatalog
 from moveeasy.application.login_user import LoginUser
 from moveeasy.application.logout import Logout
+from moveeasy.application.planner.calendar import LocalCalendar
+from moveeasy.application.planner.items import (
+    CreateCustomItem,
+    DeleteCustomItem,
+    GetProgress,
+    ListItems,
+)
+from moveeasy.application.planner.items import UpdateItem as UpdateChecklistItem
+from moveeasy.application.planner.planner import (
+    DeletePlanner,
+    GetPlanner,
+    PlannerLimits,
+    RegenerateChecklist,
+    UpsertPlanner,
+)
 from moveeasy.application.ports import (
     CatalogRepository,
     Clock,
@@ -371,3 +387,87 @@ def get_generate_box_labels(
         render_timeout_s=settings.label_render_timeout_s,
         max_pdf_bytes=settings.max_label_pdf_bytes,
     )  # fmt: skip
+
+
+# --- Planificador de mudanza (spec 09) ----------------------------------------------------------
+
+
+def enforce_planner_write_limit(user_id: CurrentUserId, request: Request) -> None:
+    """Spec 09 §6: límite por usuario (tras autenticar) en las escrituras del planificador."""
+    request.app.state.planner_write_limiter.check(str(user_id))
+
+
+def enforce_planner_regenerate_limit(user_id: CurrentUserId, request: Request) -> None:
+    """Crear, actualizar y regenerar leen el plan de cajas (caro): su propio límite, más bajo."""
+    request.app.state.planner_regenerate_limiter.check(str(user_id))
+
+
+def _calendar(request: Request, settings: Settings) -> LocalCalendar:
+    return LocalCalendar(request.app.state.clock, ZoneInfo(settings.planner_timezone))
+
+
+def _planner_limits(settings: Settings) -> PlannerLimits:
+    return PlannerLimits(settings.max_planner_custom_items, settings.max_planner_items)
+
+
+def _planner_args(request: Request, settings: Settings) -> tuple[Any, ...]:
+    s = request.app.state
+    return (
+        s.move_repository, s.planner_repository, s.checklist_repository, s.task_catalog,
+        s.plan_facts_provider, _calendar(request, settings), s.clock, s.id_generator,
+        _planner_limits(settings),
+    )  # fmt: skip
+
+
+def get_upsert_planner(request: Request, settings: SettingsDep) -> UpsertPlanner:
+    return UpsertPlanner(*_planner_args(request, settings))
+
+
+def get_regenerate_checklist(request: Request, settings: SettingsDep) -> RegenerateChecklist:
+    return RegenerateChecklist(*_planner_args(request, settings))
+
+
+def get_get_planner(request: Request) -> GetPlanner:
+    s = request.app.state
+    return GetPlanner(s.move_repository, s.planner_repository)
+
+
+def get_delete_planner(request: Request) -> DeletePlanner:
+    s = request.app.state
+    return DeletePlanner(s.move_repository, s.planner_repository)
+
+
+def get_list_checklist_items(request: Request, settings: SettingsDep) -> ListItems:
+    s = request.app.state
+    return ListItems(s.move_repository, s.checklist_repository, _calendar(request, settings))
+
+
+def get_update_checklist_item(request: Request, settings: SettingsDep) -> UpdateChecklistItem:
+    s = request.app.state
+    return UpdateChecklistItem(
+        s.move_repository, s.planner_repository, s.checklist_repository, s.task_catalog,
+        _calendar(request, settings), s.clock,
+    )  # fmt: skip
+
+
+def get_create_custom_item(request: Request, settings: SettingsDep) -> CreateCustomItem:
+    s = request.app.state
+    return CreateCustomItem(
+        s.move_repository, s.planner_repository, s.checklist_repository,
+        _calendar(request, settings), s.clock, s.id_generator, _planner_limits(settings),
+    )  # fmt: skip
+
+
+def get_delete_custom_item(request: Request) -> DeleteCustomItem:
+    s = request.app.state
+    return DeleteCustomItem(s.move_repository, s.checklist_repository)
+
+
+def get_planner_progress(request: Request, settings: SettingsDep) -> GetProgress:
+    s = request.app.state
+    return GetProgress(
+        s.move_repository,
+        s.planner_repository,
+        s.checklist_repository,
+        _calendar(request, settings),
+    )

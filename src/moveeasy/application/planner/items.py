@@ -227,6 +227,12 @@ class DeleteCustomItem:
             raise ItemNotFoundError
 
 
+@dataclass(frozen=True)
+class ProgressView:
+    progress: Progress
+    next_pending: list[ItemView]  # las próximas pendientes, con su urgencia derivada
+
+
 class GetProgress:
     def __init__(
         self,
@@ -238,8 +244,10 @@ class GetProgress:
         self._scope = _Scoped(moves, planners)
         self._items, self._calendar = items, calendar
 
-    async def execute(self, owner_id: UUID, move_id: UUID) -> Progress:
+    async def execute(self, owner_id: UUID, move_id: UUID) -> ProgressView:
         await self._scope.planner(owner_id, move_id)
-        return compute_progress(
-            await self._items.list_items(owner_id, move_id), self._calendar.today()
+        today = self._calendar.today()
+        progress = compute_progress(await self._items.list_items(owner_id, move_id), today)
+        return ProgressView(
+            progress, [ItemView(i, compute_urgency(i, today)) for i in progress.next_pending]
         )

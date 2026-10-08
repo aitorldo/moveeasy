@@ -39,12 +39,21 @@ from moveeasy.application.errors import (
 from moveeasy.domain.assistant import InvalidAssistantInputError
 from moveeasy.domain.enums import InvalidImageReason
 from moveeasy.domain.exceptions import (
+    ExpectedVersionRequiredError,
+    InvalidDueDateError,
     InvalidEmailError,
     InvalidImageError,
     InvalidInventoryError,
+    InvalidMoveDateError,
+    InvalidPlannerTextError,
+    ItemNotFoundError,
+    LimitReachedError,
     NoBoxesMatchError,
+    PlannerNotFoundError,
     PlanTooLargeError,
+    TemplateItemNotDeletableError,
     TooManyBoxesError,
+    VersionConflictError,
     WeakPasswordError,
 )
 from moveeasy.interfaces.api.rate_limiting import (
@@ -290,6 +299,39 @@ def register_exception_handlers(app: FastAPI) -> None:
             500, "LABEL_RENDER_FAILED", "No se pudieron generar las etiquetas. Inténtalo de nuevo."
         ),
     )
+    # Planificador (spec 09 §6). 404 uniforme para tareas ajenas; `PLANNER_NOT_FOUND` solo cuando la
+    # mudanza es del usuario y aún no tiene planificador. Mensajes sin valores recibidos.
+    app.add_exception_handler(
+        PlannerNotFoundError,
+        _vision_handler(404, "PLANNER_NOT_FOUND", "Esta mudanza todavía no tiene planificador."),
+    )
+    app.add_exception_handler(ItemNotFoundError, _vision_handler(404, *_HTTP_ERRORS[404]))
+    app.add_exception_handler(
+        VersionConflictError,
+        _vision_handler(
+            409, "VERSION_CONFLICT", "El planificador ha cambiado desde que lo abriste. Recárgalo."
+        ),
+    )
+    app.add_exception_handler(
+        LimitReachedError,
+        _vision_handler(
+            409, "LIMIT_REACHED", "Has alcanzado el máximo de tareas del planificador."
+        ),
+    )
+    app.add_exception_handler(
+        TemplateItemNotDeletableError,
+        _vision_handler(
+            422, "TEMPLATE_ITEM_NOT_DELETABLE", "Esta tarea no se puede borrar: puedes omitirla."
+        ),
+    )
+    app.add_exception_handler(
+        InvalidMoveDateError,
+        _vision_handler(422, "INVALID_MOVE_DATE", "La fecha de mudanza no es válida."),
+    )
+    app.add_exception_handler(
+        InvalidDueDateError,
+        _vision_handler(422, "INVALID_DUE_DATE", "La fecha límite no es válida."),
+    )
     # Autenticación (spec 03). Mensajes genéricos: no revelan si el email existe ni qué falló.
     app.add_exception_handler(
         EmailAlreadyRegisteredError,
@@ -330,6 +372,8 @@ def register_exception_handlers(app: FastAPI) -> None:
         InvalidEmailError,
         WeakPasswordError,
         InvalidAssistantInputError,
+        InvalidPlannerTextError,
+        ExpectedVersionRequiredError,
     ):
         app.add_exception_handler(error_type, validation_error_handler)
     app.add_exception_handler(RequestValidationError, validation_error_handler)

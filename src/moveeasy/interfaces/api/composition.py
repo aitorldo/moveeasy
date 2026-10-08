@@ -19,6 +19,12 @@ from moveeasy.application.assistant.ports import (
 )
 from moveeasy.application.assistant.rag import ContextRetriever
 from moveeasy.application.assistant.read_tools.support import ToolLimits
+from moveeasy.application.build_packing_plan import BuildPackingPlan
+from moveeasy.application.planner.ports import (
+    ChecklistRepository,
+    PlanFactsProvider,
+    PlannerRepository,
+)
 from moveeasy.application.ports import (
     CatalogRepository,
     Clock,
@@ -32,6 +38,7 @@ from moveeasy.application.ports import (
     ReadinessProbe,
     RefreshTokenRepository,
     RoomRepository,
+    TaskCatalogRepository,
     TokenService,
     UsageQuotaRepository,
     UserRepository,
@@ -73,6 +80,10 @@ from moveeasy.infrastructure.persistence.knowledge_store import (
     PgVectorKnowledgeStore,
     SqlFeedbackRepository,
 )
+from moveeasy.infrastructure.persistence.planner_repositories import (
+    SqlChecklistRepository,
+    SqlPlannerRepository,
+)
 from moveeasy.infrastructure.persistence.repositories import (
     SqlItemRepository,
     SqlMoveRepository,
@@ -82,15 +93,19 @@ from moveeasy.infrastructure.persistence.repositories import (
     SqlUserRepository,
 )
 from moveeasy.infrastructure.persistence.unavailable import (
+    UnavailableChecklistRepository,
     UnavailableFeedbackRepository,
     UnavailableItemRepository,
     UnavailableKnowledgeStore,
     UnavailableMoveRepository,
+    UnavailablePlannerRepository,
     UnavailableRefreshTokenRepository,
     UnavailableRoomRepository,
     UnavailableUsageQuotaRepository,
     UnavailableUserRepository,
 )
+from moveeasy.infrastructure.planner_catalog import DEFAULT_TASK_CATALOG_PATH, JsonTaskCatalog
+from moveeasy.infrastructure.planner_facts import PackingPlanFactsProvider
 from moveeasy.infrastructure.readiness import (
     CachedReadinessProbe,
     FakeReadinessProbe,
@@ -128,6 +143,11 @@ class Adapters:
     room_repository: RoomRepository
     item_repository: ItemRepository
     label_renderer: LabelRenderer  # spec 08
+    # --- Planificador (spec 09) ---
+    planner_repository: PlannerRepository
+    checklist_repository: ChecklistRepository
+    task_catalog: TaskCatalogRepository
+    plan_facts_provider: PlanFactsProvider
     # --- Asistente (spec 07a) ---
     assistant_factory: AssistantFactory
     feedback_repository: FeedbackRepository
@@ -218,6 +238,7 @@ def build_adapters(
     *,
     catalog_path: Path | None = None,
     packing_rules_path: Path | None = None,
+    task_catalog_path: Path | None = None,
 ) -> Adapters:
     catalog_repository, rules_repository = _load_data(
         catalog_path or DEFAULT_CATALOG_PATH, packing_rules_path or DEFAULT_PACKING_RULES_PATH
@@ -235,6 +256,8 @@ def build_adapters(
     moves: MoveRepository
     rooms: RoomRepository
     inventory_items: ItemRepository
+    planners: PlannerRepository
+    checklists: ChecklistRepository
     knowledge: KnowledgeStore
     feedback: FeedbackRepository
     dispose: Callable[[], Awaitable[None]]
@@ -245,6 +268,8 @@ def build_adapters(
         moves = UnavailableMoveRepository()
         rooms = UnavailableRoomRepository()
         inventory_items = UnavailableItemRepository()
+        planners = UnavailablePlannerRepository()
+        checklists = UnavailableChecklistRepository()
         knowledge = UnavailableKnowledgeStore()
         feedback = UnavailableFeedbackRepository()
 
@@ -264,9 +289,13 @@ def build_adapters(
         moves = SqlMoveRepository(sessions)
         rooms = SqlRoomRepository(sessions)
         inventory_items = SqlItemRepository(sessions)
+        planners = SqlPlannerRepository(sessions)
+        checklists = SqlChecklistRepository(sessions)
         knowledge = PgVectorKnowledgeStore(sessions)
         feedback = SqlFeedbackRepository(sessions)
         dispose = engine.dispose
+    # spec 09 CA-12: un catálogo de tareas inválido impide arrancar
+    task_catalog = JsonTaskCatalog(task_catalog_path or DEFAULT_TASK_CATALOG_PATH)
     _no_remote_tracing()
     field_help = _field_help_catalog()
     assistant_factory = AssistantFactory(
@@ -324,6 +353,19 @@ def build_adapters(
         room_repository=rooms,
         item_repository=inventory_items,
         label_renderer=ReportLabLabelRenderer(),
+        planner_repository=planners,
+        checklist_repository=checklists,
+        task_catalog=task_catalog,
+        plan_facts_provider=PackingPlanFactsProvider(
+            BuildPackingPlan(
+                moves,
+                rooms,
+                inventory_items,
+                catalog_repository,
+                rules_repository,
+                max_boxes=settings.max_plan_boxes,
+            )
+        ),
         assistant_factory=assistant_factory,
         feedback_repository=feedback,
         field_help_catalog=field_help,

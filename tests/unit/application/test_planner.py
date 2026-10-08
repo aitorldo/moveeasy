@@ -683,11 +683,13 @@ async def test_ca7_progress_matches_the_items(pw):
     await pw.update_item.execute(
         ALICE, move_id, items[1].id, UpdateItemCommand(status=ItemStatus.SKIPPED)
     )
-    progress = await pw.progress.execute(ALICE, move_id)
+    view = await pw.progress.execute(ALICE, move_id)
+    progress = view.progress
     assert (progress.total, progress.done, progress.skipped) == (len(items), 1, 1)
     assert progress.percent_done == round(100 / (len(items) - 1), 1)
     assert sum(p.total for p in progress.by_phase) == len(items)
-    assert len(progress.next_pending) == 5
+    assert len(progress.next_pending) == 5 == len(view.next_pending)
+    assert all(v.urgency is Urgency.DUE_SOON for v in view.next_pending)
     assert progress.overdue == 0  # con poco margen todo se comprime a hoy, nada vence
 
 

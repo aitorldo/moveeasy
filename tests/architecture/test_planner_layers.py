@@ -76,3 +76,40 @@ def test_the_planner_has_no_llm_dependency_anywhere_in_its_modules():
                 assert not re.search(r"llm|gemini|genai|langgraph|assistant", imported.lower()), (
                     path.name
                 )
+
+
+# --- Rutas (spec 09 §6, CA-8) ---------------------------------------------------------------
+
+EXPECTED_ROUTES = {
+    ("PUT", "/api/v1/moves/{move_id}/planner"),
+    ("GET", "/api/v1/moves/{move_id}/planner"),
+    ("DELETE", "/api/v1/moves/{move_id}/planner"),
+    ("GET", "/api/v1/moves/{move_id}/planner/items"),
+    ("POST", "/api/v1/moves/{move_id}/planner/items"),
+    ("PATCH", "/api/v1/moves/{move_id}/planner/items/{item_id}"),
+    ("DELETE", "/api/v1/moves/{move_id}/planner/items/{item_id}"),
+    ("POST", "/api/v1/moves/{move_id}/planner/regenerate"),
+    ("GET", "/api/v1/moves/{move_id}/planner/progress"),
+}
+
+
+def test_planner_routes_exist_are_private_and_never_take_a_user_id():
+    from moveeasy.infrastructure.config import Settings
+    from moveeasy.main import create_app
+    from tests.integration.auth.test_route_protection import (
+        PUBLIC_ALWAYS,
+        PUBLIC_DEV_ONLY,
+        flatten,
+        unprotected_routes,
+    )
+
+    app = create_app(Settings(_env_file=None, app_env="dev"))
+    found = {
+        (m, r.path.replace(":uuid", ""))  # type: ignore[attr-defined]
+        for r in flatten(app.routes)
+        for m in (getattr(r, "methods", None) or ())
+        if m not in ("HEAD", "OPTIONS") and "/planner" in r.path  # type: ignore[attr-defined]
+    }
+    assert found == EXPECTED_ROUTES
+    assert not any(p in path for _, path in found for p in ("user_id", "owner"))
+    assert unprotected_routes(app, PUBLIC_ALWAYS | PUBLIC_DEV_ONLY) == []

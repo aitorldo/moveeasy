@@ -1,14 +1,14 @@
 # Guía de pruebas manuales — MoveEasy (frontend + API en local)
 
 > Entregable de `specs/04-frontend.md` (§9), ampliado con el bloque L de `specs/03b-cost-controls.md` y con los
-> bloques M a R de `specs/06-inventario-y-cajas.md` (§12), el bloque S de `specs/05a-supabase-pro-local.md` el bloque T de `specs/07a-assistant-chat-base.md` (el asistente de chat) y el bloque U de `specs/07b-assistant-read-tools.md` (sus herramientas de lectura). Redactada a partir de **lo realmente implementado** y con
+> bloques M a R de `specs/06-inventario-y-cajas.md` (§12), el bloque S de `specs/05a-supabase-pro-local.md` el bloque T de `specs/07a-assistant-chat-base.md` (el asistente de chat), el bloque U de `specs/07b-assistant-read-tools.md` (sus herramientas de lectura) y el bloque V de `specs/08-box-labels-pdf.md` (etiquetas de cajas en PDF). Redactada a partir de **lo realmente implementado** y con
 > cada caso **ejecutado por quien la redacta** (spec 04 y 03b el 2026-10-03; spec 06 el 2026-10-04): con Playwright
 > (Chrome real, mismos pasos y textos que se describen aquí), `curl` o `psql`, según el caso. La línea
 > «Verificado por el autor» de cada caso dice cómo. Lo que no se pudo comprobar en local está marcado como
 > **no verificable en local** o **pendiente de ejecución por el autor**, con el motivo. Los casos reutilizables en
 > producción llevan **[prod]** en el título (bloques O, P y Q).
 >
-> **Casos ejecutados: 123 de 134; pendientes del autor: 11.** (Cómo se cuentan: §5.3.)
+> **Casos ejecutados: 123 de 142; pendientes del autor: 19.** (Cómo se cuentan: §5.3.)
 
 ## 1. Requisitos previos
 
@@ -88,8 +88,9 @@ restáurala** (`cp .env.dev.bak .env.dev && make dev`). Un cambio de `.env.dev` 
 | **P-10** | Modo emergencia (PM-L04) | `ANALYSIS_DAILY_QUOTA_PER_USER=0` y `ANALYSIS_GLOBAL_DAILY_CAP=0` | `make dev` |
 | **P-11** | Recorrer los bloques M a R sin topar con los límites por IP (registro 5/hora, análisis 10/minuto, escrituras 120/minuto) | `RATE_LIMIT_REGISTER=1000/hour`, `RATE_LIMIT_REFRESH=1000/minute`, `RATE_LIMIT_ANALYZE=1000/minute`, `RATE_LIMIT_ANALYZE_USER=1000/minute`, `RATE_LIMIT_PACKING=1000/minute`, `RATE_LIMIT_LOGIN_IP=1000/15 minutes`, `RATE_LIMIT_WRITE_USER=1000/minute`, `RATE_LIMIT_WRITE_IP=1000/minute` (una línea cada una) | `make dev` |
 | **P-12** | Límite de escrituras por usuario bajo (PM-Q06) | P-11 y, **al final**, `RATE_LIMIT_WRITE_USER=5/minute` | `make dev` |
+| **P-13** | Límite de descargas de etiquetas bajo (PM-V06) | `RATE_LIMIT_BOX_LABELS=3/minute` | `make dev` |
 
-Para P-08…P-12 parte siempre de la copia: `cp .env.dev.bak .env.dev`, añade las dos líneas al final (la última gana
+Para P-08…P-13 parte siempre de la copia: `cp .env.dev.bak .env.dev`, añade las dos líneas al final (la última gana
 sobre la línea vacía de `.env.example`) y ejecuta `make dev`.
 
 **Comandos para restablecer estado** (en la BD local de dev; en pro usa `-p moveeasy-pro`, `--profile pro`,
@@ -1469,6 +1470,91 @@ chat() { curl -s -w ' HTTP %{http_code}\n' -X POST localhost:8000/api/v1/assista
 - **Verificado por el autor:** **Pendiente de ejecución por el autor.** Intentado el 2026-10-07: el primer intento dio `ReadTimeout` (corregido: el cliente del chat usa ahora el timeout de la petición y una pregunta fallida no aborta las demás) y el siguiente `429` por el límite de cuota del nivel gratuito de embeddings. Repetir cuando se renueve la cuota. El arnés (mundo en memoria, juicio de cifras y de fugas) está probado con un modelo de guion: `test_tool_eval.py`.
 - ☐ OK  ☐ KO  Notas: ______
 
+### Bloque V — Etiquetas de cajas en PDF (spec 08)
+
+> Las etiquetas se generan **en el servidor, en memoria**, y se descargan desde «Plan de cajas». Los comandos `curl`
+> usan los usuarios de `make seed-demo` (`demo@moveeasy.dev` y `demo2@moveeasy.dev`, contraseña `Demo-Mudanza-2026`). Todo
+> el bloque se ejecuta en dev. Para imprimir en blanco y negro no hace falta impresora: usa «Imprimir → Guardar como PDF» o
+> la vista previa de impresión del visor y comprueba que **nada depende del color**.
+>
+> Preámbulo de los casos con `curl` (API en dev, puerto 8000):
+>
+> ```bash
+> API=http://localhost:8000/api/v1
+> token() { curl -s -X POST $API/auth/login -H 'content-type: application/json' -d "{\"email\":\"$1\",\"password\":\"Demo-Mudanza-2026\"}" | python3 -c 'import sys,json; print(json.load(sys.stdin)["access_token"])'; }
+> A=$(token demo@moveeasy.dev); B=$(token demo2@moveeasy.dev)
+> MOVE_A=$(curl -s $API/moves -H "authorization: Bearer $A" | python3 -c 'import sys,json; print(json.load(sys.stdin)[0]["id"])')
+> ```
+
+> Estado de este bloque: los casos **no han sido ejecutados a mano todavía** (quedan **pendientes de ejecución por el autor**);
+> lo que cubren sí está probado de forma automática (ver la trazabilidad de la spec 08): unitarios del dominio y de la
+> aplicación, el renderer con `pypdf`, la API con Postgres real y dos usuarios, y Vitest con axe.
+
+#### PM-V01 · Descargar todas las etiquetas en hoja A4
+- **Valida:** spec 08 CA-1, CA-2, CA-3, CA-10; historias 1 y 3.
+- **Precondiciones:** dev con `make seed-demo`; sesión iniciada como `demo@moveeasy.dev`.
+- **Pasos:** 1. Abre **Mis mudanzas → Mi mudanza de prueba → Plan de cajas** (`/moves/<id>/packing`). 2. Baja a la sección **Etiquetas de las cajas**. 3. Deja «Formato de las etiquetas» en «Hoja A4 (8 etiquetas por hoja)» y «Habitación» en «Todas». 4. Pulsa **Descargar etiquetas (PDF)**. 5. Abre el PDF.
+- **Esperado:** 4. Aparece «Generando etiquetas…» y después «Etiquetas descargadas…»; se descarga `moveeasy-etiquetas-hoja-a4.pdf`. 5. Hoja A4 vertical con rejilla 2 × 4 y marcas de corte discretas en los márgenes. Cada etiqueta lleva: el número grande `N / total` (el total es el de **toda la mudanza**), `Habitación · Tamaño`, hasta 8 líneas `cantidad × objeto` (y «+ N objetos más (ver app)» si hay más), un **QR** con su código `ME-XXXX-NN` escrito debajo, y el pie «Nombre de la mudanza · fecha». Las cajas **frágiles** llevan un recuadro con una copa rota dibujada, **FRÁGIL**, «ESTE LADO ARRIBA» y dos flechas ↑. Todo en negro sobre blanco; el texto se puede seleccionar y copiar. Propiedades del documento: título «MoveEasy - Etiquetas de cajas», idioma `es`.
+- **Verificado por el autor:** **Pendiente de ejecución por el autor.** El PDF de ejemplo se revisó visualmente al implementar (Paso 3 de la spec 08).
+- ☐ OK  ☐ KO  Notas: ______
+
+#### PM-V02 · Una sola habitación y formato A6 (la numeración no cambia)
+- **Valida:** spec 08 CA-4, CA-5, caso límite 14; historia 2.
+- **Precondiciones:** PM-V01 hecho; la mudanza tiene al menos dos habitaciones con cajas.
+- **Pasos:** 1. Anota el número de la primera caja de la **segunda** habitación en el PDF de PM-V01 (p. ej. `03 / 6`). 2. Elige **Formato: Una etiqueta por página (A6)** y **Habitación:** esa segunda habitación. 3. Descarga. 4. Cuenta las páginas y compara los números.
+- **Esperado:** 3. Se descarga `moveeasy-etiquetas-una-a6.pdf`. 4. Una etiqueta por página, A6 apaisado, **solo cajas de esa habitación**, y cada una **conserva** el número del paso 1 (`03 / 6`, no `01 / 3`). El texto se ve más grande que en la hoja A4.
+- **Verificado por el autor:** **Pendiente de ejecución por el autor.**
+- ☐ OK  ☐ KO  Notas: ______
+
+#### PM-V03 · Cambias el inventario y vuelves a descargar (cajas «desactualizadas»)
+- **Valida:** spec 08 §5.2, CA-8, caso límite 2 (en v1.0 **no existe** el estado «desactualizadas» ni un 409: el plan no se guarda, se recalcula en cada petición).
+- **Precondiciones:** PM-V01 hecho (guarda el PDF como `antes.pdf`).
+- **Pasos:** 1. En otra pestaña, entra en una habitación de la mudanza y añade, por ejemplo, 300 «Libro». 2. Vuelve a **Plan de cajas** (recarga) y pulsa **Descargar etiquetas (PDF)** otra vez. 3. Compara con `antes.pdf`. 4. Lee el texto de la sección de etiquetas.
+- **Esperado:** 2. La descarga funciona (no hay error 409 ni aviso de «cajas desactualizadas»). 3. El nuevo PDF tiene **más etiquetas y un total distinto** (`N / total` nuevo) y contenidos actualizados: las etiquetas viejas ya **no corresponden** a la numeración nueva. 4. La sección avisa siempre: «Las etiquetas se generan con tu inventario actual. Si lo cambias, vuelve a imprimirlas: el contenido y la numeración pueden variar.»
+- **Verificado por el autor:** **Pendiente de ejecución por el autor.**
+- ☐ OK  ☐ KO  Notas: ______
+
+#### PM-V04 · Otro usuario no puede pedir las etiquetas de una mudanza ajena [prod]
+- **Valida:** spec 08 CA-6, caso límite 10; OWASP A01 (IDOR).
+- **Precondiciones:** preámbulo del bloque (variables `A`, `B` y `MOVE_A`). Si `A` no tiene cajas, añade objetos a su mudanza.
+- **Pasos:** 1. Como A: `curl -s -o /tmp/a.pdf -w '%{http_code} %{content_type}\n' "$API/moves/$MOVE_A/box-labels.pdf" -H "authorization: Bearer $A"`. 2. Como **B** (otro usuario) con el mismo `MOVE_A`: `curl -s -w '\n%{http_code}\n' "$API/moves/$MOVE_A/box-labels.pdf" -H "authorization: Bearer $B"`. 3. Como B con un `move_id` inventado: `curl -s -w '\n%{http_code}\n' "$API/moves/00000000-0000-4000-8000-000000000000/box-labels.pdf" -H "authorization: Bearer $B"`. 4. Como A, coge un `id` de caja (`curl -s $API/moves/$MOVE_A/packing-plan -H "authorization: Bearer $A"`, campo `rooms[0].boxes[0].id`) y pídelo como B sobre la mudanza de **B** (`MOVE_B`, la primera de `curl -s $API/moves -H "authorization: Bearer $B"`): `curl -s -w '\n%{http_code}\n' "$API/moves/$MOVE_B/box-labels.pdf?box_ids=<id de A>" -H "authorization: Bearer $B"`. 5. Sin cabecera `Authorization`: `curl -s -w '\n%{http_code}\n' "$API/moves/$MOVE_A/box-labels.pdf"`.
+- **Esperado:** 1. `200 application/pdf`. 2 y 3. **El mismo `404`** `{"error":{"code":"NOT_FOUND",...}}` (no se revela si la mudanza existe) y ningún byte de PDF. 4. `404` igual (la caja de A es indistinguible de una inexistente) y **sin PDF parcial**. 5. `401 UNAUTHORIZED`.
+- **Verificado por el autor:** **Pendiente de ejecución por el autor.**
+- ☐ OK  ☐ KO  Notas: ______
+
+#### PM-V05 · Texto malicioso, acentos y nombres larguísimos
+- **Valida:** spec 08 CA-7, §5.3, casos límite 6 y 7; OWASP A03.
+- **Precondiciones:** sesión iniciada; una mudanza con objetos.
+- **Pasos:** 1. Renombra una habitación a `<b>Cocina</b> & "x" 100% {0} \ ¿Cañón? ¡Último!`. 2. Renombra otra a un texto de 80 caracteres seguidos sin espacios (`ñ` repetida). 3. Añade un objeto personalizado llamado `<img src=x onerror=alert(1)> 🍷 漢字` (si el catálogo lo admite como «otro», con un volumen). 4. Renombra la mudanza a `Mudanza <script>alert(1)</script>`. 5. Descarga las etiquetas (A4) y ábrelas.
+- **Esperado:** el PDF se genera sin error. El marcado y los símbolos (`<b>`, `&`, `%`, `{0}`, `\`) aparecen **literales** y no se interpretan (no hay negritas ni fallos); los acentos, `ñ`, `¿` y `¡` se ven bien; los emojis y caracteres que la fuente no cubre salen como `?`; los nombres largos se **truncan con «…»** y no se salen de la etiqueta; el nombre del fichero descargado sigue siendo `moveeasy-etiquetas-hoja-a4.pdf`.
+- **Verificado por el autor:** **Pendiente de ejecución por el autor.**
+- ☐ OK  ☐ KO  Notas: ______
+
+#### PM-V06 · Errores: filtro sin cajas, formato inválido, límite de descargas y demasiadas cajas
+- **Valida:** spec 08 §5.5, §6 (422 y 429), casos límite 1, 12, 13, 15, 17; OWASP A04.
+- **Precondiciones:** preparación **P-13** (`RATE_LIMIT_BOX_LABELS=3/minute`) y preámbulo del bloque.
+- **Pasos:** 1. Crea una habitación vacía y pide sus etiquetas en la interfaz (filtro «Habitación»). 2. `curl -s -w '\n%{http_code}\n' "$API/moves/$MOVE_A/box-labels.pdf?layout=termica" -H "authorization: Bearer $A"`. 3. Igual con `?box_ids=../../etc/passwd`. 4. Lanza 4 descargas seguidas: `for i in 1 2 3 4; do curl -s -o /dev/null -w '%{http_code}\n' "$API/moves/$MOVE_A/box-labels.pdf" -H "authorization: Bearer $A"; done`. 5. En la interfaz, pulsa **Descargar etiquetas (PDF)** justo después. 6. (Opcional) con `MAX_BOXES_PER_PDF=1` en `.env.dev` y `make dev`, descarga todas las etiquetas.
+- **Esperado:** 1. «No hay cajas que etiquetar con ese filtro.» (`422 NO_BOXES_MATCH`; **nunca** un PDF vacío). 2 y 3. `422 VALIDATION_ERROR`. 4. `200 200 200 429` con cabecera `Retry-After`. 5. «Has pedido demasiadas descargas. Espera N segundos y vuelve a intentarlo.» y el botón sigue disponible. 6. «Hay demasiadas cajas para un solo PDF. Elige una habitación.» (`422 TOO_MANY_BOXES`). En todos los casos el mensaje es genérico: sin rutas internas ni trazas.
+- **Verificado por el autor:** **Pendiente de ejecución por el autor.**
+- ☐ OK  ☐ KO  Notas: ______
+
+#### PM-V07 · Accesibilidad de la descarga: teclado, foco, aria-live y contraste
+- **Valida:** spec 08 CA-10, §7 (frontend); WCAG AA.
+- **Precondiciones:** sesión iniciada, en **Plan de cajas** de una mudanza con cajas; extensión axe o Lighthouse.
+- **Pasos:** 1. Con el teclado, llega con `Tab` a «Formato de las etiquetas», «Habitación de las etiquetas» y **Descargar etiquetas (PDF)**; cambia el formato con las flechas. 2. Pulsa `Enter` en el botón y, otra vez, la barra espaciadora. 3. Mira el foco al pulsar. 4. Pasa axe con la sección visible. 5. Con un lector de pantalla (NVDA/Orca/VoiceOver) repite el paso 2. 6. Provoca un error (PM-V06) y escucha.
+- **Esperado:** 1. Todo es alcanzable y operable solo con teclado; los controles tienen nombre accesible. 2. Se descarga con ambas teclas. 3. El foco **no se pierde** y se ve (contorno azul grueso); mientras genera, el botón queda con `aria-disabled` y no lanza una segunda petición. 4. Sin violaciones *serious*/*critical*. 5 y 6. El lector anuncia «Generando etiquetas…» y luego «Etiquetas descargadas…» (o el error) **una vez**, sin mover el foco (región `aria-live="polite"`).
+- **Verificado por el autor:** **Pendiente de ejecución por el autor** (axe y teclado están automatizados en Vitest; falta el lector de pantalla, como en PM-J03).
+- ☐ OK  ☐ KO  Notas: ______
+
+#### PM-V08 · El PDF no se guarda y los logs no llevan contenido
+- **Valida:** spec 08 CA-9, §5.6; OWASP A09.
+- **Precondiciones:** dev; PM-V05 hecho (nombres reconocibles).
+- **Pasos:** 1. Descarga unas etiquetas. 2. `$DC exec -T api-dev sh -c 'find / -xdev \( -name "*.pdf" -o -name "*etiquetas*" \) -newer /proc/1 -not -path "*/site-packages/*" 2>/dev/null | head'`. 3. `$DC logs api-dev 2>&1 | grep box_labels | tail -3`. 4. `$DC logs api-dev 2>&1 | grep -c "Cocina"`.
+- **Esperado:** 2. Ningún fichero PDF creado por la API. 3. Una línea `box_labels_generated move_id=… labels=N layout=sheet_a4 bytes=… ms=…`: solo identificadores, recuentos, formato y duración. 4. `0`: ni nombres de habitación, de objeto ni de mudanza en los logs.
+- **Verificado por el autor:** **Pendiente de ejecución por el autor.**
+- ☐ OK  ☐ KO  Notas: ______
+
+
 ## 5. Registro de resultados y hallazgos
 
 ### 5.1 Plantilla de registro (copia esta tabla en tu informe)
@@ -1525,14 +1611,14 @@ tuyos.
 El encabezado de la guía dice «Casos ejecutados: N de M; pendientes del autor: K». **M** es el número de casos
 (`grep -c '^#### PM-' docs/pruebas-manuales.md`), **N** los que llevan «Verificado por el autor: ✔» (aunque una parte
 concreta sea no verificable en local, y así se indica en el caso) y **K = M − N** los que no pueden ejecutarse sin
-algo que el autor aún no tiene. Hoy son 11: PM-E07 (Gemini real, spec 04), PM-J03 (lector de pantalla, spec 04),
+algo que el autor aún no tiene. Hoy son 19: PM-E07 (Gemini real, spec 04), PM-J03 (lector de pantalla, spec 04),
 PM-M06 y PM-M07 (Gemini real, spec 06), PM-R05 (lector de pantalla, spec 06), PM-S07 (fallos reales de
-Supabase, spec 05a) PM-T10 a PM-T13 (Gemini real y Supabase, spec 07a) y PM-U06 (Gemini real, spec 07b). Ningún caso se marca ☐ OK sin que
+Supabase, spec 05a) PM-T10 a PM-T13 (Gemini real y Supabase, spec 07a), PM-U06 (Gemini real, spec 07b) y PM-V01 a PM-V08 (etiquetas de cajas, spec 08: redactados y automatizados, sin ejecutar a mano todavía). Ningún caso se marca ☐ OK sin que
 alguien lo haya ejecutado: las casillas son para quien repita la guía.
 
 ## 6. Trazabilidad
 
-Leyenda: **PM-xx** = caso manual de esta guía (los bloques M a R son de la spec 06; la L es de la 03b; la T, de la 07a; la U, de la 07b); **Auto** = lo cubren los tests automáticos del repo (`pytest`,
+Leyenda: **PM-xx** = caso manual de esta guía (los bloques M a R son de la spec 06; la L es de la 03b; la T, de la 07a; la U, de la 07b; la V, de la 08); **Auto** = lo cubren los tests automáticos del repo (`pytest`,
 `vitest`, `e2e`), sin paso manual útil; **NVL** = no verificable en local (queda para la Fase B).
 
 ### Spec 06 — Inventario por habitación, análisis ampliado y plan de cajas
@@ -1557,6 +1643,22 @@ Leyenda: **PM-xx** = caso manual de esta guía (los bloques M a R son de la spec
 | CA-16 cero violaciones axe *serious*/*critical* y flujo completo con teclado | PM-R01, PM-R02, PM-R03, PM-R04; lector de pantalla PM-R05 (**NVL** por el autor) |
 | CA-17 esta guía: bloques M a R, trazabilidad y plantilla de evaluación | **Parcial: 103 de 108 casos ejecutados al cerrar la spec 06** (el recuento actual está en el encabezado). Pendientes del autor: PM-M06, PM-M07 (Gemini real), PM-R05 (lector de pantalla) y, de las specs anteriores, PM-E07 y PM-J03. La plantilla de evaluación (§7) y la medición de coste (§8) están redactadas y **sin rellenar** (requieren fotos y clave reales) |
 | CA-18 README: inventario, catálogo ampliado y limitaciones | README «Inventario por habitación (spec 06)»; Auto (`tests/architecture`) |
+
+### Spec 08 — Etiquetas de cajas en PDF
+
+| Criterio | Casos / cobertura |
+|---|---|
+| CA-1 PDF válido con una etiqueta por caja y ⌈cajas/8⌉ páginas en `sheet_a4` | PM-V01; Auto (`test_label_renderer.py`, `test_box_labels_api.py`) |
+| CA-2 nº `N / total`, habitación, tamaño, contenido (máx. 8 + resumen), código y QR | PM-V01; Auto (`test_labels.py`, `test_label_renderer.py`) |
+| CA-3 caja frágil: icono + FRÁGIL + «ESTE LADO ARRIBA» | PM-V01; Auto (`test_ca3_*`) |
+| CA-4 `single_a6`: una etiqueta por página | PM-V02; Auto |
+| CA-5 filtros `room_id` / `box_ids` con numeración global | PM-V02; Auto (`test_ca5_*`) |
+| CA-6 ajena = 404, sin autenticar = 401 | PM-V04; Auto (dos usuarios, Postgres real) |
+| CA-7 texto con marcado o caracteres especiales | PM-V05; Auto (`test_ca7_*`) |
+| CA-8 etiquetas siempre del inventario actual; sin cajas = 422 | PM-V03, PM-V06; Auto (`test_case2_ca8_*`, `test_case1_ca8_*`) |
+| CA-9 PDF no almacenado y logs sin contenido | PM-V08; Auto (`test_ca9_*`) |
+| CA-10 metadatos, texto seleccionable, UI accesible por teclado y con ARIA | PM-V01, PM-V07 (lector de pantalla: **NVL** por el autor); Auto (Vitest, axe) |
+| CA-11 cobertura ≥ 80 % en domain y application, CI en verde | Auto (`make lint`, `make test`, `make web-test`); CI: **NVL** (GitHub Actions) |
 
 ### Spec 07b — Herramientas de lectura del asistente
 

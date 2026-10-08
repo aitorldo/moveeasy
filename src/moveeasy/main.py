@@ -93,6 +93,7 @@ def create_app(
     app.state.move_repository = adapters.move_repository
     app.state.room_repository = adapters.room_repository
     app.state.item_repository = adapters.item_repository
+    app.state.label_renderer = adapters.label_renderer
     app.state.assistant_factory = adapters.assistant_factory
     app.state.feedback_repository = adapters.feedback_repository
     app.state.field_help_catalog = adapters.field_help_catalog
@@ -104,6 +105,7 @@ def create_app(
     app.state.delete_account_throttle = FailureThrottle(settings.rate_limit_login)
     app.state.analyze_user_limiter = HitLimiter(settings.rate_limit_analyze_user)
     app.state.write_user_limiter = HitLimiter(settings.rate_limit_write_user)  # RN-13
+    app.state.box_labels_limiter = HitLimiter(settings.rate_limit_box_labels)  # spec 08 §5.5
     # Chat: por usuario y minuto (07a RN-17), contador propio
     app.state.assistant_user_limiter = HitLimiter(
         f"{settings.assistant_rate_limit_per_minute}/minute"

@@ -14,6 +14,7 @@ from moveeasy.domain.analysis import RawDetection
 from moveeasy.domain.catalog import Catalog
 from moveeasy.domain.enums import ImportMode, RoomType
 from moveeasy.domain.inventory import Move, Room, RoomItem
+from moveeasy.domain.labels import BoxLabel, LabelLayout
 from moveeasy.domain.packing import PackingRules
 from moveeasy.domain.session import RefreshToken
 from moveeasy.domain.user import Email, User
@@ -287,3 +288,12 @@ class ItemRepository(ItemReader, ABC):
 
     @abstractmethod
     async def delete(self, owner_id: UUID, item_id: UUID) -> bool: ...
+
+
+class LabelRenderer(ABC):
+    """Dibuja las etiquetas de cajas en un PDF (spec 08 §7). Síncrono y con mucha CPU: el caso de
+    uso lo ejecuta en un hilo. Los textos de `BoxLabel` ya vienen saneados, pero el adaptador
+    sigue tratándolos como no confiables (escape propio)."""
+
+    @abstractmethod
+    def render(self, labels: Sequence[BoxLabel], layout: LabelLayout) -> bytes: ...

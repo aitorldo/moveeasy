@@ -238,3 +238,28 @@ describe("stream (SSE del asistente)", () => {
     expect(onSessionExpired).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("download (ficheros binarios, p. ej. el PDF de etiquetas)", () => {
+  const pdfResponse = () => new Response(new Uint8Array([0x25, 0x50, 0x44, 0x46]), { headers: { "content-type": "application/pdf" } });
+
+  it("devuelve un Blob, pide el tipo indicado y manda el Bearer en la cabecera", async () => {
+    const { client, fetchFn } = setup([pdfResponse()]);
+    const blob = await client.download("/api/v1/moves/m1/box-labels.pdf", "application/pdf");
+    expect(blob.size).toBe(4);
+    expect(headersOf(fetchFn).get("accept")).toBe("application/pdf");
+    expect(headersOf(fetchFn).get("authorization")).toBe("Bearer tok-1");
+    expect(String(fetchFn.mock.calls[0]?.[0])).not.toContain("tok-1");
+  });
+
+  it("un error HTTP es un ApiError con su código (429 con Retry-After)", async () => {
+    const { client } = setup([fail(429, "RATE_LIMITED", { "retry-after": "12" })]);
+    await expect(client.download("/x.pdf", "application/pdf")).rejects.toMatchObject({ status: 429, code: "RATE_LIMITED", retryAfterSeconds: 12 });
+  });
+
+  it("un 401 hace un refresh y un único reintento, como el resto de peticiones", async () => {
+    const { client, refreshToken, fetchFn } = setup([fail(401, "UNAUTHORIZED"), pdfResponse()]);
+    expect((await client.download("/x.pdf", "application/pdf")).size).toBe(4);
+    expect(refreshToken).toHaveBeenCalledTimes(1);
+    expect(fetchFn).toHaveBeenCalledTimes(2);
+  });
+});

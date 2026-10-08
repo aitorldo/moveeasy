@@ -103,7 +103,17 @@ export function createApiClient(deps: ApiClientDeps) {
     return response;
   }
 
-  return { request, stream };
+  /**
+   * Descarga un fichero binario (p. ej. el PDF de etiquetas): mismo manejo de sesión que `request`
+   * (Bearer en la cabecera, nunca en la URL) y devuelve el `Blob`. Un error HTTP es un `ApiError`.
+   */
+  async function download(path: string, accept: string, options: RequestOptions = {}): Promise<Blob> {
+    const response = await perform(path, { ...options, accept });
+    if (!response.ok) throw await toApiError(response);
+    return response.blob();
+  }
+
+  return { request, stream, download };
 }
 
 export type ApiClient = ReturnType<typeof createApiClient>;

@@ -196,6 +196,9 @@ ve `POSTGRES_PASSWORD`, la de `dev` no ve `GEMINI_API_KEY`).
 | `MAX_PLAN_BOXES` | `5000` | Máximo de cajas de un plan de cajas; si se supera, 409 `RESOURCE_LIMIT_REACHED` |
 | `UNCATALOGED_VOLUME_MIN_M3`, `UNCATALOGED_VOLUME_MAX_M3` | `0.01`, `3.00` | Cota del volumen de un objeto sin catalogar calculado por dimensiones (RN-2) |
 | `RATE_LIMIT_WRITE_USER`, `RATE_LIMIT_WRITE_IP` | `60/minute`, `120/minute` | Escrituras del inventario (crear, editar, borrar, importar) por usuario y por IP |
+| `MAX_BOXES_PER_PDF` | `200` | Máximo de etiquetas por PDF (spec 08); si se supera, 422 `TOO_MANY_BOXES` (usa filtros) |
+| `LABEL_RENDER_TIMEOUT_S`, `MAX_LABEL_PDF_BYTES` | `15`, `10485760` (10 MB) | Tiempo y tamaño máximos de la generación del PDF; si se superan, 500 `LABEL_RENDER_FAILED` |
+| `RATE_LIMIT_BOX_LABELS` | `10/minute` | Descargas de etiquetas por usuario (tras autenticar). Superarlo: 429 `RATE_LIMITED` con `Retry-After` |
 | `MAX_BODY_BYTES_INVENTORY` | `262144` (256 KB) | Tope del cuerpo JSON de las escrituras del inventario |
 | `TRUSTED_PROXY_HOPS` | `0` | Proxies de confianza delante de la app. `0` ignora `X-Forwarded-For` (IP del socket). En Cloud Run con URL directa, `1` |
 
@@ -512,6 +515,7 @@ puede asignar `owner_id`, `source` ni `status`):
 | `POST /api/v1/rooms/{id}/items`, `PATCH/DELETE /api/v1/items/{id}` | Objetos; `PATCH` con `action` resuelve un objeto sin catalogar (`assign_catalog`, `accept_custom`, `discard`) |
 | `POST /api/v1/rooms/{id}/items/import` | Guarda una propuesta de forma **atómica**: `mode` `add` o `replace_ai` (devuelve `item_ids` en el orden de la propuesta) |
 | `GET /api/v1/moves/{id}/packing-plan?content_level=` | Plan de cajas, calculado en cada petición a partir del inventario (no se guarda) |
+| `GET /api/v1/moves/{id}/box-labels.pdf` | PDF de etiquetas de las cajas (spec 08, sección siguiente) |
 | `GET /api/v1/catalog?q=` | Catálogo con búsqueda; `ETag` = hash del contenido, `304` con `If-None-Match` |
 
 Códigos nuevos: `RESOURCE_LIMIT_REACHED` (409, límite de mudanzas, habitaciones, objetos o cajas del plan, sin guardado
@@ -581,6 +585,65 @@ habitaciones, objetos delicados y uno por revisar) y `demo2@moveeasy.dev` con ot
   interpretar; A04 límites, tamaños acotados, escrituras con *rate limiting* y transacciones atómicas; A05 catálogo
   validado al arrancar; A08 `extra="forbid"` y migraciones aditivas; A09 eventos sin contenido de usuario; LLM01 la salida
   del modelo no puede alterar límites, cuotas ni esquema.
+
+## Etiquetas de cajas en PDF (spec 08)
+
+Desde **Mis mudanzas → Plan de cajas** el botón **«Descargar etiquetas (PDF)»** genera una etiqueta imprimible por caja:
+número grande `07 / 32` (el total es el de toda la mudanza), habitación, tamaño, hasta 8 líneas de contenido (el resto se
+resume como «+ N objetos más (ver app)»), marca **FRÁGIL** con copa rota dibujada y «ESTE LADO ARRIBA» en las cajas
+delicadas, un **QR opaco** con su código (`ME-7K3Q-07`) y el nombre y la fecha de la mudanza. Es solo blanco y negro y
+legible de lejos.
+
+| Formato (`layout`) | Descripción |
+|---|---|
+| `sheet_a4` (por defecto) | Hoja A4 vertical, rejilla 2 × 4 (8 por hoja) con marcas de corte |
+| `single_a6` | Una etiqueta por página A6 apaisada |
+
+### `GET /api/v1/moves/{move_id}/box-labels.pdf`
+Requiere autenticación (`Authorization: Bearer <access_token>`); devuelve el PDF (`application/pdf`) como descarga.
+Parámetros de query, todos opcionales: `layout` (`sheet_a4` | `single_a6`), `content_level` (`minimalista` | `normal` |
+`abundante`: el mismo que el del plan en pantalla), `room_id` y `box_ids` (repetible: `?box_ids=a&box_ids=b`; ids de caja
+del plan, formato `{room_id}-{tamaño}-{n}`). Los filtros se combinan y conservan la numeración global.
+
+| Código | `error.code` | Caso |
+|---|---|---|
+| 200 | — | PDF generado. Cabeceras: `Content-Disposition: attachment; filename="moveeasy-etiquetas-<hoja-a4\|una-a6>.pdf"`, `Cache-Control: no-store`, `X-Content-Type-Options: nosniff` |
+| 401 | `UNAUTHORIZED` | Sin sesión |
+| 404 | `NOT_FOUND` | Mudanza, habitación o caja inexistente **o de otro usuario** (mismo 404) |
+| 409 | `RESOURCE_LIMIT_REACHED` | El plan de cajas supera `MAX_PLAN_BOXES` |
+| 422 | `VALIDATION_ERROR` · `NO_BOXES_MATCH` · `TOO_MANY_BOXES` | Parámetro inválido; no hay cajas que etiquetar (nunca un PDF vacío); más de `MAX_BOXES_PER_PDF` |
+| 429 | `RATE_LIMITED` | Supera `RATE_LIMIT_BOX_LABELS` (por usuario); cabecera `Retry-After` |
+| 500 | `LABEL_RENDER_FAILED` | Fallo, tiempo o tamaño excedidos al generar (mensaje genérico) |
+
+**Cómo probarlo** (dev: `make dev && make seed-demo`):
+
+```bash
+API=http://localhost:8000/api/v1
+TOKEN=$(curl -s -X POST $API/auth/login -H 'content-type: application/json' \
+  -d '{"email":"demo@moveeasy.dev","password":"Demo-Mudanza-2026"}' | python3 -c 'import sys,json; print(json.load(sys.stdin)["access_token"])')
+MOVE=$(curl -s $API/moves -H "authorization: Bearer $TOKEN" | python3 -c 'import sys,json; print(json.load(sys.stdin)[0]["id"])')
+curl -s -o etiquetas.pdf -D - "$API/moves/$MOVE/box-labels.pdf?layout=sheet_a4" -H "authorization: Bearer $TOKEN"
+```
+
+O desde la interfaz (`http://localhost:3000`, y `http://localhost:3001` en `make pro`/`make pro-supabase`): Plan de cajas →
+«Etiquetas de las cajas». Los pasos manuales completos (A4, A6, otro usuario, texto malicioso, límites, accesibilidad) están
+en el bloque V de [`docs/pruebas-manuales.md`](docs/pruebas-manuales.md).
+
+**Decisiones y límites (v1):**
+- **El PDF se genera en memoria y no se guarda**; los logs solo llevan ids, nº de etiquetas, formato y duración (nunca
+  nombres ni contenido). El QR **solo** contiene el código opaco: no concede acceso ni lleva datos personales.
+- **Las cajas no se guardan**: el plan se recalcula en cada petición, así que las etiquetas siempre salen del inventario
+  actual (no hay estado «desactualizadas»). **Si cambias el inventario hay que reimprimir**: el contenido y la numeración
+  pueden cambiar (la numeración es determinista: habitaciones en su orden, luego tamaño pequeña/mediana/grande).
+- Sin peso por caja, sin notas por caja y sin habitación de destino (el dominio no los tiene); no se inventa ningún dato.
+- Texto de usuario (habitación, objetos, mudanza) saneado (NFC, sin controles, truncado) y dibujado sin interpretar
+  marcado; los caracteres que la fuente no cubre (emojis, CJK) salen como `?`.
+- Motor: **ReportLab** (QR nativo y la fuente Bitstream Vera Sans que incluye, de licencia libre) detrás del puerto
+  `LabelRenderer`; `pypdf` solo en tests. Límites: `MAX_BOXES_PER_PDF`, `LABEL_RENDER_TIMEOUT_S`, `MAX_LABEL_PDF_BYTES` y
+  `RATE_LIMIT_BOX_LABELS` (ver la tabla de configuración).
+- **OWASP:** A01 propiedad comprobada en el caso de uso y 404 uniforme (test con dos usuarios); A03 sin `Paragraph` con
+  texto de usuario y nombre de fichero fijo; A04 límites, tiempo máximo, generación fuera del bucle de eventos y rate
+  limit; A05 cabeceras de descarga; A06 versión fijada y `pip-audit` en el CI; A09 logs sin contenido.
 
 ## Asistente de chat (spec 07a)
 
@@ -722,7 +785,7 @@ excepciones, solo en `.trivyignore` y justificadas) y hace un *smoke test* de la
 `npm audit`, `docker build` de la imagen web, Trivy y `scripts/web_smoke.sh`); Playwright con `make e2e`.
 
 **Clean Architecture como check:** `lint-imports` impide que `domain` y `application` importen `fastapi`,
-`sqlalchemy`, `asyncpg`, el SDK de Gemini u otras librerías de infraestructura, y que `infrastructure`
+`sqlalchemy`, `asyncpg`, `reportlab`, el SDK de Gemini u otras librerías de infraestructura, y que `infrastructure`
 importe `interfaces`.
 
 **Puerta de la Fase B:** no se despliega a Cloud Run hasta que la autenticación y el rate limiting cubran
@@ -737,10 +800,10 @@ fijar `TRUSTED_PROXY_HOPS` y un máximo de instancias bajo (los límites son en 
 ## Estructura
 ```
 src/moveeasy/
-  domain/          # reglas de negocio puras
+  domain/          # reglas de negocio puras (incluye labels.py: contenido de las etiquetas, spec 08)
   application/     # casos de uso y puertos
   infrastructure/  # adaptadores (config, logging, catálogo y reglas JSON, Pillow, Gemini, Postgres,
-                   #  persistence/ SQLAlchemy + Alembic, security/ Argon2 y JWT)
+                   #  persistence/ SQLAlchemy + Alembic, security/ Argon2 y JWT, pdf/ ReportLab)
   interfaces/api/  # FastAPI: routers, schemas, errores, guardia de tamaño, rate limit y auth
   interfaces/cli/  # seed_demo (usuarios y mudanzas de ejemplo, solo dev) y set_quota
   main.py          # construye la app; los adaptadores los elige interfaces/api/composition.py

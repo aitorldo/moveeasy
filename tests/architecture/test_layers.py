@@ -2,7 +2,7 @@ import ast
 from pathlib import Path
 
 SRC = Path(__file__).resolve().parents[2] / "src" / "moveeasy"
-FORBIDDEN = {"fastapi", "sqlalchemy", "google"}
+FORBIDDEN = {"fastapi", "sqlalchemy", "google", "reportlab"}
 
 
 def forbidden_imports(layer: str, forbidden: set[str]) -> list[str]:

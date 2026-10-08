@@ -202,3 +202,14 @@ Supuesto de horas: **lun–jue 1,5 h**, **sáb 3 h**, viernes y domingos libres 
 - [x] Paso 15: verificación en pro (PM-U03 a PM-U05) por el autor; PM-U06 (evaluación con herramientas) pendiente de cuota de Gemini
 - [x] Paso 16: revisión OWASP final y CI en verde (local; GitHub Actions al abrir la PR)
 
+## Spec 08 — Etiquetas de cajas y exportación a PDF
+
+- [x] Paso 0 y 1: mapeo del repo y spec cerrada (v1.0; v1.1 añade `content_level`). Sin estado «desactualizadas», peso ni notas por caja
+- [x] Dominio: `BoxLabel`, `LabelContentPolicy`, numeración global, saneado de texto y código de referencia
+- [x] Aplicación: `GenerateBoxLabels` y puerto `LabelRenderer` (propiedad, filtros, límites, tiempo y tamaño máximos)
+- [x] Infraestructura: `ReportLabLabelRenderer` (QR nativo, fuente embebida, icono vectorial, `sheet_a4` y `single_a6`)
+- [x] API: `GET /moves/{id}/box-labels.pdf` (200/401/404/422/429/500), cabeceras de descarga y límite por usuario
+- [x] Frontend: «Descargar etiquetas (PDF)» con formato, filtro por habitación, aria-live, teclado y axe
+- [x] Documentación: README, bloque V de la guía de pruebas manuales y trazabilidad
+- [ ] Pendiente del autor: PM-V01 a PM-V08 (revisión visual del PDF impreso, lector de pantalla) y CI en verde en GitHub Actions al abrir la PR
+

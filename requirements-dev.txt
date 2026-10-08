@@ -7,3 +7,4 @@ import-linter==2.15
 anyio==4.15.1
 hypothesis==6.168.3
 mypy==2.4.0
+pypdf==6.19.0

@@ -4,6 +4,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Query, Response
 
 from moveeasy.application.build_packing_plan import BuildPackingPlan
+from moveeasy.application.generate_box_labels import GenerateBoxLabels, LabelFilters
 from moveeasy.application.inventory import (
     CreateMove,
     CreateRoom,
@@ -15,12 +16,14 @@ from moveeasy.application.inventory import (
 from moveeasy.domain.enums import ContentLevel
 from moveeasy.interfaces.api.dependencies import (
     CurrentUserId,
+    enforce_box_labels_limit,
     enforce_write_user_limit,
     get_build_packing_plan,
     get_create_move,
     get_create_room,
     get_current_user_id,
     get_delete_move,
+    get_generate_box_labels,
     get_get_move,
     get_list_moves,
     get_update_move,
@@ -33,6 +36,7 @@ from moveeasy.interfaces.api.inventory_schemas import (
     RoomResponse,
     UpdateMoveRequest,
 )
+from moveeasy.interfaces.api.label_schemas import BoxLabelsQuery, download_headers
 from moveeasy.interfaces.api.plan_schemas import PackingPlanResponse
 from moveeasy.interfaces.api.schemas import ErrorResponse
 
@@ -128,4 +132,41 @@ async def packing_plan(
     habitación y `content_level` ajusta el contenido ESTIMADO (no los objetos inventariados)."""
     return PackingPlanResponse.from_view(
         await use_case.execute(user_id, move_id, room_id, content_level)
+    )
+
+
+_LABEL_ERRORS: dict[int | str, dict[str, Any]] = {
+    **_ERRORS,
+    200: {"content": {"application/pdf": {}}, "description": "PDF con una etiqueta por caja"},
+    422: {
+        "model": ErrorResponse,
+        "description": "VALIDATION_ERROR, NO_BOXES_MATCH, TOO_MANY_BOXES",
+    },
+    500: {"model": ErrorResponse, "description": "LABEL_RENDER_FAILED"},
+}
+
+
+@router.get(
+    "/{move_id:uuid}/box-labels.pdf",
+    response_class=Response,
+    responses=_LABEL_ERRORS,
+    dependencies=[Depends(enforce_box_labels_limit)],  # tras autenticar (dependencia del router)
+)
+async def box_labels(
+    move_id: UUID,
+    user_id: CurrentUserId,
+    query: Annotated[BoxLabelsQuery, Query()],
+    use_case: Annotated[GenerateBoxLabels, Depends(get_generate_box_labels)],
+) -> Response:
+    """Etiquetas imprimibles de las cajas (spec 08). El PDF se genera en memoria y no se guarda;
+    se calcula siempre con el inventario actual y conserva la numeración global al filtrar."""
+    pdf = await use_case.execute(
+        user_id,
+        move_id,
+        LabelFilters(query.room_id, tuple(query.box_ids)),
+        query.layout,
+        query.content_level,
+    )
+    return Response(
+        content=pdf, media_type="application/pdf", headers=download_headers(query.layout)
     )

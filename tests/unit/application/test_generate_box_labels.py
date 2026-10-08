@@ -12,7 +12,7 @@ from moveeasy.application.errors import LabelRenderError, ResourceNotFoundError
 from moveeasy.application.generate_box_labels import GenerateBoxLabels, LabelFilters
 from moveeasy.application.inventory import InventoryLimits
 from moveeasy.application.ports import LabelRenderer
-from moveeasy.domain.enums import RoomType
+from moveeasy.domain.enums import ContentLevel, RoomType
 from moveeasy.domain.exceptions import NoBoxesMatchError, TooManyBoxesError
 from moveeasy.domain.labels import BoxLabel, LabelLayout
 from moveeasy.infrastructure.packing_rules import JsonPackingRulesRepository
@@ -267,3 +267,16 @@ async def test_ca9_failure_logs_do_not_contain_the_error_message(w, two_rooms, c
     with caplog.at_level(logging.INFO, logger="moveeasy.labels"), pytest.raises(LabelRenderError):
         await uc.execute(ALICE, move.id)
     assert "RuntimeError" in caplog.text and "Salón" not in caplog.text
+
+
+async def test_content_level_is_the_one_the_user_sees_in_the_plan(w, two_rooms):
+    move, *_ = two_rooms
+    plan = BuildPackingPlan(w.moves, w.rooms, w.items, w.catalog, RULES, max_boxes=5000)
+    uc, renderer = make(w)
+    totals = {}
+    for level in ContentLevel:
+        view = await plan.execute(ALICE, move.id, None, level)
+        await uc.execute(ALICE, move.id, content_level=level)
+        totals[level] = (sum(len(r.boxes) for r in view.plan.rooms), len(renderer.calls[-1][0]))
+    assert all(from_plan == labels for from_plan, labels in totals.values())
+    assert totals[ContentLevel.MINIMALISTA][0] < totals[ContentLevel.ABUNDANTE][0]

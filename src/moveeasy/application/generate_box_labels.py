@@ -11,6 +11,7 @@ from uuid import UUID
 from moveeasy.application.build_packing_plan import BuildPackingPlan
 from moveeasy.application.errors import LabelRenderError, ResourceNotFoundError
 from moveeasy.application.ports import LabelRenderer, MoveReader
+from moveeasy.domain.enums import ContentLevel
 from moveeasy.domain.exceptions import NoBoxesMatchError, TooManyBoxesError
 from moveeasy.domain.labels import (
     BoxLabel,
@@ -53,6 +54,7 @@ class GenerateBoxLabels:
         move_id: UUID,
         filters: LabelFilters | None = None,
         layout: LabelLayout = LabelLayout.SHEET_A4,
+        content_level: ContentLevel = ContentLevel.NORMAL,
     ) -> bytes:
         filters = filters or LabelFilters()
         # La propiedad se comprueba AQUÍ, no solo en la API (spec 08 §7). Mudanza, habitación o
@@ -63,7 +65,8 @@ class GenerateBoxLabels:
         if len(filters.box_ids) > self._max_boxes:
             raise TooManyBoxesError("demasiados ids de caja")
 
-        view = await self._plan.execute(owner_id, move_id)  # plan completo, nunca filtrado
+        # Plan completo (nunca filtrado) y con el MISMO nivel de contenido que ve el usuario
+        view = await self._plan.execute(owner_id, move_id, None, content_level)
         every_box = number_plan_boxes(view.plan.rooms)
         if filters.room_id is not None:
             known = {r.room_key for r in view.plan.rooms} | {str(r.id) for r in view.omitted_rooms}

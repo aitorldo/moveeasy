@@ -87,6 +87,19 @@ async def test_filename_never_contains_user_text(alice):
     assert "evil" not in r.headers["content-disposition"] and "<b>" not in str(r.headers)
 
 
+async def test_content_level_matches_the_packing_plan_the_user_is_looking_at(alice):
+    move, *_ = await build_inventory(alice)
+    for level in ("minimalista", "abundante"):
+        plan = (
+            await alice.get(f"/moves/{move}/packing-plan", params={"content_level": level})
+        ).json()
+        total = sum(len(room["boxes"]) for room in plan["rooms"])
+        reader = pdf_of(await labels(alice, move, layout="single_a6", content_level=level))
+        assert len(reader.pages) == total
+        assert f"{total:02d} / {total}" in all_text(reader)
+    assert (await labels(alice, move, content_level="enorme")).status_code == 422
+
+
 # --- CA-4: layouts ------------------------------------------------------------------------------
 
 

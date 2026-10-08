@@ -1,6 +1,6 @@
 # Spec 08 — Etiquetas de cajas y exportación a PDF
 
-- **Estado:** Cerrada v1.0
+- **Estado:** Cerrada v1.1
 - **Depende de:** spec 02 (cálculo de cajas), spec 04 (frontend), spec 06 (plan de cajas y detalle de contenido), spec 03 (auth)
 - **Fuera de alcance:** checklist por fases en PDF (módulo posterior; este diseño debe poder reutilizar el mismo adaptador de PDF), impresión directa, envío por email, presupuesto en PDF, peso estimado por caja, notas por caja, habitación de destino, deep link en el QR, layout térmico 100 × 150 mm.
 
@@ -9,6 +9,7 @@
 | Versión | Cambio |
 |---------|--------|
 | 0.1 | Borrador. |
+| 1.1 | Detectado al implementar el frontend: la pantalla del plan permite elegir el **nivel de contenido** (minimalista, normal, abundante), que cambia las cajas. Se añade el parámetro opcional `content_level` (defecto `normal`) para que las etiquetas coincidan con el plan que se está viendo (§5.1, §6, §7). Sin cambios de dominio. |
 | 1.0 | Cierre tras mapear el repo (Paso 0). Las cajas **no se persisten** (el plan se calcula bajo demanda), por lo que desaparece el estado «desactualizadas» y el 409 `BOXES_OUTDATED` (§5.2, CA-8). Peso y notas por caja se omiten en v1 (§3). Numeración global derivada del orden del plan (§5.1). Nombres reales del repo (§7). Preguntas abiertas resueltas con la propuesta por defecto (§12). |
 
 ---
@@ -57,6 +58,7 @@ Cada etiqueta es **autosuficiente** y legible de lejos. Campos, por orden de pri
 
 ### 5.1 Selección y numeración de cajas
 - El caso de uso calcula **siempre el plan completo** de la mudanza (`BuildPackingPlan` sin `room_id`) y después filtra. Así la numeración no depende del filtro.
+- El plan se calcula con el `content_level` pedido (el mismo que ve el usuario en la pantalla del plan). Cambiarlo cambia las cajas y, por tanto, la numeración.
 - **Orden global** (y número de caja): por `Room.position` (orden en que el plan devuelve las habitaciones), luego tamaño (pequeña, mediana, grande: `BOX_ORDER`) y luego `n` del id. El total es el número de cajas del plan completo. La numeración es determinista: mismo inventario, misma numeración. Si el usuario cambia el inventario, el plan y los números se recalculan (las etiquetas ya impresas dejan de corresponder; el frontend lo advierte, ver §7).
 - Por defecto: todas las cajas de la mudanza del usuario.
 - Filtros opcionales y combinables (intersección): `room_id`, `box_ids[]` (ids de caja del plan, formato `{room_id}-{tamaño}-{n}`; se deduplican).
@@ -96,6 +98,7 @@ Cada etiqueta es **autosuficiente** y legible de lejos. Campos, por orden de pri
 
 Query params (todos opcionales, validados con Pydantic):
 - `layout`: `sheet_a4` | `single_a6` (defecto `sheet_a4`)
+- `content_level`: `minimalista` | `normal` | `abundante` (defecto `normal`): el mismo que el del plan de cajas
 - `room_id`: UUID de habitación
 - `box_ids`: lista de ids de caja (máx. `MAX_BOXES_PER_PDF`; parámetro repetido `box_ids=a&box_ids=b`)
 
@@ -131,7 +134,7 @@ Errores con el formato estándar `{"error": {"code", "message"}}`.
 **interfaces/api**: ruta en `routers/moves.py`, esquema de query, mapeo de errores de dominio → HTTP, dependencia `get_current_user_id`, rate limit propio por usuario.
 
 **Frontend** (spec 04): en la vista del plan de cajas.
-- Botón «Descargar etiquetas (PDF)» con selector de formato y filtro por habitación.
+- Botón «Descargar etiquetas (PDF)» con selector de formato y filtro por habitación; envía el `content_level` del plan que se está viendo.
 - Estado de carga y error con `aria-live="polite"`; operable por teclado, foco visible, nombre accesible claro; contraste AA; la descarga usa la sesión existente (cliente de la API con Bearer; el token no va en la URL) y descarga el `Blob`.
 - Aviso permanente: «Si cambias el inventario, vuelve a imprimir las etiquetas».
 - Mensaje claro ante 429 (esperar), 422 `NO_BOXES_MATCH` y error genérico.

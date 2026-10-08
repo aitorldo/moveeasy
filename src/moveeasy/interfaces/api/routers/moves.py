@@ -161,7 +161,11 @@ async def box_labels(
     """Etiquetas imprimibles de las cajas (spec 08). El PDF se genera en memoria y no se guarda;
     se calcula siempre con el inventario actual y conserva la numeración global al filtrar."""
     pdf = await use_case.execute(
-        user_id, move_id, LabelFilters(query.room_id, tuple(query.box_ids)), query.layout
+        user_id,
+        move_id,
+        LabelFilters(query.room_id, tuple(query.box_ids)),
+        query.layout,
+        query.content_level,
     )
     return Response(
         content=pdf, media_type="application/pdf", headers=download_headers(query.layout)

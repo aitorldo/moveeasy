@@ -5,6 +5,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
+from moveeasy.domain.enums import ContentLevel
 from moveeasy.domain.labels import LabelLayout
 
 # `{uuid de la habitación}-{tamaño}-{n}`: el id estable de `PlanBox`. Se valida el FORMATO aquí;
@@ -26,6 +27,8 @@ class BoxLabelsQuery(BaseModel):
     model_config = ConfigDict(extra="forbid")  # un parámetro desconocido es un 422, no se ignora
 
     layout: LabelLayout = LabelLayout.SHEET_A4
+    # El mismo nivel que el plan de cajas en pantalla: sin él, las etiquetas podrían no coincidir
+    content_level: ContentLevel = ContentLevel.NORMAL
     room_id: UUID | None = None
     box_ids: list[BoxId] = Field(default_factory=list, max_length=_HARD_MAX_BOX_IDS)
 

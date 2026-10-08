@@ -89,3 +89,22 @@ class InvalidPlannerTextError(DomainError, ValueError):
 
 class ExpectedVersionRequiredError(DomainError, ValueError):
     """Actualizar un planificador existente exige `expected_version` (spec 09 caso 9)."""
+
+
+# --- Spec 03c (control de registro) ---
+
+
+class RegistrationClosedError(DomainError):
+    """El registro público está cerrado."""
+
+
+class CaptchaRequiredError(DomainError):
+    """Falta el token de captcha."""
+
+
+class CaptchaFailedError(DomainError):
+    """El token de captcha no es válido (inválido, usado, caducado, otra acción u otro host)."""
+
+
+class CaptchaUnavailableError(DomainError):
+    """El servicio de captcha no está disponible o está mal configurado (fail-closed)."""

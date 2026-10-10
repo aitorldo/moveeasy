@@ -297,3 +297,51 @@ class ChecklistItemModel(Base):
     sort_order: Mapped[int] = mapped_column(Integer)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class BudgetInputsModel(Base):
+    """Spec 11: entradas del presupuesto, 1:1 con una mudanza (clave primaria = move_id)."""
+
+    __tablename__ = "budget_inputs"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["move_id", "owner_id"],
+            [f"{SCHEMA}.moves.id", f"{SCHEMA}.moves.owner_id"],
+            ondelete="CASCADE",
+            name="budget_inputs_move_owner_fkey",
+        ),
+        CheckConstraint(
+            "origin_municipality ~ '^[0-9]{5}$' AND destination_municipality ~ '^[0-9]{5}$'",
+            name="budget_inputs_ine_codes",
+        ),
+        CheckConstraint(
+            "origin_floor BETWEEN 0 AND 30 AND destination_floor BETWEEN 0 AND 30",
+            name="budget_inputs_floors",
+        ),
+        CheckConstraint(
+            "origin_elevator IN ('yes', 'no', 'unknown') "
+            "AND destination_elevator IN ('yes', 'no', 'unknown')",
+            name="budget_inputs_elevator_values",
+        ),
+        CheckConstraint(
+            "distance_km_override IS NULL OR distance_km_override BETWEEN 1 AND 3000",
+            name="budget_inputs_distance",
+        ),
+        CheckConstraint("diy_helpers BETWEEN 0 AND 6", name="budget_inputs_helpers"),
+        Index("ix_budget_inputs_owner_id", "owner_id"),
+    )
+
+    move_id: Mapped[UUID] = mapped_column(primary_key=True)
+    owner_id: Mapped[UUID] = mapped_column()
+    origin_municipality: Mapped[str] = mapped_column(String(5))
+    destination_municipality: Mapped[str] = mapped_column(String(5))
+    origin_floor: Mapped[int] = mapped_column(Integer)
+    destination_floor: Mapped[int] = mapped_column(Integer)
+    origin_elevator: Mapped[str] = mapped_column(String(8))
+    destination_elevator: Mapped[str] = mapped_column(String(8))
+    distance_km_override: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    needs_disassembly_assembly: Mapped[bool] = mapped_column(Boolean)
+    diy_helpers: Mapped[int] = mapped_column(Integer)
+    diy_helpers_paid: Mapped[bool] = mapped_column(Boolean)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))

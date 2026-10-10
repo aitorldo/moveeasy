@@ -252,7 +252,7 @@ def test_case4_a_move_inside_the_same_island_municipality_is_estimated_as_local(
 # --- inventario (AC-07, caso 7) ---
 
 
-@pytest.mark.parametrize("bad", [plan("0"), plan(total_boxes=0), plan("-1")])
+@pytest.mark.parametrize("bad", [plan("0"), plan("-1")])
 def test_ac07_no_inventory_is_a_controlled_error(bad):
     with pytest.raises(NoInventoryError):
         run(plan_=bad)
@@ -742,3 +742,9 @@ def test_regression_van_cost_does_not_drop_when_a_second_day_covers_almost_all_t
     assert _van_cost(van, 1, 402, "typical") == Decimal("181.8")
     assert _van_cost(van, 2, 402, "typical") == Decimal("181.8")
     assert _van_cost(van, 3, 402, "typical") == Decimal("270")
+
+
+def test_a_move_with_only_furniture_and_no_boxes_still_has_a_budget():
+    """Sin cajas pero con volumen (solo mobiliario) hay que cotizar la carga: no es NO_INVENTORY."""
+    result = run(plan_=plan("12", quantities={}, total_boxes=0))
+    assert result.scenarios[0].available and result.scenarios[0].total.typical > 0

@@ -567,9 +567,9 @@ def compute_budget(
 ) -> BudgetResult:
     """Cálculo puro y determinista. Importes EXACTOS en céntimos (la presentación redondea aparte).
 
-    `NoInventoryError` sin volumen ni cajas; `EstimateNotSupportedError` fuera de la península.
+    `NoInventoryError` sin volumen; `EstimateNotSupportedError` fuera de la península.
     """
-    if plan.volume_m3 <= 0 or plan.total_boxes <= 0:
+    if plan.volume_m3 <= 0:  # una mudanza solo con muebles (0 cajas) sí tiene volumen que cotizar
         raise NoInventoryError("Sin inventario")
     check_supported(origin, destination)
     same = origin.ine_code == destination.ine_code

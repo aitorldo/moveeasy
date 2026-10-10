@@ -10,6 +10,7 @@ from moveeasy.application.assistant.ports import (
     KnowledgeStore,
     StoredDocument,
 )
+from moveeasy.application.budget.ports import BudgetInputsRepository
 from moveeasy.application.dto import ReservationOutcome
 from moveeasy.application.errors import StorageUnavailableError
 from moveeasy.application.planner.ports import (
@@ -25,6 +26,7 @@ from moveeasy.application.ports import (
     UserRepository,
 )
 from moveeasy.domain.assistant import KnowledgeChunk
+from moveeasy.domain.budget import StoredBudgetInputs
 
 
 async def _down(*args: Any, **kwargs: Any) -> Any:
@@ -224,5 +226,19 @@ class UnavailableChecklistRepository(ChecklistRepository):
         return False
 
     async def delete_custom(self, owner_id: UUID, move_id: UUID, item_id: UUID) -> bool:
+        await _down()
+        return False
+
+
+class UnavailableBudgetInputsRepository(BudgetInputsRepository):
+    async def get(self, owner_id: UUID, move_id: UUID) -> StoredBudgetInputs | None:
+        await _down()
+        return None
+
+    async def upsert(self, stored: StoredBudgetInputs) -> tuple[StoredBudgetInputs, bool]:
+        await _down()
+        return stored, False
+
+    async def delete(self, owner_id: UUID, move_id: UUID) -> bool:
         await _down()
         return False

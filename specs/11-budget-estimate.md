@@ -2,13 +2,18 @@
 
 | | |
 |---|---|
-| **Versión** | 1.1 (decisiones de la Fase 0 incorporadas; lista para implementar) |
+| **Versión** | 1.2 (decisiones de la Fase 0 incorporadas; lista para implementar) |
 | **Depende de** | 02/06 (volumen y plan de cajas), 03/03b (auth, cuotas), 04 (frontend), 07a (ayudas de campo), 09 (modelo por mudanza, planificador y catálogo de tareas), 10 (fotos) |
 | **Habilita** | Herramienta de lectura del asistente `get_budget_summary` (spec posterior), PDF del presupuesto, futuras integraciones comerciales |
 | **Fuera de alcance** | Geocodificación de direcciones, rutas reales, peajes y tráfico, precios en tiempo real o scraping, reservas y pagos, seguros, mudanzas desde/hacia islas, Ceuta, Melilla o el extranjero, exportación a PDF, herramienta del asistente, derivar `change_municipality` del planificador a partir de los municipios |
 | **Metodología** | SDD: esta spec manda. Código y tests se derivan de ella. |
 
 ### Changelog
+
+#### v1.2 (hallazgo de los tests de propiedades)
+
+- **Escenario C, paso 5 (5.6): coste de la furgoneta monótono.** Los tests de propiedades hallaron que la fórmula literal `días × tarifa + km_extra × precio_km_extra` puede **bajar** al subir el volumen o la distancia: con 402 km y 200 km incluidos por día, 1 día cuesta 90 + 202 × 0,90 = 271,80 € y 2 días cuestan 180 + 2 × 0,90 = 181,80 €. Refinamiento: el coste de la furgoneta es el **mínimo** entre alquilar los `días` calculados y alquilar más días hasta cubrir los km (suelo y techo de `km_total / km_incluidos`). Nunca supera al de la fórmula literal, coincide con ella cuando los km extra son baratos y garantiza la monotonía de C sin imponer reglas al tarifario.
+- **Zona de precio (5.9):** el multiplicador se aplica a cada partida de transporte de A y B (`base`, `packing`, `assembly`), no al total; las plantas no se multiplican. Así las partidas conservan `min ≤ typical ≤ max` con multiplicadores que cruzan 1,0.
 
 #### v1.1 (decisiones sobre la Fase 0)
 
@@ -156,7 +161,7 @@ Cada **serie** `s ∈ {min, typical, max}` usa sus propios parámetros del tarif
 2. Horas: `carga_descarga = 2 × V_s / (productivity_m3_per_person_hour × (1 + diy_helpers))`; `trayectos = 2 × cargas` (ida y vuelta por carga); `conduccion = trayectos × km_por_trayecto / avg_speed_kmh`; `horas_total = carga_descarga + conduccion`.
 3. `dias = ceil(horas_total / hours_per_day)`.
 4. `km_total = trayectos × km_por_trayecto`; `km_extra = max(0, km_total − dias × km_included_per_day)`.
-5. `furgoneta = dias × daily_rate + km_extra × extra_km`; `combustible = km_total × consumption_l100 / 100 × fuel_price_l`; `ayudantes = diy_helpers_paid ? diy_helpers × max(helper_min_hours, horas_total) × helper_hourly_rate : 0`; `materiales = materiales[packing_materials] + materiales[furniture_protection]` (5.7).
+5. `furgoneta = coste de alquiler de los días y km_extra × extra_km` (con el refinamiento de v1.2: mínimo entre `dias × daily_rate + km_extra × extra_km` y alquilar más días hasta cubrir los km); `combustible = km_total × consumption_l100 / 100 × fuel_price_l`; `ayudantes = diy_helpers_paid ? diy_helpers × max(helper_min_hours, horas_total) × helper_hourly_rate : 0`; `materiales = materiales[packing_materials] + materiales[furniture_protection]` (5.7).
 6. `coste_serie(v) = furgoneta + combustible + ayudantes + materiales`.
 7. **Elegibilidad:** la furgoneta `v` es elegible si `cargas(V_max) ≤ max_loads`. El conjunto de elegibles es el mismo para las tres series. Si no hay ninguna elegible → escenario `available: false` con `reason: DIY_NOT_REASONABLE`.
 8. **Totales:** `total_s = min_{v elegible} coste_serie(v)`, calculado **por separado en cada serie**. Esto asegura `min ≤ typical ≤ max` y que cada serie sea monótona con el volumen aunque la furgoneta óptima cambie.

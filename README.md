@@ -780,6 +780,51 @@ vez** (una foto = un análisis = una unidad de cuota) y se puede **quitar** o **
 - **Calibración:** `scripts/photo_variants.py`, `PHOTO_TARGET_LONG_SIDE_PX` y `PHOTO_JPEG_QUALITY` (solo dev) y
   `docs/calibracion-fotos.md`. La multi-foto por habitación queda fuera de alcance.
 
+## Presupuesto orientativo de mudanza (spec 11)
+
+Pantalla «Presupuesto» dentro de cada mudanza (`/moves/{id}/budget`): compara tres escenarios con **rangos**
+(mínimo, típico, máximo), desglose, supuestos y «lo que más pesa»: **A** empresa con embalaje, **B** empresa solo
+transporte y **C** por tu cuenta (furgoneta de alquiler, combustible y materiales). Es una **estimación orientativa
+y no vinculante**, con IVA, basada en datos recogidos en una fecha. Sin LLM: cálculo determinista en dominio.
+
+- **Entradas** (por mudanza, `PUT/GET/DELETE /api/v1/moves/{id}/budget/inputs`): municipio de origen y destino,
+  plantas, ascensor, desmontaje/montaje, ayudantes y corrección opcional de la distancia. **Solo se guarda el
+  municipio, nunca direcciones.** El resultado (`GET /api/v1/moves/{id}/budget`) **no se guarda**: se calcula desde el
+  plan de cajas actual en cada petición. Errores: `404 BUDGET_INPUTS_NOT_FOUND`, `409 NO_INVENTORY`,
+  `422 ESTIMATE_NOT_SUPPORTED` (islas, Ceuta, Melilla), `422 UNKNOWN_MUNICIPALITY`, `503 BUDGET_UNAVAILABLE`.
+- **Volumen y materiales:** salen del plan de cajas existente (spec 02/06), sin recalcularlos. El volumen es el de
+  las cajas más el mobiliario, que es lo que cotizan las empresas. Los objetos añadidos a mano no se distinguen en el
+  plan (limitación conocida).
+- **Distancia:** línea recta entre los centroides de los municipios × un factor de carretera, sin geocodificar
+  direcciones ni llamar a ningún servicio externo; se puede corregir a mano.
+- **Autocompletado** `GET /api/v1/geo/municipalities?q=&limit=` (autenticado, 2–60 caracteres, hasta 10 resultados),
+  insensible a acentos y mayúsculas y con denominaciones cooficiales.
+- **Planificador:** las tareas «Pedir presupuestos a empresas» y «Reservar la furgoneta» enlazan aquí
+  (`app_link: budget`).
+
+### Tarifario y catálogo de municipios
+
+Los precios son **datos, no código**: `data/budget/tariff.v1.json` (formato en la spec 11, Anexo A; plantilla vacía
+en `data/budget/tariff.template.json` y guía de recogida en `docs/plantilla-tarifario.md`). Se valida **al
+arrancar** (un fichero inválido impide arrancar; sin fichero, el presupuesto no está disponible) y en CI. **Hoy el
+repositorio no contiene ningún precio real:** los tests usan un tarifario ficticio y el catálogo de municipios es
+sintético (`"synthetic": true`), que en pro deja el presupuesto no disponible.
+
+- **Verificar un tarifario:** `python scripts/validate_tariff.py data/budget/tariff.v1.json`.
+- **Recalibrar:** recoge precios con la plantilla, sube `tariff_version`, y contrasta con presupuestos reales:
+  `python scripts/calibrate_budget.py contraste.csv` (≥ 70 % de aciertos; ver `docs/calibracion-presupuesto.md`).
+- **Municipios:** `scripts/build_municipality_catalog.py` genera `data/geo/municipalities.v1.json` desde un fichero
+  plano (CSV exportado del Nomenclátor del CNIG/IGN). Los datos reales solo se incluirán con la licencia
+  confirmada.
+- **Atribución:** municipios y coordenadas © Instituto Geográfico Nacional / CNIG (Nomenclátor Geográfico de
+  Municipios y Entidades de Población), licencia CC BY 4.0. Se muestra en la pantalla del presupuesto.
+- **Ajustes:** `BUDGET_TARIFF_PATH`, `MUNICIPALITIES_PATH`, `TARIFF_MAX_AGE_DAYS`, `RATE_LIMIT_BUDGET` y
+  `RATE_LIMIT_MUNICIPALITIES` (tabla de configuración).
+
+**Riesgos aceptados:** el resultado es orientativo (muestra de calibración pequeña); el municipio de origen y
+destino es un dato personal de la mudanza (se borra con la mudanza o la cuenta, no se envía a terceros y los logs
+no lo contienen); el escenario C no se contrasta con presupuestos de empresas.
+
 ## Asistente de chat (spec 07a)
 
 Un botón flotante «Abrir asistente» (solo con sesión iniciada) abre un panel de chat que responde sobre

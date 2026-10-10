@@ -72,12 +72,46 @@ y elige la foto **original**: el navegador la reduce con el valor indicado. En D
 `POST /api/v1/rooms/analyze` da el **peso real** subido. Anótalo en la sección 5. Al terminar, **vacía las dos
 variables** y reinicia (producción no las recibe nunca).
 
-## 4. Detección con Gemini real (solo tras confirmar la decisión pendiente)
+## 4. Detección con Gemini real (opción 1 elegida: `make pro` local)
 
-Sube cada variante (o, en dev con visión real, cada tamaño) por el flujo normal de **«Analizar»** con la **cuenta
-de pruebas** (nunca la del TFM). Importante: el cliente de `make pro` **no sube más de 1600 px** (reduce lo que lo
-supere y no amplía), así que por la interfaz de pro solo se comparan 1280 y 1600 (+ el original reducido a 1600).
-No cambies ningún override de cuota; si hace falta más cupo, solo las variables de entorno de la opción 1 y se restauran.
+**Cuenta y cuota.** Usa una cuenta de **pruebas** (nunca la del TFM) de la base de datos local de pro
+(`make pro`, no Supabase). El registro de `.env.pro` está en `closed`; para crear la cuenta abre el registro
+**temporalmente** (`REGISTRATION_MODE=open`, que ya tiene captcha y `localhost` en `CAPTCHA_ALLOWED_HOSTNAMES`),
+regístrala en `http://localhost:3001/register` y vuelve a `closed`. Si ya tienes una cuenta en ese volumen, úsala.
+No cambies ningún override de cuota.
+
+**Subir temporalmente la cuota (variables de entorno, no overrides).** En `.env.pro` (no versionado):
+
+```
+ANALYSIS_DAILY_QUOTA_PER_USER=12     # antes: 3
+ANALYSIS_GLOBAL_DAILY_CAP=30         # antes: 10
+```
+
+Para 9 análisis (3 fotos × 3 tamaños) basta con 9; el margen cubre un reintento. Reinicia con `make pro`.
+**Al terminar, restaura 3 y 10** y vuelve a ejecutar `make pro`. Apunta aquí los valores originales por si acaso.
+
+**Por qué un script y no la interfaz para todo.** El cliente de pro reduce todo a 1600 px, así que 2048 no se
+puede subir por la pantalla. `scripts/photo_calibration_run.py` sube cada variante TAL CUAL a la API y da la
+misma tabla para los tres tamaños (peso, segundos, líneas, unidades, objetos por revisar, aproximados). Gasta **un
+análisis real por archivo** y pide confirmación antes (`--yes` la omite):
+
+```bash
+python scripts/photo_variants.py foto_salon.jpg foto_estanteria.jpg foto_cuadros.jpg    # sección 2
+# una habitación por foto: el tipo de habitación es un parámetro de la llamada
+python scripts/photo_calibration_run.py calibracion-fotos/foto_salon_*.jpg --email <cuenta-de-pruebas> --room-type salon
+python scripts/photo_calibration_run.py calibracion-fotos/foto_estanteria_*.jpg --email <cuenta-de-pruebas> --room-type salon
+python scripts/photo_calibration_run.py calibracion-fotos/foto_cuadros_*.jpg --email <cuenta-de-pruebas> --room-type salon
+```
+
+La contraseña se pide por prompt oculto (o `MOVEEASY_CALIBRATION_PASSWORD`); el script no imprime tokens. Muestra
+la cuota antes y después y guarda cada respuesta en `calibracion-fotos/resultados/<archivo>.json` (no se versiona).
+
+**Qué mirar a mano en cada JSON:** cuántos de los objetos son *pequeños* (libros, cuadros, ropa, menaje), si hay
+objetos inventados o repetidos y si cambia algo relevante entre 1280, 1600 y 2048. Los contadores del script son
+una ayuda; la calidad de detección la juzgas tú con la foto delante.
+
+**Opcional, por la interfaz:** sube también las variantes de 1280 y 1600 desde `/analyze` en `http://localhost:3001`
+para confirmar que el flujo del navegador da un resultado equivalente (el cliente las reencoda a q 0,8).
 
 ## 5. Resultados
 

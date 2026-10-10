@@ -92,6 +92,16 @@ async def test_ac01_put_creates_then_updates_and_get_reads_them(alice_b):
     assert (stored["origin_floor"], stored["distance_km_override"]) == (5, 620)
 
 
+async def test_the_inputs_come_back_with_the_municipality_names_for_the_screen(alice_b):
+    move = await alice_b.make_move()
+    created = (await alice_b.put(f"/moves/{move}/budget/inputs", INPUTS)).json()
+    stored = (await alice_b.get(f"/moves/{move}/budget/inputs")).json()
+    for body in (created, stored):
+        assert body["origin"]["name"] == "Demo Madrid" and body["origin"]["ine_code"] == MADRID
+        assert body["destination"]["province_name"] == "Barcelona"
+        assert set(body["origin"]) == {"ine_code", "name", "province_name", "autonomous_community"}
+
+
 async def test_ac01_get_without_inputs_is_budget_inputs_not_found(alice_b):
     move = await alice_b.make_move()
     r = await alice_b.get(f"/moves/{move}/budget/inputs")

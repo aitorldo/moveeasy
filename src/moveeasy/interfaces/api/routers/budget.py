@@ -8,8 +8,9 @@ municipios, plantas ni importes (A09).
 from typing import Annotated, Any
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Query, Response
+from fastapi import APIRouter, Depends, Query, Request, Response
 
+from moveeasy.application.budget.ports import MunicipalityCatalog
 from moveeasy.application.budget.use_cases import (
     ComputeBudget,
     DeleteBudgetInputs,
@@ -17,6 +18,9 @@ from moveeasy.application.budget.use_cases import (
     SearchMunicipalities,
     UpsertBudgetInputs,
 )
+from moveeasy.domain.budget import StoredBudgetInputs
+from moveeasy.domain.exceptions import BudgetUnavailableError, UnknownMunicipalityError
+from moveeasy.domain.geo import Municipality
 from moveeasy.interfaces.api.budget_schemas import (
     BudgetInputsRequest,
     BudgetInputsResponse,
@@ -59,6 +63,22 @@ _ERRORS: dict[int | str, dict[str, Any]] = {
 }
 
 
+def _inputs_response(request: Request, stored: StoredBudgetInputs) -> BudgetInputsResponse:
+    """Añade los nombres de los municipios (si el catálogo aún los conoce)."""
+    catalog: MunicipalityCatalog = request.app.state.municipality_catalog
+
+    def find(code: str) -> Municipality | None:
+        try:
+            return catalog.get(code)
+        except (UnknownMunicipalityError, BudgetUnavailableError):
+            return None
+
+    i = stored.inputs
+    return BudgetInputsResponse.from_stored(
+        stored, find(i.origin_municipality), find(i.destination_municipality)
+    )
+
+
 @router.put(
     "/inputs",
     response_model=BudgetInputsResponse,
@@ -71,22 +91,24 @@ _ERRORS: dict[int | str, dict[str, Any]] = {
 async def upsert_inputs(
     move_id: UUID,
     body: BudgetInputsRequest,
+    request: Request,
     user_id: CurrentUserId,
     response: Response,
     use_case: Annotated[UpsertBudgetInputs, Depends(get_upsert_budget_inputs)],
 ) -> BudgetInputsResponse:
     outcome = await use_case.execute(user_id, move_id, body.to_domain())
     response.status_code = 201 if outcome.created else 200
-    return BudgetInputsResponse.from_stored(outcome.stored)
+    return _inputs_response(request, outcome.stored)
 
 
 @router.get("/inputs", response_model=BudgetInputsResponse, responses=_ERRORS)
 async def get_inputs(
     move_id: UUID,
+    request: Request,
     user_id: CurrentUserId,
     use_case: Annotated[GetBudgetInputs, Depends(get_get_budget_inputs)],
 ) -> BudgetInputsResponse:
-    return BudgetInputsResponse.from_stored(await use_case.execute(user_id, move_id))
+    return _inputs_response(request, await use_case.execute(user_id, move_id))
 
 
 @router.delete(

@@ -38,9 +38,28 @@ class BudgetInputsRequest(_Strict):
         return BudgetInputs(**data)
 
 
+class MunicipalityResponse(BaseModel):
+    ine_code: str
+    name: str
+    province_name: str
+    autonomous_community: str
+
+    @classmethod
+    def from_domain(cls, m: Municipality) -> "MunicipalityResponse":
+        return cls(
+            ine_code=m.ine_code,
+            name=m.name,
+            province_name=m.province_name,
+            autonomous_community=m.autonomous_community,
+        )
+
+
 class BudgetInputsResponse(BaseModel):
     origin_municipality: str
     destination_municipality: str
+    # Nombres resueltos con el catálogo (null si el código ya no está): la pantalla los muestra
+    origin: MunicipalityResponse | None = None
+    destination: MunicipalityResponse | None = None
     origin_floor: int
     destination_floor: int
     origin_elevator: str
@@ -53,9 +72,18 @@ class BudgetInputsResponse(BaseModel):
     updated_at: datetime
 
     @classmethod
-    def from_stored(cls, stored: StoredBudgetInputs) -> "BudgetInputsResponse":
+    def from_stored(
+        cls,
+        stored: StoredBudgetInputs,
+        origin: Municipality | None = None,
+        destination: Municipality | None = None,
+    ) -> "BudgetInputsResponse":
         i = stored.inputs
         return cls(
+            origin=None if origin is None else MunicipalityResponse.from_domain(origin),
+            destination=None
+            if destination is None
+            else MunicipalityResponse.from_domain(destination),
             origin_municipality=i.origin_municipality,
             destination_municipality=i.destination_municipality,
             origin_floor=i.origin_floor,
@@ -172,20 +200,4 @@ class BudgetResponse(BaseModel):
             warnings=list(result.warnings),
             unpriced_materials=list(result.unpriced_materials),
             disclaimer=result.disclaimer,
-        )
-
-
-class MunicipalityResponse(BaseModel):
-    ine_code: str
-    name: str
-    province_name: str
-    autonomous_community: str
-
-    @classmethod
-    def from_domain(cls, m: Municipality) -> "MunicipalityResponse":
-        return cls(
-            ine_code=m.ine_code,
-            name=m.name,
-            province_name=m.province_name,
-            autonomous_community=m.autonomous_community,
         )

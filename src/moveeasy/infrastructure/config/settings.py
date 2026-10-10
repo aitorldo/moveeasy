@@ -101,6 +101,9 @@ class Settings(BaseSettings):
     # disponible; si existe y es inválido, la app no arranca.
     budget_tariff_path: Path | None = None
     municipalities_path: Path | None = None
+    # Solo para PRUEBAS en pro: permite usar un tarifario/catálogo `synthetic` (importes ficticios).
+    # La pantalla los marca como «Datos de prueba». Debe estar apagado con datos reales.
+    budget_allow_synthetic: bool = False
     tariff_max_age_days: int = Field(default=180, ge=1, le=3650)
     rate_limit_budget: str = "20/minute"  # cálculo: lee el plan de cajas
     rate_limit_municipalities: str = "120/minute"  # autocompletado

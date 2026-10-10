@@ -1946,15 +1946,16 @@ Después: `REGISTRATION_MODE=open`, reinicia, comprueba el log y `/config/public
 ### Bloque AA — Presupuesto orientativo (spec 11)
 
 > **Todos estos casos están pendientes de ejecución por el autor.** La lógica está cubierta por tests automáticos
-> con un tarifario **ficticio** y el catálogo de municipios del TFM (fichero plano). **Ninguno de los importes que verás en
-> dev es real.** Para ver la pantalla en dev, apunta el tarifario ficticio en `.env.dev`
-> (`BUDGET_TARIFF_PATH=tests/data/budget/tariff.fictitious.json`, ruta relativa a `/app`) y reinicia (`make dev`);
-> el catálogo de municipios ya viene en `data/geo/municipalities.v1.json` (generado desde `data/geo/municipalities.csv`); al enfocar el campo se despliega la lista de municipios catalogados. Sin esa variable, el
-> presupuesto responde `503 BUDGET_UNAVAILABLE`. En pro, un tarifario sintético deja el presupuesto no disponible
-> a propósito. Crea o usa una mudanza con habitaciones y objetos (`make seed-demo` crea una).
+> con un tarifario **ficticio** y el catálogo de municipios del TFM (fichero plano). **Ninguno de los importes que
+> verás es real:** `data/budget/tariff.v1.json` es un tarifario inventado, marcado `"synthetic": true` y **pendiente
+> de revisión**; la pantalla muestra «Datos de prueba». Ya es el tarifario por defecto, así que **en dev no hace falta
+> configurar nada**. En **pro** un tarifario sintético deja el presupuesto no disponible a propósito, salvo que pongas
+> `BUDGET_ALLOW_SYNTHETIC=true` en `.env.pro` (ya añadido) y reinicies (`make pro`). Cuando tengas los datos reales,
+> sustituye `data/budget/tariff.v1.json` (mismo formato, `synthetic: false`) y quita esa variable. Crea o usa una mudanza
+> con habitaciones y objetos (`make seed-demo` crea una).
 
 #### PM-AA01 · Presupuesto no disponible sin tarifario
-- **Valida:** AC-09, caso 29. **Pasos:** con `.env.dev` **sin** `BUDGET_TARIFF_PATH`, abre una mudanza → «Presupuesto», elige dos municipios y pulsa «Guardar y calcular presupuesto».
+- **Valida:** AC-09, caso 29. **Pasos:** con `BUDGET_TARIFF_PATH=/no/existe.json` en `.env.dev`, abre una mudanza → «Presupuesto», elige dos municipios y pulsa «Guardar y calcular presupuesto».
 - **Esperado:** el resto de la app funciona; el cálculo responde con un aviso claro («El presupuesto no está disponible ahora mismo»). Las entradas sí se guardan.
 - **Verificado por el autor:** **Pendiente de ejecución por el autor.**
 - ☐ OK  ☐ KO  Notas: ______

@@ -222,7 +222,8 @@ def _captcha_verifier(settings: Settings) -> CaptchaVerifier:
 def _budget_data(settings: Settings, clock: Clock) -> tuple[TariffProvider, MunicipalityCatalog]:
     """Spec 11 §8 y §9: tarifario y catálogo de municipios se validan al arrancar (fail-fast). Con
     datos de PRUEBA (`synthetic`) en pro, el presupuesto queda no disponible (D14) en lugar de
-    mostrar importes ficticios; la app arranca igualmente."""
+    mostrar importes ficticios; la app arranca igualmente. `BUDGET_ALLOW_SYNTHETIC=true` lo permite
+    de forma explícita para probar en pro antes de tener los datos reales."""
     log = logging.getLogger("moveeasy.startup")
     provider = JsonTariffProvider(
         settings.budget_tariff_path or DEFAULT_TARIFF_PATH, today=clock.now().date()
@@ -232,7 +233,7 @@ def _budget_data(settings: Settings, clock: Clock) -> tuple[TariffProvider, Muni
     )
     tariff: TariffProvider = provider
     catalog: MunicipalityCatalog = municipalities
-    pro = settings.app_env == "pro"
+    pro = settings.app_env == "pro" and not settings.budget_allow_synthetic
     if pro and provider.synthetic:
         log.warning("presupuesto: tarifario de prueba en pro; presupuesto no disponible")
         tariff = UnavailableTariffProvider()

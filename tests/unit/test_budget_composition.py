@@ -37,6 +37,18 @@ def test_in_pro_a_synthetic_tariff_makes_the_budget_unavailable_but_the_app_star
     assert municipalities.get("28079").name == "Madrid"  # el catálogo del TFM no es de prueba
 
 
+def test_in_pro_the_explicit_allow_flag_keeps_a_synthetic_tariff_available():
+    tariff, _ = _budget_data(
+        pro_settings(budget_tariff_path=FICTITIOUS_PATH, budget_allow_synthetic=True), CLOCK
+    )
+    assert tariff.get_tariff().synthetic is True
+
+
+def test_the_committed_default_tariff_is_valid_and_synthetic_until_replaced():
+    tariff, _ = _budget_data(dev(), CLOCK)
+    assert tariff.get_tariff().synthetic is True
+
+
 def test_in_pro_a_synthetic_municipality_catalog_is_unavailable(tmp_path):
     import json
 

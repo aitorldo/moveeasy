@@ -808,7 +808,7 @@ Los precios son **datos, no código**: `data/budget/tariff.v1.json` (formato en 
 en `data/budget/tariff.template.json` y guía de recogida en `docs/plantilla-tarifario.md`). Se valida **al
 arrancar** (un fichero inválido impide arrancar; sin fichero, el presupuesto no está disponible) y en CI. **Hoy el
 repositorio no contiene ningún precio real:** los tests usan un tarifario ficticio y el catálogo de municipios es una selección
-de municipios del TFM en fichero plano (`data/geo/municipalities.csv`); un tarifario sintético (`"synthetic": true`) deja el presupuesto no disponible en pro.
+de municipios del TFM en fichero plano (`data/geo/municipalities.csv`); el tarifario `data/budget/tariff.v1.json` es **ficticio y pendiente de revisión** (`"synthetic": true`): en pro deja el presupuesto no disponible salvo `BUDGET_ALLOW_SYNTHETIC=true` (solo para probar; la pantalla muestra «Datos de prueba»). Para pasar a datos reales, sustitúyelo por el tarifario real (`synthetic: false`) y quita la variable. `data/budget/contraste.ficticio.csv` es un CSV de contraste inventado para ensayar `scripts/calibrate_budget.py`.
 
 - **Verificar un tarifario:** `python scripts/validate_tariff.py data/budget/tariff.v1.json`.
 - **Recalibrar:** recoge precios con la plantilla, sube `tariff_version`, y contrasta con presupuestos reales:
@@ -818,7 +818,7 @@ de municipios del TFM en fichero plano (`data/geo/municipalities.csv`); un tarif
   confirmada.
 - **Atribución:** municipios y coordenadas © Instituto Geográfico Nacional / CNIG (Nomenclátor Geográfico de
   Municipios y Entidades de Población), licencia CC BY 4.0. Se muestra en la pantalla del presupuesto.
-- **Ajustes:** `BUDGET_TARIFF_PATH`, `MUNICIPALITIES_PATH`, `TARIFF_MAX_AGE_DAYS`, `RATE_LIMIT_BUDGET` y
+- **Ajustes:** `BUDGET_TARIFF_PATH`, `MUNICIPALITIES_PATH`, `BUDGET_ALLOW_SYNTHETIC`, `TARIFF_MAX_AGE_DAYS`, `RATE_LIMIT_BUDGET` y
   `RATE_LIMIT_MUNICIPALITIES` (tabla de configuración).
 
 **Riesgos aceptados:** el resultado es orientativo (muestra de calibración pequeña); el municipio de origen y

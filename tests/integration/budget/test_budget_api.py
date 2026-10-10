@@ -300,12 +300,22 @@ async def test_deleting_the_move_deletes_its_budget_inputs(alice_b, sql):
 # --- sin tarifario (caso 29) ---
 
 
-async def test_case29_without_a_tariff_file_the_app_runs_and_the_budget_is_unavailable(alice):
-    move = await stocked_move(alice)
-    await alice.put(f"/moves/{move}/budget/inputs", INPUTS)  # las entradas sí se pueden guardar
-    r = await alice.get(f"/moves/{move}/budget")
-    assert r.status_code == 503 and r.json()["error"]["code"] == "BUDGET_UNAVAILABLE"
-    assert (await alice.get("/moves")).status_code == 200  # el resto de la API no se ve afectado
+async def test_case29_without_a_tariff_file_the_app_runs_and_the_budget_is_unavailable(
+    make_env, tmp_path
+):
+    from tests.integration.auth.conftest import register_and_login
+    from tests.integration.inventory.conftest import User
+
+    env = make_env(budget_tariff_path=tmp_path / "no-existe.json")
+    async with env.client() as c:
+        alice = User(c, await register_and_login(c, "alice@example.com"))
+        move = await stocked_move(alice)
+        await alice.put(f"/moves/{move}/budget/inputs", INPUTS)  # las entradas sí se guardan
+        r = await alice.get(f"/moves/{move}/budget")
+        assert r.status_code == 503 and r.json()["error"]["code"] == "BUDGET_UNAVAILABLE"
+        assert (
+            await alice.get("/moves")
+        ).status_code == 200  # el resto de la API no se ve afectado
 
 
 # --- buscador de municipios (AC-02, caso 20) ---

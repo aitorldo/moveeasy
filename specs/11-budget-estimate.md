@@ -15,6 +15,8 @@
 - **Catálogo en fichero plano:** `data/geo/municipalities.csv` (selección de municipios para el TFM) genera `municipalities.v1.json` con `scripts/build_municipality_catalog.py`; el JSON incluye `attribution`, que la respuesta del presupuesto devuelve como `geo_attribution`. Sin referencias a datos «Demo».
 - **Lista desplegable:** `GET /api/v1/geo/municipalities` admite `q` vacío y devuelve los municipios catalogados (`limit` ≤ 50); el combobox los muestra al enfocar.
 
+- **Pruebas en pro con datos ficticios:** `data/budget/tariff.v1.json` (ficticio, pendiente de revisión) es el tarifario por defecto; `BUDGET_ALLOW_SYNTHETIC=true` permite en pro usar datos `synthetic` (la pantalla avisa «Datos de prueba»). Con datos reales, `synthetic:false` y sin la variable.
+
 #### v1.2 (hallazgos de la implementación)
 
 - **Datos sintéticos en pro (D14):** en lugar de impedir el arranque, el presupuesto queda no disponible (503 `BUDGET_UNAVAILABLE`); así el código puede desplegarse antes de tener datos reales. Un fichero **inválido** sí impide arrancar.

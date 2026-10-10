@@ -29,9 +29,10 @@ def test_case29_without_a_tariff_file_the_budget_is_unavailable_but_the_app_star
         provider.get_tariff()
 
 
-def test_no_real_tariff_is_committed_to_the_repository():
-    """AC-11: el tarifario real lo aporta el autor (paso 11); hasta entonces no hay fichero."""
-    assert not DEFAULT_TARIFF_PATH.exists()
+def test_the_committed_default_tariff_is_fictitious_until_the_real_one_replaces_it():
+    """AC-11: el tarifario del repo es FICTICIO (synthetic) hasta que el autor aporte el real."""
+    provider = JsonTariffProvider(DEFAULT_TARIFF_PATH, today=TODAY)
+    assert provider.synthetic is True
     assert (ROOT / "data" / "budget" / "tariff.template.json").exists()
 
 

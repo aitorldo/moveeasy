@@ -127,9 +127,15 @@ afterEach(() => {
 });
 
 const view = () => renderPrivate(<PlannerPage moveId="m1" />);
-const ready = async () => {
+/** Tareas con enlaces nuevos (spec 11): se añaden solo donde se prueban, sin alterar los recuentos. */
+const budgetItems = (): PlannerItem[] => [
+  item({ title: "Pide presupuestos", phase: "2_months", due_date: iso(-1), urgency: "overdue", app_link: "budget" }),
+  item({ title: "Tarea de un servidor más nuevo", phase: "1_month", due_date: iso(21), app_link: "enlace_futuro" as PlannerItem["app_link"] }),
+];
+const ready = async (extra: PlannerItem[] = []) => {
   db.planner = planner();
   seed();
+  db.items.push(...extra);
   const utils = view();
   await screen.findByRole("heading", { level: 1, name: "Planificador de la mudanza" });
   await screen.findByText("Reserva la empresa");
@@ -339,6 +345,18 @@ describe("editar una tarea", () => {
     const links = screen.getAllByRole("link", { name: "Estimar cajas" });
     expect(links[0]).toHaveAttribute("href", "/moves/m1/packing");
     expect(screen.getByRole("link", { name: "Abrir etiquetas de cajas" })).toHaveAttribute("href", "/moves/m1/packing");
+  });
+
+  it("AC-15: las tareas con app_link «budget» llevan a la pantalla del presupuesto", async () => {
+    await ready(budgetItems());
+    expect(screen.getByRole("link", { name: "Ver presupuesto" })).toHaveAttribute("href", "/moves/m1/budget");
+  });
+
+  it("AC-15: un app_link desconocido no da enlace y no rompe la lista", async () => {
+    await ready(budgetItems());
+    const row = screen.getByText("Tarea de un servidor más nuevo").closest("li") as HTMLElement;
+    expect(within(row).queryByRole("link")).toBeNull();
+    expect(screen.getByText("Pide presupuestos")).toBeInTheDocument();
   });
 });
 

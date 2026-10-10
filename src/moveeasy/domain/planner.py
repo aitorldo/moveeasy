@@ -64,6 +64,7 @@ class AppLink(StrEnum):
 
     BOX_LABELS = "box_labels"
     BOX_ESTIMATE = "box_estimate"
+    BUDGET = "budget"  # spec 11: presupuesto orientativo
 
 
 class MovingMode(StrEnum):

@@ -251,4 +251,18 @@ export function plannerErrorMessage(error: unknown): string {
 export const APP_LINKS: Record<string, string> = {
   box_labels: "Abrir etiquetas de cajas",
   box_estimate: "Estimar cajas",
+  budget: "Ver presupuesto",
 };
+
+/** `app_link` -> ruta de la pantalla, dentro de la mudanza. Un valor desconocido (un servidor más
+ * nuevo que este cliente) no da enlace en vez de un enlace roto o un fallo (spec 11 §11). */
+const APP_LINK_ROUTES: Record<string, string> = {
+  box_labels: "packing",
+  box_estimate: "packing",
+  budget: "budget",
+};
+
+export function appLinkHref(moveId: string, link: string | null | undefined): string | null {
+  if (!link || !Object.prototype.hasOwnProperty.call(APP_LINK_ROUTES, link)) return null;
+  return `/moves/${encodeURIComponent(moveId)}/${APP_LINK_ROUTES[link]}`;
+}

@@ -506,6 +506,7 @@ proveedor *fake* y pro con Gemini real): [`docs/pruebas-manuales.md`](docs/prueb
 
 **Variables nuevas** (`.env.example`): `ALLOWED_ORIGINS` incluye `http://localhost:3000` y `:3001` (la API comprueba el
 `Origin` en refresh y logout); `WEB_TRUSTED_PROXY_HOPS` (proxies de confianza **delante de Next**; `0` en local);
+`WEB_ALLOWED_DEV_ORIGINS` (solo dev: host del túnel HTTPS, p. ej. ngrok, desde el que abres el frontend con el móvil; sin él Next bloquea sus recursos de desarrollo y la página se queda en «Cargando…»);
 `API_INTERNAL_URL` (solo para `npm run dev` fuera de Docker; compose la fija); `NEXT_PUBLIC_ENABLE_DIAGNOSTICS` (solo build);
 `PROXY_TIMEOUT_MS` (120000 por defecto).
 

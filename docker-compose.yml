@@ -160,6 +160,7 @@ services:
     environment:
       API_INTERNAL_URL: http://api-dev:8000 # solo servidor, sin NEXT_PUBLIC_ (RN-8/RN-11)
       WEB_TRUSTED_PROXY_HOPS: ${WEB_TRUSTED_PROXY_HOPS:-0}
+      WEB_ALLOWED_DEV_ORIGINS: ${WEB_ALLOWED_DEV_ORIGINS:-} # solo dev: host del túnel para probar con el móvil
       NEXT_PUBLIC_ENABLE_DIAGNOSTICS: "true" # solo dev: habilita /diagnostics y /health/*
       WATCHPACK_POLLING: "true" # recarga fiable con el código montado
     ports: ["127.0.0.1:3000:3000"]

@@ -1,0 +1,39 @@
+ine_code,name,name_variants,lat,lon,population
+28901,Demo Madrid,,40.42,-3.7,3200000
+28902,Demo Alcalá,Demo Alcalá de Henares,40.48,-3.36,195000
+28903,Demo Getafe,,40.31,-3.73,182000
+08901,Demo Barcelona,Demo Barcelona (cat)|Demo Barçelona,41.39,2.17,1600000
+08902,Demo Sabadell,,41.55,2.11,216000
+41901,Demo Sevilla,,37.39,-5.98,688000
+46901,Demo Valencia,Demo València,39.47,-0.38,800000
+46902,Demo Gandía,Demo Gandia,38.97,-0.18,75000
+03901,Demo Alicante,Demo Alacant,38.35,-0.48,337000
+15901,Demo A Coruña,Demo La Coruña|Demo Coruña,43.37,-8.4,245000
+15902,Demo Santiago,,42.88,-8.54,98000
+48901,Demo Bilbao,Demo Bilbo,43.26,-2.93,345000
+50901,Demo Zaragoza,,41.65,-0.88,675000
+29901,Demo Málaga,Demo Malaga,36.72,-4.42,578000
+29902,Demo Marbella,,36.51,-4.88,147000
+24901,Demo León,,42.6,-5.57,124000
+30901,Demo Murcia,,37.99,-1.13,460000
+33901,Demo Oviedo,Demo Uviéu,43.36,-5.85,220000
+47901,Demo Valladolid,,41.65,-4.72,298000
+18901,Demo Granada,,37.18,-3.6,230000
+02901,Demo Albacete,,38.99,-1.86,174000
+13901,Demo Ciudad Real,,38.99,-3.93,75000
+45901,Demo Toledo,,39.86,-4.02,85000
+07901,Demo Palma,,39.57,2.65,415000
+07902,Demo Ibiza,Demo Eivissa,38.91,1.43,50000
+35901,Demo Las Palmas,,28.12,-15.43,379000
+38901,Demo Santa Cruz,,28.46,-16.25,209000
+51901,Demo Ceuta,,35.89,-5.32,83000
+52901,Demo Melilla,,35.29,-2.94,86000
+37901,Demo Salamanca,,40.97,-5.66,144000
+11901,Demo Cádiz,Demo Cadiz,36.53,-6.29,113000
+14901,Demo Córdoba,,37.89,-4.78,322000
+17901,Demo Girona,Demo Gerona,41.98,2.82,103000
+43901,Demo Tarragona,,41.12,1.25,135000
+31901,Demo Pamplona,Demo Iruña,42.81,-1.64,203000
+20901,Demo San Sebastián,Demo Donostia,43.32,-1.98,188000
+26901,Demo Logroño,,42.47,-2.45,150000
+39901,Demo Santander,,43.46,-3.81,172000

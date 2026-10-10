@@ -108,3 +108,38 @@ class CaptchaFailedError(DomainError):
 
 class CaptchaUnavailableError(DomainError):
     """El servicio de captcha no está disponible o está mal configurado (fail-closed)."""
+
+
+# --- Spec 11 (presupuesto orientativo) ---
+
+
+class InvalidMunicipalityCatalogError(DomainError, ValueError):
+    """El catálogo de municipios incumple sus reglas (nombra el municipio y el campo)."""
+
+
+class UnknownMunicipalityError(DomainError, ValueError):
+    """El código de municipio no existe en el catálogo (mal formado, inexistente o vacío)."""
+
+
+class InvalidSearchQueryError(DomainError, ValueError):
+    """El texto o el límite de la búsqueda de municipios no son válidos."""
+
+
+class InvalidTariffError(DomainError, ValueError):
+    """El tarifario incumple sus reglas (nombra el parámetro)."""
+
+
+class InvalidBudgetInputsError(DomainError, ValueError):
+    """Las entradas del presupuesto no son válidas (rangos o valores no permitidos)."""
+
+
+class EstimateNotSupportedError(DomainError):
+    """Mudanza que no se estima (islas, Ceuta, Melilla o fuera del catálogo)."""
+
+    def __init__(self, reason: str) -> None:
+        self.reason = reason
+        super().__init__(f"Estimación no soportada: {reason}")
+
+
+class NoInventoryError(DomainError):
+    """La mudanza no tiene inventario del que calcular volumen ni cajas."""

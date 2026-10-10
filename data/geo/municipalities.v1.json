@@ -1,0 +1,455 @@
+{
+  "catalog_version": 1,
+  "synthetic": true,
+  "source": "DATOS SINTÉTICOS DE PRUEBA (no son municipios reales)",
+  "municipalities": [
+    {
+      "ine_code": "02901",
+      "name": "Demo Albacete",
+      "name_variants": [],
+      "province_code": "02",
+      "province_name": "Albacete",
+      "autonomous_community": "Castilla-La Mancha",
+      "lat": 38.99,
+      "lon": -1.86,
+      "population": 174000
+    },
+    {
+      "ine_code": "03901",
+      "name": "Demo Alicante",
+      "name_variants": [
+        "Demo Alacant"
+      ],
+      "province_code": "03",
+      "province_name": "Alicante/Alacant",
+      "autonomous_community": "Comunitat Valenciana",
+      "lat": 38.35,
+      "lon": -0.48,
+      "population": 337000
+    },
+    {
+      "ine_code": "07901",
+      "name": "Demo Palma",
+      "name_variants": [],
+      "province_code": "07",
+      "province_name": "Illes Balears",
+      "autonomous_community": "Illes Balears",
+      "lat": 39.57,
+      "lon": 2.65,
+      "population": 415000
+    },
+    {
+      "ine_code": "07902",
+      "name": "Demo Ibiza",
+      "name_variants": [
+        "Demo Eivissa"
+      ],
+      "province_code": "07",
+      "province_name": "Illes Balears",
+      "autonomous_community": "Illes Balears",
+      "lat": 38.91,
+      "lon": 1.43,
+      "population": 50000
+    },
+    {
+      "ine_code": "08901",
+      "name": "Demo Barcelona",
+      "name_variants": [
+        "Demo Barcelona (cat)",
+        "Demo Barçelona"
+      ],
+      "province_code": "08",
+      "province_name": "Barcelona",
+      "autonomous_community": "Cataluña",
+      "lat": 41.39,
+      "lon": 2.17,
+      "population": 1600000
+    },
+    {
+      "ine_code": "08902",
+      "name": "Demo Sabadell",
+      "name_variants": [],
+      "province_code": "08",
+      "province_name": "Barcelona",
+      "autonomous_community": "Cataluña",
+      "lat": 41.55,
+      "lon": 2.11,
+      "population": 216000
+    },
+    {
+      "ine_code": "11901",
+      "name": "Demo Cádiz",
+      "name_variants": [
+        "Demo Cadiz"
+      ],
+      "province_code": "11",
+      "province_name": "Cádiz",
+      "autonomous_community": "Andalucía",
+      "lat": 36.53,
+      "lon": -6.29,
+      "population": 113000
+    },
+    {
+      "ine_code": "13901",
+      "name": "Demo Ciudad Real",
+      "name_variants": [],
+      "province_code": "13",
+      "province_name": "Ciudad Real",
+      "autonomous_community": "Castilla-La Mancha",
+      "lat": 38.99,
+      "lon": -3.93,
+      "population": 75000
+    },
+    {
+      "ine_code": "14901",
+      "name": "Demo Córdoba",
+      "name_variants": [],
+      "province_code": "14",
+      "province_name": "Córdoba",
+      "autonomous_community": "Andalucía",
+      "lat": 37.89,
+      "lon": -4.78,
+      "population": 322000
+    },
+    {
+      "ine_code": "15901",
+      "name": "Demo A Coruña",
+      "name_variants": [
+        "Demo La Coruña",
+        "Demo Coruña"
+      ],
+      "province_code": "15",
+      "province_name": "A Coruña",
+      "autonomous_community": "Galicia",
+      "lat": 43.37,
+      "lon": -8.4,
+      "population": 245000
+    },
+    {
+      "ine_code": "15902",
+      "name": "Demo Santiago",
+      "name_variants": [],
+      "province_code": "15",
+      "province_name": "A Coruña",
+      "autonomous_community": "Galicia",
+      "lat": 42.88,
+      "lon": -8.54,
+      "population": 98000
+    },
+    {
+      "ine_code": "17901",
+      "name": "Demo Girona",
+      "name_variants": [
+        "Demo Gerona"
+      ],
+      "province_code": "17",
+      "province_name": "Girona",
+      "autonomous_community": "Cataluña",
+      "lat": 41.98,
+      "lon": 2.82,
+      "population": 103000
+    },
+    {
+      "ine_code": "18901",
+      "name": "Demo Granada",
+      "name_variants": [],
+      "province_code": "18",
+      "province_name": "Granada",
+      "autonomous_community": "Andalucía",
+      "lat": 37.18,
+      "lon": -3.6,
+      "population": 230000
+    },
+    {
+      "ine_code": "20901",
+      "name": "Demo San Sebastián",
+      "name_variants": [
+        "Demo Donostia"
+      ],
+      "province_code": "20",
+      "province_name": "Gipuzkoa",
+      "autonomous_community": "País Vasco",
+      "lat": 43.32,
+      "lon": -1.98,
+      "population": 188000
+    },
+    {
+      "ine_code": "24901",
+      "name": "Demo León",
+      "name_variants": [],
+      "province_code": "24",
+      "province_name": "León",
+      "autonomous_community": "Castilla y León",
+      "lat": 42.6,
+      "lon": -5.57,
+      "population": 124000
+    },
+    {
+      "ine_code": "26901",
+      "name": "Demo Logroño",
+      "name_variants": [],
+      "province_code": "26",
+      "province_name": "La Rioja",
+      "autonomous_community": "La Rioja",
+      "lat": 42.47,
+      "lon": -2.45,
+      "population": 150000
+    },
+    {
+      "ine_code": "28901",
+      "name": "Demo Madrid",
+      "name_variants": [],
+      "province_code": "28",
+      "province_name": "Madrid",
+      "autonomous_community": "Comunidad de Madrid",
+      "lat": 40.42,
+      "lon": -3.7,
+      "population": 3200000
+    },
+    {
+      "ine_code": "28902",
+      "name": "Demo Alcalá",
+      "name_variants": [
+        "Demo Alcalá de Henares"
+      ],
+      "province_code": "28",
+      "province_name": "Madrid",
+      "autonomous_community": "Comunidad de Madrid",
+      "lat": 40.48,
+      "lon": -3.36,
+      "population": 195000
+    },
+    {
+      "ine_code": "28903",
+      "name": "Demo Getafe",
+      "name_variants": [],
+      "province_code": "28",
+      "province_name": "Madrid",
+      "autonomous_community": "Comunidad de Madrid",
+      "lat": 40.31,
+      "lon": -3.73,
+      "population": 182000
+    },
+    {
+      "ine_code": "29901",
+      "name": "Demo Málaga",
+      "name_variants": [
+        "Demo Malaga"
+      ],
+      "province_code": "29",
+      "province_name": "Málaga",
+      "autonomous_community": "Andalucía",
+      "lat": 36.72,
+      "lon": -4.42,
+      "population": 578000
+    },
+    {
+      "ine_code": "29902",
+      "name": "Demo Marbella",
+      "name_variants": [],
+      "province_code": "29",
+      "province_name": "Málaga",
+      "autonomous_community": "Andalucía",
+      "lat": 36.51,
+      "lon": -4.88,
+      "population": 147000
+    },
+    {
+      "ine_code": "30901",
+      "name": "Demo Murcia",
+      "name_variants": [],
+      "province_code": "30",
+      "province_name": "Murcia",
+      "autonomous_community": "Región de Murcia",
+      "lat": 37.99,
+      "lon": -1.13,
+      "population": 460000
+    },
+    {
+      "ine_code": "31901",
+      "name": "Demo Pamplona",
+      "name_variants": [
+        "Demo Iruña"
+      ],
+      "province_code": "31",
+      "province_name": "Navarra",
+      "autonomous_community": "Comunidad Foral de Navarra",
+      "lat": 42.81,
+      "lon": -1.64,
+      "population": 203000
+    },
+    {
+      "ine_code": "33901",
+      "name": "Demo Oviedo",
+      "name_variants": [
+        "Demo Uviéu"
+      ],
+      "province_code": "33",
+      "province_name": "Asturias",
+      "autonomous_community": "Principado de Asturias",
+      "lat": 43.36,
+      "lon": -5.85,
+      "population": 220000
+    },
+    {
+      "ine_code": "35901",
+      "name": "Demo Las Palmas",
+      "name_variants": [],
+      "province_code": "35",
+      "province_name": "Las Palmas",
+      "autonomous_community": "Canarias",
+      "lat": 28.12,
+      "lon": -15.43,
+      "population": 379000
+    },
+    {
+      "ine_code": "37901",
+      "name": "Demo Salamanca",
+      "name_variants": [],
+      "province_code": "37",
+      "province_name": "Salamanca",
+      "autonomous_community": "Castilla y León",
+      "lat": 40.97,
+      "lon": -5.66,
+      "population": 144000
+    },
+    {
+      "ine_code": "38901",
+      "name": "Demo Santa Cruz",
+      "name_variants": [],
+      "province_code": "38",
+      "province_name": "Santa Cruz de Tenerife",
+      "autonomous_community": "Canarias",
+      "lat": 28.46,
+      "lon": -16.25,
+      "population": 209000
+    },
+    {
+      "ine_code": "39901",
+      "name": "Demo Santander",
+      "name_variants": [],
+      "province_code": "39",
+      "province_name": "Cantabria",
+      "autonomous_community": "Cantabria",
+      "lat": 43.46,
+      "lon": -3.81,
+      "population": 172000
+    },
+    {
+      "ine_code": "41901",
+      "name": "Demo Sevilla",
+      "name_variants": [],
+      "province_code": "41",
+      "province_name": "Sevilla",
+      "autonomous_community": "Andalucía",
+      "lat": 37.39,
+      "lon": -5.98,
+      "population": 688000
+    },
+    {
+      "ine_code": "43901",
+      "name": "Demo Tarragona",
+      "name_variants": [],
+      "province_code": "43",
+      "province_name": "Tarragona",
+      "autonomous_community": "Cataluña",
+      "lat": 41.12,
+      "lon": 1.25,
+      "population": 135000
+    },
+    {
+      "ine_code": "45901",
+      "name": "Demo Toledo",
+      "name_variants": [],
+      "province_code": "45",
+      "province_name": "Toledo",
+      "autonomous_community": "Castilla-La Mancha",
+      "lat": 39.86,
+      "lon": -4.02,
+      "population": 85000
+    },
+    {
+      "ine_code": "46901",
+      "name": "Demo Valencia",
+      "name_variants": [
+        "Demo València"
+      ],
+      "province_code": "46",
+      "province_name": "Valencia/València",
+      "autonomous_community": "Comunitat Valenciana",
+      "lat": 39.47,
+      "lon": -0.38,
+      "population": 800000
+    },
+    {
+      "ine_code": "46902",
+      "name": "Demo Gandía",
+      "name_variants": [
+        "Demo Gandia"
+      ],
+      "province_code": "46",
+      "province_name": "Valencia/València",
+      "autonomous_community": "Comunitat Valenciana",
+      "lat": 38.97,
+      "lon": -0.18,
+      "population": 75000
+    },
+    {
+      "ine_code": "47901",
+      "name": "Demo Valladolid",
+      "name_variants": [],
+      "province_code": "47",
+      "province_name": "Valladolid",
+      "autonomous_community": "Castilla y León",
+      "lat": 41.65,
+      "lon": -4.72,
+      "population": 298000
+    },
+    {
+      "ine_code": "48901",
+      "name": "Demo Bilbao",
+      "name_variants": [
+        "Demo Bilbo"
+      ],
+      "province_code": "48",
+      "province_name": "Bizkaia",
+      "autonomous_community": "País Vasco",
+      "lat": 43.26,
+      "lon": -2.93,
+      "population": 345000
+    },
+    {
+      "ine_code": "50901",
+      "name": "Demo Zaragoza",
+      "name_variants": [],
+      "province_code": "50",
+      "province_name": "Zaragoza",
+      "autonomous_community": "Aragón",
+      "lat": 41.65,
+      "lon": -0.88,
+      "population": 675000
+    },
+    {
+      "ine_code": "51901",
+      "name": "Demo Ceuta",
+      "name_variants": [],
+      "province_code": "51",
+      "province_name": "Ceuta",
+      "autonomous_community": "Ceuta",
+      "lat": 35.89,
+      "lon": -5.32,
+      "population": 83000
+    },
+    {
+      "ine_code": "52901",
+      "name": "Demo Melilla",
+      "name_variants": [],
+      "province_code": "52",
+      "province_name": "Melilla",
+      "autonomous_community": "Melilla",
+      "lat": 35.29,
+      "lon": -2.94,
+      "population": 86000
+    }
+  ]
+}

@@ -254,11 +254,14 @@ def test_web_waits_for_a_healthy_api_and_proxies_to_it_by_internal_name(web, api
 
 
 def test_no_next_public_variable_carries_a_secret_or_an_internal_url():
+    # Spec 10 §13 bis: dos parámetros de calibración de las fotos, SOLO en dev (números)
+    photo_tuning = {"NEXT_PUBLIC_PHOTO_TARGET_LONG_SIDE_PX", "NEXT_PUBLIC_PHOTO_JPEG_QUALITY"}
     for name in ("web-dev", "web-pro"):
         for key, value in env_of(name).items():
             if key.startswith("NEXT_PUBLIC_"):
-                assert key == "NEXT_PUBLIC_ENABLE_DIAGNOSTICS", key
+                assert key == "NEXT_PUBLIC_ENABLE_DIAGNOSTICS" or key in photo_tuning, key
                 assert "http" not in value and "KEY" not in value
+    assert not photo_tuning & set(env_of("web-pro"))  # producción usa los valores por defecto
 
 
 def test_diagnostics_are_enabled_in_dev_and_excluded_from_the_pro_image_build():

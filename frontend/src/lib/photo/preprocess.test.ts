@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { ACCEPT_ATTRIBUTE, JPEG_QUALITY, MAX_INPUT_BYTES, MIN_LONG_SIDE_PX, TARGET_LONG_SIDE_PX, UPLOAD_FILE_NAME } from "./config";
+import { ACCEPT_ATTRIBUTE, JPEG_QUALITY, numberFromEnv, MAX_INPUT_BYTES, MIN_LONG_SIDE_PX, TARGET_LONG_SIDE_PX, UPLOAD_FILE_NAME } from "./config";
 import { checkInput, computeTargetSize, formatBytes, isSmallPhoto } from "./preprocess";
 
 describe("parámetros (spec 10 §4)", () => {
@@ -90,5 +90,22 @@ describe("formatBytes", () => {
     expect(formatBytes(1_258_291)).toBe("1,2 MB");
     expect(formatBytes(350 * 1024)).toBe("350 KB");
     expect(formatBytes(10)).toBe("1 KB");
+  });
+});
+
+describe("numberFromEnv (solo calibración)", () => {
+  it("usa el valor por defecto si falta, está vacío o no es válido", () => {
+    expect(numberFromEnv(undefined, 1600, 320, 8192)).toBe(1600);
+    expect(numberFromEnv("", 1600, 320, 8192)).toBe(1600);
+    expect(numberFromEnv("  ", 1600, 320, 8192)).toBe(1600);
+    expect(numberFromEnv("mucho", 1600, 320, 8192)).toBe(1600);
+    expect(numberFromEnv("100", 1600, 320, 8192)).toBe(1600); // por debajo del mínimo
+    expect(numberFromEnv("99999", 1600, 320, 8192)).toBe(1600); // por encima del máximo
+  });
+
+  it("acepta un valor en rango (1280, 2048, 0,7)", () => {
+    expect(numberFromEnv("1280", 1600, 320, 8192)).toBe(1280);
+    expect(numberFromEnv("2048", 1600, 320, 8192)).toBe(2048);
+    expect(numberFromEnv("0.7", 0.8, 0.3, 1)).toBe(0.7);
   });
 });

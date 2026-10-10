@@ -493,7 +493,7 @@ proveedor *fake* y pro con Gemini real): [`docs/pruebas-manuales.md`](docs/prueb
   (`BroadcastChannel`).
 - **Errores:** se traducen por `error.code` (spec 00 §6) a mensajes en español; nunca se muestra texto crudo del servidor.
   Los `429` leen `Retry-After` (cuenta atrás); la cuota agotada (`QUOTA_EXCEEDED`) muestra la hora de reinicio.
-- **Un análisis = una foto** (JPEG, PNG o WEBP, máx. 10 MB, validado en el cliente antes de enviar; el servidor manda). Las
+- **Un análisis = una foto** (JPEG, PNG o WebP; el navegador la reduce y le quita los metadatos antes de enviarla, ver «Fotos desde el móvil (spec 10)»; el servidor manda y rechaza lo que no cumpla). Las
   habitaciones analizadas (o introducidas a mano) se guardan **solo en memoria** para estimar cajas y materiales.
 - **Seguridad del navegador:** `Content-Security-Policy` con nonce por petición (`script-src 'self' 'nonce-…'`, sin
   `unsafe-inline` ni `unsafe-eval` en pro), `connect-src 'self'`, `frame-ancestors 'none'`, `nosniff`, `Referrer-Policy`,
@@ -506,7 +506,7 @@ proveedor *fake* y pro con Gemini real): [`docs/pruebas-manuales.md`](docs/prueb
 
 **Variables nuevas** (`.env.example`): `ALLOWED_ORIGINS` incluye `http://localhost:3000` y `:3001` (la API comprueba el
 `Origin` en refresh y logout); `WEB_TRUSTED_PROXY_HOPS` (proxies de confianza **delante de Next**; `0` en local);
-`WEB_ALLOWED_DEV_ORIGINS` (solo dev: host del túnel HTTPS, p. ej. ngrok, desde el que abres el frontend con el móvil; sin él Next bloquea sus recursos de desarrollo y la página se queda en «Cargando…»);
+`PHOTO_TARGET_LONG_SIDE_PX` y `PHOTO_JPEG_QUALITY` (solo dev, calibración de las fotos del móvil; vacío = 1600 px y 0,8); `WEB_ALLOWED_DEV_ORIGINS` (solo dev: host del túnel HTTPS, p. ej. ngrok, desde el que abres el frontend con el móvil; sin él Next bloquea sus recursos de desarrollo y la página se queda en «Cargando…»);
 `API_INTERNAL_URL` (solo para `npm run dev` fuera de Docker; compose la fija); `NEXT_PUBLIC_ENABLE_DIAGNOSTICS` (solo build);
 `PROXY_TIMEOUT_MS` (120000 por defecto).
 
@@ -757,6 +757,25 @@ cambiar fecha o perfil, regenerar, dos usuarios, borrar) están en el bloque W d
   de peticiones (`PUT`/regenerar leen el plan de cajas), transacción única y versión optimista; A05 catálogo validado al
   arrancar; A08 condiciones con lista blanca de campos y operadores, sin `eval`; A09 logs sin contenido; privacidad: solo
   booleanos, borrado propio y en cascada; A06 sin dependencias nuevas.
+
+## Fotos desde el móvil (spec 10)
+
+En `/analyze` y en «Analizar fotos» de una habitación, la foto se elige con **«Hacer foto»** (cámara del sistema; solo
+en dispositivos táctiles) o **«Elegir de la galería»** (en escritorio, «Elegir archivo»). Se analiza **una foto cada
+vez** (una foto = un análisis = una unidad de cuota) y se puede **quitar** o **cambiar** antes de analizar.
+
+- **Preprocesado en el navegador:** se aplica la orientación EXIF, se reduce el lado largo (1600 px por defecto, a
+  calibrar), se reencoda a JPEG sobre fondo blanco y se descartan los metadatos (EXIF/GPS). No hay alternativa que
+  suba el original si el preprocesado falla. El fichero subido se llama siempre `foto.jpg`.
+- **El servidor sigue siendo la autoridad:** valida el tipo por contenido, el tamaño y los píxeles, y vuelve a quitar
+  los metadatos antes de enviar la imagen a Gemini (`PillowImageSanitizer`). Códigos: `400 INVALID_IMAGE`,
+  `413 IMAGE_TOO_LARGE`, `415 UNSUPPORTED_MEDIA_TYPE`. El frontend no copia ningún límite del servidor.
+- **Las fotos no se guardan.** Los logs no contienen nombres de fichero ni metadatos (Pillow en DEBUG, que volcaba
+  el EXIF, se silencia).
+- **Probar con el móvil:** reutiliza el acceso de la spec 03c, un **túnel HTTPS** (p. ej. ngrok) con
+  `WEB_ALLOWED_DEV_ORIGINS` en dev; no hay modo LAN. Guía en `docs/pruebas-manuales.md` (bloque Z).
+- **Calibración:** `scripts/photo_variants.py`, `PHOTO_TARGET_LONG_SIDE_PX` y `PHOTO_JPEG_QUALITY` (solo dev) y
+  `docs/calibracion-fotos.md`. La multi-foto por habitación queda fuera de alcance.
 
 ## Asistente de chat (spec 07a)
 

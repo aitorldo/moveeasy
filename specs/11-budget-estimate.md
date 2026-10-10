@@ -10,7 +10,11 @@
 
 ### Changelog
 
-#### v1.2 (hallazgo de los tests de propiedades)
+#### v1.2 (hallazgos de la implementación)
+
+- **Datos sintéticos en pro (D14):** en lugar de impedir el arranque, el presupuesto queda no disponible (503 `BUDGET_UNAVAILABLE`); así el código puede desplegarse antes de tener datos reales. Un fichero **inválido** sí impide arrancar.
+- **`NO_INVENTORY` (5.3):** se produce cuando el plan no tiene **volumen**. Una mudanza solo con muebles (0 cajas) tiene volumen que cotizar y sí tiene presupuesto.
+- **Buscador (8):** orden por prefijo del nombre o denominación; después, por texto que empieza en una palabra («la coruña» en «Demo La Coruña»); en cada grupo, población descendente y alfabético.
 
 - **Escenario C, paso 5 (5.6): coste de la furgoneta monótono.** Los tests de propiedades hallaron que la fórmula literal `días × tarifa + km_extra × precio_km_extra` puede **bajar** al subir el volumen o la distancia: con 402 km y 200 km incluidos por día, 1 día cuesta 90 + 202 × 0,90 = 271,80 € y 2 días cuestan 180 + 2 × 0,90 = 181,80 €. Refinamiento: el coste de la furgoneta es el **mínimo** entre alquilar los `días` calculados y alquilar más días hasta cubrir los km (suelo y techo de `km_total / km_incluidos`). Nunca supera al de la fórmula literal, coincide con ella cuando los km extra son baratos y garantiza la monotonía de C sin imponer reglas al tarifario.
 - **Zona de precio (5.9):** el multiplicador se aplica a cada partida de transporte de A y B (`base`, `packing`, `assembly`), no al total; las plantas no se multiplican. Así las partidas conservan `min ≤ typical ≤ max` con multiplicadores que cruzan 1,0.
@@ -24,7 +28,7 @@
 - **Monotonía con la distancia (5.4, 9).** El validador del tarifario exige que `min_job`, `fixed` y `per_m3` no decrezcan entre bandas, en `min`, `typical` y `max`, y que `local_km_default ≤ local_max_km`.
 - **Escenario C: monotonía con el volumen (5.4, 5.6, AC-05).** `min`, `typical` y `max` de **cada serie** se calculan como el **mínimo entre furgonetas**, con sus propios parámetros y su propio volumen (`V_min`, `V_typ`, `V_max`). El **desglose de C muestra solo la columna típica** (furgoneta elegida por el caso típico, con su id en los supuestos). La invariante `min ≤ typical ≤ max` se exige **por partida solo en A y B**; en C, en los **totales**. La UI avisa de que la furgoneta puede cambiar según el caso.
 - **Tareas del planificador (11, AC-15).** `pedir-presupuestos-empresas` y `reservar-furgoneta` pasan a `app_link: budget`; `comprar-material-embalaje` **conserva `box_estimate`** (ahí están las cantidades). Cambio **aditivo** del contrato de 09: nuevo valor `budget` del enum `AppLink`, `catalog_version` 2, mapa `app_link → ruta` en el frontend y robustez ante un `app_link` desconocido.
-- **Datos sintéticos (D14, nuevo).** El catálogo de municipios y el tarifario admiten `"synthetic": true`: la aplicación **no arranca en pro** con datos sintéticos y en dev avisa (`TARIFF_SYNTHETIC` en el presupuesto). Así se puede probar la pantalla sin datos reales ni precios reales. Hasta que el autor confirme la licencia del NGMEP y aporte el tarifario, el repositorio lleva un catálogo de municipios **sintético** y no lleva tarifario real.
+- **Datos sintéticos (D14, nuevo).** El catálogo de municipios y el tarifario admiten `"synthetic": true`: en pro el presupuesto queda **no disponible** (sin romper el arranque; v1.2) y en dev avisa (`TARIFF_SYNTHETIC` en el presupuesto). Así se puede probar la pantalla sin datos reales ni precios reales. Hasta que el autor confirme la licencia del NGMEP y aporte el tarifario, el repositorio lleva un catálogo de municipios **sintético** y no lleva tarifario real.
 - **Elegibilidad de furgonetas en C (5.6).** Una furgoneta es elegible si `cargas(V_max) ≤ max_loads`; si ninguna lo es, `DIY_NOT_REASONABLE`. El conjunto de elegibles es el mismo para las tres series.
 - **Ajustes (4.1 nuevo).** `RATE_LIMIT_BUDGET`, `RATE_LIMIT_MUNICIPALITIES`, `TARIFF_MAX_AGE_DAYS`, `BUDGET_TARIFF_PATH` y `MUNICIPALITIES_PATH`, con la convención de `Settings`.
 
@@ -81,7 +85,7 @@ Ver cabecera.
 | D11 | Importes **en euros con IVA incluido** (cliente particular). Se indica explícitamente en la UI. |
 | D12 | Los presupuestos reales de empresas usados para calibrar **no se publican con nombres**; en el repositorio solo van valores agregados y la fuente genérica. |
 | D13 | Aritmética **en céntimos (enteros)**: toda partida se redondea a céntimo (medio hacia arriba) y se suma como entero; las tarifas unitarias se guardan en euros con hasta 4 decimales. Redondeo de presentación en 5.8. |
-| D14 | Catálogo de municipios y tarifario admiten `"synthetic": true` (datos de prueba): se rechazan en pro y en dev se avisa. |
+| D14 | Catálogo de municipios y tarifario admiten `"synthetic": true` (datos de prueba): en **pro** el presupuesto queda **no disponible** (503 `BUDGET_UNAVAILABLE`, la app arranca) y en dev se avisa (`TARIFF_SYNTHETIC`). |
 
 ## 4. Entradas del presupuesto
 
@@ -251,7 +255,7 @@ Importes en céntimos en la API; el frontend los formatea (es-ES, euros). En `co
 - Cambiar precios = nuevo `tariff_version`. Los tests usan un **tarifario ficticio** propio (nunca los precios reales).
 - Reglas de validación: campos obligatorios presentes, importes ≥ 0 (hasta 4 decimales), `typical` entre `min` y `max`, bandas contiguas y crecientes, `source_ids` existentes, fechas válidas y no futuras, furgonetas con capacidad > 0, `fill_factor` en (0, 1], `volume_uncertainty_pct` en [0, 50], cada material con categoría válida, unidad y producto de referencia.
 - **Monotonía con la distancia:** `min_job`, `fixed` y `per_m3` **no decrecen entre bandas**, en `min`, `typical` y `max`; `local_km_default ≤ local_max_km`.
-- **Datos sintéticos:** `"synthetic": true` se rechaza en pro.
+- **Datos sintéticos:** `"synthetic": true` deja el presupuesto no disponible en pro (la app arranca); un tarifario o catálogo **inválido** impide el arranque.
 
 ## 10. Diseño por capas
 

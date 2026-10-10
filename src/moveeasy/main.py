@@ -17,6 +17,7 @@ from moveeasy.interfaces.api.rate_limiting import FailureThrottle, HitLimiter
 from moveeasy.interfaces.api.routers import (
     assistant,
     auth,
+    budget,
     catalog,
     config,
     health,
@@ -116,6 +117,10 @@ def create_app(
     app.state.checklist_repository = adapters.checklist_repository
     app.state.task_catalog = adapters.task_catalog
     app.state.plan_facts_provider = adapters.plan_facts_provider
+    app.state.budget_inputs_repository = adapters.budget_inputs_repository
+    app.state.tariff_provider = adapters.tariff_provider
+    app.state.municipality_catalog = adapters.municipality_catalog
+    app.state.plan_summary_provider = adapters.plan_summary_provider
     app.state.assistant_factory = adapters.assistant_factory
     app.state.feedback_repository = adapters.feedback_repository
     app.state.field_help_catalog = adapters.field_help_catalog
@@ -134,6 +139,8 @@ def create_app(
     app.state.box_labels_limiter = HitLimiter(settings.rate_limit_box_labels)  # spec 08 §5.5
     app.state.planner_write_limiter = HitLimiter(settings.rate_limit_planner_write)  # spec 09
     app.state.planner_regenerate_limiter = HitLimiter(settings.rate_limit_planner_regenerate)
+    app.state.budget_limiter = HitLimiter(settings.rate_limit_budget)  # spec 11: lee el plan
+    app.state.municipalities_limiter = HitLimiter(settings.rate_limit_municipalities)
     # Chat: por usuario y minuto (07a RN-17), contador propio
     app.state.assistant_user_limiter = HitLimiter(
         f"{settings.assistant_rate_limit_per_minute}/minute"
@@ -229,6 +236,8 @@ def create_app(
     app.include_router(catalog.router)
     app.include_router(moves.router)
     app.include_router(planner.router)
+    app.include_router(budget.router)
+    app.include_router(budget.geo_router)
     app.include_router(inventory_rooms.router)
     app.include_router(items.router)
     app.include_router(packing.router)

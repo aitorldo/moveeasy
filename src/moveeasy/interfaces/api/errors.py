@@ -18,6 +18,7 @@ from moveeasy.application.dto import QuotaStatus
 from moveeasy.application.errors import (
     AnalysisCapacityReachedError,
     AnalysisNotEnabledError,
+    BudgetInputsNotFoundError,
     CatalogKeyUnknownError,
     DuplicateRoomLabelError,
     EmailAlreadyRegisteredError,
@@ -39,24 +40,30 @@ from moveeasy.application.errors import (
 from moveeasy.domain.assistant import InvalidAssistantInputError
 from moveeasy.domain.enums import InvalidImageReason
 from moveeasy.domain.exceptions import (
+    BudgetUnavailableError,
     CaptchaFailedError,
     CaptchaRequiredError,
     CaptchaUnavailableError,
+    EstimateNotSupportedError,
     ExpectedVersionRequiredError,
+    InvalidBudgetInputsError,
     InvalidDueDateError,
     InvalidEmailError,
     InvalidImageError,
     InvalidInventoryError,
     InvalidMoveDateError,
     InvalidPlannerTextError,
+    InvalidSearchQueryError,
     ItemNotFoundError,
     LimitReachedError,
     NoBoxesMatchError,
+    NoInventoryError,
     PlannerNotFoundError,
     PlanTooLargeError,
     RegistrationClosedError,
     TemplateItemNotDeletableError,
     TooManyBoxesError,
+    UnknownMunicipalityError,
     VersionConflictError,
     WeakPasswordError,
 )
@@ -115,6 +122,7 @@ def error_payload(code: str, message: str, details: dict[str, Any] | None = None
     return {"error": error}
 
 
+_VALIDATION_ERROR = ("VALIDATION_ERROR", "La solicitud no es válida.")
 REGISTRATION_CLOSED = ("REGISTRATION_CLOSED", "El registro está cerrado por ahora.")
 
 
@@ -142,6 +150,17 @@ def _vision_handler(status: int, code: str, message: str):
         return error_response(status, code, message)
 
     return handler
+
+
+async def estimate_not_supported_handler(request: Request, exc: Exception) -> JSONResponse:
+    reason = cast(EstimateNotSupportedError, exc).reason
+    return error_response(
+        422,
+        "ESTIMATE_NOT_SUPPORTED",
+        "No podemos estimar esta mudanza (islas, Ceuta, Melilla o fuera de la península). "
+        "Pide presupuestos a empresas de mudanzas.",
+        details={"reason": reason},
+    )
 
 
 async def validation_error_handler(request: Request, exc: Exception) -> JSONResponse:
@@ -357,6 +376,39 @@ def register_exception_handlers(app: FastAPI) -> None:
             503,
             "CAPTCHA_UNAVAILABLE",
             "El servicio de verificación no está disponible. Inténtalo más tarde.",
+        ),
+    )
+    # Presupuesto orientativo (spec 11 §7). Mensajes accionables, sin valores recibidos.
+    app.add_exception_handler(
+        BudgetInputsNotFoundError,
+        _vision_handler(
+            404, "BUDGET_INPUTS_NOT_FOUND", "Todavía no has indicado los datos del presupuesto."
+        ),
+    )
+    app.add_exception_handler(
+        NoInventoryError,
+        _vision_handler(
+            409,
+            "NO_INVENTORY",
+            "Aún no hay inventario del que calcular el presupuesto. Analiza o añade habitaciones.",
+        ),
+    )
+    app.add_exception_handler(EstimateNotSupportedError, estimate_not_supported_handler)
+    app.add_exception_handler(
+        UnknownMunicipalityError,
+        _vision_handler(
+            422, "UNKNOWN_MUNICIPALITY", "Elige un municipio de la lista de sugerencias."
+        ),
+    )
+    app.add_exception_handler(
+        InvalidSearchQueryError,
+        _vision_handler(422, "VALIDATION_ERROR", "Escribe entre 2 y 60 caracteres para buscar."),
+    )
+    app.add_exception_handler(InvalidBudgetInputsError, _vision_handler(422, *_VALIDATION_ERROR))
+    app.add_exception_handler(
+        BudgetUnavailableError,
+        _vision_handler(
+            503, "BUDGET_UNAVAILABLE", "El presupuesto no está disponible ahora mismo."
         ),
     )
     # Autenticación (spec 03). Mensajes genéricos: no revelan si el email existe ni qué falló.

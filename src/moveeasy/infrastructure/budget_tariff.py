@@ -43,7 +43,18 @@ class JsonTariffProvider(TariffProvider):
     def available(self) -> bool:
         return self._tariff is not None
 
+    @property
+    def synthetic(self) -> bool:
+        return self._tariff is not None and self._tariff.synthetic
+
     def get_tariff(self) -> Tariff:
         if self._tariff is None:
             raise BudgetUnavailableError("Tarifario no disponible")
         return self._tariff
+
+
+class UnavailableTariffProvider(TariffProvider):
+    """Sin tarifario utilizable (ausente, o de prueba en pro): el presupuesto no está disponible."""
+
+    def get_tariff(self) -> Tariff:
+        raise BudgetUnavailableError("Tarifario no disponible")

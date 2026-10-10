@@ -178,6 +178,9 @@ ve `POSTGRES_PASSWORD`, la de `dev` no ve `GEMINI_API_KEY`).
 | `ARGON2_TIME_COST`, `ARGON2_MEMORY_COST_KIB`, `ARGON2_PARALLELISM` | `3`, `65536`, `4` | Parámetros de Argon2id (reducibles solo en tests) |
 | `RATE_LIMIT_LOGIN`, `RATE_LIMIT_LOGIN_IP` | `5/15 minutes`, `30/15 minutes` | **Fallos** de login permitidos por (email, IP) y agregados por IP. El siguiente intento recibe 429 con `Retry-After`, aunque la contraseña sea correcta |
 | `RATE_LIMIT_REGISTER`, `RATE_LIMIT_REFRESH` | `5/hour`, `30/minute` | Peticiones por IP a `/auth/register` y `/auth/refresh` |
+| `BUDGET_TARIFF_PATH`, `MUNICIPALITIES_PATH` | `data/budget/tariff.v1.json`, `data/geo/municipalities.v1.json` | Tarifario y catálogo de municipios del presupuesto (spec 11). Se validan al arrancar (inválido = no arranca); sin tarifario el presupuesto queda no disponible (503 `BUDGET_UNAVAILABLE`). Datos marcados `synthetic` (de prueba) se rechazan en pro |
+| `TARIFF_MAX_AGE_DAYS` | `180` | Días desde el dato más antiguo del tarifario a partir de los cuales se avisa (`TARIFF_STALE`) |
+| `RATE_LIMIT_BUDGET`, `RATE_LIMIT_MUNICIPALITIES` | `20/minute`, `120/minute` | Por usuario: cálculo del presupuesto (lee el plan de cajas) y autocompletado de municipios |
 | `REGISTRATION_MODE` | `closed` | `closed` (registro público inexistente, 403 `REGISTRATION_CLOSED`) u `open` (con captcha). Un valor no válido impide arrancar. Spec 03c |
 | `CAPTCHA_PROVIDER` | `disabled` | `turnstile` o `disabled`. `disabled` con `open` solo se admite en dev (el endpoint omite el captcha y se avisa en el log) |
 | `CAPTCHA_SITE_KEY`, `CAPTCHA_SECRET_KEY` | — | Claves de Cloudflare Turnstile (obligatorias con `turnstile`). La de sitio es pública (se sirve en `/config/public`); la secreta **nunca** va al repo, a los logs ni al frontend |

@@ -5,7 +5,7 @@ import json
 from pathlib import Path
 
 from moveeasy.application.budget.ports import MunicipalityCatalog
-from moveeasy.domain.exceptions import InvalidMunicipalityCatalogError
+from moveeasy.domain.exceptions import BudgetUnavailableError, InvalidMunicipalityCatalogError
 from moveeasy.domain.geo import Municipality, MunicipalityIndex, validate_municipality_catalog
 
 DEFAULT_MUNICIPALITIES_PATH = (
@@ -51,3 +51,17 @@ class JsonMunicipalityCatalog(MunicipalityCatalog):
 
     def search(self, query: str, limit: int) -> list[Municipality]:
         return self._index.search(query, limit)
+
+
+class UnavailableMunicipalityCatalog(MunicipalityCatalog):
+    """Sin catálogo utilizable (de prueba en pro): el presupuesto no está disponible."""
+
+    @property
+    def synthetic(self) -> bool:
+        return False
+
+    def get(self, ine_code: str) -> Municipality:
+        raise BudgetUnavailableError("Catálogo de municipios no disponible")
+
+    def search(self, query: str, limit: int) -> list[Municipality]:
+        raise BudgetUnavailableError("Catálogo de municipios no disponible")

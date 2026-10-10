@@ -2,6 +2,7 @@ import re
 import secrets
 from decimal import Decimal
 from functools import lru_cache
+from pathlib import Path
 from typing import Annotated, Literal
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
@@ -94,6 +95,15 @@ class Settings(BaseSettings):
     # Vacío = sin comprobación del hostname (aviso en logs al arrancar)
     captcha_allowed_hostnames: Annotated[list[str], NoDecode] = []
     captcha_timeout_seconds: float = Field(default=3, gt=0, le=30)
+
+    # --- Presupuesto orientativo (spec 11) ---
+    # None = ruta por defecto en `data/`. Si el tarifario no existe, el presupuesto queda no
+    # disponible; si existe y es inválido, la app no arranca.
+    budget_tariff_path: Path | None = None
+    municipalities_path: Path | None = None
+    tariff_max_age_days: int = Field(default=180, ge=1, le=3650)
+    rate_limit_budget: str = "20/minute"  # cálculo: lee el plan de cajas
+    rate_limit_municipalities: str = "120/minute"  # autocompletado
 
     # --- Autenticación (spec 03) ---
     # Obligatoria en `pro`. En dev, si falta, se genera una efímera (válida solo para un proceso).
@@ -315,6 +325,8 @@ class Settings(BaseSettings):
         "rate_limit_box_labels",
         "rate_limit_planner_write",
         "rate_limit_planner_regenerate",
+        "rate_limit_budget",
+        "rate_limit_municipalities",
     )
     @classmethod
     def _valid_rate_limit(cls, value: str) -> str:

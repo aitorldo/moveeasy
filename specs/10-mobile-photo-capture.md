@@ -125,7 +125,7 @@ Los límites del **servidor** (10 MB por foto, 40 MP, 11 MiB de petición) se ma
 Para la foto recibida, **antes** de cualquier uso o envío a un proveedor:
 
 1. Límites de tamaño por foto y de petición → **413**.
-2. **Tipo real por contenido** (firma), no por `Content-Type` ni extensión. Permitidos: JPEG, PNG, WebP. HEIC/HEIF y otros → **415**; contenido que no coincide con lo declarado → **415**; imagen ilegible → **400**.
+2. **Tipo real por contenido** (firma), no por `Content-Type` ni extensión. Permitidos: JPEG, PNG, WebP. HEIC/HEIF y otros tipos declarados → **415**; contenido que no coincide con lo declarado, o imagen ilegible → **400** `INVALID_IMAGE`. La extensión del nombre no se usa para decidir.
 3. **Anti decompression bomb**: límite de píxeles del servidor (**40 MP**) sin decodificar entera.
 4. **Eliminar metadatos** (EXIF/GPS, XMP, IPTC, ICC) reencodando antes del proveedor de visión (puerto `ImageSanitizer` existente). Condición: test con un JPEG real con GPS.
 5. Normalizar la orientación al sanear (clientes que no preprocesan).
@@ -185,7 +185,7 @@ Formato no compatible · Archivo demasiado grande · No se pudo procesar la foto
 4. Lado largo < 640 → aviso, no bloqueo.
 5. PNG con transparencia → JPEG con fondo blanco (no negro).
 6. HEIC subido directamente a la API → **415**; HEIC en escritorio sin decodificación → error en cliente, sin enviar.
-7. Fichero `.jpg` que en realidad es otro formato o texto → **415** (servidor) / error en cliente.
+7. Fichero con extensión o tipo declarado falso (un PNG declarado como JPEG, o texto declarado como imagen) → **400** `INVALID_IMAGE` (servidor) / error en cliente. La extensión del nombre no decide.
 8. Archivo > `MAX_INPUT_BYTES` → rechazado sin decodificar.
 9. JPEG con GPS/EXIF en la API (cliente no preprocesó) → la imagen enviada al proveedor no contiene metadatos.
 10. Imagen con píxeles > 40 MP → rechazada sin decodificar completa.

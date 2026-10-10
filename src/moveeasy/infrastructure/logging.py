@@ -41,7 +41,9 @@ def configure_logging(level: str, json_format: bool = True) -> None:
     # Los clientes HTTP de terceros registran cada petición saliente con su URL en INFO: una URL
     # con secretos acabaría en el log. Solo se dejan pasar sus avisos y errores.
     # SQLAlchemy registra cada sentencia CON sus parámetros (emails, hashes) si el nivel es INFO.
-    for name in ("httpx", "httpcore", "google_genai", "sqlalchemy", "asyncpg"):
+    # Pillow, en DEBUG, vuelca cada etiqueta EXIF que lee (marca del móvil, coordenadas GPS...) al
+    # decodificar una foto (spec 10 §5.5.7): los metadatos nunca deben llegar a un log.
+    for name in ("httpx", "httpcore", "google_genai", "sqlalchemy", "asyncpg", "PIL"):
         logging.getLogger(name).setLevel(logging.WARNING)
     # uvicorn.access registra rutas y query strings; se silencia.
     logging.getLogger("uvicorn.access").disabled = True

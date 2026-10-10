@@ -1,7 +1,7 @@
 // GENERADO por scripts/gen-field-help.mjs desde data/field_help.json. No editar a mano:
 // ejecuta `make catalog-types`.
 
-export const FIELD_HELP_VERSION = "1.2.0";
+export const FIELD_HELP_VERSION = "1.3.0";
 
 /** Plantilla de ruta -> identificadores de campo con ayuda (contenido en el servidor). */
 export const FIELD_HELP_IDS: Readonly<Record<string, readonly string[]>> = {
@@ -60,6 +60,18 @@ export const FIELD_HELP_IDS: Readonly<Record<string, readonly string[]>> = {
     "plan_filter_room",
     "plan_filter_size",
     "plan_only_fragile"
+  ],
+  "/moves/[id]/budget": [
+    "budget_origin_municipality",
+    "budget_destination_municipality",
+    "budget_origin_floor",
+    "budget_destination_floor",
+    "budget_origin_elevator",
+    "budget_destination_elevator",
+    "budget_disassembly",
+    "budget_diy_helpers",
+    "budget_diy_helpers_paid",
+    "budget_distance_override"
   ],
   "/moves/[id]/planner": [
     "planner_move_date",

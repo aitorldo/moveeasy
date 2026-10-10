@@ -25,6 +25,7 @@ export function screenFromPath(pathname: string): ScreenInfo {
     }
     if (parts.length === 3 && parts[2] === "packing") return { route: "/moves/[id]/packing", moveId };
     if (parts.length === 3 && parts[2] === "planner") return { route: "/moves/[id]/planner", moveId };
+    if (parts.length === 3 && parts[2] === "budget") return { route: "/moves/[id]/budget", moveId };
     return { route: "/", moveId: null };
   }
   const route = `/${parts.join("/")}`;

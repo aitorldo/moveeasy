@@ -1,0 +1,4 @@
+id,scenario,volume_m3,origin,destination,origin_floor,destination_floor,origin_elevator,destination_elevator,disassembly,price_eur
+F1,company_full,20,28079,08019,2,3,yes,yes,1,1300
+F2,company_full,35,28079,41091,0,1,unknown,yes,1,2000
+F3,company_transport,15,46250,08019,1,1,yes,no,0,600

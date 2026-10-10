@@ -3,6 +3,10 @@ import type { ApiClient } from "./client";
 import type { components } from "./schema";
 import type {
   AddItemBody,
+  Budget,
+  BudgetInputs,
+  BudgetInputsBody,
+  Municipality,
   Planner,
   PlannerItem,
   PlannerItemCreate,
@@ -105,6 +109,22 @@ export function createEndpoints(client: Pick<ApiClient, "request" | "stream" | "
       const query = new URLSearchParams({ layout: opts.layout, content_level: opts.contentLevel });
       if (opts.roomId) query.set("room_id", opts.roomId);
       return client.download(`/api/v1/moves/${id(moveId)}/box-labels.pdf?${query.toString()}`, "application/pdf", { signal });
+    },
+
+    // --- Presupuesto orientativo (spec 11). El resultado nunca se guarda: se calcula en cada GET ---
+    budgetInputs: (moveId: string, signal?: AbortSignal) =>
+      client.request<BudgetInputs>(`/api/v1/moves/${id(moveId)}/budget/inputs`, { signal }),
+    saveBudgetInputs: (moveId: string, body: BudgetInputsBody) =>
+      client.request<BudgetInputs>(`/api/v1/moves/${id(moveId)}/budget/inputs`, { method: "PUT", json: body }),
+    deleteBudgetInputs: (moveId: string) =>
+      client.request<void>(`/api/v1/moves/${id(moveId)}/budget/inputs`, { method: "DELETE" }),
+    budget: (moveId: string, signal?: AbortSignal) =>
+      client.request<Budget>(`/api/v1/moves/${id(moveId)}/budget`, { signal }),
+    /** Con texto, la búsqueda; con `query` vacío, la lista desplegable de municipios del catálogo. */
+    searchMunicipalities: (query: string, limit = 8, signal?: AbortSignal) => {
+      const params = new URLSearchParams({ limit: String(limit) });
+      if (query !== "") params.set("q", query);
+      return client.request<Municipality[]>(`/api/v1/geo/municipalities?${params.toString()}`, { signal });
     },
 
     // --- Planificador de mudanza (spec 09). Un planificador por mudanza; la fecha y el perfil se

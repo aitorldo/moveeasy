@@ -21,7 +21,7 @@ def catalog():
 
 
 def test_ca12_the_real_catalog_loads_and_is_valid(catalog):
-    assert catalog.version == 1 and len(catalog.tasks) == 44
+    assert catalog.version == 2 and len(catalog.tasks) == 44  # v2: app_link budget (spec 11)
 
 
 def test_ca12_every_phase_has_tasks_and_offsets_fit_their_phase(catalog):

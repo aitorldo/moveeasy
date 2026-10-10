@@ -20,6 +20,12 @@ from moveeasy.application.assistant.ports import (
 )
 from moveeasy.application.assistant.rag import ContextRetriever
 from moveeasy.application.assistant.read_tools.support import ToolLimits
+from moveeasy.application.budget.ports import (
+    BudgetInputsRepository,
+    MunicipalityCatalog,
+    PlanSummaryProvider,
+    TariffProvider,
+)
 from moveeasy.application.build_packing_plan import BuildPackingPlan
 from moveeasy.application.planner.calendar import LocalCalendar
 from moveeasy.application.planner.ports import (
@@ -58,6 +64,11 @@ from moveeasy.infrastructure.assistant_prompt import (
     SystemPromptError,
     load_system_prompt,
 )
+from moveeasy.infrastructure.budget_tariff import (
+    DEFAULT_TARIFF_PATH,
+    JsonTariffProvider,
+    UnavailableTariffProvider,
+)
 from moveeasy.infrastructure.catalog import (
     DEFAULT_CATALOG_PATH,
     CatalogLoadError,
@@ -72,6 +83,11 @@ from moveeasy.infrastructure.field_help import (
 )
 from moveeasy.infrastructure.gemini_vision import GeminiVisionAnalyzer, create_gemini_client
 from moveeasy.infrastructure.image_sanitizer import PillowImageSanitizer
+from moveeasy.infrastructure.municipality_catalog import (
+    DEFAULT_MUNICIPALITIES_PATH,
+    JsonMunicipalityCatalog,
+    UnavailableMunicipalityCatalog,
+)
 from moveeasy.infrastructure.packing_rules import (
     DEFAULT_PACKING_RULES_PATH,
     JsonPackingRulesRepository,
@@ -79,6 +95,7 @@ from moveeasy.infrastructure.packing_rules import (
     ensure_rules_match_catalog,
 )
 from moveeasy.infrastructure.pdf.reportlab_renderer import ReportLabLabelRenderer
+from moveeasy.infrastructure.persistence.budget_repositories import SqlBudgetInputsRepository
 from moveeasy.infrastructure.persistence.engine import create_engine
 from moveeasy.infrastructure.persistence.knowledge_store import (
     PgVectorKnowledgeStore,
@@ -97,6 +114,7 @@ from moveeasy.infrastructure.persistence.repositories import (
     SqlUserRepository,
 )
 from moveeasy.infrastructure.persistence.unavailable import (
+    UnavailableBudgetInputsRepository,
     UnavailableChecklistRepository,
     UnavailableFeedbackRepository,
     UnavailableItemRepository,
@@ -108,6 +126,7 @@ from moveeasy.infrastructure.persistence.unavailable import (
     UnavailableUsageQuotaRepository,
     UnavailableUserRepository,
 )
+from moveeasy.infrastructure.plan_summary import PackingPlanSummaryProvider
 from moveeasy.infrastructure.planner_catalog import DEFAULT_TASK_CATALOG_PATH, JsonTaskCatalog
 from moveeasy.infrastructure.planner_facts import PackingPlanFactsProvider
 from moveeasy.infrastructure.readiness import (
@@ -158,6 +177,11 @@ class Adapters:
     checklist_repository: ChecklistRepository
     task_catalog: TaskCatalogRepository
     plan_facts_provider: PlanFactsProvider
+    # --- Presupuesto orientativo (spec 11) ---
+    budget_inputs_repository: BudgetInputsRepository
+    tariff_provider: TariffProvider
+    municipality_catalog: MunicipalityCatalog
+    plan_summary_provider: PlanSummaryProvider
     # --- Asistente (spec 07a) ---
     assistant_factory: AssistantFactory
     feedback_repository: FeedbackRepository
@@ -193,6 +217,37 @@ def _captcha_verifier(settings: Settings) -> CaptchaVerifier:
         settings.captcha_allowed_hostnames,
         settings.captcha_timeout_seconds,
     )
+
+
+def _budget_data(settings: Settings, clock: Clock) -> tuple[TariffProvider, MunicipalityCatalog]:
+    """Spec 11 §8 y §9: tarifario y catálogo de municipios se validan al arrancar (fail-fast). Con
+    datos de PRUEBA (`synthetic`) en pro, el presupuesto queda no disponible (D14) en lugar de
+    mostrar importes ficticios; la app arranca igualmente. `BUDGET_ALLOW_SYNTHETIC=true` lo permite
+    de forma explícita para probar en pro antes de tener los datos reales."""
+    log = logging.getLogger("moveeasy.startup")
+    provider = JsonTariffProvider(
+        settings.budget_tariff_path or DEFAULT_TARIFF_PATH, today=clock.now().date()
+    )
+    municipalities = JsonMunicipalityCatalog(
+        settings.municipalities_path or DEFAULT_MUNICIPALITIES_PATH
+    )
+    tariff: TariffProvider = provider
+    catalog: MunicipalityCatalog = municipalities
+    pro = settings.app_env == "pro" and not settings.budget_allow_synthetic
+    if pro and provider.synthetic:
+        log.warning("presupuesto: tarifario de prueba en pro; presupuesto no disponible")
+        tariff = UnavailableTariffProvider()
+    if pro and municipalities.synthetic:
+        log.warning("presupuesto: catálogo de municipios de prueba en pro; no disponible")
+        catalog = UnavailableMunicipalityCatalog()
+    log.info(
+        "presupuesto: tarifario=%s catalogo=%s",
+        "disponible" if provider.available and tariff is provider else "no disponible",
+        "disponible" if catalog is municipalities else "no disponible",
+    )
+    if provider.synthetic or municipalities.synthetic:
+        log.warning("presupuesto: usando datos de PRUEBA (sin valor real)")
+    return tariff, catalog
 
 
 def _vision_analyzer(settings: Settings, catalog: CatalogRepository) -> VisionAnalyzer:
@@ -291,6 +346,7 @@ def build_adapters(
         rooms = UnavailableRoomRepository()
         inventory_items = UnavailableItemRepository()
         planners = UnavailablePlannerRepository()
+        budget_inputs: BudgetInputsRepository = UnavailableBudgetInputsRepository()
         checklists = UnavailableChecklistRepository()
         knowledge = UnavailableKnowledgeStore()
         feedback = UnavailableFeedbackRepository()
@@ -312,10 +368,12 @@ def build_adapters(
         rooms = SqlRoomRepository(sessions)
         inventory_items = SqlItemRepository(sessions)
         planners = SqlPlannerRepository(sessions)
+        budget_inputs = SqlBudgetInputsRepository(sessions)
         checklists = SqlChecklistRepository(sessions)
         knowledge = PgVectorKnowledgeStore(sessions)
         feedback = SqlFeedbackRepository(sessions)
         dispose = engine.dispose
+    tariff, municipalities = _budget_data(settings, clock)
     # spec 09 CA-12: un catálogo de tareas inválido impide arrancar
     task_catalog = JsonTaskCatalog(task_catalog_path or DEFAULT_TASK_CATALOG_PATH)
     _no_remote_tracing()
@@ -387,6 +445,19 @@ def build_adapters(
         checklist_repository=checklists,
         task_catalog=task_catalog,
         plan_facts_provider=PackingPlanFactsProvider(
+            BuildPackingPlan(
+                moves,
+                rooms,
+                inventory_items,
+                catalog_repository,
+                rules_repository,
+                max_boxes=settings.max_plan_boxes,
+            )
+        ),
+        budget_inputs_repository=budget_inputs,
+        tariff_provider=tariff,
+        municipality_catalog=municipalities,
+        plan_summary_provider=PackingPlanSummaryProvider(
             BuildPackingPlan(
                 moves,
                 rooms,

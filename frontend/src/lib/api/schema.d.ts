@@ -384,6 +384,63 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/moves/{move_id}/budget/inputs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Inputs */
+        get: operations["get_inputs_api_v1_moves__move_id__budget_inputs_get"];
+        /** Upsert Inputs */
+        put: operations["upsert_inputs_api_v1_moves__move_id__budget_inputs_put"];
+        post?: never;
+        /** Delete Inputs */
+        delete: operations["delete_inputs_api_v1_moves__move_id__budget_inputs_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/moves/{move_id}/budget": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Calcula el presupuesto orientativo desde el plan actual (no se guarda ni se cachea) */
+        get: operations["get_budget_api_v1_moves__move_id__budget_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/geo/municipalities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Search Municipalities
+         * @description Autocompletado (2 a 60 caracteres tras normalizar; hasta 10 resultados). Sin `q`, la lista
+         *     desplegable de municipios del catálogo (hasta 50, los más poblados primero).
+         */
+        get: operations["search_municipalities_api_v1_geo_municipalities_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/rooms/{room_id}": {
         parameters: {
             query?: never;
@@ -552,7 +609,14 @@ export interface components {
          * @description Pantallas de MoveEasy a las que una tarea puede enlazar (lista cerrada).
          * @enum {string}
          */
-        AppLink: "box_labels" | "box_estimate";
+        AppLink: "box_labels" | "box_estimate" | "budget";
+        /** AssumptionResponse */
+        AssumptionResponse: {
+            /** Key */
+            key: string;
+            /** Text */
+            text: string;
+        };
         /** Body_analyze_room_api_v1_rooms_analyze_post */
         Body_analyze_room_api_v1_rooms_analyze_post: {
             /** File */
@@ -618,6 +682,141 @@ export interface components {
          * @enum {string}
          */
         BoxSize: "pequena" | "mediana" | "grande";
+        /** BreakdownLineResponse */
+        BreakdownLineResponse: {
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+            /** Typical */
+            typical: number;
+            /** Min */
+            min: number | null;
+            /** Max */
+            max: number | null;
+        };
+        /** BudgetContextResponse */
+        BudgetContextResponse: {
+            volume_m3: components["schemas"]["VolumeRangeResponse"];
+            /** Quantities */
+            quantities: {
+                [key: string]: number;
+            };
+            /** Fragile Boxes */
+            fragile_boxes: number;
+            distance: components["schemas"]["DistanceResponse"];
+            /** Price Zone */
+            price_zone: string;
+        };
+        /** BudgetInputsRequest */
+        BudgetInputsRequest: {
+            /** Origin Municipality */
+            origin_municipality: string;
+            /** Destination Municipality */
+            destination_municipality: string;
+            /**
+             * Origin Floor
+             * @default 0
+             */
+            origin_floor: number;
+            /**
+             * Destination Floor
+             * @default 0
+             */
+            destination_floor: number;
+            /**
+             * Origin Elevator
+             * @default unknown
+             * @enum {string}
+             */
+            origin_elevator: "yes" | "no" | "unknown";
+            /**
+             * Destination Elevator
+             * @default unknown
+             * @enum {string}
+             */
+            destination_elevator: "yes" | "no" | "unknown";
+            /** Distance Km Override */
+            distance_km_override?: number | null;
+            /**
+             * Needs Disassembly Assembly
+             * @default false
+             */
+            needs_disassembly_assembly: boolean;
+            /**
+             * Diy Helpers
+             * @default 0
+             */
+            diy_helpers: number;
+            /**
+             * Diy Helpers Paid
+             * @default false
+             */
+            diy_helpers_paid: boolean;
+        };
+        /** BudgetInputsResponse */
+        BudgetInputsResponse: {
+            /** Origin Municipality */
+            origin_municipality: string;
+            /** Destination Municipality */
+            destination_municipality: string;
+            origin?: components["schemas"]["MunicipalityResponse"] | null;
+            destination?: components["schemas"]["MunicipalityResponse"] | null;
+            /** Origin Floor */
+            origin_floor: number;
+            /** Destination Floor */
+            destination_floor: number;
+            /** Origin Elevator */
+            origin_elevator: string;
+            /** Destination Elevator */
+            destination_elevator: string;
+            /** Distance Km Override */
+            distance_km_override: number | null;
+            /** Needs Disassembly Assembly */
+            needs_disassembly_assembly: boolean;
+            /** Diy Helpers */
+            diy_helpers: number;
+            /** Diy Helpers Paid */
+            diy_helpers_paid: boolean;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** BudgetResponse */
+        BudgetResponse: {
+            /** Tariff Version */
+            tariff_version: number;
+            /**
+             * Tariff Collected From
+             * Format: date
+             */
+            tariff_collected_from: string;
+            /**
+             * Tariff Collected To
+             * Format: date
+             */
+            tariff_collected_to: string;
+            /** Stale */
+            stale: boolean;
+            context: components["schemas"]["BudgetContextResponse"];
+            /** Scenarios */
+            scenarios: components["schemas"]["ScenarioResponse"][];
+            /** Warnings */
+            warnings: string[];
+            /** Unpriced Materials */
+            unpriced_materials: string[];
+            /** Disclaimer */
+            disclaimer: string;
+            /** Geo Attribution */
+            geo_attribution: string;
+        };
         /** CatalogItemResponse */
         CatalogItemResponse: {
             /** Key */
@@ -787,6 +986,18 @@ export interface components {
             depth_cm: string;
             /** Height Cm */
             height_cm: string;
+        };
+        /** DistanceResponse */
+        DistanceResponse: {
+            /** Km Used */
+            km_used: number;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "estimated" | "override";
+            /** Band */
+            band: string;
         };
         /** ErrorDetail */
         ErrorDetail: {
@@ -1024,6 +1235,15 @@ export interface components {
          * @enum {string}
          */
         MaterialUnit: "rollo" | "unidad" | "kg";
+        /** MoneyRange */
+        MoneyRange: {
+            /** Min */
+            min: number;
+            /** Typical */
+            typical: number;
+            /** Max */
+            max: number;
+        };
         /** MoveDetailResponse */
         MoveDetailResponse: {
             /**
@@ -1079,6 +1299,17 @@ export interface components {
          * @enum {string}
          */
         MovingMode: "company" | "self" | "mixed" | "unknown";
+        /** MunicipalityResponse */
+        MunicipalityResponse: {
+            /** Ine Code */
+            ine_code: string;
+            /** Name */
+            name: string;
+            /** Province Name */
+            province_name: string;
+            /** Autonomous Community */
+            autonomous_community: string;
+        };
         /** OmittedRoomResponse */
         OmittedRoomResponse: {
             /**
@@ -1579,6 +1810,24 @@ export interface components {
          * @enum {string}
          */
         RoomType: "salon" | "dormitorio" | "cocina" | "bano" | "comedor" | "despacho" | "infantil" | "trastero" | "terraza" | "otro";
+        /** ScenarioResponse */
+        ScenarioResponse: {
+            /** Id */
+            id: string;
+            /** Available */
+            available: boolean;
+            /** Reason */
+            reason: string | null;
+            total: components["schemas"]["MoneyRange"] | null;
+            /** Breakdown */
+            breakdown: components["schemas"]["BreakdownLineResponse"][];
+            /** Assumptions */
+            assumptions: components["schemas"]["AssumptionResponse"][];
+            /** Main Driver */
+            main_driver: string | null;
+            /** Rounding Note */
+            rounding_note: boolean;
+        };
         /** ScreenContextIn */
         ScreenContextIn: {
             /** Route */
@@ -1670,6 +1919,15 @@ export interface components {
             input?: unknown;
             /** Context */
             ctx?: Record<string, never>;
+        };
+        /** VolumeRangeResponse */
+        VolumeRangeResponse: {
+            /** Min */
+            min: string;
+            /** Typical */
+            typical: string;
+            /** Max */
+            max: string;
         };
     };
     responses: never;
@@ -3483,6 +3741,398 @@ export interface operations {
             };
             /** @description RATE_LIMITED */
             429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_inputs_api_v1_moves__move_id__budget_inputs_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                move_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BudgetInputsResponse"];
+                };
+            };
+            /** @description UNAUTHORIZED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description NOT_FOUND (también mudanzas de otro usuario) o BUDGET_INPUTS_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description NO_INVENTORY */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VALIDATION_ERROR, UNKNOWN_MUNICIPALITY o ESTIMATE_NOT_SUPPORTED */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description RATE_LIMITED */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description BUDGET_UNAVAILABLE */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    upsert_inputs_api_v1_moves__move_id__budget_inputs_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                move_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BudgetInputsRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BudgetInputsResponse"];
+                };
+            };
+            /** @description Entradas creadas */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BudgetInputsResponse"];
+                };
+            };
+            /** @description UNAUTHORIZED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description NOT_FOUND (también mudanzas de otro usuario) o BUDGET_INPUTS_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description NO_INVENTORY */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VALIDATION_ERROR, UNKNOWN_MUNICIPALITY o ESTIMATE_NOT_SUPPORTED */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description RATE_LIMITED */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description BUDGET_UNAVAILABLE */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    delete_inputs_api_v1_moves__move_id__budget_inputs_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                move_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description UNAUTHORIZED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description NOT_FOUND (también mudanzas de otro usuario) o BUDGET_INPUTS_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description NO_INVENTORY */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VALIDATION_ERROR, UNKNOWN_MUNICIPALITY o ESTIMATE_NOT_SUPPORTED */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description RATE_LIMITED */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description BUDGET_UNAVAILABLE */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_budget_api_v1_moves__move_id__budget_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                move_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BudgetResponse"];
+                };
+            };
+            /** @description UNAUTHORIZED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description NOT_FOUND (también mudanzas de otro usuario) o BUDGET_INPUTS_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description NO_INVENTORY */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VALIDATION_ERROR, UNKNOWN_MUNICIPALITY o ESTIMATE_NOT_SUPPORTED */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description RATE_LIMITED */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description BUDGET_UNAVAILABLE */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    search_municipalities_api_v1_geo_municipalities_get: {
+        parameters: {
+            query?: {
+                q?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MunicipalityResponse"][];
+                };
+            };
+            /** @description UNAUTHORIZED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description NOT_FOUND (también mudanzas de otro usuario) o BUDGET_INPUTS_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description NO_INVENTORY */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VALIDATION_ERROR, UNKNOWN_MUNICIPALITY o ESTIMATE_NOT_SUPPORTED */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description RATE_LIMITED */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description BUDGET_UNAVAILABLE */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };

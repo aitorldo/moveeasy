@@ -105,6 +105,12 @@ export function MoveDetailPage({ moveId }: { moveId: string }) {
             Planificador
           </Link>
           <Link
+            href={`/moves/${encodeURIComponent(moveId)}/budget`}
+            className="rounded border border-blue-800 px-4 py-2 font-medium text-blue-900 hover:bg-blue-50"
+          >
+            Presupuesto
+          </Link>
+          <Link
             href={`/moves/${encodeURIComponent(moveId)}/packing`}
             className="rounded border border-blue-800 px-4 py-2 font-medium text-blue-900 hover:bg-blue-50"
           >

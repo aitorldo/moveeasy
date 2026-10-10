@@ -178,6 +178,9 @@ ve `POSTGRES_PASSWORD`, la de `dev` no ve `GEMINI_API_KEY`).
 | `ARGON2_TIME_COST`, `ARGON2_MEMORY_COST_KIB`, `ARGON2_PARALLELISM` | `3`, `65536`, `4` | Parámetros de Argon2id (reducibles solo en tests) |
 | `RATE_LIMIT_LOGIN`, `RATE_LIMIT_LOGIN_IP` | `5/15 minutes`, `30/15 minutes` | **Fallos** de login permitidos por (email, IP) y agregados por IP. El siguiente intento recibe 429 con `Retry-After`, aunque la contraseña sea correcta |
 | `RATE_LIMIT_REGISTER`, `RATE_LIMIT_REFRESH` | `5/hour`, `30/minute` | Peticiones por IP a `/auth/register` y `/auth/refresh` |
+| `BUDGET_TARIFF_PATH`, `MUNICIPALITIES_PATH` | `data/budget/tariff.v1.json`, `data/geo/municipalities.v1.json` | Tarifario y catálogo de municipios del presupuesto (spec 11). Se validan al arrancar (inválido = no arranca); sin tarifario el presupuesto queda no disponible (503 `BUDGET_UNAVAILABLE`). Datos marcados `synthetic` (de prueba) se rechazan en pro |
+| `TARIFF_MAX_AGE_DAYS` | `180` | Días desde el dato más antiguo del tarifario a partir de los cuales se avisa (`TARIFF_STALE`) |
+| `RATE_LIMIT_BUDGET`, `RATE_LIMIT_MUNICIPALITIES` | `20/minute`, `120/minute` | Por usuario: cálculo del presupuesto (lee el plan de cajas) y autocompletado de municipios |
 | `REGISTRATION_MODE` | `closed` | `closed` (registro público inexistente, 403 `REGISTRATION_CLOSED`) u `open` (con captcha). Un valor no válido impide arrancar. Spec 03c |
 | `CAPTCHA_PROVIDER` | `disabled` | `turnstile` o `disabled`. `disabled` con `open` solo se admite en dev (el endpoint omite el captcha y se avisa en el log) |
 | `CAPTCHA_SITE_KEY`, `CAPTCHA_SECRET_KEY` | — | Claves de Cloudflare Turnstile (obligatorias con `turnstile`). La de sitio es pública (se sirve en `/config/public`); la secreta **nunca** va al repo, a los logs ni al frontend |
@@ -776,6 +779,51 @@ vez** (una foto = un análisis = una unidad de cuota) y se puede **quitar** o **
   `WEB_ALLOWED_DEV_ORIGINS` en dev; no hay modo LAN. Guía en `docs/pruebas-manuales.md` (bloque Z).
 - **Calibración:** `scripts/photo_variants.py`, `PHOTO_TARGET_LONG_SIDE_PX` y `PHOTO_JPEG_QUALITY` (solo dev) y
   `docs/calibracion-fotos.md`. La multi-foto por habitación queda fuera de alcance.
+
+## Presupuesto orientativo de mudanza (spec 11)
+
+Pantalla «Presupuesto» dentro de cada mudanza (`/moves/{id}/budget`): compara tres escenarios con **rangos**
+(mínimo, típico, máximo), desglose, supuestos y «lo que más pesa»: **A** empresa con embalaje, **B** empresa solo
+transporte y **C** por tu cuenta (furgoneta de alquiler, combustible y materiales). Es una **estimación orientativa
+y no vinculante**, con IVA, basada en datos recogidos en una fecha. Sin LLM: cálculo determinista en dominio.
+
+- **Entradas** (por mudanza, `PUT/GET/DELETE /api/v1/moves/{id}/budget/inputs`): municipio de origen y destino,
+  plantas, ascensor, desmontaje/montaje, ayudantes y corrección opcional de la distancia. **Solo se guarda el
+  municipio, nunca direcciones.** El resultado (`GET /api/v1/moves/{id}/budget`) **no se guarda**: se calcula desde el
+  plan de cajas actual en cada petición. Errores: `404 BUDGET_INPUTS_NOT_FOUND`, `409 NO_INVENTORY`,
+  `422 ESTIMATE_NOT_SUPPORTED` (islas, Ceuta, Melilla), `422 UNKNOWN_MUNICIPALITY`, `503 BUDGET_UNAVAILABLE`.
+- **Volumen y materiales:** salen del plan de cajas existente (spec 02/06), sin recalcularlos. El volumen es el de
+  las cajas más el mobiliario, que es lo que cotizan las empresas. Los objetos añadidos a mano no se distinguen en el
+  plan (limitación conocida).
+- **Distancia:** línea recta entre los centroides de los municipios × un factor de carretera, sin geocodificar
+  direcciones ni llamar a ningún servicio externo; se puede corregir a mano.
+- **Autocompletado** `GET /api/v1/geo/municipalities?q=&limit=` (autenticado, 2–60 caracteres, hasta 10 resultados),
+  insensible a acentos y mayúsculas y con denominaciones cooficiales.
+- **Planificador:** las tareas «Pedir presupuestos a empresas» y «Reservar la furgoneta» enlazan aquí
+  (`app_link: budget`).
+
+### Tarifario y catálogo de municipios
+
+Los precios son **datos, no código**: `data/budget/tariff.v1.json` (formato en la spec 11, Anexo A; plantilla vacía
+en `data/budget/tariff.template.json` y guía de recogida en `docs/plantilla-tarifario.md`). Se valida **al
+arrancar** (un fichero inválido impide arrancar; sin fichero, el presupuesto no está disponible) y en CI. **Hoy el
+repositorio no contiene ningún precio real:** los tests usan un tarifario ficticio y el catálogo de municipios es una selección
+de municipios del TFM en fichero plano (`data/geo/municipalities.csv`); el tarifario `data/budget/tariff.v1.json` es **ficticio y pendiente de revisión** (`"synthetic": true`): en pro deja el presupuesto no disponible salvo `BUDGET_ALLOW_SYNTHETIC=true` (solo para probar; la pantalla muestra «Datos de prueba»). Para pasar a datos reales, sustitúyelo por el tarifario real (`synthetic: false`) y quita la variable. `data/budget/contraste.ficticio.csv` es un CSV de contraste inventado para ensayar `scripts/calibrate_budget.py`.
+
+- **Verificar un tarifario:** `python scripts/validate_tariff.py data/budget/tariff.v1.json`.
+- **Recalibrar:** recoge precios con la plantilla, sube `tariff_version`, y contrasta con presupuestos reales:
+  `python scripts/calibrate_budget.py contraste.csv` (≥ 70 % de aciertos; ver `docs/calibracion-presupuesto.md`).
+- **Municipios:** `scripts/build_municipality_catalog.py` genera `data/geo/municipalities.v1.json` desde un fichero
+  plano (CSV exportado del Nomenclátor del CNIG/IGN). Los datos reales solo se incluirán con la licencia
+  confirmada.
+- **Atribución:** municipios y coordenadas © Instituto Geográfico Nacional / CNIG (Nomenclátor Geográfico de
+  Municipios y Entidades de Población), licencia CC BY 4.0. Se muestra en la pantalla del presupuesto.
+- **Ajustes:** `BUDGET_TARIFF_PATH`, `MUNICIPALITIES_PATH`, `BUDGET_ALLOW_SYNTHETIC`, `TARIFF_MAX_AGE_DAYS`, `RATE_LIMIT_BUDGET` y
+  `RATE_LIMIT_MUNICIPALITIES` (tabla de configuración).
+
+**Riesgos aceptados:** el resultado es orientativo (muestra de calibración pequeña); el municipio de origen y
+destino es un dato personal de la mudanza (se borra con la mudanza o la cuenta, no se envía a terceros y los logs
+no lo contienen); el escenario C no se contrasta con presupuestos de empresas.
 
 ## Asistente de chat (spec 07a)
 

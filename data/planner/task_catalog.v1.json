@@ -1,5 +1,5 @@
 {
-  "catalog_version": 1,
+  "catalog_version": 2,
   "tasks": [
     {
       "id": "fijar-fecha-y-modalidad",
@@ -75,7 +75,7 @@
       },
       "guide_topic": null,
       "assistant_prompt": "¿Qué debo preguntar al pedir presupuestos a empresas de mudanza?",
-      "app_link": null,
+      "app_link": "budget",
       "est_minutes": 60
     },
     {
@@ -121,7 +121,7 @@
       },
       "guide_topic": null,
       "assistant_prompt": "¿Cómo calculo qué tamaño de furgoneta necesito para mi mudanza?",
-      "app_link": "box_estimate",
+      "app_link": "budget",
       "est_minutes": 30
     },
     {

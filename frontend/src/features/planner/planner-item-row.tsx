@@ -6,6 +6,7 @@ import { GuardedLink as Link } from "@/features/navigation/navigation-guard";
 import type { PlannerItem, PlannerStatus } from "@/lib/api/types";
 import {
   APP_LINKS,
+  appLinkHref,
   DUE_DATE_MESSAGES,
   formatDate,
   MAX_NOTE,
@@ -50,7 +51,7 @@ export function PlannerItemRow({
   const [dueProblem, setDueProblem] = useState<DueProblem | null>(null);
   const done = item.status === "done";
   const urgency = item.urgency ? URGENCY_LABELS[item.urgency] : null;
-  const link = item.app_link ? `/moves/${encodeURIComponent(moveId)}/packing` : null;
+  const link = appLinkHref(moveId, item.app_link);
   const noteChanged = note !== item.note;
 
   function reschedule() {

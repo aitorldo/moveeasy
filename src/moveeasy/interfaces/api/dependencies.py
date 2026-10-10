@@ -10,6 +10,13 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from moveeasy.application.analyze_room import AnalyzeRoom
 from moveeasy.application.assistant.feedback import SubmitAssistantFeedback
 from moveeasy.application.authenticate_user import AuthenticateUser
+from moveeasy.application.budget.use_cases import (
+    ComputeBudget,
+    DeleteBudgetInputs,
+    GetBudgetInputs,
+    SearchMunicipalities,
+    UpsertBudgetInputs,
+)
 from moveeasy.application.build_packing_plan import BuildPackingPlan
 from moveeasy.application.delete_account import DeleteAccount
 from moveeasy.application.errors import InvalidAccessTokenError
@@ -482,3 +489,53 @@ def get_planner_progress(request: Request, settings: SettingsDep) -> GetProgress
         s.checklist_repository,
         _calendar(request, settings),
     )
+
+
+# --- Presupuesto orientativo (spec 11) ---
+
+
+def enforce_budget_limit(user_id: CurrentUserId, request: Request) -> None:
+    """Spec 11 §12 (A04): el cálculo lee y reparte el plan de cajas: límite por usuario."""
+    request.app.state.budget_limiter.check(str(user_id))
+
+
+def enforce_budget_write_limit(user_id: CurrentUserId, request: Request) -> None:
+    request.app.state.write_user_limiter.check(str(user_id))
+
+
+def enforce_municipalities_limit(user_id: CurrentUserId, request: Request) -> None:
+    request.app.state.municipalities_limiter.check(str(user_id))
+
+
+def get_upsert_budget_inputs(request: Request) -> UpsertBudgetInputs:
+    s = request.app.state
+    return UpsertBudgetInputs(
+        s.move_repository, s.budget_inputs_repository, s.municipality_catalog, s.clock
+    )
+
+
+def get_get_budget_inputs(request: Request) -> GetBudgetInputs:
+    s = request.app.state
+    return GetBudgetInputs(s.move_repository, s.budget_inputs_repository)
+
+
+def get_delete_budget_inputs(request: Request) -> DeleteBudgetInputs:
+    s = request.app.state
+    return DeleteBudgetInputs(s.move_repository, s.budget_inputs_repository)
+
+
+def get_compute_budget(request: Request, settings: SettingsDep) -> ComputeBudget:
+    s = request.app.state
+    return ComputeBudget(
+        s.move_repository,
+        s.budget_inputs_repository,
+        s.plan_summary_provider,
+        s.tariff_provider,
+        s.municipality_catalog,
+        s.clock,
+        tariff_max_age_days=settings.tariff_max_age_days,
+    )
+
+
+def get_search_municipalities(request: Request) -> SearchMunicipalities:
+    return SearchMunicipalities(request.app.state.municipality_catalog)

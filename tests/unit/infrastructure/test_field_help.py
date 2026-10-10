@@ -107,6 +107,7 @@ def test_the_versioned_catalog_loads_and_covers_the_known_screens():
         "/moves/[id]/rooms/[roomId]",
         "/moves/[id]/packing",
         "/moves/[id]/planner",  # spec 09
+        "/moves/[id]/budget",  # spec 11
     }
     assert catalog.get("/moves", "move_date") is not None  # el ejemplo de la spec (§1)
     assert sum(len(f) for f in catalog.known_routes().values()) >= 30
@@ -158,3 +159,20 @@ def test_the_catalog_version_was_bumped_for_the_photo_help():
     path = DEFAULT_FIELD_HELP_PATH
     version = json.loads(path.read_text("utf-8"))["version"]
     assert tuple(int(p) for p in version.split(".")) >= (1, 2, 0)
+
+
+def test_the_budget_screen_has_help_for_every_form_field():
+    """Spec 11 §11 y AC-14: cada campo del formulario del presupuesto tiene su ayuda."""
+    fields = JsonFieldHelpCatalog(DEFAULT_FIELD_HELP_PATH).known_routes()["/moves/[id]/budget"]
+    assert fields == {
+        "budget_origin_municipality", "budget_destination_municipality", "budget_origin_floor",
+        "budget_destination_floor", "budget_origin_elevator", "budget_destination_elevator",
+        "budget_disassembly", "budget_diy_helpers", "budget_diy_helpers_paid",
+        "budget_distance_override",
+    }  # fmt: skip
+
+
+def test_budget_help_never_asks_for_addresses_or_personal_data_and_says_municipality_only():
+    catalog = JsonFieldHelpCatalog(DEFAULT_FIELD_HELP_PATH)
+    municipality = catalog.get("/moves/[id]/budget", "budget_origin_municipality")
+    assert municipality is not None and "nunca la dirección" in municipality.description

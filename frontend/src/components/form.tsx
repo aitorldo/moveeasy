@@ -28,7 +28,7 @@ export function Field({
         ref={inputRef}
         aria-invalid={error ? true : undefined}
         aria-describedby={describedBy}
-        className="block w-full rounded border border-slate-500 bg-white px-3 py-2 text-slate-900"
+        className="block min-h-11 w-full rounded border border-slate-500 bg-white px-3 py-2 text-slate-900"
         {...input}
       />
       {hint ? (

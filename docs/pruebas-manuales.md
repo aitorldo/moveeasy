@@ -1943,6 +1943,76 @@ Después: `REGISTRATION_MODE=open`, reinicia, comprueba el log y `/config/public
 - **Verificado por el autor:** **Pendiente de ejecución por el autor.**
 - ☐ OK  ☐ KO  Notas: ______
 
+### Bloque AA — Presupuesto orientativo (spec 11)
+
+> **Todos estos casos están pendientes de ejecución por el autor.** La lógica está cubierta por tests automáticos
+> con un tarifario **ficticio** y el catálogo de municipios del TFM (fichero plano). **Ninguno de los importes que
+> verás es real:** `data/budget/tariff.v1.json` es un tarifario inventado, marcado `"synthetic": true` y **pendiente
+> de revisión**; la pantalla muestra «Datos de prueba». Ya es el tarifario por defecto, así que **en dev no hace falta
+> configurar nada**. En **pro** un tarifario sintético deja el presupuesto no disponible a propósito, salvo que pongas
+> `BUDGET_ALLOW_SYNTHETIC=true` en `.env.pro` (ya añadido) y reinicies (`make pro`). Cuando tengas los datos reales,
+> sustituye `data/budget/tariff.v1.json` (mismo formato, `synthetic: false`) y quita esa variable. Crea o usa una mudanza
+> con habitaciones y objetos (`make seed-demo` crea una).
+
+#### PM-AA01 · Presupuesto no disponible sin tarifario
+- **Valida:** AC-09, caso 29. **Pasos:** con `BUDGET_TARIFF_PATH=/no/existe.json` en `.env.dev`, abre una mudanza → «Presupuesto», elige dos municipios y pulsa «Guardar y calcular presupuesto».
+- **Esperado:** el resto de la app funciona; el cálculo responde con un aviso claro («El presupuesto no está disponible ahora mismo»). Las entradas sí se guardan.
+- **Verificado por el autor:** **Pendiente de ejecución por el autor.**
+- ☐ OK  ☐ KO  Notas: ______
+
+#### PM-AA02 · Autocompletado de municipios con teclado y lector de pantalla
+- **Valida:** AC-02, AC-12. **Pasos:** 1. Haz clic en «Municipio de origen»: se despliega la lista de municipios catalogados. Recórrela solo con `↓`/`↑`, elige con `Intro` y cierra con `Esc`. 2. Escribe `coruna` (sin tilde) y `LA CORUÑA`. 3. Con NVDA/VoiceOver escucha el anuncio de resultados.
+- **Esperado:** se anuncia «N municipios disponibles»; `↓` marca la opción (contraste visible, no solo color); `Intro` elige sin enviar el formulario; encuentra «A Coruña» por «coruna» y por la denominación cooficial; escribir de nuevo exige elegir otra vez.
+- **Verificado por el autor:** **Pendiente de ejecución por el autor.**
+- ☐ OK  ☐ KO  Notas: ______
+
+#### PM-AA03 · Cálculo con el tarifario ficticio y lectura de la tabla
+- **Valida:** AC-04, AC-10, AC-12, AC-13. **Pasos:** elige origen y destino, planta 3 sin ascensor en el origen, marca el desmontaje y calcula.
+- **Esperado:** aparece «Resultado del presupuesto» con el foco en el título; una **tabla** «Comparación de los tres escenarios» con rango, total típico y los importes en texto («de 900 € a 1.200 €»); un aviso **«Datos de prueba: los importes no son reales»**; volumen «X m³ a partir de tus N habitaciones» con enlace al inventario; distancia «(aproximada)»; aviso legal «orientativa y no vinculante»; fecha y versión del tarifario; atribución al IGN/CNIG.
+- **Verificado por el autor:** **Pendiente de ejecución por el autor.**
+- ☐ OK  ☐ KO  Notas: ______
+
+#### PM-AA04 · Desglose, supuestos y escenario «por tu cuenta»
+- **Valida:** AC-04, 5.6. **Pasos:** despliega el desglose de cada escenario.
+- **Esperado:** A y B muestran rango por partida y «lo que más pesa»; **«Por tu cuenta» muestra solo la columna típica** y el aviso «la furgoneta elegida puede cambiar según el caso»; cada escenario lista sus supuestos; aparece «No incluye: etiquetas, rotuladores».
+- **Verificado por el autor:** **Pendiente de ejecución por el autor.**
+- ☐ OK  ☐ KO  Notas: ______
+
+#### PM-AA05 · Corregir la distancia
+- **Valida:** AC-03. **Pasos:** calcula; después escribe `120` en «Corregir la distancia» y calcula otra vez; prueba `0`, `3001` y `2,5`.
+- **Esperado:** con la corrección la distancia dice «(corregida por ti)» y cambia el rango; los valores no válidos dan un mensaje claro bajo el campo y no envían nada.
+- **Verificado por el autor:** **Pendiente de ejecución por el autor.**
+- ☐ OK  ☐ KO  Notas: ______
+
+#### PM-AA06 · Islas, mudanza vacía y errores
+- **Valida:** AC-06, AC-07. **Pasos:** 1. Origen «Madrid» y destino «Palma». 2. Una mudanza sin habitaciones. 3. Mismo municipio de origen y destino.
+- **Esperado:** 1. «No podemos estimar esta mudanza… Pide presupuestos a empresas de mudanzas». 2. «Aún no hay inventario…» con enlace para añadir habitaciones. 3. Se calcula como local (distancia 0).
+- **Verificado por el autor:** **Pendiente de ejecución por el autor.**
+- ☐ OK  ☐ KO  Notas: ______
+
+#### PM-AA07 · El presupuesto sigue al inventario
+- **Valida:** AC-07, caso 24. **Pasos:** calcula; añade muchos objetos a una habitación; vuelve al presupuesto y recarga.
+- **Esperado:** el volumen y los importes cambian sin recalcular nada a mano (no hay caché ni resultado guardado).
+- **Verificado por el autor:** **Pendiente de ejecución por el autor.**
+- ☐ OK  ☐ KO  Notas: ______
+
+#### PM-AA08 · Tarifario antiguo
+- **Valida:** AC-10, caso 18. **Pasos:** pon `TARIFF_MAX_AGE_DAYS=1` en `.env.dev` y reinicia.
+- **Esperado:** aviso «Los precios de referencia son antiguos…» con icono y texto.
+- **Verificado por el autor:** **Pendiente de ejecución por el autor.**
+- ☐ OK  ☐ KO  Notas: ______
+
+#### PM-AA09 · Móvil, borrado y planificador
+- **Valida:** AC-12, AC-15. **Pasos:** 1. Repite PM-AA03 en el móvil (túnel de la 03c). 2. «Borrar los datos del presupuesto». 3. En el planificador abre las tareas «Pedir presupuestos a empresas» y «Reservar la furgoneta».
+- **Esperado:** objetivos táctiles cómodos y la tabla desplazable sin perder legibilidad; el borrado pide confirmación y vacía el formulario; ambas tareas llevan a «Ver presupuesto»; «Comprar material de embalaje» sigue llevando a «Estimar cajas».
+- **Verificado por el autor:** **Pendiente de ejecución por el autor.**
+- ☐ OK  ☐ KO  Notas: ______
+
+#### PM-AA10 · Calibración con datos reales
+- **Valida:** AC-18. Ver `docs/calibracion-presupuesto.md` y `docs/plantilla-tarifario.md` (el tarifario real y los presupuestos de contraste los aporta el autor).
+- **Verificado por el autor:** **Pendiente de ejecución por el autor.**
+- ☐ OK  ☐ KO  Notas: ______
+
 ## 5. Registro de resultados y hallazgos
 
 ### 5.1 Plantilla de registro (copia esta tabla en tu informe)
@@ -1999,14 +2069,14 @@ tuyos.
 El encabezado de la guía dice «Casos ejecutados: N de M; pendientes del autor: K». **M** es el número de casos
 (`grep -c '^#### PM-' docs/pruebas-manuales.md`), **N** los que llevan «Verificado por el autor: ✔» (aunque una parte
 concreta sea no verificable en local, y así se indica en el caso) y **K = M − N** los que no pueden ejecutarse sin
-algo que el autor aún no tiene. Hoy son 63: PM-E07 (Gemini real, spec 04), PM-J03 (lector de pantalla, spec 04),
+algo que el autor aún no tiene. Hoy son 73: PM-E07 (Gemini real, spec 04), PM-J03 (lector de pantalla, spec 04),
 PM-M06 y PM-M07 (Gemini real, spec 06), PM-R05 (lector de pantalla, spec 06), PM-S07 (fallos reales de
-Supabase, spec 05a) PM-T10 a PM-T13 (Gemini real y Supabase, spec 07a), PM-U06 (Gemini real, spec 07b) PM-V01 a PM-V08 (etiquetas de cajas, spec 08) y PM-W01 a PM-W14 (planificador, spec 09) y PM-X01 a PM-X09 (herramientas del checklist, spec 07c) y PM-Y01 a PM-Y12 (control de registro y captcha, spec 03c) y PM-Z01 a PM-Z09 (fotos desde el móvil, spec 10): estos últimos, redactados y automatizados, sin ejecutar a mano todavía. Ningún caso se marca ☐ OK sin que
+Supabase, spec 05a) PM-T10 a PM-T13 (Gemini real y Supabase, spec 07a), PM-U06 (Gemini real, spec 07b) PM-V01 a PM-V08 (etiquetas de cajas, spec 08) y PM-W01 a PM-W14 (planificador, spec 09) y PM-X01 a PM-X09 (herramientas del checklist, spec 07c) y PM-Y01 a PM-Y12 (control de registro y captcha, spec 03c) y PM-Z01 a PM-Z09 (fotos desde el móvil, spec 10) y PM-AA01 a PM-AA10 (presupuesto, spec 11): estos últimos, redactados y automatizados, sin ejecutar a mano todavía. Ningún caso se marca ☐ OK sin que
 alguien lo haya ejecutado: las casillas son para quien repita la guía.
 
 ## 6. Trazabilidad
 
-Leyenda: **PM-xx** = caso manual de esta guía (los bloques M a R son de la spec 06; la L es de la 03b; la T, de la 07a; la U, de la 07b; la V, de la 08; la W, de la 09; la X, de la 07c; la Y, de la 03c; la Z, de la 10); **Auto** = lo cubren los tests automáticos del repo (`pytest`,
+Leyenda: **PM-xx** = caso manual de esta guía (los bloques M a R son de la spec 06; la L es de la 03b; la T, de la 07a; la U, de la 07b; la V, de la 08; la W, de la 09; la X, de la 07c; la Y, de la 03c; la Z, de la 10; la AA, de la 11); **Auto** = lo cubren los tests automáticos del repo (`pytest`,
 `vitest`, `e2e`), sin paso manual útil; **NVL** = no verificable en local (queda para la Fase B).
 
 ### Spec 06 — Inventario por habitación, análisis ampliado y plan de cajas
@@ -2186,6 +2256,30 @@ la entrada del CA-15.
 | AC-15 runbook, checklist y README | este bloque Y y el README |
 | AC-16 verificación manual con claves de prueba y reales | PM-Y05 a PM-Y11 (**pendiente del autor**) |
 | AC-17 cobertura y CI sin llamar a Cloudflare | Auto (`make lint`, `make test`) |
+
+### Spec 11 — Presupuesto orientativo
+
+| Criterio | Casos / cobertura |
+|---|---|
+| AC-01 entradas PUT/GET/DELETE aisladas por usuario | PM-AA01; Auto (pytest, dos usuarios) |
+| AC-02 buscador sin acentos, cooficiales, orden y límites | PM-AA02; Auto (pytest, vitest) |
+| AC-03 distancia sin APIs externas, con corrección y fuente | PM-AA05; Auto (pytest) |
+| AC-04 tres escenarios coherentes con 5.6 y 5.7 y el Anexo C | PM-AA03, PM-AA04; Auto (pytest) |
+| AC-05 invariantes de rangos y monotonía | Auto (pytest, hypothesis) |
+| AC-06 fuera de la península y municipios inválidos | PM-AA06; Auto (pytest) |
+| AC-07 sin inventario; volumen y cajas del plan sin recalcular | PM-AA06, PM-AA07; Auto (pytest) |
+| AC-08 aritmética en céntimos y redondeo | Auto (pytest) |
+| AC-09 tarifario y catálogo validados al arrancar y en CI | PM-AA01; Auto (pytest) |
+| AC-10 versión, fechas y aviso de tarifario antiguo | PM-AA03, PM-AA08; Auto (pytest, vitest) |
+| AC-11 ningún importe real en código ni tests | Auto (pytest) |
+| AC-12 pantalla accesible | PM-AA02, PM-AA03, PM-AA09; Auto (vitest, axe) |
+| AC-13 aviso legal y atribución IGN/CNIG | PM-AA03; Auto (vitest) |
+| AC-14 ayudas de campo (catálogo 1.3.0) | Auto (pytest) |
+| AC-15 `app_link: budget` y reconciliación | PM-AA09; Auto (pytest, vitest) |
+| AC-16 `BudgetInputsReader` de solo lectura | Auto (pytest, arquitectura) |
+| AC-17 logs sin municipios, plantas ni importes | Auto (pytest) |
+| AC-18 calibración con presupuestos reales (≥ 70 %) | PM-AA10 (**pendiente del autor**) |
+| AC-19 cobertura y CI sin llamadas externas | Auto (`make lint`, `make test`, `make web-test`) |
 
 ### Spec 10 — Fotos desde el móvil
 

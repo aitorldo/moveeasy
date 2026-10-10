@@ -248,3 +248,16 @@ Supuesto de horas: **lun–jue 1,5 h**, **sáb 3 h**, viernes y domingos libres 
 - [x] Frontend: pantalla cerrada/abierta, cargador propio de Turnstile, accesibilidad y CSP solo en `/register`
 - [x] Documentación: README, bloque Y de la guía de pruebas manuales, runbook y checklist
 - [ ] Pendiente del autor: verificación manual con claves de prueba y reales (PM-Y01 a PM-Y12), creación de sus dos cuentas en dev y pro
+
+## Spec 11 — Presupuesto orientativo de mudanza
+
+- [x] Spec v1.2 con mapeo al repo y decisiones de la Fase 0 (materiales con una única fuente de verdad, escenario C monótono, datos sintéticos)
+- [x] Catálogo de municipios: script desde fichero plano, validación fail-fast, buscador sin diacríticos, lista desplegable de municipios catalogados y catálogo del TFM desde fichero plano (`data/geo/municipalities.csv`)
+- [x] Dominio: cálculo determinista en céntimos, haversine, bandas, escenarios A/B/C, materiales por categoría y tests de propiedades con el Anexo C
+- [x] Tarifario: formato, validador (incluye monotonía), tarifario ficticio de tests y plantilla vacía
+- [x] Aplicación e infraestructura: casos de uso, `BudgetInputsReader` de solo lectura, migración 0008 y adaptador del plan de cajas
+- [x] API: entradas, cálculo bajo demanda y buscador de municipios con límites y errores
+- [x] Frontend: formulario, combobox ARIA, tabla comparativa accesible y estados
+- [x] Ayudas de campo (catálogo 1.3.0) y `app_link: budget` (catálogo de tareas v2)
+- [x] Documentación: README, bloque AA de la guía de pruebas, plantilla del tarifario y calibración
+- [ ] **Paso 11 (con el autor):** tarifario real, catálogo real de municipios (licencia CNIG/IGN) y calibración con presupuestos de contraste (AC-18)

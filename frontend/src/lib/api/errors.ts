@@ -15,6 +15,12 @@ const MESSAGES: Record<string, string> = {
   INVALID_CREDENTIALS: "El email o la contraseña no son correctos.",
   INVALID_REFRESH_TOKEN: "Tu sesión ha caducado. Inicia sesión de nuevo.",
   EMAIL_ALREADY_REGISTERED: "Ya existe una cuenta con ese email.",
+  BUDGET_INPUTS_NOT_FOUND: "Todavía no has indicado los datos del presupuesto.",
+  NO_INVENTORY: "Aún no hay inventario del que calcular el presupuesto. Analiza o añade habitaciones.",
+  ESTIMATE_NOT_SUPPORTED:
+    "No podemos estimar esta mudanza (islas, Ceuta, Melilla o fuera de la península). Pide presupuestos a empresas de mudanzas.",
+  UNKNOWN_MUNICIPALITY: "Elige un municipio de la lista de sugerencias.",
+  BUDGET_UNAVAILABLE: "El presupuesto no está disponible ahora mismo. Inténtalo más tarde.",
   REGISTRATION_CLOSED: "El registro está cerrado por ahora.",
   CAPTCHA_REQUIRED: "Completa la verificación para crear la cuenta.",
   CAPTCHA_FAILED: "No se pudo validar la verificación. Vuelve a completar la verificación.",

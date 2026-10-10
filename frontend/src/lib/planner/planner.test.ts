@@ -4,6 +4,7 @@ import { ApiError } from "@/lib/api/errors";
 import type { PlannerItem } from "@/lib/api/types";
 import {
   addDays,
+  appLinkHref,
   applyFilters,
   computeCounts,
   DEFAULT_PROFILE,
@@ -175,5 +176,24 @@ describe("orden local", () => {
     const d = item({ id: "d", due_date: "2026-11-01", priority: "high", sort_order: 9 });
     expect(sortItems([a, b, d, c]).map((i) => i.id)).toEqual(["c", "d", "b", "a"]);
     expect(sortItems([c, d, b, a]).map((i) => i.id)).toEqual(["c", "d", "b", "a"]);
+  });
+});
+
+
+describe("appLinkHref (spec 11, AC-15)", () => {
+  it("cada app_link conocido tiene su pantalla dentro de la mudanza", () => {
+    expect(appLinkHref("m1", "box_labels")).toBe("/moves/m1/packing");
+    expect(appLinkHref("m1", "box_estimate")).toBe("/moves/m1/packing");
+    expect(appLinkHref("m1", "budget")).toBe("/moves/m1/budget");
+  });
+
+  it("un valor desconocido o ausente no da enlace (ni falla)", () => {
+    for (const link of [null, undefined, "", "futuro", "__proto__", "constructor", "toString"]) {
+      expect(appLinkHref("m1", link)).toBeNull();
+    }
+  });
+
+  it("el id de la mudanza se codifica", () => {
+    expect(appLinkHref("a/b c", "budget")).toBe("/moves/a%2Fb%20c/budget");
   });
 });

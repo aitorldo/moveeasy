@@ -298,3 +298,10 @@ Protocolo (lo ejecuta el usuario con apoyo del implementador; **el uso de Gemini
 | 15.6 | Cuotas para pruebas | Calibración en dev (20/día); no se cambia ningún override |
 
 Divergencia detectada y resuelta: el mapeo de la §14 refleja que «LAN en dev» no existe; el acceso real es un túnel HTTPS.
+
+### Pendiente antes de cerrar la calibración (CA-16)
+
+La visión de **dev es siempre simulada** (`FakeVisionAnalyzer`), así que la parte de detección de la §13 bis no se
+puede hacer en dev como se había previsto; el cliente de pro tampoco sube más de 1600 px. Opciones y plantilla en
+`docs/calibracion-fotos.md` (sección 0). La implementación está hecha y verificada con tests; la calibración y las
+pruebas en iPhone y Android reales (bloque Z de `docs/pruebas-manuales.md`) son del autor.

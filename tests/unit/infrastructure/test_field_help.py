@@ -2,6 +2,7 @@
 
 import copy
 import json
+import re
 from pathlib import Path
 
 import pytest
@@ -128,3 +129,32 @@ def test_every_help_text_is_in_spanish_and_never_asks_for_personal_data():
             assert help_.description.rstrip().endswith("."), (route, help_.field_id)
             text = " ".join([help_.description, *help_.examples]).lower()
             assert "dni" not in text and "tarjeta" not in text, (route, help_.field_id)
+
+
+@pytest.mark.parametrize(
+    ("route", "field_id"),
+    [("/analyze", "analyze_photo"), ("/moves/[id]/rooms/[roomId]", "room_photo")],
+)
+def test_photo_help_describes_the_mobile_flow_without_server_limits(route, field_id):
+    """Spec 10 (CA-15, D11): cámara o galería, una foto cada vez, reducida y sin datos de ubicación;
+    ningún límite del servidor copiado en el texto."""
+    help_ = JsonFieldHelpCatalog(DEFAULT_FIELD_HELP_PATH).get(route, field_id)
+    assert help_ is not None
+    text = help_.description.lower()
+    for needle in (
+        "hacer foto",
+        "galería",
+        "una foto cada vez",
+        "no se guarda",
+        "ubicación",
+        "quitarla o cambiarla",
+    ):
+        assert needle in text, needle
+    assert not re.search(r"\d+\s*mb", text)  # el límite del servidor no se duplica (D11)
+    assert any("por separado" in m for m in help_.common_mistakes)  # fotos de detalle
+
+
+def test_the_catalog_version_was_bumped_for_the_photo_help():
+    path = DEFAULT_FIELD_HELP_PATH
+    version = json.loads(path.read_text("utf-8"))["version"]
+    assert tuple(int(p) for p in version.split(".")) >= (1, 2, 0)

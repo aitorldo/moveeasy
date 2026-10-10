@@ -1,5 +1,5 @@
 {
-  "version": "1.1.0",
+  "version": "1.2.0",
   "routes": {
     "/": {
       "fields": []
@@ -82,11 +82,15 @@
         {
           "field_id": "analyze_photo",
           "label": "Foto de la habitación",
-          "description": "Una foto de la habitación en formato JPEG, PNG o WEBP, de hasta 10 MB. La foto no se guarda: solo se usa para proponer los objetos. Cada análisis gasta uno de tus análisis diarios. Evita fotos en las que salgan personas.",
-          "examples": [],
+          "description": "Una foto de la habitación. En el móvil puedes hacerla en el momento («Hacer foto») o elegirla de la galería; en el ordenador, elegir un archivo JPG, PNG o WebP. Se analiza una foto cada vez, cada análisis gasta uno de tus análisis diarios y la foto no se guarda: antes de subirla se reduce en tu navegador y se le quitan los datos de ubicación. Puedes quitarla o cambiarla antes de analizar. Evita fotos en las que salgan personas.",
+          "examples": [
+            "Una foto de toda la pared con buena luz",
+            "Una foto de detalle de un armario abierto"
+          ],
           "common_mistakes": [
-            "Subir un fichero que no es una imagen",
-            "Subir una foto de más de 10 MB"
+            "Hacer la foto a contraluz o con poca luz",
+            "Meter toda la habitación en una foto: para armarios o estanterías haz fotos de detalle por separado",
+            "Subir un fichero que no es una imagen (HEIC en el ordenador no es compatible)"
           ]
         },
         {
@@ -254,11 +258,15 @@
         {
           "field_id": "room_photo",
           "label": "Foto de la habitación",
-          "description": "Una foto de la habitación en formato JPEG, PNG o WEBP, de hasta 10 MB. La foto no se guarda: solo se usa para proponer los objetos. Cada análisis gasta uno de tus análisis diarios. Evita fotos en las que salgan personas. La propuesta no se guarda en la habitación hasta que pulses «Guardar en la habitación».",
-          "examples": [],
+          "description": "Una foto de la habitación. En el móvil puedes hacerla en el momento («Hacer foto») o elegirla de la galería; en el ordenador, elegir un archivo JPG, PNG o WebP. Se analiza una foto cada vez, cada análisis gasta uno de tus análisis diarios y la foto no se guarda: antes de subirla se reduce en tu navegador y se le quitan los datos de ubicación. Puedes quitarla o cambiarla antes de analizar. Evita fotos en las que salgan personas. La propuesta no se guarda en la habitación hasta que pulses «Guardar en la habitación».",
+          "examples": [
+            "Una foto de toda la pared con buena luz",
+            "Una foto de detalle de un armario abierto"
+          ],
           "common_mistakes": [
-            "Subir un fichero que no es una imagen",
-            "Subir una foto de más de 10 MB"
+            "Hacer la foto a contraluz o con poca luz",
+            "Meter toda la habitación en una foto: para armarios o estanterías haz fotos de detalle por separado",
+            "Subir un fichero que no es una imagen (HEIC en el ordenador no es compatible)"
           ]
         },
         {

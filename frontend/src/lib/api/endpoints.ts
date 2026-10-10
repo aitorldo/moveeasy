@@ -1,3 +1,4 @@
+import { UPLOAD_FILE_NAME } from "../photo/config";
 import type { ApiClient } from "./client";
 import type { components } from "./schema";
 import type {
@@ -52,7 +53,8 @@ export function createEndpoints(client: Pick<ApiClient, "request" | "stream" | "
 
     analyzeRoom(file: File, roomType: RoomType) {
       const form = new FormData();
-      form.append("file", file);
+      // Nombre normalizado SIEMPRE: el del dispositivo puede llevar datos personales (spec 10, CA-10)
+      form.append("file", file, UPLOAD_FILE_NAME);
       form.append("room_type", roomType);
       return client.request<RoomAnalysis>("/api/v1/rooms/analyze", { method: "POST", form });
     },

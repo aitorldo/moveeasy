@@ -7,7 +7,7 @@ import { ROOM_TYPES, type RoomAnalysis, type RoomType } from "@/lib/api/types";
 import { ROOM_LABELS } from "@/lib/plan";
 import { AddToPlan } from "./add-to-plan";
 import { AnalysisResult } from "./analysis-result";
-import { PhotoFields } from "./photo-fields";
+import { PhotoCapture } from "./photo-capture";
 import { usePhotoAnalysis } from "./use-photo-analysis";
 
 /** Herramienta de validación de la spec 04: análisis sin estado y paso al plan en memoria. */
@@ -49,7 +49,7 @@ export function AnalyzePage() {
             ))}
           </select>
         </div>
-        <PhotoFields photo={photo} helpId="analyze_photo" />
+        <PhotoCapture photo={photo} helpId="analyze_photo" />
       </form>
       {result ? (
         <>

@@ -10,7 +10,7 @@ test.describe("análisis de habitación (CA-7) y packing (CA-8)", () => {
 
     await page.getByLabel("Tipo de habitación").selectOption("salon");
     await page.getByLabel("Foto de la habitación").setInputFiles(VALID_IMAGE);
-    await expect(page.getByRole("img", { name: /Vista previa.*habitacion-valida\.jpg/ })).toBeVisible();
+    await expect(page.getByRole("img", { name: /Vista previa de la foto seleccionada/ })).toBeVisible();
     await page.getByRole("button", { name: "Analizar foto" }).click();
 
     const table = page.getByRole("table", { name: "Objetos detectados" });
@@ -24,7 +24,7 @@ test.describe("análisis de habitación (CA-7) y packing (CA-8)", () => {
     await expect.poll(async () => (await quotaOf(page)).used).toBe(before.used + 1);
   });
 
-  test("ficheros inválidos se rechazan en el cliente y no llegan a la API", async ({ page }) => {
+  test("ficheros no válidos se rechazan en el cliente y no llegan a la API (spec 10)", async ({ page }) => {
     await newUserLoggedIn(page, "invalidos");
     await page.goto("/analyze");
     let sent = 0;
@@ -35,31 +35,36 @@ test.describe("análisis de habitación (CA-7) y packing (CA-8)", () => {
     const input = page.getByLabel("Foto de la habitación");
 
     await input.setInputFiles(GIF_IMAGE);
-    await expect(alertOf(page)).toContainText(/formato no admitido/i);
+    await expect(alertOf(page)).toContainText(/formato no compatible/i);
 
-    await input.setInputFiles({ name: "enorme.jpg", mimeType: "image/jpeg", buffer: Buffer.alloc(10 * 1024 * 1024 + 1, 1) });
-    await expect(alertOf(page)).toContainText(/pesa más de 10 MB/i);
+    // Sobre el tope del cliente para la foto ORIGINAL (se rechaza antes de decodificar)
+    await input.setInputFiles({ name: "enorme.jpg", mimeType: "image/jpeg", buffer: Buffer.alloc(30 * 1024 * 1024 + 1, 1) });
+    await expect(alertOf(page)).toContainText(/archivo demasiado grande/i);
 
     await input.setInputFiles({ name: "vacio.jpg", mimeType: "image/jpeg", buffer: Buffer.alloc(0) });
     await expect(alertOf(page)).toContainText(/vacío/i);
-
-    await input.setInputFiles([VALID_IMAGE, VALID_IMAGE]).catch(() => undefined); // un solo fichero por análisis
+    await expect(page.getByRole("button", { name: "Analizar foto" })).toBeDisabled();
     expect(sent).toBe(0);
   });
 
-  test("un fichero con extensión válida y contenido que no es imagen lo rechaza el servidor (por código)", async ({
+  test("un fichero con extensión de imagen pero contenido que no lo es no se puede decodificar: no se sube (D6)", async ({
     page,
   }) => {
     await newUserLoggedIn(page, "falsa");
     await page.goto("/analyze");
+    let sent = 0;
+    await page.route("**/api/v1/rooms/analyze", (route) => {
+      sent++;
+      return route.continue();
+    });
     await page.getByLabel("Foto de la habitación").setInputFiles({
       name: "falsa.jpg",
       mimeType: "image/jpeg",
       buffer: Buffer.from("esto no es una imagen, es texto plano"),
     });
-    await page.getByRole("button", { name: "Analizar foto" }).click();
-    await expect(alertOf(page)).toContainText(/no es válida o está dañada/i);
-    await expect(page.getByRole("button", { name: "Analizar foto" })).toBeEnabled();
+    await expect(alertOf(page)).toContainText(/formato no compatible/i);
+    await expect(page.getByRole("button", { name: "Analizar foto" })).toBeDisabled();
+    expect(sent).toBe(0);
   });
 
   test("un fallo del proveedor se muestra por código (simulado en el navegador)", async ({ page }) => {

@@ -1,7 +1,7 @@
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse, delay } from "msw";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ProfileProvider } from "@/features/account/profile-context";
 import { RequireAuth } from "@/features/auth/require-auth";
@@ -88,45 +88,62 @@ async function choose(u: ReturnType<typeof user>, file: File, room = "salon") {
 }
 
 describe("formulario", () => {
-  it("campos etiquetados, límites a la vista y solo formatos permitidos en el selector", async () => {
+  it("botones etiquetados, una sola foto y solo formatos permitidos en el selector (CA-2, CA-5)", async () => {
     renderPage();
     const input = await screen.findByLabelText(/foto de la habitación/i);
     expect(input).toHaveAttribute("accept", "image/jpeg,image/png,image/webp");
     expect(input).not.toHaveAttribute("multiple");
-    expect(input).toHaveAccessibleDescription(/jpeg, png o webp.*10 mb/i);
+    // En escritorio (puntero no táctil) no se ofrece «Hacer foto»
+    expect(screen.queryByRole("button", { name: /hacer foto/i })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /elegir archivo/i })).toBeInTheDocument();
+    expect(screen.getByText(/se analiza una foto cada vez y la foto no se guarda/i)).toBeInTheDocument();
     const select = screen.getByLabelText(/tipo de habitación/i);
     expect(within(select).getAllByRole("option")).toHaveLength(10);
   });
 
-  it("muestra una vista previa con texto alternativo y la retira al cambiar de foto", async () => {
+  it("muestra una vista previa con texto alternativo y la libera al sustituir la foto (CA-6)", async () => {
+    const revoke = vi.spyOn(URL, "revokeObjectURL");
     const u = user();
     renderPage();
     await choose(u, jpeg("mi-salon.jpg"));
-    const img = await screen.findByRole("img", { name: /vista previa.*mi-salon\.jpg/i });
+    const img = await screen.findByRole("img", { name: /vista previa de la foto seleccionada/i });
     expect(img).toHaveAttribute("src", expect.stringMatching(/^blob:/));
+    expect(screen.getByRole("status", { name: "" })).toHaveTextContent(/foto lista/i);
+    const first = img.getAttribute("src");
+    await choose(u, jpeg("otra.jpg"));
+    await waitFor(() => expect(revoke).toHaveBeenCalledWith(first));
+    expect(await screen.findByText(/foto sustituida/i)).toBeInTheDocument();
+    revoke.mockRestore();
   });
 
-  it("rechaza en el cliente un tipo no permitido, uno demasiado grande y un fichero vacío, sin enviar nada", async () => {
+  it("rechaza en el cliente un tipo no compatible, uno enorme y un fichero vacío, sin enviar nada (caso 9.6, 9.8)", async () => {
     let called = false;
     server.use(http.post(ANALYZE, () => ((called = true), HttpResponse.json(analysis()))));
     const u = user();
     renderPage();
     await choose(u, jpeg("a.heic", 100, "image/heic"));
-    expect(await screen.findByRole("alert")).toHaveTextContent(/formato no admitido/i);
-    await choose(u, jpeg("a.jpg", 11 * 1024 * 1024));
-    expect(await screen.findByRole("alert")).toHaveTextContent(/pesa más de 10 mb/i);
+    expect(await screen.findByRole("alert")).toHaveTextContent(/formato no compatible. usa jpg, png o webp/i);
+    await choose(u, jpeg("a.jpg", 31 * 1024 * 1024));
+    expect(await screen.findByRole("alert")).toHaveTextContent(/archivo demasiado grande/i);
     await choose(u, jpeg("a.jpg", 0));
     expect(await screen.findByRole("alert")).toHaveTextContent(/vacío/i);
     expect(screen.getByRole("button", { name: /analizar/i })).toBeDisabled();
     expect(called).toBe(false);
   });
 
-  it("sin foto: pide elegirla", async () => {
+  it("una foto de 11 MB ya no se rechaza en el cliente: se reduce y se sube reducida (D11)", async () => {
     const u = user();
     renderPage();
+    await choose(u, jpeg("grande.jpg", 11 * 1024 * 1024));
+    expect(await screen.findByRole("img", { name: /vista previa/i })).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("sin foto, «Analizar» está deshabilitado y el motivo se explica con texto (CA-7)", async () => {
+    renderPage();
     const button = await screen.findByRole("button", { name: /analizar/i });
-    await u.click(button);
-    expect(await screen.findByRole("alert")).toHaveTextContent(/elige una foto/i);
+    expect(button).toBeDisabled();
+    expect(screen.getByText(/se activa cuando hay una foto lista/i)).toBeInTheDocument();
   });
 });
 
@@ -273,9 +290,9 @@ describe("errores por código", () => {
     [503, "VISION_UNAVAILABLE", /servicio de análisis no está disponible/i],
     [504, "VISION_TIMEOUT", /ha tardado demasiado/i],
     [502, "VISION_BAD_RESPONSE", /respuesta inesperada/i],
-    [400, "INVALID_IMAGE", /no es válida o está dañada/i],
-    [415, "UNSUPPORTED_MEDIA_TYPE", /formato de imagen no admitido/i],
-    [413, "IMAGE_TOO_LARGE", /demasiado grande/i],
+    [400, "INVALID_IMAGE", /no se pudo procesar la foto/i],
+    [415, "UNSUPPORTED_MEDIA_TYPE", /formato no compatible/i],
+    [413, "IMAGE_TOO_LARGE", /archivo demasiado grande/i],
   ])("%i %s -> mensaje en español, sin texto crudo", async (status, code, message) => {
     await submitWith(() => HttpResponse.json(errorBody(code), { status }));
     const alert = await screen.findByRole("alert");

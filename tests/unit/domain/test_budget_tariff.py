@@ -197,7 +197,7 @@ def test_the_error_names_the_parameter_but_not_unrelated_content():
     assert "materials.caja_pequena" in str(error.value)
 
 
-# --- fechas y antigüedad (AC-10, caso 18) --------------------------------------------------------
+# --- fechas y antigüedad (AC-10, caso 18) ---
 
 
 def test_collected_range_and_oldest_used_source():
@@ -214,7 +214,7 @@ def test_the_oldest_date_only_counts_sources_actually_used():
     assert parse_tariff(raw, TODAY).oldest_used() == date(2026, 9, 1)  # S9 no la usa ningún precio
 
 
-# --- plantilla vacía del tarifario real (Anexo A) -------------------------------------------------
+# --- plantilla vacía del tarifario real (Anexo A) ---
 
 
 def test_the_empty_template_is_not_a_loadable_tariff():

@@ -148,3 +148,7 @@ class LabelRenderError(ApplicationError):
 
     def __init__(self) -> None:
         super().__init__("No se pudieron generar las etiquetas")
+
+
+class BudgetInputsNotFoundError(ApplicationError):
+    """La mudanza existe pero aún no tiene entradas del presupuesto (spec 11)."""

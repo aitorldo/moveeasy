@@ -7,9 +7,10 @@ datos del tarifario (`domain/budget_tariff.py`): aquí no hay ningún precio.
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
-from datetime import date
+from datetime import date, datetime
 from decimal import ROUND_CEILING, ROUND_HALF_UP, Decimal
 from enum import StrEnum
+from uuid import UUID
 
 from moveeasy.domain.budget_tariff import PriceRange, Tariff, Van
 from moveeasy.domain.exceptions import (
@@ -86,6 +87,17 @@ class BudgetInputs:
         for name in ("origin_elevator", "destination_elevator"):
             if not isinstance(getattr(self, name), Elevator):
                 raise InvalidBudgetInputsError(f"{name}: yes, no o unknown")
+
+
+@dataclass(frozen=True)
+class StoredBudgetInputs:
+    """Entradas guardadas por mudanza (D3). El resultado NO se guarda: se calcula bajo demanda."""
+
+    move_id: UUID
+    owner_id: UUID
+    inputs: BudgetInputs
+    created_at: datetime
+    updated_at: datetime
 
 
 @dataclass(frozen=True)

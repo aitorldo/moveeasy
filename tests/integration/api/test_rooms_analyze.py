@@ -163,6 +163,30 @@ def test_cl04_12mb_image_is_413_image_too_large(client, analyzer):
     assert analyzer.calls == []
 
 
+def test_ca17_a_valid_photo_of_exactly_the_max_size_crosses_the_guard_and_is_analyzed(
+    client, analyzer
+):
+    """Spec 10 CA-17: la foto más grande que acepta el servidor (10 MB) más el multipart cabe en el
+    tope de petición (11 MiB) y llega al análisis. Los bytes tras el EOI de un JPEG se ignoran."""
+    from moveeasy.domain.constants import MAX_IMAGE_BYTES
+
+    photo = jpeg_bytes()
+    padded = photo + b"\x00" * (MAX_IMAGE_BYTES - len(photo))
+    assert len(padded) == MAX_IMAGE_BYTES
+    r = post(client, padded)
+    assert r.status_code == 200, r.text
+    assert analyzer.calls[0][0].data.startswith(b"\xff\xd8\xff")
+
+
+def test_ca17_one_byte_over_the_max_photo_size_is_413(client, analyzer):
+    from moveeasy.domain.constants import MAX_IMAGE_BYTES
+
+    photo = jpeg_bytes()
+    r = post(client, photo + b"\x00" * (MAX_IMAGE_BYTES + 1 - len(photo)))
+    assert_error(r, 413, "IMAGE_TOO_LARGE")
+    assert analyzer.calls == []
+
+
 def test_ca22_image_between_10_and_11mb_is_413_from_domain(client, analyzer):
     r = post(client, b"\xff\xd8\xff" + b"\x00" * (10 * MB + MB // 2))
     assert_error(r, 413, "IMAGE_TOO_LARGE")

@@ -288,6 +288,42 @@ describe("proxyRequest", () => {
     expect(res.status).toBe(413);
   });
 
+  it("una foto del tamaño máximo que acepta el servidor (10 MiB) atraviesa el reenvío completa (CA-17)", async () => {
+    const MAX_PHOTO = 10 * 1024 * 1024; // 10 MiB: el máximo del servidor para una foto (spec 01)
+    // multipart construido a mano (en jsdom el FormData de Node no serializa el `File` del entorno)
+    const boundary = "xBOUNDARYx";
+    const encoder = new TextEncoder();
+    const head = encoder.encode(
+      `--${boundary}\r\nContent-Disposition: form-data; name="room_type"\r\n\r\nsalon\r\n` +
+        `--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="foto.jpg"\r\nContent-Type: image/jpeg\r\n\r\n`,
+    );
+    const tail = encoder.encode(`\r\n--${boundary}--\r\n`);
+    const body = new Uint8Array(head.length + MAX_PHOTO + tail.length);
+    body.set(head, 0);
+    body.set(tail, head.length + MAX_PHOTO);
+    let received = 0;
+    const res = await call(
+      new Request("http://localhost:3000/api/v1/rooms/analyze", {
+        method: "POST",
+        headers: { "content-type": `multipart/form-data; boundary=${boundary}` },
+        body,
+      }),
+      (async (_: string, init: RequestInit) => {
+        const reader = (init.body as ReadableStream<Uint8Array>).getReader();
+        for (;;) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          received += value.byteLength;
+        }
+        return new Response("{}", { status: 200 });
+      }) as unknown as typeof fetch,
+    );
+    expect(res.status).toBe(200);
+    expect(received).toBeGreaterThan(MAX_PHOTO); // el multipart añade cabeceras...
+    expect(received).toBeLessThan(MAX_BODY_BYTES); // ...y aun así cabe en el tope del reenvío (11 MiB)
+    expect(MAX_BODY_BYTES - received).toBeGreaterThan(512 * 1024); // con holgura para el multipart
+  });
+
   it("devuelve 404 genérico para una ruta no permitida", async () => {
     const res = await call(new Request("http://localhost:3000/otra"), ok() as unknown as typeof fetch);
     expect(res.status).toBe(404);

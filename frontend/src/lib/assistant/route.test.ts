@@ -28,6 +28,7 @@ describe("screenFromPath", () => {
     });
     expect(screenFromPath(`/moves/${MOVE}/packing`)).toEqual({ route: "/moves/[id]/packing", moveId: MOVE });
     expect(screenFromPath(`/moves/${MOVE}/planner`)).toEqual({ route: "/moves/[id]/planner", moveId: MOVE });
+    expect(screenFromPath(`/moves/${MOVE}/budget`)).toEqual({ route: "/moves/[id]/budget", moveId: MOVE });
   });
 
   it("nunca envía el id real dentro de la ruta", () => {

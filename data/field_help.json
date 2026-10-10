@@ -1,5 +1,5 @@
 {
-  "version": "1.2.0",
+  "version": "1.3.0",
   "routes": {
     "/": {
       "fields": []
@@ -430,6 +430,118 @@
           "description": "Muestra únicamente las cajas delicadas, que llevan objetos frágiles y no se mezclan con las demás.",
           "examples": [],
           "common_mistakes": []
+        }
+      ]
+    },
+    "/moves/[id]/budget": {
+      "fields": [
+        {
+          "field_id": "budget_origin_municipality",
+          "label": "Municipio de origen",
+          "description": "El municipio desde el que sales. Escribe al menos dos letras y elige una sugerencia de la lista: solo se guarda el municipio, nunca la dirección. Sirve para estimar la distancia y la zona de precios.",
+          "examples": [
+            "Getafe",
+            "A Coruña (también vale La Coruña)"
+          ],
+          "common_mistakes": [
+            "Escribir una dirección en lugar del municipio",
+            "Escribir el nombre y no elegir la sugerencia de la lista"
+          ]
+        },
+        {
+          "field_id": "budget_destination_municipality",
+          "label": "Municipio de destino",
+          "description": "El municipio al que te mudas. Se elige de la lista de sugerencias igual que el de origen. Si es el mismo municipio, la distancia se considera local.",
+          "examples": [
+            "Alcalá de Henares"
+          ],
+          "common_mistakes": [
+            "Dejarlo sin elegir de la lista"
+          ]
+        },
+        {
+          "field_id": "budget_origin_floor",
+          "label": "Planta de origen",
+          "description": "La planta de la vivienda de origen: 0 es la planta baja y el máximo es 30. Solo suma coste si no hay ascensor y la planta es 1 o más.",
+          "examples": [
+            "0",
+            "3"
+          ],
+          "common_mistakes": [
+            "Contar el bajo como planta 1",
+            "Poner la planta del destino"
+          ]
+        },
+        {
+          "field_id": "budget_destination_floor",
+          "label": "Planta de destino",
+          "description": "La planta de la vivienda de destino: 0 es la planta baja y el máximo es 30. Solo suma coste si no hay ascensor y la planta es 1 o más.",
+          "examples": [
+            "0",
+            "5"
+          ],
+          "common_mistakes": [
+            "Contar el bajo como planta 1"
+          ]
+        },
+        {
+          "field_id": "budget_origin_elevator",
+          "label": "Ascensor en el origen",
+          "description": "Si el edificio de origen tiene ascensor. Con «No lo sé» el rango del presupuesto se amplía para cubrir las dos posibilidades.",
+          "examples": [],
+          "common_mistakes": [
+            "Marcar «Sí» cuando el ascensor es muy pequeño para los muebles grandes"
+          ]
+        },
+        {
+          "field_id": "budget_destination_elevator",
+          "label": "Ascensor en el destino",
+          "description": "Si el edificio de destino tiene ascensor. Con «No lo sé» el rango del presupuesto se amplía para cubrir las dos posibilidades.",
+          "examples": [],
+          "common_mistakes": []
+        },
+        {
+          "field_id": "budget_disassembly",
+          "label": "Desmontar y montar muebles",
+          "description": "Márcalo si necesitas que se desmonten y monten muebles (camas, armarios). Suma coste en los escenarios con empresa; por tu cuenta no se valora.",
+          "examples": [],
+          "common_mistakes": [
+            "Marcarlo cuando los muebles ya van sueltos"
+          ]
+        },
+        {
+          "field_id": "budget_diy_helpers",
+          "label": "Ayudantes",
+          "description": "Personas que te ayudan además de ti, de 0 a 6. Solo afecta al escenario «por tu cuenta»: con más ayuda se tarda menos horas y puede bastar menos alquiler de furgoneta.",
+          "examples": [
+            "0",
+            "3"
+          ],
+          "common_mistakes": [
+            "Contarte a ti entre los ayudantes"
+          ]
+        },
+        {
+          "field_id": "budget_diy_helpers_paid",
+          "label": "Ayudantes de pago",
+          "description": "Márcalo si pagarías a tus ayudantes. En ese caso se suma su coste por hora (con un mínimo de horas) al escenario «por tu cuenta».",
+          "examples": [],
+          "common_mistakes": [
+            "Marcarlo si te ayudan familiares o amigos sin cobrar"
+          ]
+        },
+        {
+          "field_id": "budget_distance_override",
+          "label": "Corregir la distancia",
+          "description": "Opcional. Si lo dejas vacío se estima una distancia aproximada (línea recta entre municipios con un factor de carretera). Si conoces los kilómetros por carretera, escríbelos aquí (de 1 a 3000) y se usarán en lugar de la estimación.",
+          "examples": [
+            "120",
+            "650"
+          ],
+          "common_mistakes": [
+            "Poner los km de ida y vuelta",
+            "Usar millas"
+          ]
         }
       ]
     },

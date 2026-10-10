@@ -47,6 +47,14 @@ export type PlannerItemCreate = S["PlannerItemCreateRequest"];
 export type PlannerProgress = S["PlannerProgressResponse"];
 export type PlannerPhase = S["Phase"];
 export type PlannerStatus = S["ItemStatus"];
+
+// Presupuesto orientativo (spec 11)
+export type BudgetInputs = S["BudgetInputsResponse"];
+export type BudgetInputsBody = S["BudgetInputsRequest"];
+export type Budget = S["BudgetResponse"];
+export type BudgetScenario = S["ScenarioResponse"];
+export type BudgetBreakdownLine = S["BreakdownLineResponse"];
+export type Municipality = S["MunicipalityResponse"];
 export type PlannerUrgency = S["Urgency"];
 export type HealthLive = S["HealthResponse"];
 export type HealthReady = S["ReadyResponse"];

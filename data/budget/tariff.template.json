@@ -1,0 +1,265 @@
+{
+  "tariff_version": 1,
+  "synthetic": false,
+  "currency": "EUR",
+  "prices_include_vat": true,
+  "sources": [
+    {
+      "id": "S1",
+      "kind": "tiendas_embalaje",
+      "collected_at": "YYYY-MM-DD",
+      "note": "mediana de N tiendas"
+    },
+    {
+      "id": "S2",
+      "kind": "presupuestos_empresas",
+      "collected_at": "YYYY-MM-DD",
+      "note": "N presupuestos reales, agregados (sin nombres de empresas)"
+    },
+    {
+      "id": "S3",
+      "kind": "alquiler_furgonetas",
+      "collected_at": "YYYY-MM-DD",
+      "note": "tarifas publicadas"
+    },
+    {
+      "id": "S4",
+      "kind": "supuesto_o_medicion",
+      "collected_at": "YYYY-MM-DD",
+      "note": "origen del factor de carretera"
+    }
+  ],
+  "params": {
+    "volume_uncertainty_pct": 10,
+    "distance": {
+      "road_factor": {
+        "value": 1.25,
+        "source_ids": [
+          "S4"
+        ],
+        "assumption": true
+      },
+      "local_max_km": 15,
+      "bands": [
+        {
+          "id": "local",
+          "max_km": 15
+        },
+        {
+          "id": "b50",
+          "max_km": 50
+        },
+        {
+          "id": "b150",
+          "max_km": 150
+        },
+        {
+          "id": "b400",
+          "max_km": 400
+        },
+        {
+          "id": "b800",
+          "max_km": 800
+        },
+        {
+          "id": "b_over",
+          "max_km": null
+        }
+      ]
+    },
+    "materials": {
+      "caja_pequena": {
+        "category": "packing_materials",
+        "unit": "ud",
+        "reference_product": "Caja de cartón 40×30×30 cm (0,036 m³)",
+        "min": 0,
+        "typical": 0,
+        "max": 0,
+        "source_ids": [
+          "S1"
+        ]
+      },
+      "caja_mediana": {
+        "category": "packing_materials",
+        "unit": "ud",
+        "reference_product": "Caja de cartón 50×35×35 cm (0,061 m³)",
+        "min": 0,
+        "typical": 0,
+        "max": 0,
+        "source_ids": [
+          "S1"
+        ]
+      },
+      "caja_grande": {
+        "category": "packing_materials",
+        "unit": "ud",
+        "reference_product": "Caja de cartón 60×40×40 cm (0,096 m³)",
+        "min": 0,
+        "typical": 0,
+        "max": 0,
+        "source_ids": [
+          "S1"
+        ]
+      },
+      "papel_embalar": {
+        "category": "packing_materials",
+        "unit": "kg",
+        "reference_product": "Papel de embalar, por kg",
+        "min": 0,
+        "typical": 0,
+        "max": 0,
+        "source_ids": [
+          "S1"
+        ]
+      },
+      "cinta_adhesiva": {
+        "category": "packing_materials",
+        "unit": "rollo",
+        "reference_product": "Rollo de cinta de embalar",
+        "min": 0,
+        "typical": 0,
+        "max": 0,
+        "source_ids": [
+          "S1"
+        ]
+      },
+      "plastico_burbuja": {
+        "category": "packing_materials",
+        "unit": "rollo",
+        "reference_product": "Rollo de plástico de burbuja de 1 × 10 m",
+        "min": 0,
+        "typical": 0,
+        "max": 0,
+        "source_ids": [
+          "S1"
+        ]
+      },
+      "film_estirable": {
+        "category": "furniture_protection",
+        "unit": "rollo",
+        "reference_product": "Rollo de film estirable",
+        "min": 0,
+        "typical": 0,
+        "max": 0,
+        "source_ids": [
+          "S1"
+        ]
+      },
+      "manta_proteccion": {
+        "category": "furniture_protection",
+        "unit": "ud",
+        "reference_product": "Manta de protección para mudanzas (compra)",
+        "min": 0,
+        "typical": 0,
+        "max": 0,
+        "source_ids": [
+          "S1"
+        ]
+      },
+      "cantonera": {
+        "category": "furniture_protection",
+        "unit": "ud",
+        "reference_product": "Cantonera de protección (pieza de esquina)",
+        "min": 0,
+        "typical": 0,
+        "max": 0,
+        "source_ids": [
+          "S1"
+        ]
+      }
+    },
+    "company": {
+      "per_band": {
+        "local": {
+          "min_job": {},
+          "fixed": {},
+          "per_m3": {}
+        },
+        "b50": {
+          "min_job": {},
+          "fixed": {},
+          "per_m3": {}
+        },
+        "b150": {
+          "min_job": {},
+          "fixed": {},
+          "per_m3": {}
+        },
+        "b400": {
+          "min_job": {},
+          "fixed": {},
+          "per_m3": {}
+        },
+        "b800": {
+          "min_job": {},
+          "fixed": {},
+          "per_m3": {}
+        },
+        "b_over": {
+          "min_job": {},
+          "fixed": {},
+          "per_m3": {}
+        }
+      },
+      "packing_per_m3": {},
+      "assembly_per_m3": {},
+      "stairs_per_floor_per_m3": {}
+    },
+    "diy": {
+      "vans": [
+        {
+          "id": "van_small",
+          "capacity_m3": 0,
+          "daily_rate": {},
+          "km_included_per_day": 0,
+          "extra_km": {}
+        }
+      ],
+      "fill_factor": {
+        "value": 0.75,
+        "assumption": true
+      },
+      "productivity_m3_per_person_hour": {
+        "value": 0,
+        "assumption": true
+      },
+      "hours_per_day": {
+        "value": 8,
+        "assumption": true
+      },
+      "avg_speed_kmh": {
+        "value": 0,
+        "assumption": true
+      },
+      "local_km_default": {
+        "value": 15,
+        "assumption": true
+      },
+      "fuel_price_l": {},
+      "consumption_l100": {},
+      "helper_hourly_rate": {},
+      "helper_min_hours": {
+        "value": 4,
+        "assumption": true
+      },
+      "max_loads": {
+        "value": 5,
+        "assumption": true
+      }
+    },
+    "zones": {
+      "default": {
+        "min": 1,
+        "typical": 1,
+        "max": 1
+      },
+      "by_province": {
+        "28": {
+          "min": 1,
+          "typical": 1,
+          "max": 1
+        }
+      }
+    }
+  }
+}

@@ -143,3 +143,7 @@ class EstimateNotSupportedError(DomainError):
 
 class NoInventoryError(DomainError):
     """La mudanza no tiene inventario del que calcular volumen ni cajas."""
+
+
+class BudgetUnavailableError(DomainError):
+    """No hay tarifario o catálogo de municipios cargado: el presupuesto no está disponible."""

@@ -2,6 +2,7 @@
 
 from abc import ABC, abstractmethod
 
+from moveeasy.domain.budget_tariff import Tariff
 from moveeasy.domain.geo import Municipality
 
 
@@ -20,3 +21,11 @@ class MunicipalityCatalog(ABC):
     @abstractmethod
     def search(self, query: str, limit: int) -> list[Municipality]:
         """`InvalidSearchQueryError` si el texto o el límite no son válidos."""
+
+
+class TariffProvider(ABC):
+    """Tarifario cargado y validado al arrancar. Solo lectura."""
+
+    @abstractmethod
+    def get_tariff(self) -> Tariff:
+        """`BudgetUnavailableError` si no hay tarifario (la app arranca sin presupuesto)."""

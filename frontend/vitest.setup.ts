@@ -28,3 +28,19 @@ if (!URL.createObjectURL) {
   URL.createObjectURL = vi.fn(() => "blob:http://localhost:3000/preview");
   URL.revokeObjectURL = vi.fn();
 }
+
+// jsdom no tiene `createImageBitmap` ni canvas (spec 10): se simulan para que el adaptador REAL del
+// preprocesado de fotos (`lib/photo/browser.ts`) corra en las pruebas de pantallas. Una foto
+// simulada mide 3000×2000 y el JPEG resultante pesa 1000 bytes. Una prueba concreta puede
+// cambiarlo con `vi.stubGlobal("createImageBitmap", ...)`.
+if (typeof globalThis.createImageBitmap !== "function") {
+  globalThis.createImageBitmap = (async () => ({ width: 3000, height: 2000, close() {} })) as unknown as typeof createImageBitmap;
+}
+HTMLCanvasElement.prototype.getContext = (() => ({
+  fillStyle: "",
+  fillRect() {},
+  drawImage() {},
+})) as unknown as HTMLCanvasElement["getContext"];
+HTMLCanvasElement.prototype.toBlob = function toBlob(callback: BlobCallback, type?: string) {
+  callback(new Blob([new Uint8Array(1000)], { type: type ?? "image/jpeg" }));
+};

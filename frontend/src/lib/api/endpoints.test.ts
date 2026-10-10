@@ -30,7 +30,8 @@ describe("endpoints tipados", () => {
     expect(path).toBe("/api/v1/rooms/analyze");
     expect(options.method).toBe("POST");
     expect(options.form.get("room_type")).toBe("salon");
-    expect((options.form.get("file") as File).name).toBe("salon.jpg");
+    // Siempre nombre normalizado: el original del dispositivo puede llevar datos personales (spec 10)
+    expect((options.form.get("file") as File).name).toBe("foto.jpg");
   });
 
   it("estimatePacking envía el JSON tal cual", async () => {

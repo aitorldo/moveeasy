@@ -342,23 +342,23 @@ significa abrir `F12` **antes** de hacer la acción y activar *Preserve log*. Ca
 #### PM-E01 · Foto válida con el proveedor *fake* (dev)
 - **Valida:** CA-7 (spec 04); spec 01 CA-21; deployment (proveedor *fake* en dev).
 - **Precondiciones:** P-00, sesión (`demo`).
-- **Pasos:** 1. Ve a `/analyze`. 2. **Tipo de habitación:** `Salón`. 3. **Foto de la habitación:** elige `docs/ejemplos/habitacion-valida.jpg`. 4. Comprueba la vista previa y pulsa **Analizar foto**. 5. Pulsa **Ver respuesta cruda (JSON)**. 6. DevTools → Network: `POST /api/v1/rooms/analyze` (pestaña *Payload*).
-- **Esperado:** aparece una vista previa con texto alternativo «Vista previa de la foto seleccionada: habitacion-valida.jpg» (la URL de la imagen es `blob:...`); el botón pasa a «Analizando…» y tras un instante sale **Resultado**: «Volumen total estimado: **3.65 m³** · 11 tipos de objeto» y la tabla **Objetos detectados** con 11 filas: «Sofa 3 plazas» (1 · 2.00 m³), «Mueble tv» (1 · 0.60), «Mesa centro» (1 · 0.30), «Ropa del armario» («≈ 20 unidades» · 0.30), «Televisor» (1 · 0.20, frágil), «Lampara pie» (1 · 0.10, frágil), «Libros de la estantería» («≈ 90 unidades» · 0.09), dos filas «sin catalogar, volumen estimado» (0.03 cada una), «Copas de cristal» (6 · 0.01, frágil) y «Cuadro enmarcado» (1 · 0.00, frágil), todos con confianza `alta` (el nombre es la etiqueta del *fake*, sin tildes). El JSON crudo se ve como texto, con `"catalog_version": "2.0.0"`. En Network: petición `multipart/form-data` con `file` y `room_type=salon` → `200`. La cuota sube en 1 (ver PM-G01).
+- **Pasos:** 1. Ve a `/analyze`. 2. **Tipo de habitación:** `Salón`. 3. Pulsa **Elegir archivo** (en el móvil, «Elegir foto de la galería») y escoge `docs/ejemplos/habitacion-valida.jpg`. 4. Espera a «Foto lista» (spec 10: la foto se reduce en el navegador), comprueba la vista previa y pulsa **Analizar foto**. 5. Pulsa **Ver respuesta cruda (JSON)**. 6. DevTools → Network: `POST /api/v1/rooms/analyze` (pestaña *Payload*).
+- **Esperado:** aparece una vista previa con texto alternativo «Vista previa de la foto seleccionada» (la URL de la imagen es `blob:...`; el fichero subido se llama `foto.jpg`); el botón pasa a «Analizando…» y tras un instante sale **Resultado**: «Volumen total estimado: **3.65 m³** · 11 tipos de objeto» y la tabla **Objetos detectados** con 11 filas: «Sofa 3 plazas» (1 · 2.00 m³), «Mueble tv» (1 · 0.60), «Mesa centro» (1 · 0.30), «Ropa del armario» («≈ 20 unidades» · 0.30), «Televisor» (1 · 0.20, frágil), «Lampara pie» (1 · 0.10, frágil), «Libros de la estantería» («≈ 90 unidades» · 0.09), dos filas «sin catalogar, volumen estimado» (0.03 cada una), «Copas de cristal» (6 · 0.01, frágil) y «Cuadro enmarcado» (1 · 0.00, frágil), todos con confianza `alta` (el nombre es la etiqueta del *fake*, sin tildes). El JSON crudo se ve como texto, con `"catalog_version": "2.0.0"`. En Network: petición `multipart/form-data` con `file` y `room_type=salon` → `200`. La cuota sube en 1 (ver PM-G01).
 - **Verificado por el autor:** ✔ Playwright y curl (totales de 3.65 m³ y 11 objetos comprobados el 2026-10-04; la versión anterior de este caso, con 5 objetos y 3.20 m³, quedó obsoleta al ampliar el *fake* en la spec 06).
 - ☐ OK  ☐ KO  Notas: ______
 
 #### PM-E02 · Fichero de tipo no permitido
 - **Valida:** CA-7 y RN-7 (spec 04); spec 01 CA-13.
 - **Pasos:** en `/analyze` elige `docs/ejemplos/tipo-no-permitido.gif`. (Si el selector de ficheros no te deja elegirlo, cambia el filtro a «Todos los archivos».) Mira Network.
-- **Esperado:** alerta «Formato no admitido. Usa una foto JPEG, PNG o WEBP.»; el botón **Analizar foto** queda deshabilitado; **no** hay ninguna petición `POST /rooms/analyze`.
-- **Verificado por el autor:** ✔ Playwright.
+- **Esperado:** alerta «Formato no compatible. Usa JPG, PNG o WebP.»; el botón **Analizar foto** queda deshabilitado; **no** hay ninguna petición `POST /rooms/analyze`.
+- **Verificado por el autor:** ✔ Playwright (antes de la spec 10; el texto del mensaje cambió: **pendiente de reverificar**).
 - ☐ OK  ☐ KO  Notas: ______
 
 #### PM-E03 · Fichero demasiado grande
-- **Valida:** RN-7 (spec 04); spec 01 (límite 10 MB).
-- **Pasos:** genera `head -c 11000000 /dev/zero > /tmp/grande.jpg` y elígelo en `/analyze`. Mira Network.
-- **Esperado:** alerta «La foto pesa más de 10 MB. Elige una más pequeña...»; sin petición. (Prueba complementaria del servidor, con curl: `curl -s -i -X POST http://localhost:3000/api/v1/rooms/analyze -H "Authorization: Bearer <token>" -F room_type=salon -F file=@/tmp/grande.jpg` → `413 IMAGE_TOO_LARGE`; con un fichero de 12 MB (`head -c 12000000 /dev/zero > /tmp/enorme.jpg`) el propio proxy de Next lo corta antes con `413 PAYLOAD_TOO_LARGE`; en ambos casos sin traza.)
-- **Verificado por el autor:** ✔ Playwright (cliente, con 10 MB + 1 byte) y curl (413 del servidor; también el 413 propio del proxy de Next por encima de 11 MB).
+- **Valida:** RN-7 (spec 04); spec 01 (límite 10 MB del servidor); spec 10 (el cliente solo rechaza antes de decodificar por encima de 30 MB).
+- **Pasos:** 1. Genera `head -c 31000000 /dev/zero > /tmp/enorme.jpg` y elígelo en `/analyze`. Mira Network. 2. Prueba del servidor, con curl: `head -c 11000000 /dev/zero > /tmp/grande.jpg` y `curl -s -i -X POST http://localhost:3000/api/v1/rooms/analyze -H "Authorization: Bearer <token>" -F room_type=salon -F file=@/tmp/grande.jpg`.
+- **Esperado:** 1. alerta «Archivo demasiado grande. Elige una foto más pequeña.»; sin petición. Una foto real de 11 MB **no** se rechaza en el cliente: se reduce y se sube reducida. 2. `413 IMAGE_TOO_LARGE` del servidor (con un fichero de 12 MB, el propio proxy de Next lo corta con `PAYLOAD_TOO_LARGE`).
+- **Verificado por el autor:** ✔ curl (413 del servidor) antes de la spec 10; la parte del cliente cambió: **pendiente de reverificar**.
 - ☐ OK  ☐ KO  Notas: ______
 
 #### PM-E04 · Foto que no es una habitación
@@ -371,8 +371,8 @@ significa abrir `F12` **antes** de hacer la acción y activar *Preserve log*. Ca
 #### PM-E05 · Contenido que no es imagen con extensión válida
 - **Valida:** spec 04 §10; spec 01 CA-13 (firma que no coincide).
 - **Pasos:** `printf 'esto no es una imagen' > /tmp/falsa.jpg`, elígelo en `/analyze` y pulsa **Analizar foto**.
-- **Esperado:** el cliente lo deja pasar (cumple tipo y tamaño) y el servidor lo rechaza: alerta «La imagen no es válida o está dañada.»; Network: `400 INVALID_IMAGE` (sin traza ni nombres de clase). La cuota **no** baja y el botón sigue activo.
-- **Verificado por el autor:** ✔ Playwright.
+- **Esperado:** spec 10: el navegador no puede decodificarlo, así que **no se envía nada**: alerta «Formato no compatible. Usa JPG, PNG o WebP.» y «Analizar foto» deshabilitado. El rechazo del servidor (`400 INVALID_IMAGE` si el contenido no coincide con lo declarado; sin traza ni nombres de clase) se comprueba con curl: `curl -s -i -X POST http://localhost:3000/api/v1/rooms/analyze -H "Authorization: Bearer <token>" -F room_type=salon -F "file=@/tmp/falsa.jpg;type=image/jpeg"`. La cuota **no** baja.
+- **Verificado por el autor:** ✔ Playwright antes de la spec 10; el comportamiento del cliente cambió: **pendiente de reverificar**.
 - ☐ OK  ☐ KO  Notas: ______
 
 #### PM-E06 · Fallo del proveedor (clave de Gemini inválida)
@@ -1877,6 +1877,72 @@ Después: `REGISTRATION_MODE=open`, reinicia, comprueba el log y `/config/public
 
 **Exposición temporal (túnel en pro):** deja `closed`, crea antes las cuentas necesarias con el CLI y cierra el túnel al terminar.
 
+### Bloque Z — Fotos desde el móvil (spec 10)
+
+> **Todos estos casos están pendientes de ejecución por el autor**: la lógica está cubierta por tests automáticos
+> (preprocesado con un navegador simulado, saneado del servidor con un JPEG con GPS real, tamaño máximo a través del
+> reenvío), pero la cámara, el selector y los navegadores reales solo se ven en un móvil. **Acceso desde el móvil
+> (spec 03c, no hay otro mecanismo):** un **túnel HTTPS** hacia el frontend (p. ej. ngrok).
+> En dev pon su dominio, sin `https://` ni puerto, en `WEB_ALLOWED_DEV_ORIGINS` de `.env.dev` y reinicia
+> (`make dev`); sin eso Next bloquea sus recursos y la página se queda en «Cargando…». Si el captcha está activo,
+> el dominio va también en `CAPTCHA_ALLOWED_HOSTNAMES` y en el widget de Cloudflare. En pro, el túnel es temporal:
+> deja el registro en `closed`, usa una **cuenta de pruebas creada con el CLI** (`make create-user`; nunca la del TFM)
+> y cierra el túnel al terminar. **No hay modo LAN**: compose publica solo en `127.0.0.1`. En dev la visión es
+> simulada; con Gemini real solo en `make pro` (gasta cuota). No cambies ningún override de cuota.
+
+#### PM-Z01 · Hacer foto con la cámara (Android Chrome e iPhone Safari)
+- **Valida:** CA-1, CA-3, CA-12. **Pasos:** 1. Entra con la cuenta de pruebas por el túnel y abre `/analyze`. 2. Toca «Hacer foto de la habitación» y haz una foto vertical. 3. Repite con una horizontal.
+- **Esperado:** Se abre la cámara del sistema (trasera). Tras aceptar, «Procesando la foto…» y luego «Foto lista (… KB/MB)» con la miniatura **bien orientada**; el foco vuelve al botón «Hacer foto». «Analizar foto» se activa solo entonces.
+- **Verificado por el autor:** **Pendiente de ejecución por el autor.**
+- ☐ OK  ☐ KO  Notas (modelo de móvil y navegador): ______
+
+#### PM-Z02 · Elegir de la galería, sustituir y quitar
+- **Valida:** CA-1, CA-5, CA-6, CA-7. **Pasos:** 1. «Elegir foto de la galería» y escoge una foto (el selector **no** deja marcar varias). 2. Toca «Cambiar foto» y elige otra. 3. Toca «Quitar foto».
+- **Esperado:** El texto «Se analiza una foto cada vez» está a la vista. Al sustituir se anuncia «Foto sustituida» y queda **una** miniatura. Al quitar desaparece, se anuncia «Foto quitada» y «Analizar foto» vuelve a estar deshabilitado con el motivo escrito.
+- **Verificado por el autor:** **Pendiente de ejecución por el autor.**
+- ☐ OK  ☐ KO  Notas: ______
+
+#### PM-Z03 · Peso y metadatos de la foto subida
+- **Valida:** CA-3, CA-4, CA-9, CA-10. **Pasos:** 1. En un móvil con la **ubicación activada** en la cámara, haz una foto y sube su análisis. 2. En un navegador de **escritorio**, elige una foto con GPS, haz clic derecho en la miniatura → «Guardar imagen como…» (es exactamente el JPEG que se sube) y ejecuta `exiftool foto.jpg` sobre ese archivo. 3. Mira el peso en DevTools → Network (`POST /api/v1/rooms/analyze`).
+- **Esperado:** El JPEG reducido **no tiene GPS ni EXIF** y su lado largo es ≤ 1600 px; pesa **< 1,5 MB** (una foto de móvil moderno ronda varios MB). El nombre del archivo subido es `foto.jpg`, no el del dispositivo.
+- **Verificado por el autor:** **Pendiente de ejecución por el autor.**
+- ☐ OK  ☐ KO  Notas (peso original → peso subido): ______
+
+#### PM-Z04 · Cancelar la cámara, permiso denegado y archivos no válidos
+- **Valida:** CA-7, CA-8. **Pasos:** 1. Abre la cámara y cancela con una foto ya elegida. 2. Deniega el permiso de cámara en los ajustes del sistema e intenta «Hacer foto». 3. En escritorio, elige un `.heic` y un archivo de texto renombrado a `.jpg`. 4. Elige una foto de más de 30 MB si la tienes.
+- **Esperado:** 1. La foto actual no cambia. 2. Mensaje claro (la cámara del sistema no está disponible o el sistema pide el permiso); siempre queda la galería. 3. «Formato no compatible. Usa JPG, PNG o WebP.» y nada se envía. 4. «Archivo demasiado grande. Elige una foto más pequeña.» antes de decodificar.
+- **Verificado por el autor:** **Pendiente de ejecución por el autor.**
+- ☐ OK  ☐ KO  Notas: ______
+
+#### PM-Z05 · Red lenta, cortes y cuota
+- **Valida:** casos límite 17 y 18. **Pasos:** 1. Con DevTools (o el modo avión a mitad de subida) simula red lenta/offline y pulsa «Analizar foto». 2. Recupera la red y reintenta. 3. En `make dev`, agota la cuota de la cuenta de pruebas (`RATE_LIMIT_ANALYZE_USER=2/minute` es más rápido que cambiar overrides).
+- **Esperado:** Mensaje claro («No se puede conectar…» o «Demasiados intentos…») **sin perder la foto elegida**; el reintento funciona. Con cuota agotada, el mensaje de la 03b y la foto sigue ahí.
+- **Verificado por el autor:** **Pendiente de ejecución por el autor.**
+- ☐ OK  ☐ KO  Notas: ______
+
+#### PM-Z06 · Escritorio, teclado y lector de pantalla
+- **Valida:** CA-2, CA-12. **Pasos:** 1. En Chrome de escritorio abre `/analyze`. 2. Recorre la pantalla solo con `Tab`, `Intro` y `Espacio`. 3. Con un lector (NVDA/VoiceOver) elige una foto, sustitúyela y quítala.
+- **Esperado:** **No** aparece «Hacer foto» (solo «Elegir archivo»). Todos los botones son operables con teclado, con foco visible. El lector anuncia «Procesando la foto…», «Foto lista…», «Foto sustituida» y «Foto quitada»; la miniatura tiene texto alternativo. Las entradas de archivo ocultas no aparecen en el orden de tabulación.
+- **Verificado por el autor:** **Pendiente de ejecución por el autor.**
+- ☐ OK  ☐ KO  Notas: ______
+
+#### PM-Z07 · Foto del tamaño máximo a través del reenvío (pro local)
+- **Valida:** CA-17. **Pasos:** con `make pro`, sube por la API una foto JPEG válida de ≈ 10 MB (por ejemplo, un JPEG con relleno tras el final del archivo) con `curl -F file=@grande.jpg -F room_type=salon -H "Authorization: Bearer <token>" http://localhost:3001/api/v1/rooms/analyze`.
+- **Esperado:** `200` (no `413` ni un corte de conexión). Con un byte más de 10 MiB, `413 IMAGE_TOO_LARGE`. En Cloud Run (Fase B) hay que comprobar además el límite de petición vigente.
+- **Verificado por el autor:** **Pendiente de ejecución por el autor.**
+- ☐ OK  ☐ KO  Notas: ______
+
+#### PM-Z08 · Ayuda del asistente sobre la foto
+- **Valida:** CA-15. **Pasos:** en `/analyze` y en una habitación, abre el asistente y pregunta «¿cómo hago bien la foto?» y «¿puedo subir varias fotos?».
+- **Esperado:** Explica cámara o galería, **una foto cada vez**, que se reduce y se quitan los datos de ubicación, y que para armarios o estanterías se hacen fotos de detalle por separado. No cita límites de tamaño.
+- **Verificado por el autor:** **Pendiente de ejecución por el autor.**
+- ☐ OK  ☐ KO  Notas: ______
+
+#### PM-Z09 · Calibración de la resolución
+- **Valida:** CA-16. Ver `docs/calibracion-fotos.md` (incluye qué fotos aportar, qué anotar y la decisión pendiente sobre dónde usar Gemini real).
+- **Verificado por el autor:** **Pendiente de ejecución por el autor.**
+- ☐ OK  ☐ KO  Notas: ______
+
 ## 5. Registro de resultados y hallazgos
 
 ### 5.1 Plantilla de registro (copia esta tabla en tu informe)
@@ -1933,14 +1999,14 @@ tuyos.
 El encabezado de la guía dice «Casos ejecutados: N de M; pendientes del autor: K». **M** es el número de casos
 (`grep -c '^#### PM-' docs/pruebas-manuales.md`), **N** los que llevan «Verificado por el autor: ✔» (aunque una parte
 concreta sea no verificable en local, y así se indica en el caso) y **K = M − N** los que no pueden ejecutarse sin
-algo que el autor aún no tiene. Hoy son 54: PM-E07 (Gemini real, spec 04), PM-J03 (lector de pantalla, spec 04),
+algo que el autor aún no tiene. Hoy son 63: PM-E07 (Gemini real, spec 04), PM-J03 (lector de pantalla, spec 04),
 PM-M06 y PM-M07 (Gemini real, spec 06), PM-R05 (lector de pantalla, spec 06), PM-S07 (fallos reales de
-Supabase, spec 05a) PM-T10 a PM-T13 (Gemini real y Supabase, spec 07a), PM-U06 (Gemini real, spec 07b) PM-V01 a PM-V08 (etiquetas de cajas, spec 08) y PM-W01 a PM-W14 (planificador, spec 09) y PM-X01 a PM-X09 (herramientas del checklist, spec 07c) y PM-Y01 a PM-Y12 (control de registro y captcha, spec 03c): estos últimos, redactados y automatizados, sin ejecutar a mano todavía. Ningún caso se marca ☐ OK sin que
+Supabase, spec 05a) PM-T10 a PM-T13 (Gemini real y Supabase, spec 07a), PM-U06 (Gemini real, spec 07b) PM-V01 a PM-V08 (etiquetas de cajas, spec 08) y PM-W01 a PM-W14 (planificador, spec 09) y PM-X01 a PM-X09 (herramientas del checklist, spec 07c) y PM-Y01 a PM-Y12 (control de registro y captcha, spec 03c) y PM-Z01 a PM-Z09 (fotos desde el móvil, spec 10): estos últimos, redactados y automatizados, sin ejecutar a mano todavía. Ningún caso se marca ☐ OK sin que
 alguien lo haya ejecutado: las casillas son para quien repita la guía.
 
 ## 6. Trazabilidad
 
-Leyenda: **PM-xx** = caso manual de esta guía (los bloques M a R son de la spec 06; la L es de la 03b; la T, de la 07a; la U, de la 07b; la V, de la 08; la W, de la 09; la X, de la 07c; la Y, de la 03c); **Auto** = lo cubren los tests automáticos del repo (`pytest`,
+Leyenda: **PM-xx** = caso manual de esta guía (los bloques M a R son de la spec 06; la L es de la 03b; la T, de la 07a; la U, de la 07b; la V, de la 08; la W, de la 09; la X, de la 07c; la Y, de la 03c; la Z, de la 10); **Auto** = lo cubren los tests automáticos del repo (`pytest`,
 `vitest`, `e2e`), sin paso manual útil; **NVL** = no verificable en local (queda para la Fase B).
 
 ### Spec 06 — Inventario por habitación, análisis ampliado y plan de cajas
@@ -2120,6 +2186,30 @@ la entrada del CA-15.
 | AC-15 runbook, checklist y README | este bloque Y y el README |
 | AC-16 verificación manual con claves de prueba y reales | PM-Y05 a PM-Y11 (**pendiente del autor**) |
 | AC-17 cobertura y CI sin llamar a Cloudflare | Auto (`make lint`, `make test`) |
+
+### Spec 10 — Fotos desde el móvil
+
+| Criterio | Casos / cobertura |
+|---|---|
+| CA-1 «Hacer foto» abre la cámara; galería con una foto | PM-Z01, PM-Z02; Auto (vitest) |
+| CA-2 escritorio sin «Hacer foto» | PM-Z06; Auto (vitest) |
+| CA-3 JPEG ≤ lado largo, orientado, sin metadatos | PM-Z01, PM-Z03; Auto (vitest, pytest) |
+| CA-4 peso < 1,5 MB (calibrado) | PM-Z03, PM-Z09 (**pendiente del autor**) |
+| CA-5 una foto cada vez; sustituir o quitar | PM-Z02; Auto (vitest) |
+| CA-6 sin fugas al quitar o sustituir | PM-Z02; Auto (vitest) |
+| CA-7 «Analizar» solo con la foto lista | PM-Z02, PM-Z04; Auto (vitest) |
+| CA-8 servidor: 400/413/415 claros | PM-Z04; Auto (pytest) |
+| CA-9 sin metadatos hacia el proveedor (JPEG con GPS real) | PM-Z03; Auto (pytest) |
+| CA-10 nombre original ni enviado ni registrado | PM-Z03; Auto (vitest, pytest) |
+| CA-11 las fotos no se guardan | Auto (pytest) |
+| CA-12 accesibilidad | PM-Z01, PM-Z06; Auto (vitest, axe) |
+| CA-13 guía de pruebas con móvil | este bloque Z |
+| CA-14 cobertura y CI | Auto (`make lint`, `make test`, `make web-test`) |
+| CA-15 ayudas de campo | PM-Z08; Auto (pytest) |
+| CA-16 calibración | PM-Z09 (**pendiente del autor**) |
+| CA-17 foto del tamaño máximo a través de `/api/*` | PM-Z07; Auto (pytest, vitest) |
+| CA-18 sin copia de límites, sin endpoint nuevo, `/config/public` intacto | Auto (revisión de código, pytest) |
+| CA-19 pruebas con cuenta de pruebas, acceso existente y cuota sin tocar | PM-Z01 a PM-Z07 (**pendiente del autor**) |
 
 ### Spec 03b — Controles de coste
 

@@ -1,7 +1,7 @@
 // GENERADO por scripts/gen-field-help.mjs desde data/field_help.json. No editar a mano:
 // ejecuta `make catalog-types`.
 
-export const FIELD_HELP_VERSION = "1.1.0";
+export const FIELD_HELP_VERSION = "1.2.0";
 
 /** Plantilla de ruta -> identificadores de campo con ayuda (contenido en el servidor). */
 export const FIELD_HELP_IDS: Readonly<Record<string, readonly string[]>> = {

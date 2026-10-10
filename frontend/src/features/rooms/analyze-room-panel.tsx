@@ -3,7 +3,7 @@
 import type { FormEvent } from "react";
 
 import { QuotaPanel } from "@/features/account/quota-panel";
-import { PhotoFields } from "@/features/analysis/photo-fields";
+import { PhotoCapture } from "@/features/analysis/photo-capture";
 import { usePhotoAnalysis } from "@/features/analysis/use-photo-analysis";
 import type { RoomAnalysis, RoomType } from "@/lib/api/types";
 
@@ -30,7 +30,7 @@ export function AnalyzeRoomPanel({
       </h2>
       {photo.quota ? <QuotaPanel quota={photo.quota} /> : null}
       <form onSubmit={onSubmit} noValidate aria-label="Subir una foto para analizar" className="space-y-3">
-        <PhotoFields photo={photo} idPrefix="room-photo" helpId="room_photo" />
+        <PhotoCapture photo={photo} idPrefix="room-photo" helpId="room_photo" />
       </form>
     </section>
   );

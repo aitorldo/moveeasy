@@ -126,3 +126,12 @@ def test_third_party_warnings_still_get_through(capsys):
     configure_logging("INFO", json_format=True)
     logging.getLogger("httpx").warning("algo va mal")
     assert "algo va mal" in capsys.readouterr().out
+
+
+def test_pillow_debug_logs_are_silenced_because_they_dump_exif_values():
+    """Spec 10 §5.5.7: Pillow en DEBUG vuelca cada etiqueta EXIF (marca, GPS...) al decodificar."""
+    from moveeasy.infrastructure.logging import configure_logging
+
+    configure_logging("DEBUG", json_format=False)
+    assert logging.getLogger("PIL").getEffectiveLevel() >= logging.WARNING
+    assert not logging.getLogger("PIL.TiffImagePlugin").isEnabledFor(logging.DEBUG)

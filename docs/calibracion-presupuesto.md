@@ -5,8 +5,7 @@ el 70 %** de los presupuestos reales de contraste caigan dentro del rango `[min,
 correspondiente (o se documente por qué no y qué se ajustó). **La muestra es pequeña y se declara como tal.**
 
 > **Estado: plantilla por rellenar.** Hasta que el autor aporte el tarifario real y los presupuestos de contraste
-> (paso 11 de la spec), el repositorio solo contiene un tarifario FICTICIO de tests y un catálogo de municipios
-> SINTÉTICO. Con datos sintéticos el script avisa de que el resultado **no es una calibración**.
+> (paso 11 de la spec), el repositorio solo contiene un tarifario FICTICIO de tests. Con un tarifario sintético el script avisa de que el resultado **no es una calibración**.
 
 ## Procedimiento
 

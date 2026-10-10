@@ -2,19 +2,20 @@
 """Genera `data/geo/municipalities.v1.json` desde un FICHERO PLANO (spec 11 §8).
 
     python scripts/build_municipality_catalog.py entrada.csv [--out data/geo/municipalities.v1.json]
-        [--source "Nomenclátor Geográfico de Municipios y Entidades de Población (CNIG/IGN), fecha"]
-        [--synthetic]
+        [--source "texto del origen"] [--attribution "texto de atribución"] [--synthetic]
 
 Entrada: CSV UTF-8 con las columnas `ine_code,name,name_variants,lat,lon,population`
 (`name_variants` separadas por `|`: denominaciones cooficiales). La provincia y la comunidad
 autónoma se derivan de los dos primeros dígitos del código INE. El CSV se obtiene exportando el
 Nomenclátor del CNIG/IGN (distribuido en formato MDB; p. ej. con `mdb-export`) a ese formato.
 
-LICENCIA: el repositorio NO incluye datos reales hasta que se confirmen las condiciones de uso
-del CNIG/IGN (Condiciones_licenciaUso_IGN.pdf, CC BY 4.0 con atribución). Con `--synthetic` el
-fichero se marca como datos de prueba: la aplicación los rechaza en producción. El resultado
-se valida con las mismas reglas que usa la aplicación al arrancar. Solo desarrollo; no hace
-ninguna llamada de red.
+El repositorio lleva `data/geo/municipalities.csv`: un FICHERO PLANO con una selección de municipios
+del TFM (códigos INE y coordenadas aproximadas del núcleo principal; no es el Nomenclátor completo).
+El catálogo completo del CNIG/IGN (Condiciones_licenciaUso_IGN.pdf, CC BY 4.0 con atribución) solo
+se incluirá cuando se confirmen sus condiciones de uso: se generaría con este mismo script y su
+`--attribution`. Con `--synthetic` el fichero se marca como datos de prueba: la aplicación los
+rechaza en producción. El resultado se valida con las mismas reglas que usa la aplicación al
+arrancar. Solo desarrollo; no hace ninguna llamada de red.
 """
 
 import argparse
@@ -91,31 +92,36 @@ def read_rows(path: Path) -> list[dict[str, object]]:
     return municipalities
 
 
-def build(rows: list[dict[str, object]], source: str, synthetic: bool) -> dict[str, object]:
+def build(
+    rows: list[dict[str, object]], source: str, attribution: str, synthetic: bool
+) -> dict[str, object]:
     ordered = sorted(rows, key=lambda m: str(m["ine_code"]))
     return {
         "catalog_version": 1,
         "synthetic": synthetic,
         "source": source,
+        "attribution": attribution,
         "municipalities": ordered,
     }
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Genera el catálogo de municipios desde un CSV.")
-    parser.add_argument("csv", type=Path)
+    parser.add_argument(
+        "csv", type=Path, nargs="?", default=ROOT / "data" / "geo" / "municipalities.csv"
+    )
     parser.add_argument(
         "--out", type=Path, default=ROOT / "data" / "geo" / "municipalities.v1.json"
     )
     parser.add_argument("--source", default="")
+    parser.add_argument("--attribution", default="")
     parser.add_argument("--synthetic", action="store_true", help="marca los datos como de prueba")
     args = parser.parse_args(argv)
-    source = args.source or (
-        "DATOS SINTÉTICOS DE PRUEBA (no son municipios reales)" if args.synthetic else ""
-    )
+    source = args.source or ("DATOS SINTÉTICOS DE PRUEBA" if args.synthetic else "")
     if not source:
-        parser.error("indica --source con el nombre, la fecha y la licencia del origen real")
-    catalog = build(read_rows(args.csv), source, args.synthetic)
+        parser.error("indica --source con el nombre, la fecha y la licencia del origen")
+    attribution = args.attribution or source
+    catalog = build(read_rows(args.csv), source, attribution, args.synthetic)
     try:
         validate_municipality_catalog(catalog)
     except InvalidMunicipalityCatalogError as error:

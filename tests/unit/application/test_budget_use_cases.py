@@ -48,10 +48,14 @@ def mun(code, name, lat, lon):
 
 
 class IndexCatalog:
-    synthetic = True
+    synthetic = False
+    attribution = "Municipios de prueba (atribución de ejemplo)"
 
     def __init__(self, *municipalities):
         self.index = MunicipalityIndex(municipalities)
+
+    def browse(self, limit):
+        return self.index.browse(limit)
 
     def get(self, code):
         return self.index.get(code)
@@ -61,9 +65,9 @@ class IndexCatalog:
 
 
 MUNICIPALITIES = (
-    mun("28901", "Madrid", 40.4168, -3.7038),
-    mun("08901", "Barcelona", 41.3874, 2.1686),
-    mun("07901", "Palma", 39.5696, 2.6502),
+    mun("28079", "Madrid", 40.4168, -3.7038),
+    mun("08019", "Barcelona", 41.3874, 2.1686),
+    mun("07040", "Palma", 39.5696, 2.6502),
 )
 SUMMARY = PlanSummary(
     volume_m3=Decimal(20),
@@ -73,7 +77,7 @@ SUMMARY = PlanSummary(
     provisional_count=0,
     has_estimated_items=False,
 )
-ENTRIES = BudgetInputs("28901", "08901", origin_floor=3, origin_elevator=Elevator.NO)
+ENTRIES = BudgetInputs("28079", "08019", origin_floor=3, origin_elevator=Elevator.NO)
 
 
 class Env:
@@ -168,7 +172,7 @@ async def test_ac01_delete_removes_the_inputs(env):
 
 @pytest.mark.parametrize(
     "entries",
-    [BudgetInputs("99999", "08901"), BudgetInputs("28901", ""), BudgetInputs("28901", "0890x")],
+    [BudgetInputs("99999", "08019"), BudgetInputs("28079", ""), BudgetInputs("28079", "0890x")],
 )
 async def test_case5_unknown_malformed_or_empty_municipality_codes_are_rejected(env, entries):
     move = await env.new_move()
@@ -227,7 +231,7 @@ async def test_case24_changing_the_inventory_changes_the_next_answer_nothing_is_
 
 async def test_ac06_islands_are_a_controlled_error(env):
     move = await env.new_move()
-    await env.upsert().execute(env.owner, move.id, BudgetInputs("28901", "07901"))
+    await env.upsert().execute(env.owner, move.id, BudgetInputs("28079", "07040"))
     with pytest.raises(EstimateNotSupportedError):
         await env.compute().execute(env.owner, move.id)
 
@@ -270,8 +274,8 @@ async def test_case23_logs_carry_ids_and_metrics_but_never_municipalities_floors
     text = " ".join(r.getMessage() for r in caplog.records)
     assert "budget_computed" in text and "tariff_version=1" in text
     for forbidden in (
-        "28901",
-        "08901",
+        "28079",
+        "08019",
         "Madrid",
         "Barcelona",
         "17",

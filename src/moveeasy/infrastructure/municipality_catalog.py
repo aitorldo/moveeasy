@@ -43,11 +43,18 @@ class JsonMunicipalityCatalog(MunicipalityCatalog):
     def version(self) -> int:
         return self._data.catalog_version
 
+    @property
+    def attribution(self) -> str:
+        return self._data.attribution
+
     def __len__(self) -> int:
         return len(self._index)
 
     def get(self, ine_code: str) -> Municipality:
         return self._index.get(ine_code)
+
+    def browse(self, limit: int) -> list[Municipality]:
+        return self._index.browse(limit)
 
     def search(self, query: str, limit: int) -> list[Municipality]:
         return self._index.search(query, limit)
@@ -59,6 +66,13 @@ class UnavailableMunicipalityCatalog(MunicipalityCatalog):
     @property
     def synthetic(self) -> bool:
         return False
+
+    @property
+    def attribution(self) -> str:
+        return ""
+
+    def browse(self, limit: int) -> list[Municipality]:
+        raise BudgetUnavailableError("Catálogo de municipios no disponible")
 
     def get(self, ine_code: str) -> Municipality:
         raise BudgetUnavailableError("Catálogo de municipios no disponible")

@@ -36,14 +36,14 @@ def mun(code, name, lat, lon, province=None):
     return Municipality(code, name, (), province or code[:2], "P", "CA", lat, lon, 1000)
 
 
-MAD = mun("28901", "Madrid", 40.4168, -3.7038)
-GET = mun("28903", "Getafe", 40.3080, -3.7320)  # contiguo: ~15 km con el factor de carretera
-ALC = mun("28902", "Alcalá", 40.4820, -3.3640)
-BCN = mun("08901", "Barcelona", 41.3874, 2.1686)
-SEV = mun("41901", "Sevilla", 37.3891, -5.9845)
-PMI = mun("07901", "Palma", 39.5696, 2.6502)
-LPA = mun("35901", "Las Palmas", 28.1235, -15.4363)
-CEU = mun("51901", "Ceuta", 35.8894, -5.3213)
+MAD = mun("28079", "Madrid", 40.4168, -3.7038)
+GET = mun("28065", "Getafe", 40.3080, -3.7320)  # contiguo: ~15 km con el factor de carretera
+ALC = mun("28005", "Alcalá", 40.4820, -3.3640)
+BCN = mun("08019", "Barcelona", 41.3874, 2.1686)
+SEV = mun("41091", "Sevilla", 37.3891, -5.9845)
+PMI = mun("07040", "Palma", 39.5696, 2.6502)
+LPA = mun("35016", "Las Palmas", 28.1235, -15.4363)
+CEU = mun("51001", "Ceuta", 35.8894, -5.3213)
 
 # Cantidades del plan de cajas (ficticias): cajas y materiales por código
 QTY = {
@@ -64,7 +64,7 @@ def plan(volume="20", quantities=None, **over):
 
 def annex_inputs(**over):
     base = {
-        "origin_municipality": "28901", "destination_municipality": "08901",
+        "origin_municipality": "28079", "destination_municipality": "08019",
         "origin_floor": 3, "origin_elevator": Elevator.NO, "destination_floor": 0,
         "destination_elevator": Elevator.YES, "needs_disassembly_assembly": True,
         "distance_km_override": 100,
@@ -185,7 +185,7 @@ def test_case3_band_limits(km, band):
 def test_case1_same_municipality_is_local_with_zero_km():
     result = run(
         annex_inputs(
-            origin_municipality="28901", destination_municipality="28901", distance_km_override=None
+            origin_municipality="28079", destination_municipality="28079", distance_km_override=None
         ),
         dest=MAD,
     )
@@ -268,8 +268,8 @@ def test_ac07_no_inventory_is_a_controlled_error(bad):
 )  # fmt: skip
 def test_case9_one_end_floors_without_a_lift(floor, elevator, expected):
     inputs = BudgetInputs(
-        "28901",
-        "08901",
+        "28079",
+        "08019",
         origin_floor=floor,
         origin_elevator=elevator,
         destination_elevator=Elevator.YES,
@@ -281,8 +281,8 @@ def test_case9_one_end_floors_without_a_lift(floor, elevator, expected):
 
 def test_case9_unknown_lift_minimum_assumes_a_lift_maximum_none_typical_the_average():
     one = BudgetInputs(
-        "28901",
-        "08901",
+        "28079",
+        "08019",
         origin_floor=3,
         origin_elevator=Elevator.UNKNOWN,
         destination_elevator=Elevator.YES,
@@ -293,8 +293,8 @@ def test_case9_unknown_lift_minimum_assumes_a_lift_maximum_none_typical_the_aver
         3,
     ]
     both = BudgetInputs(
-        "28901",
-        "08901",
+        "28079",
+        "08019",
         origin_floor=3,
         destination_floor=5,
         origin_elevator=Elevator.UNKNOWN,
@@ -372,9 +372,9 @@ def test_case12_unpaid_helpers_cost_nothing():
 def test_case12_helper_limits():
     for bad in (-1, 7, True, 1.5):
         with pytest.raises(InvalidBudgetInputsError):
-            BudgetInputs("28901", "08901", diy_helpers=bad)
-    BudgetInputs("28901", "08901", diy_helpers=0)
-    BudgetInputs("28901", "08901", diy_helpers=6)
+            BudgetInputs("28079", "08019", diy_helpers=bad)
+    BudgetInputs("28079", "08019", diy_helpers=0)
+    BudgetInputs("28079", "08019", diy_helpers=6)
 
 
 def test_case13_a_small_van_with_two_loads_can_cost_more_than_a_large_one_with_one():
@@ -594,11 +594,11 @@ def test_ac11_the_tariff_used_here_is_the_fictitious_one():
 )  # fmt: skip
 def test_inputs_are_validated(kwargs):
     with pytest.raises(InvalidBudgetInputsError):
-        BudgetInputs("28901", "08901", **kwargs)
+        BudgetInputs("28079", "08019", **kwargs)
 
 
 def test_inputs_floor_limits_are_inclusive():
-    BudgetInputs("28901", "08901", origin_floor=0, destination_floor=30)
+    BudgetInputs("28079", "08019", origin_floor=0, destination_floor=30)
 
 
 # --- propiedades (AC-05, caso 14) ---
@@ -613,8 +613,8 @@ property_settings = settings(
 def inputs_strategy():
     return st.builds(
         BudgetInputs,
-        origin_municipality=st.just("28901"),
-        destination_municipality=st.just("08901"),
+        origin_municipality=st.just("28079"),
+        destination_municipality=st.just("08019"),
         origin_floor=st.integers(0, 30),
         destination_floor=st.integers(0, 30),
         origin_elevator=ELEVATORS,

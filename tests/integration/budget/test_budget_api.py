@@ -12,7 +12,7 @@ from tests.unit.domain.budget_fakes import FICTITIOUS_PATH
 pytestmark = pytest.mark.anyio
 
 # Códigos del catálogo SINTÉTICO del repo (data/geo/municipalities.v1.json): no son reales
-MADRID, BARCELONA, PALMA, ALCALA = "28901", "08901", "07901", "28902"
+MADRID, BARCELONA, PALMA, ALCALA = "28079", "08019", "07040", "28005"
 INPUTS = {"origin_municipality": MADRID, "destination_municipality": BARCELONA}
 
 
@@ -97,7 +97,7 @@ async def test_the_inputs_come_back_with_the_municipality_names_for_the_screen(a
     created = (await alice_b.put(f"/moves/{move}/budget/inputs", INPUTS)).json()
     stored = (await alice_b.get(f"/moves/{move}/budget/inputs")).json()
     for body in (created, stored):
-        assert body["origin"]["name"] == "Demo Madrid" and body["origin"]["ine_code"] == MADRID
+        assert body["origin"]["name"] == "Madrid" and body["origin"]["ine_code"] == MADRID
         assert body["destination"]["province_name"] == "Barcelona"
         assert set(body["origin"]) == {"ine_code", "name", "province_name", "autonomous_community"}
 
@@ -133,8 +133,8 @@ async def test_ac01_delete_removes_the_inputs(alice_b):
         {"move_id": "00000000-0000-0000-0000-000000000001"},
         {"extra": 1},
         {"origin_municipality": "2890"}, {"origin_municipality": "2890a"},
-        {"origin_municipality": ""}, {"destination_municipality": 28901},
-        {"destination_municipality": "28901; DROP TABLE x"},
+        {"origin_municipality": ""}, {"destination_municipality": 28079},
+        {"destination_municipality": "28079; DROP TABLE x"},
     ],
 )  # fmt: skip
 async def test_ac01_invalid_inputs_are_a_validation_error_and_nothing_is_saved(alice_b, bad):
@@ -227,6 +227,7 @@ async def test_ac04_the_budget_has_three_scenarios_with_ranges_and_assumptions(a
     diy = body["scenarios"][2]
     assert all(line["min"] is None and line["max"] is None for line in diy["breakdown"])
     assert body["tariff_version"] == 1 and "TARIFF_SYNTHETIC" in body["warnings"]
+    assert "CNIG" in body["geo_attribution"]  # el origen de los municipios viaja con el resultado
     assert body["context"]["distance"]["source"] == "estimated"
     assert body["disclaimer"].startswith("Estimación orientativa y no vinculante")
 
@@ -314,17 +315,17 @@ async def test_ac02_search_ignores_accents_and_case_and_finds_cooficial_names(al
     r = await alice.get("/geo/municipalities", params={"q": "LA CORUNA"})
     assert r.status_code == 200
     found = r.json()
-    assert found and found[0]["ine_code"] == "15901" and set(found[0]) == {
+    assert found and found[0]["ine_code"] == "15030" and set(found[0]) == {
         "ine_code", "name", "province_name", "autonomous_community",
     }  # fmt: skip
     assert [
         m["ine_code"]
         for m in (await alice.get("/geo/municipalities", params={"q": "cadiz"})).json()
-    ] == ["11901"]
+    ] == ["11012"]
 
 
 async def test_ac02_search_respects_the_limit_and_orders_by_prefix_then_population(alice):
-    rows = (await alice.get("/geo/municipalities", params={"q": "demo", "limit": 3})).json()
+    rows = (await alice.get("/geo/municipalities", params={"q": "san", "limit": 3})).json()
     assert len(rows) == 3
     populations = {m["ine_code"]: m for m in rows}
     assert len(populations) == 3
@@ -332,8 +333,9 @@ async def test_ac02_search_respects_the_limit_and_orders_by_prefix_then_populati
 
 @pytest.mark.parametrize(
     "params",
-    [{"q": "a"}, {"q": " "}, {"q": "x" * 61}, {"q": "x" * 201}, {"q": "mad", "limit": 0},
-     {"q": "mad", "limit": 11}, {"q": "mad", "limit": "diez"}, {}],
+    [{"q": "a"}, {"q": "x" * 61}, {"q": "x" * 201}, {"q": "mad", "limit": 0},
+     {"q": "mad", "limit": 11}, {"q": "mad", "limit": "diez"}, {"limit": 51},
+     {"q": "mad", "limit": 51}],
 )  # fmt: skip
 async def test_case20_bad_queries_are_a_validation_error(alice, params):
     r = await alice.get("/geo/municipalities", params=params)
@@ -348,6 +350,22 @@ async def test_case20_hostile_queries_are_inert(alice, q):
     assert r.status_code in (200, 422) and r.status_code != 500
     if r.status_code == 200:
         assert r.json() == []
+
+
+async def test_the_dropdown_list_without_text_shows_the_catalogued_municipalities(alice):
+    r = await alice.get("/geo/municipalities", params={"limit": 50})
+    assert r.status_code == 200
+    rows = r.json()
+    assert len(rows) >= 30 and rows[0]["name"] == "Madrid"  # los más poblados primero
+    assert len({m["ine_code"] for m in rows}) == len(rows)
+    assert (await alice.get("/geo/municipalities", params={"q": "", "limit": 3})).json() == rows[:3]
+
+
+async def test_blank_text_is_the_dropdown_list_and_search_still_caps_at_10(alice):
+    assert (await alice.get("/geo/municipalities", params={"q": "   "})).status_code == 200
+    assert len((await alice.get("/geo/municipalities")).json()) == 8
+    r = await alice.get("/geo/municipalities", params={"q": "san", "limit": 11})
+    assert r.status_code == 422 and r.json()["error"]["code"] == "VALIDATION_ERROR"
 
 
 # --- rate limit (A04) ---
@@ -405,8 +423,8 @@ async def test_ac17_logs_have_no_municipalities_floors_or_amounts(with_tariff, c
     for forbidden in (
         MADRID,
         BARCELONA,
-        "Demo Madrid",
-        "Demo Barcelona",
+        "Madrid",
+        "Barcelona",
         "barcelona",
         "floor=23",
         str(body["scenarios"][0]["total"]["typical"]),

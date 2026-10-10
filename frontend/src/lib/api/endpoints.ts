@@ -120,11 +120,12 @@ export function createEndpoints(client: Pick<ApiClient, "request" | "stream" | "
       client.request<void>(`/api/v1/moves/${id(moveId)}/budget/inputs`, { method: "DELETE" }),
     budget: (moveId: string, signal?: AbortSignal) =>
       client.request<Budget>(`/api/v1/moves/${id(moveId)}/budget`, { signal }),
-    searchMunicipalities: (query: string, limit = 8, signal?: AbortSignal) =>
-      client.request<Municipality[]>(
-        `/api/v1/geo/municipalities?${new URLSearchParams({ q: query, limit: String(limit) }).toString()}`,
-        { signal },
-      ),
+    /** Con texto, la búsqueda; con `query` vacío, la lista desplegable de municipios del catálogo. */
+    searchMunicipalities: (query: string, limit = 8, signal?: AbortSignal) => {
+      const params = new URLSearchParams({ limit: String(limit) });
+      if (query !== "") params.set("q", query);
+      return client.request<Municipality[]>(`/api/v1/geo/municipalities?${params.toString()}`, { signal });
+    },
 
     // --- Planificador de mudanza (spec 09). Un planificador por mudanza; la fecha y el perfil se
     // envían con `expected_version` en las actualizaciones (409 si otra pestaña se adelantó) ---

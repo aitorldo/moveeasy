@@ -7,7 +7,7 @@ importes (A09, AC-17).
 
 import logging
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from uuid import UUID
 
 from moveeasy.application.budget.ports import (
@@ -135,6 +135,7 @@ class ComputeBudget(_OwnedMove):
                 stored.inputs, summary, tariff, origin, destination, today, self._max_age
             )
         )
+        result = replace(result, geo_attribution=self._municipalities.attribution)
         logger.info(
             "budget_computed move_id=%s owner_id=%s scenarios=%s tariff_version=%d ms=%d",
             move_id,
@@ -151,6 +152,9 @@ class SearchMunicipalities:
         self._municipalities = municipalities
 
     def execute(self, query: str, limit: int) -> list[Municipality]:
-        """`InvalidSearchQueryError` si el texto (2–60 caracteres normalizados) o el límite (1–10)
-        no son válidos."""
+        """Sin texto, la lista desplegable de municipios (hasta 50, los más poblados primero); con
+        texto, la búsqueda. `InvalidSearchQueryError` si el texto (2–60 caracteres normalizados)
+        o el límite (1–10 al buscar) no son válidos."""
+        if query.strip() == "":
+            return self._municipalities.browse(limit)
         return self._municipalities.search(query, limit)

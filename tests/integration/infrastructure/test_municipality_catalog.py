@@ -12,23 +12,24 @@ from moveeasy.infrastructure.municipality_catalog import (
 )
 
 
-def test_the_committed_catalog_loads_and_is_synthetic_until_the_licence_is_confirmed():
+def test_the_committed_catalog_is_the_tfm_flat_file_selection():
     catalog = JsonMunicipalityCatalog(DEFAULT_MUNICIPALITIES_PATH)
-    assert len(catalog) >= 30 and catalog.synthetic is True and catalog.version == 1
+    assert len(catalog) >= 30 and catalog.synthetic is False and catalog.version == 1
+    assert "CNIG" in catalog.attribution
 
 
 def test_the_committed_catalog_covers_peninsula_islands_and_autonomous_cities():
     catalog = JsonMunicipalityCatalog(DEFAULT_MUNICIPALITIES_PATH)
     provinces = {
         catalog.get(code).province_code
-        for code in ("28901", "07901", "35901", "38901", "51901", "52901")
+        for code in ("28079", "07040", "35016", "38038", "51001", "52001")
     }
     assert provinces == {"28", "07", "35", "38", "51", "52"}
 
 
 def test_search_and_lookup_work_on_the_loaded_catalog():
     catalog = JsonMunicipalityCatalog(DEFAULT_MUNICIPALITIES_PATH)
-    assert catalog.search("la coruna", 5)[0].ine_code == "15901"
+    assert catalog.search("la coruna", 5)[0].ine_code == "15030"
     with pytest.raises(UnknownMunicipalityError):
         catalog.get("00000")
 

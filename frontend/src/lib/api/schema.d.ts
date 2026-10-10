@@ -429,7 +429,8 @@ export interface paths {
         };
         /**
          * Search Municipalities
-         * @description Autocompletado (2 a 60 caracteres tras normalizar; hasta 10 resultados).
+         * @description Autocompletado (2 a 60 caracteres tras normalizar; hasta 10 resultados). Sin `q`, la lista
+         *     desplegable de municipios del catálogo (hasta 50, los más poblados primero).
          */
         get: operations["search_municipalities_api_v1_geo_municipalities_get"];
         put?: never;
@@ -813,6 +814,8 @@ export interface components {
             unpriced_materials: string[];
             /** Disclaimer */
             disclaimer: string;
+            /** Geo Attribution */
+            geo_attribution: string;
         };
         /** CatalogItemResponse */
         CatalogItemResponse: {
@@ -4064,8 +4067,8 @@ export interface operations {
     };
     search_municipalities_api_v1_geo_municipalities_get: {
         parameters: {
-            query: {
-                q: string;
+            query?: {
+                q?: string;
                 limit?: number;
             };
             header?: never;

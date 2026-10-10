@@ -79,7 +79,7 @@ def test_calibration_counts_a_real_price_inside_the_range_as_a_hit(tmp_path, cap
         validate_municipality_catalog(json.loads(CATALOG.read_text("utf-8"))).municipalities
     )
     row = dict(
-        id="x", scenario="company_full", volume_m3="20", origin="28901", destination="08901",
+        id="x", scenario="company_full", volume_m3="20", origin="28079", destination="08019",
         origin_floor="0", destination_floor="0", origin_elevator="yes", destination_elevator="yes",
         disassembly="0", price_eur="0",
     )  # fmt: skip
@@ -87,8 +87,8 @@ def test_calibration_counts_a_real_price_inside_the_range_as_a_hit(tmp_path, cap
     inside = result["typical"] / 100
     path = csv_for(
         tmp_path,
-        f"a,company_full,20,28901,08901,0,0,yes,yes,0,{inside}",
-        f"b,company_full,20,28901,08901,0,0,yes,yes,0,{inside * 10}",
+        f"a,company_full,20,28079,08019,0,0,yes,yes,0,{inside}",
+        f"b,company_full,20,28079,08019,0,0,yes,yes,0,{inside * 10}",
     )
     assert run(path, "--min-hit-rate", "0.5") == 0
     out = capsys.readouterr().out
@@ -101,7 +101,7 @@ def test_calibration_counts_a_real_price_inside_the_range_as_a_hit(tmp_path, cap
 
 
 def test_calibration_compares_transport_only_without_materials(tmp_path):
-    path = csv_for(tmp_path, "t,company_transport,10,28901,08901,0,0,yes,yes,0,1")
+    path = csv_for(tmp_path, "t,company_transport,10,28079,08019,0,0,yes,yes,0,1")
     assert (
         run(path) == 1
     )  # 1 € real no está en el rango; lo importante: calcula sin plan de materiales
@@ -109,7 +109,7 @@ def test_calibration_compares_transport_only_without_materials(tmp_path):
 
 def test_calibration_rejects_other_scenarios_and_bad_headers(tmp_path, capsys):
     with pytest.raises(ValueError, match="solo company_full"):
-        run(csv_for(tmp_path, "d,diy,10,28901,08901,0,0,yes,yes,0,100"))
+        run(csv_for(tmp_path, "d,diy,10,28079,08019,0,0,yes,yes,0,100"))
     bad = tmp_path / "mal.csv"
     bad.write_text("a,b,c\n1,2,3\n", encoding="utf-8")
     assert run(bad) == 2

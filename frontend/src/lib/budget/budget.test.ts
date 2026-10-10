@@ -67,10 +67,10 @@ describe("parseWhole / validación (casos 5, 6, 9, 12)", () => {
 
 describe("toBody / fromStored", () => {
   it("construye el cuerpo de la API con números enteros", () => {
-    const body = toBody({ ...DEFAULT_FORM, originFloor: "3", originElevator: "no", distanceOverride: "620", disassembly: true, helpers: "2", helpersPaid: true }, "28901", "08901");
+    const body = toBody({ ...DEFAULT_FORM, originFloor: "3", originElevator: "no", distanceOverride: "620", disassembly: true, helpers: "2", helpersPaid: true }, "28079", "08019");
     expect(body).toEqual({
-      origin_municipality: "28901",
-      destination_municipality: "08901",
+      origin_municipality: "28079",
+      destination_municipality: "08019",
       origin_floor: 3,
       destination_floor: 0,
       origin_elevator: "no",
@@ -83,7 +83,7 @@ describe("toBody / fromStored", () => {
   });
 
   it("sin corrección de km envía null", () => {
-    expect(toBody(DEFAULT_FORM, "28901", "08901").distance_km_override).toBeNull();
+    expect(toBody(DEFAULT_FORM, "28079", "08019").distance_km_override).toBeNull();
   });
 
   it("fromStored es la inversa y tolera un ascensor desconocido", () => {

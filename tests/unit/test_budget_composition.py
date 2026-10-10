@@ -22,22 +22,38 @@ def dev(**over) -> Settings:
     return Settings(_env_file=None, app_env="dev", jwt_secret=SecretStr("x" * 40), **over)
 
 
-def test_in_dev_synthetic_data_is_usable_and_warned(caplog):
+def test_in_dev_a_synthetic_tariff_is_usable_and_warned(caplog):
     caplog.set_level(logging.INFO)
     logging.getLogger("moveeasy.startup").propagate = True
     tariff, municipalities = _budget_data(dev(budget_tariff_path=FICTITIOUS_PATH), CLOCK)
-    assert tariff.get_tariff().synthetic is True and municipalities.synthetic is True
+    assert tariff.get_tariff().synthetic is True and municipalities.synthetic is False
     assert any("PRUEBA" in r.getMessage() for r in caplog.records)
 
 
-def test_in_pro_synthetic_data_makes_the_budget_unavailable_but_the_app_starts():
+def test_in_pro_a_synthetic_tariff_makes_the_budget_unavailable_but_the_app_starts():
     tariff, municipalities = _budget_data(pro_settings(budget_tariff_path=FICTITIOUS_PATH), CLOCK)
     with pytest.raises(BudgetUnavailableError):
         tariff.get_tariff()
-    with pytest.raises(BudgetUnavailableError):
-        municipalities.search("mad", 5)
-    with pytest.raises(BudgetUnavailableError):
-        municipalities.get("28901")
+    assert municipalities.get("28079").name == "Madrid"  # el catálogo del TFM no es de prueba
+
+
+def test_in_pro_a_synthetic_municipality_catalog_is_unavailable(tmp_path):
+    import json
+
+    from moveeasy.infrastructure.municipality_catalog import DEFAULT_MUNICIPALITIES_PATH
+
+    raw = json.loads(DEFAULT_MUNICIPALITIES_PATH.read_text("utf-8"))
+    raw["synthetic"] = True
+    path = tmp_path / "municipalities.v1.json"
+    path.write_text(json.dumps(raw), encoding="utf-8")
+    _, municipalities = _budget_data(pro_settings(municipalities_path=path), CLOCK)
+    for call in (
+        lambda: municipalities.search("mad", 5),
+        lambda: municipalities.get("28079"),
+        lambda: municipalities.browse(5),
+    ):
+        with pytest.raises(BudgetUnavailableError):
+            call()
 
 
 def test_case29_without_a_tariff_file_the_budget_is_unavailable(tmp_path):

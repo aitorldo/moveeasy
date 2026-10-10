@@ -10,11 +10,16 @@
 
 ### Changelog
 
+#### v1.3 (catálogo del TFM)
+
+- **Catálogo en fichero plano:** `data/geo/municipalities.csv` (selección de municipios para el TFM) genera `municipalities.v1.json` con `scripts/build_municipality_catalog.py`; el JSON incluye `attribution`, que la respuesta del presupuesto devuelve como `geo_attribution`. Sin referencias a datos «Demo».
+- **Lista desplegable:** `GET /api/v1/geo/municipalities` admite `q` vacío y devuelve los municipios catalogados (`limit` ≤ 50); el combobox los muestra al enfocar.
+
 #### v1.2 (hallazgos de la implementación)
 
 - **Datos sintéticos en pro (D14):** en lugar de impedir el arranque, el presupuesto queda no disponible (503 `BUDGET_UNAVAILABLE`); así el código puede desplegarse antes de tener datos reales. Un fichero **inválido** sí impide arrancar.
 - **`NO_INVENTORY` (5.3):** se produce cuando el plan no tiene **volumen**. Una mudanza solo con muebles (0 cajas) tiene volumen que cotizar y sí tiene presupuesto.
-- **Buscador (8):** orden por prefijo del nombre o denominación; después, por texto que empieza en una palabra («la coruña» en «Demo La Coruña»); en cada grupo, población descendente y alfabético.
+- **Buscador (8):** orden por prefijo del nombre o denominación; después, por texto que empieza en una palabra («la coruña» en «La Coruña»); en cada grupo, población descendente y alfabético.
 
 - **Escenario C, paso 5 (5.6): coste de la furgoneta monótono.** Los tests de propiedades hallaron que la fórmula literal `días × tarifa + km_extra × precio_km_extra` puede **bajar** al subir el volumen o la distancia: con 402 km y 200 km incluidos por día, 1 día cuesta 90 + 202 × 0,90 = 271,80 € y 2 días cuestan 180 + 2 × 0,90 = 181,80 €. Refinamiento: el coste de la furgoneta es el **mínimo** entre alquilar los `días` calculados y alquilar más días hasta cubrir los km (suelo y techo de `km_total / km_incluidos`). Nunca supera al de la fórmula literal, coincide con ella cuando los km extra son baratos y garantiza la monotonía de C sin imponer reglas al tarifario.
 - **Zona de precio (5.9):** el multiplicador se aplica a cada partida de transporte de A y B (`base`, `packing`, `assembly`), no al total; las plantas no se multiplican. Así las partidas conservan `min ≤ typical ≤ max` con multiplicadores que cruzan 1,0.

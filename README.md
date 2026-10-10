@@ -807,8 +807,8 @@ y no vinculante**, con IVA, basada en datos recogidos en una fecha. Sin LLM: cá
 Los precios son **datos, no código**: `data/budget/tariff.v1.json` (formato en la spec 11, Anexo A; plantilla vacía
 en `data/budget/tariff.template.json` y guía de recogida en `docs/plantilla-tarifario.md`). Se valida **al
 arrancar** (un fichero inválido impide arrancar; sin fichero, el presupuesto no está disponible) y en CI. **Hoy el
-repositorio no contiene ningún precio real:** los tests usan un tarifario ficticio y el catálogo de municipios es
-sintético (`"synthetic": true`), que en pro deja el presupuesto no disponible.
+repositorio no contiene ningún precio real:** los tests usan un tarifario ficticio y el catálogo de municipios es una selección
+de municipios del TFM en fichero plano (`data/geo/municipalities.csv`); un tarifario sintético (`"synthetic": true`) deja el presupuesto no disponible en pro.
 
 - **Verificar un tarifario:** `python scripts/validate_tariff.py data/budget/tariff.v1.json`.
 - **Recalibrar:** recoge precios con la plantilla, sube `tariff_version`, y contrasta con presupuestos reales:

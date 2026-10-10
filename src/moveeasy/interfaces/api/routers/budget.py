@@ -151,8 +151,9 @@ async def get_budget(
 )
 async def search_municipalities(
     use_case: Annotated[SearchMunicipalities, Depends(get_search_municipalities)],
-    q: Annotated[str, Query(max_length=200)],
-    limit: Annotated[int, Query(ge=1, le=10)] = 8,
+    q: Annotated[str, Query(max_length=200)] = "",
+    limit: Annotated[int, Query(ge=1, le=50)] = 8,
 ) -> list[MunicipalityResponse]:
-    """Autocompletado (2 a 60 caracteres tras normalizar; hasta 10 resultados)."""
+    """Autocompletado (2 a 60 caracteres tras normalizar; hasta 10 resultados). Sin `q`, la lista
+    desplegable de municipios del catálogo (hasta 50, los más poblados primero)."""
     return [MunicipalityResponse.from_domain(m) for m in use_case.execute(q, limit)]

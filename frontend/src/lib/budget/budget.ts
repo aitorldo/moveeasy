@@ -12,6 +12,8 @@ export const MAX_HELPERS = 6;
 export const MIN_QUERY = 2;
 export const MAX_QUERY = 60;
 export const SUGGESTION_LIMIT = 8;
+/** Lista desplegable sin texto: los municipios del catálogo, los más poblados primero. */
+export const BROWSE_LIMIT = 50;
 export const SEARCH_DEBOUNCE_MS = 250;
 
 export const ELEVATOR_OPTIONS: readonly { value: Elevator; label: string }[] = [
@@ -66,8 +68,6 @@ export const BUDGET_MESSAGES = {
   needMunicipalities: "Elige un municipio de origen y otro de destino de las sugerencias.",
   noInventory: "Aún no hay inventario del que calcular el presupuesto.",
   searchFailed: "No se pudo buscar municipios. Inténtalo de nuevo.",
-  attribution:
-    "Municipios y coordenadas: © Instituto Geográfico Nacional / CNIG (Nomenclátor Geográfico de Municipios y Entidades de Población), licencia CC BY 4.0.",
   privacy: "Solo guardamos el municipio de origen y destino, nunca direcciones. No enviamos ningún dato a servicios externos.",
 } as const;
 
@@ -192,7 +192,8 @@ export function fromStored(stored: {
 
 // --- Combobox (patrón ARIA) --------------------------------------------------------------------
 
-/** Texto que se envía al buscador: recortado; `null` si no llega al mínimo o supera el máximo. */
+/** Texto que se envía al buscador: recortado; `null` si no llega al mínimo o supera el máximo (con
+ * menos de 2 letras se muestra la lista desplegable de municipios, no una búsqueda). */
 export function searchableQuery(text: string): string | null {
   const trimmed = text.trim();
   return trimmed.length >= MIN_QUERY && trimmed.length <= MAX_QUERY ? trimmed : null;
@@ -206,6 +207,7 @@ export function moveActive(current: number, count: number, key: "ArrowDown" | "A
 }
 
 export function resultsAnnouncement(count: number, query: string): string {
+  if (query === "") return `${count} municipios en la lista. Usa las flechas para elegir o escribe para filtrar.`;
   if (count === 0) return `No hay municipios que coincidan con «${query}».`;
   return count === 1 ? "1 municipio disponible. Usa las flechas para elegirlo." : `${count} municipios disponibles. Usa las flechas para elegir.`;
 }

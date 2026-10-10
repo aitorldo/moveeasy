@@ -16,6 +16,15 @@ class MunicipalityCatalog(ABC):
     def synthetic(self) -> bool:
         """Datos de prueba: se rechazan en producción."""
 
+    @property
+    @abstractmethod
+    def attribution(self) -> str:
+        """Texto de atribución del origen de los datos (se muestra junto al presupuesto)."""
+
+    @abstractmethod
+    def browse(self, limit: int) -> list[Municipality]:
+        """Lista desplegable sin texto (los más poblados); `InvalidSearchQueryError` si no vale."""
+
     @abstractmethod
     def get(self, ine_code: str) -> Municipality:
         """`UnknownMunicipalityError` si el código no existe (mal formado, vacío o inexistente)."""

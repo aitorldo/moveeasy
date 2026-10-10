@@ -6,7 +6,9 @@ import { useApp } from "@/features/auth/session-context";
 import { ApiError } from "@/lib/api/errors";
 import type { Municipality } from "@/lib/api/types";
 import {
+  BROWSE_LIMIT,
   BUDGET_MESSAGES,
+  MAX_QUERY,
   moveActive,
   municipalityLabel,
   resultsAnnouncement,
@@ -78,37 +80,45 @@ export function MunicipalityCombobox({
     setActive(-1);
   }
 
-  function search(value: string) {
+  /** Con 2 o más letras filtra; con menos (o vacío) muestra la lista desplegable del catálogo. */
+  function search(value: string, immediate = false) {
     cancelSearch();
-    const query = searchableQuery(value);
-    if (query === null) {
+    if (value.trim().length > MAX_QUERY) {
       setOptions([]);
       setSearchError(false);
       setAnnouncement("");
       close();
       return;
     }
-    timer.current = setTimeout(() => {
+    const query = searchableQuery(value);
+    const browse = query === null;
+    const run = () => {
       const controller = new AbortController();
       abort.current = controller;
-      api.searchMunicipalities(query, SUGGESTION_LIMIT, controller.signal).then(
+      const request = browse
+        ? api.searchMunicipalities("", BROWSE_LIMIT, controller.signal)
+        : api.searchMunicipalities(query, SUGGESTION_LIMIT, controller.signal);
+      request.then(
         (found) => {
           if (controller.signal.aborted) return;
           setSearchError(false);
           setOptions(found);
           setOpen(true);
           setActive(-1);
-          setAnnouncement(resultsAnnouncement(found.length, query));
+          setAnnouncement(resultsAnnouncement(found.length, browse ? "" : query));
         },
         (e: unknown) => {
           if (controller.signal.aborted || (e instanceof DOMException && e.name === "AbortError")) return;
           setOptions([]);
           close();
           setSearchError(true);
-          setAnnouncement(e instanceof ApiError && e.status === 429 ? "Demasiadas búsquedas. Espera un momento." : BUDGET_MESSAGES.searchFailed);
+          setAnnouncement(
+            e instanceof ApiError && e.status === 429 ? "Demasiadas búsquedas. Espera un momento." : BUDGET_MESSAGES.searchFailed,
+          );
         },
       );
-    }, SEARCH_DEBOUNCE_MS);
+    };
+    timer.current = setTimeout(run, immediate ? 0 : SEARCH_DEBOUNCE_MS);
   }
 
   function choose(municipality: Municipality) {
@@ -128,7 +138,11 @@ export function MunicipalityCombobox({
 
   function onKeyDown(event: KeyboardEvent<HTMLInputElement>) {
     if (event.key === "ArrowDown" || event.key === "ArrowUp") {
-      if (options.length === 0) return;
+      if (options.length === 0) {
+        event.preventDefault();
+        search(selected ? "" : text, true); // sin lista todavía: se abre la del catálogo
+        return;
+      }
       event.preventDefault();
       setOpen(true);
       setActive((current) => moveActive(open ? current : -1, options.length, event.key as "ArrowDown" | "ArrowUp"));
@@ -170,6 +184,12 @@ export function MunicipalityCombobox({
         value={text}
         onChange={(e) => onChange(e.target.value)}
         onKeyDown={onKeyDown}
+        onFocus={() => {
+          if (!selected) search(text, true); // al entrar se despliegan los municipios catalogados
+        }}
+        onClick={() => {
+          if (!open && !selected) search(text, true);
+        }}
         onBlur={() => window.setTimeout(close, 120)} // deja terminar el clic en una opción
         className="block min-h-11 w-full rounded border border-slate-500 bg-white px-3 py-2 text-slate-900"
       />

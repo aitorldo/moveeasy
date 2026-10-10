@@ -183,6 +183,7 @@ class BudgetResult:
     warnings: tuple[str, ...]
     unpriced_materials: tuple[str, ...]
     disclaimer: str
+    geo_attribution: str = ""  # origen de los municipios; lo pone el caso de uso desde el catálogo
 
 
 # --- aritmética en céntimos ---

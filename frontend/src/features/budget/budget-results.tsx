@@ -158,7 +158,7 @@ export function BudgetResults({
         {budget.disclaimer} Versión del tarifario: {budget.tariff_version}
         {from ? `; datos recogidos ${from === to ? `el ${from}` : `entre el ${from} y el ${to}`}` : ""}.
       </p>
-      <p className="text-sm text-slate-700">{BUDGET_MESSAGES.attribution}</p>
+      {budget.geo_attribution ? <p className="text-sm text-slate-700">{budget.geo_attribution}</p> : null}
     </section>
   );
 }

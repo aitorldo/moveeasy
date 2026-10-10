@@ -25,6 +25,7 @@ LAT_RANGE = (27.4, 44.0)
 LON_RANGE = (-18.5, 4.6)
 MAX_NAME, MAX_VARIANTS, MAX_POPULATION = 120, 5, 20_000_000
 MIN_QUERY, MAX_QUERY, MIN_LIMIT, MAX_LIMIT = 2, 60, 1, 10
+MAX_BROWSE = 50  # lista desplegable sin texto: los más poblados primero
 MAX_RAW_QUERY = 200  # antes de normalizar: acota el trabajo de normalización
 EARTH_RADIUS_KM = 6371.0088
 
@@ -60,6 +61,7 @@ class MunicipalityCatalogData:
     catalog_version: int
     synthetic: bool
     source: str
+    attribution: str
     municipalities: tuple[Municipality, ...]
 
 
@@ -113,7 +115,7 @@ def _municipality(raw: Any, position: int) -> Municipality:
 
 
 def validate_municipality_catalog(raw: Any) -> MunicipalityCatalogData:
-    expected = {"catalog_version", "synthetic", "source", "municipalities"}
+    expected = {"catalog_version", "synthetic", "source", "attribution", "municipalities"}
     if not isinstance(raw, dict) or set(raw) != expected:
         raise InvalidMunicipalityCatalogError(f"el catálogo lleva solo {sorted(expected)}")
     version = raw["catalog_version"]
@@ -134,6 +136,7 @@ def validate_municipality_catalog(raw: Any) -> MunicipalityCatalogData:
         catalog_version=version,
         synthetic=raw["synthetic"],
         source=_text("source", raw["source"], 300),
+        attribution=_text("attribution", raw["attribution"], 400),
         municipalities=municipalities,
     )
 
@@ -141,7 +144,7 @@ def validate_municipality_catalog(raw: Any) -> MunicipalityCatalogData:
 class MunicipalityIndex:
     """Índice en memoria. Orden de las sugerencias: coincidencia por prefijo del nombre (o de una
     denominación cooficial) primero, luego por texto que empieza en una palabra (por ejemplo
-    «la coruña» en «Demo La Coruña»); en cada grupo, población
+    «la coruña» en «A Coruña»); en cada grupo, población
     descendente y después orden alfabético estable."""
 
     def __init__(self, municipalities: Sequence[Municipality]) -> None:
@@ -158,6 +161,16 @@ class MunicipalityIndex:
         if found is None:
             raise UnknownMunicipalityError("Municipio desconocido")
         return found
+
+    def browse(self, limit: int) -> list[Municipality]:
+        """Lista desplegable sin texto: los más poblados primero, luego alfabético."""
+        if not isinstance(limit, int) or isinstance(limit, bool) or not 1 <= limit <= MAX_BROWSE:
+            raise InvalidSearchQueryError("Límite no válido")
+        ordered = sorted(
+            (m for m, _ in self._entries),
+            key=lambda m: (-m.population, normalize(m.name), m.ine_code),
+        )
+        return ordered[:limit]
 
     def search(self, query: str, limit: int) -> list[Municipality]:
         if not isinstance(query, str) or len(query) > MAX_RAW_QUERY:

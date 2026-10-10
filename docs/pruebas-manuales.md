@@ -1946,11 +1946,11 @@ Después: `REGISTRATION_MODE=open`, reinicia, comprueba el log y `/config/public
 ### Bloque AA — Presupuesto orientativo (spec 11)
 
 > **Todos estos casos están pendientes de ejecución por el autor.** La lógica está cubierta por tests automáticos
-> con un tarifario **ficticio** y un catálogo de municipios **sintético**. **Ninguno de los importes que verás en
+> con un tarifario **ficticio** y el catálogo de municipios del TFM (fichero plano). **Ninguno de los importes que verás en
 > dev es real.** Para ver la pantalla en dev, apunta el tarifario ficticio en `.env.dev`
 > (`BUDGET_TARIFF_PATH=tests/data/budget/tariff.fictitious.json`, ruta relativa a `/app`) y reinicia (`make dev`);
-> el catálogo sintético ya viene en `data/geo/municipalities.v1.json` (municipios «Demo …»). Sin esa variable, el
-> presupuesto responde `503 BUDGET_UNAVAILABLE`. En pro, los datos sintéticos dejan el presupuesto no disponible
+> el catálogo de municipios ya viene en `data/geo/municipalities.v1.json` (generado desde `data/geo/municipalities.csv`); al enfocar el campo se despliega la lista de municipios catalogados. Sin esa variable, el
+> presupuesto responde `503 BUDGET_UNAVAILABLE`. En pro, un tarifario sintético deja el presupuesto no disponible
 > a propósito. Crea o usa una mudanza con habitaciones y objetos (`make seed-demo` crea una).
 
 #### PM-AA01 · Presupuesto no disponible sin tarifario
@@ -1960,8 +1960,8 @@ Después: `REGISTRATION_MODE=open`, reinicia, comprueba el log y `/config/public
 - ☐ OK  ☐ KO  Notas: ______
 
 #### PM-AA02 · Autocompletado de municipios con teclado y lector de pantalla
-- **Valida:** AC-02, AC-12. **Pasos:** 1. En «Municipio de origen» escribe `demo` y recorre las sugerencias solo con `↓`/`↑`, elige con `Intro` y cierra con `Esc`. 2. Escribe `coruna` (sin tilde) y `LA CORUÑA`. 3. Con NVDA/VoiceOver escucha el anuncio de resultados.
-- **Esperado:** se anuncia «N municipios disponibles»; `↓` marca la opción (contraste visible, no solo color); `Intro` elige sin enviar el formulario; encuentra «Demo A Coruña» por «coruna» y por la denominación cooficial; escribir de nuevo exige elegir otra vez.
+- **Valida:** AC-02, AC-12. **Pasos:** 1. Haz clic en «Municipio de origen»: se despliega la lista de municipios catalogados. Recórrela solo con `↓`/`↑`, elige con `Intro` y cierra con `Esc`. 2. Escribe `coruna` (sin tilde) y `LA CORUÑA`. 3. Con NVDA/VoiceOver escucha el anuncio de resultados.
+- **Esperado:** se anuncia «N municipios disponibles»; `↓` marca la opción (contraste visible, no solo color); `Intro` elige sin enviar el formulario; encuentra «A Coruña» por «coruna» y por la denominación cooficial; escribir de nuevo exige elegir otra vez.
 - **Verificado por el autor:** **Pendiente de ejecución por el autor.**
 - ☐ OK  ☐ KO  Notas: ______
 
@@ -1984,7 +1984,7 @@ Después: `REGISTRATION_MODE=open`, reinicia, comprueba el log y `/config/public
 - ☐ OK  ☐ KO  Notas: ______
 
 #### PM-AA06 · Islas, mudanza vacía y errores
-- **Valida:** AC-06, AC-07. **Pasos:** 1. Origen «Demo Madrid» y destino «Demo Palma». 2. Una mudanza sin habitaciones. 3. Mismo municipio de origen y destino.
+- **Valida:** AC-06, AC-07. **Pasos:** 1. Origen «Madrid» y destino «Palma». 2. Una mudanza sin habitaciones. 3. Mismo municipio de origen y destino.
 - **Esperado:** 1. «No podemos estimar esta mudanza… Pide presupuestos a empresas de mudanzas». 2. «Aún no hay inventario…» con enlace para añadir habitaciones. 3. Se calcula como local (distancia 0).
 - **Verificado por el autor:** **Pendiente de ejecución por el autor.**
 - ☐ OK  ☐ KO  Notas: ______

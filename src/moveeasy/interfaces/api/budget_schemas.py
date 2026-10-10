@@ -159,6 +159,7 @@ class BudgetResponse(BaseModel):
     warnings: list[str]
     unpriced_materials: list[str]
     disclaimer: str
+    geo_attribution: str
 
     @classmethod
     def from_result(cls, result: BudgetResult) -> "BudgetResponse":
@@ -200,4 +201,5 @@ class BudgetResponse(BaseModel):
             warnings=list(result.warnings),
             unpriced_materials=list(result.unpriced_materials),
             disclaimer=result.disclaimer,
+            geo_attribution=result.geo_attribution,
         )

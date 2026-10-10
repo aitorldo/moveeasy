@@ -32,6 +32,7 @@ def catalog(*entries, **over):
         "catalog_version": 1,
         "synthetic": True,
         "source": "prueba",
+        "attribution": "atribución",
         "municipalities": list(entries),
     }
     return {**base, **over}
@@ -75,6 +76,7 @@ def test_a_valid_catalog_parses():
         (lambda c: c.update(catalog_version=0), "catalog_version"),
         (lambda c: c.update(synthetic="si"), "synthetic"),
         (lambda c: c.pop("source"), "solo"),
+        (lambda c: c.pop("attribution"), "solo"),
     ],
 )
 def test_an_invalid_catalog_fails_naming_the_field(mutate, message):  # caso 21
@@ -215,3 +217,27 @@ def test_haversine_is_zero_symmetric_and_non_negative():
 
 def test_hostile_but_short_queries_are_valid_and_return_nothing():
     assert index(*SAMPLE).search("!!", 5) == []
+
+
+# --- lista desplegable sin texto (browse) ---------------------------------------------------------
+
+
+def test_browse_lists_the_most_populated_first_then_alphabetical():
+    idx = index(
+        entry("28010", "Villa B", pop=10),
+        entry("28011", "Villa A", pop=10),
+        entry("08001", "Mayor", pop=500),
+    )
+    assert codes(idx.browse(10)) == ["08001", "28011", "28010"]
+    assert codes(idx.browse(2)) == ["08001", "28011"]
+
+
+@pytest.mark.parametrize("limit", [0, 51, -1, True, "5", 2.5])
+def test_browse_rejects_limits_outside_1_to_50(limit):
+    with pytest.raises(InvalidSearchQueryError):
+        index(*SAMPLE).browse(limit)  # type: ignore[arg-type]
+
+
+def test_browse_accepts_up_to_50_entries():
+    many = [entry(f"28{n:03d}", f"Villa {n}", pop=n) for n in range(1, 61)]
+    assert len(index(*many).browse(50)) == 50

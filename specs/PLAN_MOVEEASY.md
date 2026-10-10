@@ -252,7 +252,7 @@ Supuesto de horas: **lun–jue 1,5 h**, **sáb 3 h**, viernes y domingos libres 
 ## Spec 11 — Presupuesto orientativo de mudanza
 
 - [x] Spec v1.2 con mapeo al repo y decisiones de la Fase 0 (materiales con una única fuente de verdad, escenario C monótono, datos sintéticos)
-- [x] Catálogo de municipios: script desde fichero plano, validación fail-fast, buscador sin diacríticos y catálogo **sintético** (datos reales pendientes de la licencia del CNIG/IGN)
+- [x] Catálogo de municipios: script desde fichero plano, validación fail-fast, buscador sin diacríticos, lista desplegable de municipios catalogados y catálogo del TFM desde fichero plano (`data/geo/municipalities.csv`)
 - [x] Dominio: cálculo determinista en céntimos, haversine, bandas, escenarios A/B/C, materiales por categoría y tests de propiedades con el Anexo C
 - [x] Tarifario: formato, validador (incluye monotonía), tarifario ficticio de tests y plantilla vacía
 - [x] Aplicación e infraestructura: casos de uso, `BudgetInputsReader` de solo lectura, migración 0008 y adaptador del plan de cajas

@@ -117,7 +117,7 @@ def main(argv: list[str] | None = None) -> int:
         "Muestra pequeña."
     )
     if tariff.synthetic or catalog.synthetic:
-        print("AVISO: tarifario o catálogo sintéticos: este resultado NO es una calibración.")
+        print("AVISO: tarifario sintético: este resultado NO es una calibración.")
     return 0 if rate >= args.min_hit_rate else 1
 
 

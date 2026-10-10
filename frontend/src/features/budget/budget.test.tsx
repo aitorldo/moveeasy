@@ -10,15 +10,15 @@ import { API, apps, errorBody, renderPrivate, resetNav } from "@/test/helpers";
 import { server } from "@/test/server";
 import { BudgetPage } from "./budget-page";
 
-const MADRID: Municipality = { ine_code: "28901", name: "Demo Madrid", province_name: "Madrid", autonomous_community: "Comunidad de Madrid" };
-const CORUNA: Municipality = { ine_code: "15901", name: "Demo A Coruña", province_name: "A Coruña", autonomous_community: "Galicia" };
-const BCN: Municipality = { ine_code: "08901", name: "Demo Barcelona", province_name: "Barcelona", autonomous_community: "Cataluña" };
+const MADRID: Municipality = { ine_code: "28079", name: "Madrid", province_name: "Madrid", autonomous_community: "Comunidad de Madrid" };
+const CORUNA: Municipality = { ine_code: "15030", name: "A Coruña", province_name: "A Coruña", autonomous_community: "Galicia" };
+const BCN: Municipality = { ine_code: "08019", name: "Barcelona", province_name: "Barcelona", autonomous_community: "Cataluña" };
 const ALL = [MADRID, CORUNA, BCN];
 
 const norm = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
 const stored = (over: Partial<BudgetInputs> = {}): BudgetInputs => ({
-  origin_municipality: "28901", destination_municipality: "08901", origin: MADRID, destination: BCN,
+  origin_municipality: "28079", destination_municipality: "08019", origin: MADRID, destination: BCN,
   origin_floor: 3, destination_floor: 0, origin_elevator: "no", destination_elevator: "yes",
   distance_km_override: null, needs_disassembly_assembly: false, diy_helpers: 0, diy_helpers_paid: false,
   created_at: "2026-10-12T10:00:00Z", updated_at: "2026-10-12T10:00:00Z", ...over,
@@ -54,7 +54,9 @@ const budget = (over: Partial<Budget> = {}): Budget => ({
     },
   ],
   warnings: ["DISTANCE_ESTIMATED", "TARIFF_SYNTHETIC"], unpriced_materials: ["etiqueta", "rotulador"],
-  disclaimer: "Estimación orientativa y no vinculante. Los importes incluyen IVA.", ...over,
+  disclaimer: "Estimación orientativa y no vinculante. Los importes incluyen IVA.",
+  geo_attribution: "Municipios: selección propia del TFM. El catálogo completo usará el Nomenclátor del CNIG/IGN (CC BY 4.0).",
+  ...over,
 });
 
 interface Calls { puts: unknown[]; budgets: number; deletes: number; searches: string[] }
@@ -143,9 +145,9 @@ describe("combobox de municipios (AC-02, WCAG)", () => {
     view();
     const input = await screen.findByRole("combobox", { name: /municipio de origen/i });
     await u.type(input, "dem");
-    await screen.findByRole("option", { name: /Demo Madrid/ });
+    await screen.findByRole("option", { name: /Madrid/ });
     await u.keyboard("{ArrowDown}{ArrowDown}{Enter}");
-    expect(input).toHaveValue("Demo A Coruña (A Coruña)");
+    expect(input).toHaveValue("A Coruña (A Coruña)");
     expect(input).toHaveAttribute("aria-expanded", "false");
     await u.clear(input);
     await u.type(input, "dem");
@@ -160,7 +162,7 @@ describe("combobox de municipios (AC-02, WCAG)", () => {
     view();
     const input = await screen.findByRole("combobox", { name: /municipio de origen/i });
     await u.type(input, "madrid");
-    await screen.findByRole("option", { name: /Demo Madrid/ });
+    await screen.findByRole("option", { name: /Madrid/ });
     await u.keyboard("{ArrowDown}{Enter}");
     expect(calls.puts).toHaveLength(0);
   });
@@ -171,25 +173,52 @@ describe("combobox de municipios (AC-02, WCAG)", () => {
     const input = await screen.findByRole("combobox", { name: /municipio de origen/i });
     await u.type(input, "CORUNA");
     expect(await screen.findByText(/1 municipio disponible/i)).toBeInTheDocument();
-    expect(calls.searches).toEqual(["CORUNA"]); // una sola petición pese a teclear 6 letras (debounce)
+    // La lista se pide al entrar en el campo ("") y UNA sola búsqueda pese a teclear 6 letras (debounce)
+    expect(calls.searches).toEqual(["", "CORUNA"]);
   });
 
-  it("no busca con menos de 2 caracteres y anuncia cuando no hay coincidencias", async () => {
+  it("al entrar en el campo se despliega la lista de municipios catalogados, sin escribir nada", async () => {
+    const u = user();
+    view();
+    const input = await screen.findByRole("combobox", { name: /municipio de origen/i });
+    await u.click(input);
+    const list = await screen.findByRole("listbox", { name: /sugerencias/i });
+    expect(within(list).getAllByRole("option")).toHaveLength(3);
+    expect(input).toHaveAttribute("aria-expanded", "true");
+    expect(await screen.findByText(/3 municipios en la lista/i)).toBeInTheDocument();
+    expect(calls.searches).toEqual([""]);
+  });
+
+  it("con una sola letra sigue mostrando la lista; con dos filtra; sin coincidencias lo anuncia", async () => {
     const u = user();
     view();
     const input = await screen.findByRole("combobox", { name: /municipio de origen/i });
     await u.type(input, "d");
     await act(() => new Promise((r) => setTimeout(r, 400)));
-    expect(calls.searches).toHaveLength(0);
+    expect(calls.searches.every((q) => q === "")).toBe(true);
     await u.type(input, "zzz");
     expect(await screen.findByText(/No hay municipios que coincidan/i)).toBeInTheDocument();
+  });
+
+  it("la flecha abajo abre la lista cuando está cerrada, y una elección hecha no se reabre al volver a entrar", async () => {
+    const u = user();
+    view();
+    const input = await pick(u, /municipio de origen/i, "madrid", /Madrid/);
+    const before = calls.searches.length;
+    input.blur();
+    input.focus();
+    await act(() => new Promise((r) => setTimeout(r, 50)));
+    expect(calls.searches.length).toBe(before); // ya hay un municipio elegido: no se abre sola
+    expect(input).toHaveAttribute("aria-expanded", "false");
+    await u.keyboard("{ArrowDown}");
+    expect(await screen.findByRole("option", { name: /Barcelona/ })).toBeInTheDocument();
   });
 
   it("escribir de nuevo anula la elección y obliga a elegir otra vez", async () => {
     const u = user();
     view();
-    await pick(u, /municipio de origen/i, "madrid", /Demo Madrid/);
-    await pick(u, /municipio de destino/i, "barcelona", /Demo Barcelona/);
+    await pick(u, /municipio de origen/i, "madrid", /Madrid/);
+    await pick(u, /municipio de destino/i, "barcelona", /Barcelona/);
     const origin = screen.getByRole("combobox", { name: /municipio de origen/i });
     await u.type(origin, "x");
     await u.click(screen.getByRole("button", { name: /guardar y calcular/i }));
@@ -209,7 +238,7 @@ describe("combobox de municipios (AC-02, WCAG)", () => {
     const u = user();
     view();
     await u.type(await screen.findByRole("combobox", { name: /municipio de origen/i }), "dem");
-    const option = await screen.findByRole("option", { name: /Demo Madrid/ });
+    const option = await screen.findByRole("option", { name: /Madrid/ });
     expect(option.className).toMatch(/min-h-11/);
   });
 });
@@ -226,8 +255,8 @@ describe("formulario y flujo", () => {
   it("valida plantas, km y ayudantes con mensajes accionables y no envía nada", async () => {
     const u = user();
     view();
-    await pick(u, /municipio de origen/i, "madrid", /Demo Madrid/);
-    await pick(u, /municipio de destino/i, "barcelona", /Demo Barcelona/);
+    await pick(u, /municipio de origen/i, "madrid", /Madrid/);
+    await pick(u, /municipio de destino/i, "barcelona", /Barcelona/);
     await u.clear(screen.getByLabelText(/planta de origen/i));
     await u.type(screen.getByLabelText(/planta de origen/i), "31");
     await u.type(screen.getByLabelText(/corregir la distancia/i), "0");
@@ -244,15 +273,15 @@ describe("formulario y flujo", () => {
   it("guarda las entradas, calcula y muestra el resultado anunciado", async () => {
     const u = user();
     view();
-    await pick(u, /municipio de origen/i, "madrid", /Demo Madrid/);
-    await pick(u, /municipio de destino/i, "barcelona", /Demo Barcelona/);
+    await pick(u, /municipio de origen/i, "madrid", /Madrid/);
+    await pick(u, /municipio de destino/i, "barcelona", /Barcelona/);
     await u.clear(screen.getByLabelText(/planta de origen/i));
     await u.type(screen.getByLabelText(/planta de origen/i), "3");
     await u.click(screen.getByLabelText("No", { selector: "input[name=origin_elevator]" }));
     await u.click(screen.getByRole("button", { name: /guardar y calcular/i }));
     expect(await screen.findByRole("table", { name: /comparación de los tres escenarios/i })).toBeInTheDocument();
     expect(calls.puts).toEqual([
-      expect.objectContaining({ origin_municipality: "28901", destination_municipality: "08901", origin_floor: 3, origin_elevator: "no", distance_km_override: null }),
+      expect.objectContaining({ origin_municipality: "28079", destination_municipality: "08019", origin_floor: 3, origin_elevator: "no", distance_km_override: null }),
     ]);
     expect(calls.budgets).toBe(1);
     expect(screen.getAllByText(/presupuesto calculado/i).length).toBeGreaterThan(0);
@@ -262,7 +291,7 @@ describe("formulario y flujo", () => {
     state.inputs = stored({ origin_floor: 5 });
     view();
     expect(await screen.findByRole("table", { name: /comparación/i })).toBeInTheDocument();
-    expect(screen.getByRole("combobox", { name: /municipio de origen/i })).toHaveValue("Demo Madrid (Madrid)");
+    expect(screen.getByRole("combobox", { name: /municipio de origen/i })).toHaveValue("Madrid (Madrid)");
     expect(screen.getByLabelText(/planta de origen/i)).toHaveValue("5");
     expect(calls.budgets).toBe(1);
   });
@@ -394,7 +423,7 @@ describe("resultado (AC-04, AC-10, AC-12, AC-13)", () => {
     expect(screen.getByText(/estimación orientativa y no vinculante/i)).toBeInTheDocument();
     expect(screen.getByText(/versión del tarifario: 1; datos recogidos entre el 1 de septiembre de 2026 y el 20 de septiembre de 2026/i)).toBeInTheDocument();
     expect(screen.getByText(/no incluye: etiquetas, rotuladores/i)).toBeInTheDocument();
-    expect(screen.getByText(/instituto geográfico nacional \/ cnig/i)).toBeInTheDocument();
+    expect(screen.getByText(/selección propia del TFM.*CNIG\/IGN/i)).toBeInTheDocument();
   });
 
   it("tarifario antiguo: aviso visible", async () => {

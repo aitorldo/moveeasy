@@ -1,15 +1,16 @@
 # Spec 10 — Captura de fotos con la cámara del móvil
 
-- **Estado:** v1.2 — **en pausa, pendiente de decisiones** (ver §15). Alcance de captura cerrado: solo opción A, sin QR, sin cámara integrada. Mapeo al código completado (§14).
-- **Depende de:** spec 01/02 (análisis de habitaciones con visión), spec 03 (auth), spec 03b (cuotas y costes), spec 04 (frontend), spec 05a (modo pro con Supabase, solo para pruebas), spec 06 (objetos pequeños y detalle por habitación), spec 07a/07c (ayudas de campo del asistente), spec 09 (modelo "por mudanza")
+- **Estado:** v1.2 (alcance cerrado: solo opción A, sin QR, sin cámara integrada). **Mapeo completado; pendiente de decidir §15.1**
+- **Depende de:** spec 01/02 (análisis de habitaciones con visión), spec 03 (auth), spec 03b (cuotas y costes), **spec 03c (control de registro y acceso desde móvil)**, spec 04 (frontend), spec 05a (modo pro con Supabase, solo para pruebas), spec 06 (objetos pequeños y detalle por habitación), spec 07a/07c (ayudas de campo del asistente), spec 09 (modelo "por mudanza")
 
-### Cambios respecto a v1.1 (v1.2)
-- **Mapeo completado (§14)** tras explorar el repo. Hallazgo principal: el análisis actual es de **una foto por petición** y **no existe** `MAX_PHOTOS_TOTAL` ni ámbito de «límite total»; la spec 01 deja el análisis multi-foto como versión futura. Esto afecta a D3, D9, CA-5, CA-7 y CA-17 (**§15, decisión abierta**).
-- **El backend ya cumple casi toda la §5.5** (tipo por contenido, píxeles, reencodado sin metadatos, orientación): lo que falta es solo comprobar/añadir tests puntuales y alinear códigos HTTP y límite de píxeles (§15).
-- **Entorno de pruebas con móvil (§13):** opciones y limitaciones reales (compose solo publica en `127.0.0.1`; cookies `Secure` en pro; Cloud Run aún es Fase B; no hay registro cerrado).
-- Sin cambios en los criterios de aceptación: se reinterpretarán cuando se cierre §15.
+### Cambios de v1.2 (tras implementar la 03c)
+
+- **Acceso desde el móvil ya resuelto:** se **reutiliza** el mecanismo existente (LAN en dev, túnel HTTPS temporal en pro); esta spec no crea otro (D12).
+- **Fuente única de los límites de fotos (D11):** se evita duplicar `MAX_PHOTOS_TOTAL` y `MAX_UPLOAD_BYTES_PER_PHOTO` en el frontend. No se amplía `/config/public` de la 03c (su AC-07 limita su contenido).
+- **Cuentas y cuota para las pruebas:** cuenta de pruebas creada con el CLI de la 03c, registro `closed` mientras haya túnel en pro y cuota revisada antes de la calibración.
 
 ### Cambios respecto a v1.0
+
 - **Resolución calibrable (D8):** la spec 06 detecta objetos pequeños (libros, cuadros, ropa por armario); reducir a 1600 px podría perjudicar esa detección. `TARGET_LONG_SIDE_PX` pasa a ser un valor inicial que se **calibra con fotos reales** antes de cerrar (sección 13 bis).
 - **Ámbito del límite "en total" (D9):** las specs 07b y 09 mostraron que el modelo es **por mudanza** (`resolve_move`), no por usuario; hay que fijar a qué ámbito se aplica el total.
 - **Ayudas de campo del asistente (07a):** los controles nuevos de foto se registran en el catálogo de ayudas (CA-15).
@@ -37,6 +38,7 @@ Que, desde un móvil, el usuario pueda **hacer la foto con la cámara en el mome
 ## 2. Alcance
 
 ### Dentro
+
 - Botón **"Hacer foto"** (cámara del sistema mediante `<input type="file" accept="image/*" capture="environment">`) y botón **"Elegir de la galería"** (`multiple`).
 - **Preprocesado en el navegador** antes de subir: orientación correcta, reducción de tamaño, reencodado a JPEG y eliminación de metadatos (EXIF incluido GPS).
 - **Cola de fotos** con miniaturas, estado por foto, eliminar/repetir y contador respecto al límite **total** de fotos.
@@ -46,12 +48,13 @@ Que, desde un móvil, el usuario pueda **hacer la foto con la cámara en el mome
 - Accesibilidad (WCAG AA), documentación y guía de pruebas manuales desde el móvil.
 
 ### Fuera
+
 Ver cabecera.
 
 ## 3. Decisiones cerradas
 
 | # | Decisión |
-|---|----------|
+| --- | ---------- |
 | D1 | Solo la **opción A**: input nativo con `capture`. Sin `getUserMedia`, sin permisos de cámara gestionados por la app. |
 | D2 | Sin traspaso por QR. |
 | D3 | El límite de fotos es **en total** (no por habitación). El valor real lo fija la configuración existente (`MAX_PHOTOS_TOTAL`, a mapear); esta spec **no lo cambia**. |
@@ -62,11 +65,13 @@ Ver cabecera.
 | D8 | **Resolución calibrable:** `TARGET_LONG_SIDE_PX` y `JPEG_QUALITY` son valores iniciales. Antes de cerrar la spec se comparan 1280 / 1600 / 2048 px con fotos reales (sección 13 bis) y se elige el **menor** valor que no empeore la detección de objetos pequeños de la spec 06. El resultado se anota en la spec y en `docs/`. |
 | D9 | El límite de fotos "en total" se aplica al **ámbito que ya use el código** (mudanza, petición de análisis o usuario). Esta spec no lo cambia; se **documenta** el ámbito real en el mapeo y el contador de la UI lo respeta. |
 | D10 | Las ayudas de campo del asistente se añaden **solo** al catálogo JSON versionado de 07a (rutas y campos ya conocidos); no se añaden documentos al RAG ni se modifica el agente. |
+| D11 | **Fuente única de los límites** (`MAX_PHOTOS_TOTAL`, `MAX_UPLOAD_BYTES_PER_PHOTO`), por orden de preferencia: (1) la vía que el frontend ya use para conocerlos; (2) si no hay ninguna, un endpoint **autenticado**, mínimo y de solo lectura (p. ej. `GET /analysis/limits`, *orientativo*) con esos dos valores; (3) solo si ninguna encaja, constantes espejo en **un único módulo** con test de sincronía. **No** se modifica `/config/public` de la 03c. |
+| D12 | El acceso desde el móvil (LAN en dev, túnel HTTPS temporal en pro, con registro `closed`) **ya existe** por la 03c: se reutiliza y documenta; solo se crea un target de Makefile si falta. |
 
 ## 4. Parámetros (en un único módulo de configuración, sin números mágicos)
 
 | Constante | Valor por defecto | Dónde |
-|-----------|-------------------|-------|
+| ----------- | ------------------- | ------- |
 | `TARGET_LONG_SIDE_PX` | 1600 *(valor inicial; calibrar, D8)* | frontend |
 | `JPEG_QUALITY` | 0.8 *(valor inicial; calibrar, D8)* | frontend |
 | `MIN_LONG_SIDE_PX` (aviso, no bloqueo) | 640 | frontend |
@@ -76,19 +81,19 @@ Ver cabecera.
 | `MAX_IMAGE_PIXELS` (anti decompression bomb) | 50 MP | backend |
 | Concurrencia del preprocesado | 1–2 fotos | frontend |
 
-Si el frontend ya obtiene los límites del backend, se reutiliza esa vía; si no, los espejos viven en **un solo módulo** con comentario de sincronía con el backend y un test que lo documente.
-
-> **v1.2 (mapeo real):** `MAX_PHOTOS_TOTAL` **no existe** en el código (ver §15). `MAX_UPLOAD_BYTES_PER_PHOTO` = `MAX_IMAGE_BYTES` = **10 MB**, duplicado en backend (`domain/constants.py`) y frontend (`lib/files.ts`) sin canal de sincronía. `MAX_IMAGE_PIXELS` real en el servidor: **40 MP** (más estricto que los 50 MP de esta tabla; se mantiene el del servidor).
+Los límites siguen la decisión **D11** (fuente única); no se duplican valores en el frontend salvo la opción 3 de D11, con test de sincronía.
 
 ## 5. Reglas de negocio
 
 ### 5.1 Entrada de fotos (frontend)
+
 - Dos controles: **"Hacer foto"** (con `capture="environment"`, un archivo por toque) y **"Elegir de la galería"** (sin `capture`, `multiple`).
 - "Hacer foto" solo se muestra si `matchMedia('(pointer: coarse)')` es verdadero; en escritorio se ofrece únicamente "Elegir archivos" (el atributo `capture` se ignora ahí y el texto "Hacer foto" confundiría).
 - Tipos aceptados en cliente: `image/jpeg`, `image/png`, `image/webp`. Si el navegador no puede decodificar el archivo (p. ej. HEIC en escritorio) → error "Formato no compatible. Usa JPG, PNG o WebP." (D6).
 - Archivo > `MAX_INPUT_BYTES` → rechazado **antes** de decodificar (evita agotar memoria en móviles).
 
 ### 5.2 Preprocesado (función pura + adaptador de navegador)
+
 1. Decodificar respetando la **orientación EXIF** (`imageOrientation: 'from-image'` o equivalente).
 2. Escalar para que el lado largo sea ≤ `TARGET_LONG_SIDE_PX`, **sin ampliar** imágenes menores y **manteniendo la proporción**. Dimensiones redondeadas a enteros ≥ 1.
 3. Dibujar en canvas y reencodar a **JPEG** (`JPEG_QUALITY`). El reencodado descarta EXIF y demás metadatos.
@@ -97,6 +102,7 @@ Si el frontend ya obtiene los límites del backend, se reutiliza esa vía; si no
 6. Resultado: `Blob` JPEG + dimensiones + tamaño. La lógica de cálculo de tamaño y de decisión de tipo es **pura y testeable** sin navegador.
 
 ### 5.3 Cola y límites
+
 - Cada foto tiene estado: `processing` → `ready` | `error`.
 - El contador muestra "`n` de `MAX_PHOTOS_TOTAL` fotos" sobre las fotos **en estado `ready` o `processing`** (las `error` no cuentan).
 - Si al añadir se supera el máximo: se añaden solo las que caben, se descartan el resto y se informa ("Se han añadido 3 de 5 fotos; el máximo es 12").
@@ -106,11 +112,14 @@ Si el frontend ya obtiene los límites del backend, se reutiliza esa vía; si no
 - El botón "Analizar" se habilita solo con ≥ 1 foto `ready` y ninguna `processing`. Si hay fotos en `error` se ignoran en el envío y se avisa.
 
 ### 5.4 Envío
+
 - Se envían los `Blob` JPEG ya procesados con el contrato de subida existente (D7), con el nombre de fichero **normalizado** (p. ej. `foto-1.jpg`; nunca el nombre original del dispositivo, que puede contener datos personales).
 - Se reutilizan los estados de carga, errores y cuota (03b) ya existentes. Un 413/422/429 del servidor se traduce a mensajes claros por foto o por lote según el caso.
 
 ### 5.5 Validación y saneado en servidor (verificar y completar)
+
 Para cada foto recibida, **antes** de cualquier uso o envío a un proveedor:
+
 1. Límites: nº total de fotos, tamaño por foto y tamaño de petición → 413/422 según convención.
 2. **Tipo real por contenido** (magic bytes / decodificación), no por `Content-Type` ni extensión. Permitidos: JPEG, PNG, WebP. **HEIC/HEIF y otros → 422** con mensaje claro. Un fichero cuyo contenido no coincide con lo declarado → 422.
 3. **Anti decompression bomb**: leer dimensiones sin decodificar entera; si píxeles > `MAX_IMAGE_PIXELS` → 422.
@@ -122,17 +131,20 @@ Para cada foto recibida, **antes** de cualquier uso o envío a un proveedor:
 > Si el servidor ya cumple alguno de estos puntos, se documenta y se añade el test que lo demuestre; no se reimplementa.
 
 ### 5.6 Mensajes de error (español, accionables)
+
 Formato no compatible · Archivo demasiado grande · No se pudo procesar la foto, inténtalo de nuevo · Has alcanzado el máximo de fotos · Foto pequeña · La cámara no está disponible (si el navegador no abre el selector) · Error de red al subir. Todos con texto, no solo icono/color.
 
 ## 6. Diseño por capas
 
 **Backend**
+
 - `domain`: reglas puras de límites de imagen (dimensiones máximas, formatos permitidos como valor), errores `UnsupportedImageFormatError`, `ImageTooLargeError`, `TooManyPhotosError`, `ImageTooManyPixelsError` (reutilizar los existentes si los hay).
 - `application`: puerto `ImageSanitizer` (`sanitize(bytes) -> SanitizedImage`) y su uso en el caso de uso de análisis, **antes** del puerto del proveedor de visión.
 - `infrastructure`: `PillowImageSanitizer` (detección de formato, límite de píxeles, reencodado sin metadatos, orientación). Pillow solo aquí; si ya es dependencia, no se añade otra.
 - `interfaces/api`: mapeo de errores a HTTP con el formato estándar.
 
 **Frontend (Next.js + React + TS + Tailwind)**
+
 - Módulo puro `image-preprocess` (cálculo de tamaño objetivo, validaciones de tipo/tamaño, claves de duplicado).
 - Adaptador de navegador (decodificación, canvas, `toBlob`) aislado y mockeable.
 - Componente `PhotoCapture` (botones, cola, contador, mensajes) y hook de estado de la cola; integrado en la pantalla de análisis existente.
@@ -152,7 +164,7 @@ Formato no compatible · Archivo demasiado grande · No se pudo procesar la foto
 ## 8. Seguridad y privacidad (OWASP Top 10)
 
 | Riesgo | Aplicación | Mitigación |
-|--------|-----------|------------|
+| -------- | ----------- | ------------ |
 | A04 Insecure Design / DoS | Imágenes enormes (bombs) y peticiones masivas | `MAX_INPUT_BYTES` en cliente (no es control de seguridad), límites autoritativos en servidor, `MAX_IMAGE_PIXELS`, nº máximo de fotos, cuotas 03b |
 | A03 Injection / ficheros maliciosos | Ficheros con extensión o MIME falsos, polyglots | Validación por contenido; reencodado completo con Pillow descarta payloads añadidos |
 | A05 Misconfiguration | Límite de tamaño de petición en proxy/servidor | Verificar que el límite del servidor/proxy es coherente con `MAX_UPLOAD_BYTES_PER_PHOTO` × nº de fotos |
@@ -203,6 +215,8 @@ Formato no compatible · Archivo demasiado grande · No se pudo procesar la foto
 - **CA-15** Los controles de foto tienen entradas en el catálogo de ayudas de campo (07a) y el test de validación del catálogo sigue en verde; `AskAssistant`, el agente y los puertos de 07a/07b/07c no se modifican.
 - **CA-16** La calibración de resolución (sección 13 bis) está ejecutada y documentada, y los valores por defecto de `TARGET_LONG_SIDE_PX` y `JPEG_QUALITY` están justificados por ella.
 - **CA-17** El ámbito del límite de fotos coincide con el del código existente y el contador de la UI lo refleja; hay evidencia de que un lote del tamaño máximo atraviesa el reenvío `/api/*` sin ser cortado.
+- **CA-18** El frontend obtiene los límites de fotos de una **fuente única** (D11) y no hay valores duplicados sin test de sincronía; `/config/public` de la 03c no se ha modificado.
+- **CA-19** Las pruebas manuales en móvil se han hecho con la cuenta de pruebas, con el acceso existente (D12) y con la cuota restaurada al terminar.
 
 ## 11. Plan de tests (junto al código)
 
@@ -229,35 +243,27 @@ Formato no compatible · Archivo demasiado grande · No se pudo procesar la foto
 
 ## 13. Pruebas desde un móvil real (a documentar)
 
+- **Acceso desde el móvil ya resuelto (D12):** reutiliza el mecanismo existente de la 03c (LAN en dev; túnel HTTPS temporal en pro, con registro `closed`). No crees otro; si falta un target de Makefile para red local, créalo y documéntalo. Lo que sigue es el fundamento de por qué funciona así.
 - La opción A **no exige HTTPS**, pero el móvil debe poder llegar al frontend: servidor de desarrollo escuchando en `0.0.0.0` y puerto accesible en la red local (Next puede requerir permitir ese origen de desarrollo).
 - **Cuidado con las cookies de sesión:** si en dev/pro local están marcadas `Secure`, un navegador que accede por `http://192.168.x.x` **no las guardará** y el login parecerá fallar. Verificar la configuración (en local por HTTP, `Secure` desactivado; en producción tras HTTPS, activado) y documentarlo. Alternativa: túnel HTTPS temporal (p. ej. cloudflared) para probar con cookies `Secure`.
 - Que `/api/*` se reenvíe desde Next (decisión de la spec 03) evita problemas de CORS en este escenario.
 - Repetir las pruebas en **modo dev y en modo pro local** (05a, con su `make` distinto): el modo pro cambia la configuración de cookies y de BD y puede comportarse distinto desde el móvil.
+- **Cuentas y cuota para las pruebas:** usa la cuenta de pruebas creada con el CLI de la 03c y mantén el registro en `closed` mientras haya túnel en pro. Antes de la calibración y de las pruebas de lote, comprueba la **cuota diaria** de esa cuenta (03b) y, si es baja, súbela temporalmente con el override por usuario; restáurala después. No uses la cuenta del TFM.
 - Matriz mínima de pruebas manuales: iPhone (Safari) y Android (Chrome); foto vertical y horizontal; foto con ubicación activada (comprobar que no llega GPS); galería con varias fotos; límite de fotos; cancelar la cámara; denegar permiso de cámara en el sistema; red lenta.
-
-### 13.1 Dónde probar con el móvil (v1.2: hallazgos del repo)
-
-| Opción | Cookies de sesión | Qué hace falta | Limitaciones |
-|--------|-------------------|----------------|--------------|
-| **dev en la LAN** | `Secure` desactivado (solo `APP_ENV=pro` lo activa): funciona por `http://IP` | Compose publica todo en `127.0.0.1`: hace falta un *bind* configurable (target de Makefile), añadir el origen LAN a `ALLOWED_ORIGINS` y a `allowedDevOrigins` de Next | El modelo de visión en dev es el *fake*: no valida la calidad de las fotos |
-| **pro local en la LAN** | `Secure` activo: el navegador **no guarda** la cookie por `http://IP` y el login parecerá fallar | No se propone ningún interruptor que debilite `Secure` en pro | No usable sin HTTPS |
-| **pro local + túnel HTTPS temporal** (p. ej. `cloudflared`) | `Secure` correcto sobre HTTPS | Añadir la URL del túnel a `ALLOWED_ORIGINS`; sin código nuevo | No verificado todavía con el origen que valida `ALLOWED_ORIGINS` |
-| **Cloud Run (GCP)** | HTTPS directo: `Secure` correcto | `make deploy` es **Fase B** (hoy falla a propósito). La puerta de la Fase B (auth + rate limiting en el análisis) ya se cumple desde la spec 03 | Despliegue público: el análisis llama a Gemini con la clave del autor. **No hay registro cerrado**: solo `RATE_LIMIT_REGISTER` (5/hora por IP). Las cuotas por usuario y el tope global de la 03b limitan el gasto, pero no impiden registros de desconocidos. Un registro por invitación o desactivable sería un cambio nuevo, con su propia spec |
-
-La decisión del entorno queda **abierta** (§15). El reenvío `/api/*` desde Next ya evita problemas de CORS en cualquiera de estas opciones.
 
 ## 13 bis. Calibración de resolución (D8)
 
 Objetivo: elegir `TARGET_LONG_SIDE_PX` y `JPEG_QUALITY` sin perjudicar la detección de objetos pequeños (spec 06) y sin disparar peso, latencia ni coste.
 
 Protocolo (lo ejecuta el usuario con apoyo del implementador; **el uso de Gemini real requiere su confirmación** por cuota y coste):
+
 1. El usuario aporta 3 fotos reales de móvil: una habitación general, una estantería/armario con muchos objetos pequeños y una pared con cuadros.
 2. El implementador prepara un script de desarrollo (no se despliega) que genera, a partir de cada original, variantes JPEG con lado largo 1280, 1600 y 2048 px (misma lógica de escalado y orientación que el cliente) y muestra el peso de cada una.
-3. El usuario las sube por el flujo normal de análisis (o el implementador las lanza con su confirmación) y se anota por variante: nº de objetos detectados, objetos pequeños detectados, errores/alucinaciones, peso, latencia y consumo de cuota.
+3. El usuario las sube por el flujo normal de análisis con la **cuenta de pruebas** (o el implementador las lanza con su confirmación). Son al menos 9 análisis (3 fotos × 3 variantes), más el original si se incluye como referencia: **comprueba antes la cuota diaria y el tope global de 03b**. Se anota por variante: nº de objetos detectados, objetos pequeños detectados, errores/alucinaciones, peso, latencia y consumo de cuota.
 4. Criterio de decisión: el **menor** tamaño cuya detección de objetos pequeños no sea claramente peor que la de 2048 (y que la del original, si se incluye como referencia).
 5. Se documenta en `docs/calibracion-fotos.md` (tabla, conclusiones, valores elegidos) y se actualizan los parámetros y la sección 4.
 
-## 14. Mapeo al código existente (v1.2, completado con el repo a fecha de la spec 07c)
+## 14. Mapeo al código existente (completado con el repo a fecha de la spec 07c y la 03c)
 
 | Concepto de la spec | Nombre real en el repo | Notas / divergencias |
 |---------------------|------------------------|----------------------|
@@ -277,6 +283,9 @@ Protocolo (lo ejecuta el usuario con apoyo del implementador; **el uso de Gemini
 | Catálogo de ayudas de campo (07a) | `data/field_help.json` (versión 1.1.0 hoy; formato por ruta con `field_id`, `label`, `description`, `examples`, `common_mistakes`); validador `infrastructure/field_help.py`; un test cruza los `data-help-id` del frontend con el JSON | Rutas relevantes: `/analyze` (`analyze_room_type`, `analyze_photo`, `analyze_room_name`) y `/moves/[id]/rooms/[roomId]` (`room_photo`). Hay que registrar los ids nuevos en el JSON y en el código a la vez; subir la versión del catálogo |
 | Validación de la salida del modelo de visión | `GeminiVisionAnalyzer`: esquema `pydantic` estricto, `catalog_key` de lista cerrada, enums tolerantes, tope de 300 detecciones; `RoomAnalysisBuilder` (dominio) revalida | Hay tests de texto malicioso inerte en una etiqueta. Esta spec no concede capacidades nuevas al modelo |
 | Peso, latencia y consumo de cuota actuales por foto | Hoy el cliente sube el **original** (hasta 10 MB) y el servidor lo reduce a ≤ 2048 px q85. Cuota: 1 unidad por foto. Latencia y coste con Gemini real: **sin medidas en el repo** | Se medirán en la calibración (§13 bis) |
+| **Cómo conoce hoy el frontend los límites de fotos** y si son estáticos o dependen del usuario | **Constante espejo** `MAX_IMAGE_BYTES = 10 * 1024 * 1024` en `frontend/src/lib/files.ts` (comentario «spec 01 / backend»); no hay endpoint ni campo de respuesta que los expongan, y **no hay test que cruce** el espejo con el backend (`domain/constants.py`). `MAX_PHOTOS_TOTAL` no existe. Los dos valores son **estáticos**: no dependen del usuario ni de la cuota 03b | D11: la opción 1 no existe; hace falta la 2 (endpoint, **requiere tu confirmación**) o la 3 (módulo único + test de sincronía). Ver §15.5 |
+| **Mecanismo de acceso desde móvil implementado en 03c** | **No hay modo LAN.** Lo que existe es: (a) compose publica solo en `127.0.0.1`; (b) `WEB_ALLOWED_DEV_ORIGINS` (commit `6fcbebd`) permite abrir el servidor de **dev** desde un host de **túnel HTTPS** (ngrok); (c) `CAPTCHA_ALLOWED_HOSTNAMES` y el hostname del widget de Turnstile deben incluir ese dominio; (d) el registro puede dejarse `closed` | D12: «LAN en dev» **no existe** como tal; el acceso real es túnel HTTPS (también en dev). No hay target de Makefile para red local. Ver §15.6 |
+| **Cuenta de pruebas creada con el CLI de 03c y su cuota diaria actual** | Se crea con `make create-user EMAIL=… [QUOTA=n]` (dev) o `make create-user-pro` (pro, confirmación). Cuota por defecto: **dev 20/día** y tope global 10000; **`.env.pro`: 3/día y tope global 10** | Datos de la cuenta concreta **no accesibles para mí** (email y override). La calibración (≥ 9 análisis) no cabe en 3/día ni con holgura en un tope global de 10. Ver §15.6 |
 
 ## 15. Divergencias y decisiones abiertas (v1.2)
 
@@ -297,8 +306,15 @@ El contrato actual es **una foto por análisis** y la spec 01 declara la fusión
 - **Tests a añadir** (no reimplementar): imagen HEIC/HEIF y fichero con extensión falsa rechazados; nombre de fichero con datos personales ausente de logs y de la respuesta (caso 15); límites de orientación y dimensiones de la §9.
 - **Parámetros del servidor** (2048 px, calidad 85) y del cliente (`TARGET_LONG_SIDE_PX`, `JPEG_QUALITY`) deben quedar coherentes tras la calibración (D8): reducir en el cliente por debajo de 2048 hace que el servidor no vuelva a escalar.
 
-### 15.3 Entorno de pruebas con móvil — DECISIÓN ABIERTA
-Ver §13.1. Pendiente de elegir: dev en la LAN (con un target de Makefile), pro con túnel HTTPS temporal, o despliegue en Cloud Run (Fase B; implica decidir si se restringe el registro, hoy abierto con `RATE_LIMIT_REGISTER`).
+### 15.3 Entorno de pruebas con móvil — RESUELTO por D12 (matiz en §15.6)
+Se reutiliza el acceso de la 03c (túnel HTTPS + registro `closed`).
 
-### 15.4 Estado
-Spec **en pausa**: sin rama de implementación ni código. Al retomarla: resolver 15.1 y 15.3, actualizar los CA afectados, subir a v1.3 y arrancar el plan de la §12.
+### 15.5 Fuente única de límites (D11) — a confirmar antes de tocar código
+Los límites son estáticos y hoy solo existe el espejo de `MAX_IMAGE_BYTES`. Propuesta: opción 3 (un único módulo del frontend + **test de sincronía** que lo cruza con `domain/constants.py`) mientras el límite total sea 1; opción 2 (`GET /analysis/limits`, autenticado) solo si se decide multi-foto con `MAX_PHOTOS_TOTAL` nuevo. **No se añade ningún endpoint sin tu confirmación.**
+
+### 15.6 Divergencias nuevas por la 03c (v1.2)
+- **«LAN en dev» no existe**: el acceso de la 03c es un túnel HTTPS (ngrok) con `WEB_ALLOWED_DEV_ORIGINS`. Se documenta tal cual; solo se crearía un target de red local si lo pides.
+- **Cuotas de pro** (`.env.pro`: 3/día, tope global 10) no alcanzan para la calibración; dev (20/día, tope 10000) sí.
+
+### 15.7 Estado
+Pendiente de resolver **§15.1** (multi-foto y límite «en total») y confirmar §15.2 y §15.5 antes de implementar.

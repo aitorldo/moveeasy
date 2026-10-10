@@ -40,6 +40,12 @@ x-api-env: &api-env
   RATE_LIMIT_LOGIN: ${RATE_LIMIT_LOGIN:-}
   RATE_LIMIT_LOGIN_IP: ${RATE_LIMIT_LOGIN_IP:-}
   RATE_LIMIT_REGISTER: ${RATE_LIMIT_REGISTER:-}
+  REGISTRATION_MODE: ${REGISTRATION_MODE:-}
+  CAPTCHA_PROVIDER: ${CAPTCHA_PROVIDER:-}
+  CAPTCHA_SITE_KEY: ${CAPTCHA_SITE_KEY:-}
+  CAPTCHA_SECRET_KEY: ${CAPTCHA_SECRET_KEY:-}
+  CAPTCHA_ALLOWED_HOSTNAMES: ${CAPTCHA_ALLOWED_HOSTNAMES:-}
+  CAPTCHA_TIMEOUT_SECONDS: ${CAPTCHA_TIMEOUT_SECONDS:-}
   RATE_LIMIT_REFRESH: ${RATE_LIMIT_REFRESH:-}
   RATE_LIMIT_ANALYZE_USER: ${RATE_LIMIT_ANALYZE_USER:-}
   MAX_MOVES_PER_USER: ${MAX_MOVES_PER_USER:-}
@@ -154,6 +160,7 @@ services:
     environment:
       API_INTERNAL_URL: http://api-dev:8000 # solo servidor, sin NEXT_PUBLIC_ (RN-8/RN-11)
       WEB_TRUSTED_PROXY_HOPS: ${WEB_TRUSTED_PROXY_HOPS:-0}
+      WEB_ALLOWED_DEV_ORIGINS: ${WEB_ALLOWED_DEV_ORIGINS:-} # solo dev: host del túnel para probar con el móvil
       NEXT_PUBLIC_ENABLE_DIAGNOSTICS: "true" # solo dev: habilita /diagnostics y /health/*
       WATCHPACK_POLLING: "true" # recarga fiable con el código montado
     ports: ["127.0.0.1:3000:3000"]
@@ -272,6 +279,20 @@ services:
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       ASSISTANT_EMBEDDING_MODEL: ${ASSISTANT_EMBEDDING_MODEL:-}
       ASSISTANT_EMBEDDING_DIM: ${ASSISTANT_EMBEDDING_DIM:-}
+    depends_on: {}
+
+  # Alta de usuarios por el operador (spec 03c): un solo uso, `make create-user-pro`. Ve solo la BD y
+  # los parámetros de Argon2 (ni JWT_SECRET ni la clave de Gemini). Necesita terminal para el
+  # prompt de contraseña y de confirmación (o MOVEEASY_NEW_USER_PASSWORD con `--yes`).
+  create-user-supabase:
+    <<: *migrate-pro-service
+    profiles: [supabase-create-user]
+    command: ["python", "-m", "moveeasy.interfaces.cli.create_user"]
+    environment:
+      DATABASE_URL: ${DATABASE_URL:-}
+      ARGON2_TIME_COST: ${ARGON2_TIME_COST:-}
+      ARGON2_MEMORY_COST_KIB: ${ARGON2_MEMORY_COST_KIB:-}
+      ARGON2_PARALLELISM: ${ARGON2_PARALLELISM:-}
     depends_on: {}
 
   api-supabase:

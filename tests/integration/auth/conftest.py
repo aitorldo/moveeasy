@@ -30,6 +30,8 @@ def auth_settings(database_url: str, **overrides) -> Settings:
         "app_env": "dev",
         "database_url": SecretStr(database_url),
         "jwt_secret": SecretStr(FAKE_JWT_SECRET),
+        # Los tests de auth se registran por HTTP: registro abierto y sin captcha (solo dev, 03c)
+        "registration_mode": "open",
         # Argon2 mínimo para que la suite sea rápida (spec 03 §8: ARGON2_* reducibles)
         "argon2_time_cost": 1,
         "argon2_memory_cost_kib": 8,

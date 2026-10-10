@@ -8,7 +8,7 @@
 > **no verificable en local** o **pendiente de ejecución por el autor**, con el motivo. Los casos reutilizables en
 > producción llevan **[prod]** en el título (bloques O, P y Q).
 >
-> **Casos ejecutados: 123 de 165; pendientes del autor: 42.** (Cómo se cuentan: §5.3.)
+> **Casos ejecutados: 123 de 177; pendientes del autor: 54.** (Cómo se cuentan: §5.3.)
 
 ## 1. Requisitos previos
 
@@ -1769,6 +1769,114 @@ chat() { curl -s -w ' HTTP %{http_code}\n' -X POST localhost:8000/api/v1/assista
 - ☐ OK  ☐ KO  Notas: ______
 
 
+### Bloque Y — Control de registro y captcha (spec 03c)
+
+> **Todos estos casos están pendientes de ejecución por el autor**: la lógica está cubierta por tests automáticos con un
+> Turnstile simulado, pero el widget real, el móvil y Supabase solo se ven a mano. **Claves de prueba de Cloudflare**
+> (documentación vigente): sitekeys `1x00000000000000000000AA` (siempre pasa), `2x00000000000000000000AB` (siempre falla),
+> `3x00000000000000000000FF` (desafío interactivo); secretos `1x0000000000000000000000000000000AA` (siempre valida),
+> `2x0000000000000000000000000000000AA` (siempre falla), `3x0000000000000000000000000000000AA` («token ya usado»). Los
+> secretos de prueba solo aceptan el token de prueba (`XXXX.DUMMY.TOKEN.XXXX`) y los de producción lo rechazan. Con claves
+> de prueba deja `CAPTCHA_ALLOWED_HOSTNAMES` vacío. Las claves reales **nunca** se commitean: van en `.env.dev`/`.env.pro`
+> (no versionados). Cambiar el modo = editar la variable y reiniciar (`make dev`).
+
+#### PM-Y01 · Registro cerrado por defecto
+- **Valida:** AC-01, AC-13. **Precondiciones:** dev sin `REGISTRATION_MODE` en `.env.dev`.
+- **Pasos:** 1. Abre `/register`. 2. `curl -i -X POST localhost:8000/api/v1/auth/register -H 'Content-Type: application/json' -d '{"email":"x@example.com","password":"corta"}'`. 3. Inicia sesión con `demo@moveeasy.dev`.
+- **Esperado:** 1. «El registro está cerrado por ahora» con enlace a «Iniciar sesión» y sin formulario. 2. `403` `REGISTRATION_CLOSED` (igual con cuerpo válido o vacío). 3. El login funciona.
+- **Verificado por el autor:** **Pendiente de ejecución por el autor.**
+- ☐ OK  ☐ KO  Notas: ______
+
+#### PM-Y02 · Crear usuarios con el CLI (dev, registro cerrado)
+- **Valida:** AC-11. **Pasos:** 1. `make create-user EMAIL=prueba@example.com QUOTA=5` y escribe la contraseña (no se muestra). 2. Repite con `MOVEEASY_NEW_USER_PASSWORD='una-contraseña-larga' make create-user EMAIL=otra@example.com`. 3. Inicia sesión con ambas en la web y mira la cuota en la cabecera.
+- **Esperado:** Mensaje «Usuario creado: … cuota diaria propia: 5» (la otra, «cuota por defecto del entorno»). Ninguna contraseña en la salida, en `ps` ni en los logs. Ambas inician sesión.
+- **Verificado por el autor:** **Pendiente de ejecución por el autor.**
+- ☐ OK  ☐ KO  Notas: ______
+
+#### PM-Y03 · Errores del CLI
+- **Valida:** AC-11. **Pasos:** repite el email anterior; usa una contraseña de 5 caracteres; `QUOTA=5000`; un email sin `@`; `create_user --password x` directamente.
+- **Esperado:** Cada uno sale con código ≠ 0 y un mensaje claro en español (ya existe / demasiado corta / cuota entre 0 y 1000 / email no válido); `--password` no existe (error de argumentos). No se crea nada.
+- **Verificado por el autor:** **Pendiente de ejecución por el autor.**
+- ☐ OK  ☐ KO  Notas: ______
+
+#### PM-Y04 · Registro abierto sin captcha (solo dev)
+- **Valida:** AC-02, AC-07. **Pasos:** `REGISTRATION_MODE=open` en `.env.dev`, `make dev`; mira el log de la API; abre `/register`; `curl localhost:8000/api/v1/config/public`.
+- **Esperado:** Log «registro: modo=open captcha=disabled» y un aviso «SIN captcha». Formulario sin widget. Config `{"registration":{"open":true,"captcha":null}}` con `Cache-Control: no-store`. Con `REGISTRATION_MODE=oppen` la API **no arranca** y el mensaje nombra la variable.
+- **Verificado por el autor:** **Pendiente de ejecución por el autor.**
+- ☐ OK  ☐ KO  Notas: ______
+
+#### PM-Y05 · Turnstile con claves de prueba: siempre pasa
+- **Valida:** AC-03, AC-09, AC-16. **Pasos:** `.env.dev` con `REGISTRATION_MODE=open`, `CAPTCHA_PROVIDER=turnstile`, `CAPTCHA_SITE_KEY=1x00000000000000000000AA`, `CAPTCHA_SECRET_KEY=1x0000000000000000000000000000000AA`; `make dev`. Abre `/register` con DevTools → Network.
+- **Esperado:** El script se pide **solo** en `/register` y desde `https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit` (no en `/login`). El widget se completa solo; el botón se activa; el registro funciona. Sin errores de CSP en la consola (si aparece alguno, anótalo: puede hacer falta ajustar `style-src`/`frame-src`).
+- **Verificado por el autor:** **Pendiente de ejecución por el autor.**
+- ☐ OK  ☐ KO  Notas: ______
+
+#### PM-Y06 · Turnstile con claves de prueba: siempre falla y token usado
+- **Valida:** AC-03, AC-05. **Pasos:** a) sitekey `2x00000000000000000000AB`; b) sitekey `1x…AA` con secreto `2x0000000000000000000000000000000AA`; c) secreto `3x0000000000000000000000000000000AA`.
+- **Esperado:** a) El widget muestra error y el botón sigue deshabilitado, con el motivo en texto. b) y c) `422 CAPTCHA_FAILED` («Vuelve a completar la verificación»), el widget se resetea y no se crea usuario. En la respuesta nunca aparece un código de Cloudflare.
+- **Verificado por el autor:** **Pendiente de ejecución por el autor.**
+- ☐ OK  ☐ KO  Notas: ______
+
+#### PM-Y07 · Desafío interactivo, teclado y lector de pantalla
+- **Valida:** AC-10. **Pasos:** sitekey `3x00000000000000000000FF`; recorre la pantalla solo con `Tab`; activa un lector de pantalla; deja caducar el token (≈5 min) y observa.
+- **Esperado:** Orden lógico, región «Verificación anti-robots» con estados anunciados («Verificación completada», «ha caducado…»); al caducar el botón se deshabilita y se explica; contraste legible; el aviso de privacidad menciona a Cloudflare.
+- **Verificado por el autor:** **Pendiente de ejecución por el autor.**
+- ☐ OK  ☐ KO  Notas: ______
+
+#### PM-Y08 · Bloqueador de contenido y servicio caído
+- **Valida:** AC-04, AC-09. **Pasos:** a) bloquea `challenges.cloudflare.com` (extensión o DevTools → bloquear URL) y recarga `/register`; b) con claves de prueba, para la red de la API hacia Cloudflare (p. ej. `CAPTCHA_TIMEOUT_SECONDS=0.001`) y envía.
+- **Esperado:** a) «No se pudo cargar la verificación. Desactiva el bloqueador…», envío bloqueado y botón «Reintentar la verificación». b) `503 CAPTCHA_UNAVAILABLE` («El servicio de verificación no está disponible…»), sin usuario creado.
+- **Verificado por el autor:** **Pendiente de ejecución por el autor.**
+- ☐ OK  ☐ KO  Notas: ______
+
+#### PM-Y09 · Cambio de modo con reinicio (sin reconstruir el frontend)
+- **Valida:** AC-08. **Pasos:** con el registro abierto, abre `/register`; pon `REGISTRATION_MODE=closed`, reinicia solo la API (`docker compose -p moveeasy-dev restart api-dev`) y recarga la pestaña; vuelve a `open` y repite.
+- **Esperado:** Cierra → pantalla «cerrado»; abre → formulario. El frontend no se reconstruye. Si envías el formulario justo después de cerrar, la pantalla pasa a «cerrado» sin error confuso.
+- **Verificado por el autor:** **Pendiente de ejecución por el autor.**
+- ☐ OK  ☐ KO  Notas: ______
+
+#### PM-Y10 · Claves reales en escritorio y móvil (dev y pro local)
+- **Valida:** AC-16. **Precondiciones:** widget creado en Cloudflare para los hostnames reales; `CAPTCHA_SITE_KEY`, `CAPTCHA_SECRET_KEY` y `CAPTCHA_ALLOWED_HOSTNAMES` en `.env.dev` / `.env.pro` (no versionados).
+- **Pasos:** registro completo desde Chrome de escritorio y desde el móvil (túnel HTTPS o red local) en dev y con `make pro`/`make pro-supabase`.
+- **Esperado:** El registro funciona; con un hostname distinto al permitido, `CAPTCHA_FAILED`. En pro, con `open` sin claves la API no arranca.
+- **Verificado por el autor:** **Pendiente de ejecución por el autor.**
+- ☐ OK  ☐ KO  Notas: ______
+
+#### PM-Y11 · Cuentas iniciales en pro (Supabase)
+- **Valida:** AC-12. **Pasos:** `make create-user-pro EMAIL=<tu-cuenta> QUOTA=<n>`; responde mal a la confirmación; repite escribiendo `pro`. Haz lo mismo con la cuenta del TFM.
+- **Esperado:** Con confirmación incorrecta no se crea nada; con `pro`, se crea y puedes entrar con el registro `closed`. La cuenta del TFM se trata como semipública (cuota baja; rotar la contraseña al terminar la evaluación).
+- **Verificado por el autor:** **Pendiente de ejecución por el autor.**
+- ☐ OK  ☐ KO  Notas: ______
+
+#### PM-Y12 · Rate limit, X-Forwarded-For y logs
+- **Valida:** AC-06, AC-14. **Pasos:** con `open` y `RATE_LIMIT_REGISTER=2/hour`, envía 3 registros con `X-Forwarded-For` distintos; revisa los logs de la API.
+- **Esperado:** El 3.º es `429` (la cabecera no evita el límite con `TRUSTED_PROXY_HOPS=0`). Los logs no contienen tokens de captcha, secretos, contraseñas ni emails completos.
+- **Verificado por el autor:** **Pendiente de ejecución por el autor.**
+- ☐ OK  ☐ KO  Notas: ______
+
+#### Runbook de modo de registro (spec 03c §15)
+
+**Crear las cuentas iniciales (registro cerrado):** crea la cuenta de pruebas y la del TFM con `make create-user` (dev) y
+`make create-user-pro` (pro, tras confirmar), con cuota baja (`QUOTA`). La del TFM aparecerá en el README público: trátala
+como semipública (sin datos personales reales; rota su contraseña al terminar la evaluación).
+
+**Cerrar (y procedimiento de emergencia):** 1. `REGISTRATION_MODE=closed` en el entorno que toque. 2. Reinicia/redespliega.
+3. Comprueba en el log «registro: modo=closed» y que `GET /api/v1/config/public` da `open: false`. Las cuentas existentes siguen
+funcionando; si hace falta frenar el gasto, baja además la cuota por defecto o el tope global (03b).
+
+**Abrir — checklist previo (todo antes de cambiar el valor):**
+1. Widget de Turnstile creado para los hostnames reales; `CAPTCHA_SITE_KEY` y `CAPTCHA_SECRET_KEY` en el entorno o gestor de secretos; `CAPTCHA_ALLOWED_HOSTNAMES` informado.
+2. Cuota por defecto **baja** (p. ej. 2–3 análisis/día) y tope global ajustado a lo que aceptas gastar.
+3. Rate limit de registro verificado y `TRUSTED_PROXY_HOPS` correcto detrás del proxy (1 en Cloud Run directo; 0 = IP del socket).
+4. Aviso de privacidad y README actualizados (uso de Turnstile).
+5. Prueba completa con claves reales en escritorio y móvil, en pro local (PM-Y10).
+6. Decisión consciente sobre la **verificación de email** (fuera de esta spec): sin ella se pueden crear cuentas con emails falsos aunque pasen el captcha; el límite real lo ponen las cuotas.
+7. Plan de seguimiento de coste/uso los primeros días y el procedimiento de cierre a mano.
+
+Después: `REGISTRATION_MODE=open`, reinicia, comprueba el log y `/config/public` y haz un registro de prueba con una cuenta nueva.
+
+**Exposición temporal (túnel en pro):** deja `closed`, crea antes las cuentas necesarias con el CLI y cierra el túnel al terminar.
+
 ## 5. Registro de resultados y hallazgos
 
 ### 5.1 Plantilla de registro (copia esta tabla en tu informe)
@@ -1785,7 +1893,7 @@ chat() { curl -s -w ' HTTP %{http_code}\n' -X POST localhost:8000/api/v1/assista
 
 | Caso | Resultado | Notas |
 |---|---|---|
-| PM-A01 … PM-U06 | ☐ OK  ☐ KO  ☐ N/A  ☐ No ejecutable | |
+| PM-A01 … PM-Y12 | ☐ OK  ☐ KO  ☐ N/A  ☐ No ejecutable | |
 
 ### 5.2 Tabla de hallazgos
 
@@ -1825,14 +1933,14 @@ tuyos.
 El encabezado de la guía dice «Casos ejecutados: N de M; pendientes del autor: K». **M** es el número de casos
 (`grep -c '^#### PM-' docs/pruebas-manuales.md`), **N** los que llevan «Verificado por el autor: ✔» (aunque una parte
 concreta sea no verificable en local, y así se indica en el caso) y **K = M − N** los que no pueden ejecutarse sin
-algo que el autor aún no tiene. Hoy son 42: PM-E07 (Gemini real, spec 04), PM-J03 (lector de pantalla, spec 04),
+algo que el autor aún no tiene. Hoy son 54: PM-E07 (Gemini real, spec 04), PM-J03 (lector de pantalla, spec 04),
 PM-M06 y PM-M07 (Gemini real, spec 06), PM-R05 (lector de pantalla, spec 06), PM-S07 (fallos reales de
-Supabase, spec 05a) PM-T10 a PM-T13 (Gemini real y Supabase, spec 07a), PM-U06 (Gemini real, spec 07b) PM-V01 a PM-V08 (etiquetas de cajas, spec 08) y PM-W01 a PM-W14 (planificador, spec 09) y PM-X01 a PM-X09 (herramientas del checklist, spec 07c): estos últimos, redactados y automatizados, sin ejecutar a mano todavía. Ningún caso se marca ☐ OK sin que
+Supabase, spec 05a) PM-T10 a PM-T13 (Gemini real y Supabase, spec 07a), PM-U06 (Gemini real, spec 07b) PM-V01 a PM-V08 (etiquetas de cajas, spec 08) y PM-W01 a PM-W14 (planificador, spec 09) y PM-X01 a PM-X09 (herramientas del checklist, spec 07c) y PM-Y01 a PM-Y12 (control de registro y captcha, spec 03c): estos últimos, redactados y automatizados, sin ejecutar a mano todavía. Ningún caso se marca ☐ OK sin que
 alguien lo haya ejecutado: las casillas son para quien repita la guía.
 
 ## 6. Trazabilidad
 
-Leyenda: **PM-xx** = caso manual de esta guía (los bloques M a R son de la spec 06; la L es de la 03b; la T, de la 07a; la U, de la 07b; la V, de la 08; la W, de la 09; la X, de la 07c); **Auto** = lo cubren los tests automáticos del repo (`pytest`,
+Leyenda: **PM-xx** = caso manual de esta guía (los bloques M a R son de la spec 06; la L es de la 03b; la T, de la 07a; la U, de la 07b; la V, de la 08; la W, de la 09; la X, de la 07c; la Y, de la 03c); **Auto** = lo cubren los tests automáticos del repo (`pytest`,
 `vitest`, `e2e`), sin paso manual útil; **NVL** = no verificable en local (queda para la Fase B).
 
 ### Spec 06 — Inventario por habitación, análisis ampliado y plan de cajas
@@ -1990,6 +2098,28 @@ la entrada del CA-15.
 | CA-9 en nube: `/docs`, `/openapi.json`, `/diagnostics` 404, cabeceras, CSP, HSTS, cookie de refresh | PM-D04, PM-I01, PM-I03, PM-I04 en local (`make pro`); en la URL pública: **NVL** |
 | CA-10 flujo registro, login, análisis con Gemini real, packing, cuota y logout en la URL pública | PM-B01, PM-B04, PM-E07, PM-F01, PM-G01, PM-C03 repetidos en la URL pública: **NVL** |
 | CA-15 casos `[prod]` en la URL pública sin hallazgos de gravedad alta | Casos `[prod]`: PM-O01…PM-O05, PM-O10, PM-P01…PM-P08, PM-Q01…PM-Q03, PM-Q05, PM-Q06; ejecutados en local, **NVL** en la nube |
+
+### Spec 03c — Control de registro y captcha
+
+| Criterio | Casos / cobertura |
+|---|---|
+| AC-01 `closed` (o ausente): 403 uniforme sin revelar emails | PM-Y01; Auto (pytest) |
+| AC-02 modo inválido / `open` en pro sin captcha: no arranca | PM-Y04, PM-Y10; Auto (pytest) |
+| AC-03 captcha obligatorio y verificado en servidor | PM-Y05, PM-Y06; Auto (pytest) |
+| AC-04 captcha caído o mal configurado: 503 fail-closed | PM-Y08; Auto (pytest) |
+| AC-05 `action`/`hostname` validados; códigos de Cloudflare ocultos | PM-Y06, PM-Y10; Auto (pytest) |
+| AC-06 orden modo → límite → validación → captcha → registro | PM-Y12; Auto (pytest, espías) |
+| AC-07 `/config/public` solo expone `open`, `provider`, `site_key` | PM-Y04; Auto (pytest) |
+| AC-08 modo leído en ejecución | PM-Y09; Auto (vitest) |
+| AC-09 widget solo en registro, URL oficial, reset, sin npm nuevo | PM-Y05, PM-Y08; Auto (vitest) |
+| AC-10 accesibilidad y aviso de privacidad | PM-Y07; Auto (vitest, axe) |
+| AC-11 CLI sin contraseña en argv/salida/logs, también con `closed` | PM-Y02, PM-Y03; Auto (pytest) |
+| AC-12 CLI en pro con confirmación, sin SQL directo | PM-Y11; Auto (pytest) |
+| AC-13 login y resto de endpoints sin cambios | PM-Y01; Auto (pytest) |
+| AC-14 ningún secreto/token en logs, respuestas ni commits | PM-Y12; Auto (pytest) |
+| AC-15 runbook, checklist y README | este bloque Y y el README |
+| AC-16 verificación manual con claves de prueba y reales | PM-Y05 a PM-Y11 (**pendiente del autor**) |
+| AC-17 cobertura y CI sin llamar a Cloudflare | Auto (`make lint`, `make test`) |
 
 ### Spec 03b — Controles de coste
 

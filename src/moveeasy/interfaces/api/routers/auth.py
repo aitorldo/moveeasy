@@ -7,7 +7,7 @@ from moveeasy.application.errors import InvalidCredentialsError, InvalidRefreshT
 from moveeasy.application.login_user import LoginUser
 from moveeasy.application.logout import Logout
 from moveeasy.application.refresh_session import RefreshSession
-from moveeasy.application.register_user import RegisterUser
+from moveeasy.application.register_user_public import RegisterUserPublic
 from moveeasy.infrastructure.config import Settings, get_settings
 from moveeasy.interfaces.api.auth_schemas import (
     LoginRequest,
@@ -25,7 +25,7 @@ from moveeasy.interfaces.api.dependencies import (
     get_login_user,
     get_logout,
     get_refresh_session,
-    get_register_user,
+    get_register_user_public,
     require_allowed_origin,
 )
 from moveeasy.interfaces.api.errors import error_response
@@ -38,11 +38,11 @@ _ERRORS: dict[int | str, dict[str, Any]] = {
     code: {"model": ErrorResponse, "description": text}
     for code, text in {
         401: "INVALID_CREDENTIALS | INVALID_REFRESH_TOKEN",
-        403: "FORBIDDEN (Origin no permitido)",
+        403: "FORBIDDEN (Origin no permitido) | REGISTRATION_CLOSED",
         409: "EMAIL_ALREADY_REGISTERED",
-        422: "VALIDATION_ERROR",
+        422: "VALIDATION_ERROR | CAPTCHA_REQUIRED | CAPTCHA_FAILED",
         429: "RATE_LIMITED",
-        503: "SERVICE_UNAVAILABLE",
+        503: "SERVICE_UNAVAILABLE | CAPTCHA_UNAVAILABLE",
     }.items()
 }
 
@@ -51,10 +51,14 @@ _ERRORS: dict[int | str, dict[str, Any]] = {
 async def register(
     request: Request,
     body: RegisterRequest,
-    use_case: Annotated[RegisterUser, Depends(get_register_user)],
+    use_case: Annotated[RegisterUserPublic, Depends(get_register_user_public)],
     ip: ClientIp,
 ) -> RegisterResponse:
-    user = await use_case.execute(body.email, body.password)
+    # Orden (spec 03c §5.2): modo (guarda ASGI previa al cuerpo) → límite por IP (guarda ASGI) →
+    # límite por email (aquí, ya con el email parseado) → validación local → captcha → registro.
+    state = request.app.state
+    state.register_email_limiter.check(state.security_log.email_hash(body.email))
+    user = await use_case.execute(body.email, body.password, body.captcha_token)
     request.app.state.security_log.registered(user.id, ip)
     return RegisterResponse.from_user(user)
 

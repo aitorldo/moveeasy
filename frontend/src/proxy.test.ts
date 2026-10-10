@@ -15,6 +15,15 @@ describe("proxy (CSP por petición)", () => {
     expect(a.headers.get("x-middleware-override-headers")).toContain("content-security-policy");
   });
 
+  it("el script de terceros (Turnstile) solo se permite en /register (spec 03c)", () => {
+    const csp = (path: string) =>
+      proxy(new NextRequest(`http://localhost:3001${path}`)).headers.get("content-security-policy") ?? "";
+    expect(csp("/register")).toContain("https://challenges.cloudflare.com");
+    for (const path of ["/login", "/", "/moves", "/register/otra"]) {
+      expect(csp(path), path).not.toContain("cloudflare");
+    }
+  });
+
   it("en producción no relaja nada", () => {
     vi.stubEnv("NODE_ENV", "production");
     const csp = proxy(new NextRequest("http://localhost:3001/")).headers.get("content-security-policy") ?? "";

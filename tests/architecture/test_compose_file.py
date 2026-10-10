@@ -39,6 +39,7 @@ def test_every_service_belongs_to_exactly_one_profile_so_a_bare_up_starts_nothin
         "api-supabase",
         "web-supabase",
         "ingest-supabase",
+        "create-user-supabase",
     }
     for name, service in SERVICES.items():
         assert len(service["profiles"]) == 1, name

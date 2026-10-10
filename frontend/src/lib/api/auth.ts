@@ -46,11 +46,44 @@ export async function rawRegister(
   email: string,
   password: string,
   fetchFn: Fetch = defaultFetch,
+  captchaToken?: string,
 ): Promise<components["schemas"]["RegisterResponse"]> {
-  const response = await post("/api/v1/auth/register", fetchFn, { email, password });
+  // `captcha_token` solo viaja cuando el registro tiene captcha (spec 03c)
+  const body = captchaToken === undefined ? { email, password } : { email, password, captcha_token: captchaToken };
+  const response = await post("/api/v1/auth/register", fetchFn, body);
   return (await response.json()) as components["schemas"]["RegisterResponse"];
 }
 
 export async function rawLogout(fetchFn: Fetch = defaultFetch): Promise<void> {
   await post("/api/v1/auth/logout", fetchFn);
+}
+
+export interface PublicConfig {
+  registration: { open: boolean; captcha: { provider: "turnstile"; siteKey: string } | null };
+}
+
+/** `GET /config/public` (spec 03c §5.4). Respuesta no reconocida = error: nunca se asume `open`. */
+export async function fetchPublicConfig(fetchFn: Fetch = defaultFetch): Promise<PublicConfig> {
+  let response: Response;
+  try {
+    response = await fetchFn("/api/v1/config/public", {
+      headers: { accept: "application/json" },
+      credentials: "same-origin",
+      cache: "no-store",
+    });
+  } catch {
+    throw networkError();
+  }
+  if (!response.ok) throw await toApiError(response);
+  const body = (await response.json().catch(() => null)) as {
+    registration?: { open?: unknown; captcha?: { provider?: unknown; site_key?: unknown } | null };
+  } | null;
+  const registration = body?.registration;
+  if (typeof registration?.open !== "boolean") throw new ApiError(response.status, "HTTP_ERROR");
+  const captcha = registration.captcha;
+  if (!registration.open || !captcha) return { registration: { open: registration.open, captcha: null } };
+  if (captcha.provider !== "turnstile" || typeof captcha.site_key !== "string" || captcha.site_key === "") {
+    throw new ApiError(response.status, "HTTP_ERROR");
+  }
+  return { registration: { open: true, captcha: { provider: "turnstile", siteKey: captcha.site_key } } };
 }

@@ -8,7 +8,7 @@ SHELL := /bin/bash
 .SHELLFLAGS := -eu -o pipefail -c
 
 .DEFAULT_GOAL := help
-.PHONY: help dev pro pro-supabase migrate-supabase db-check-supabase ingest ingest-supabase eval-assistant no-ingest-in-pro check-env-supabase seed-demo set-quota web-lint web-test e2e api-types catalog-types down logs test lint clean deploy check-docker check-env check-env-pro dev-env no-seed-in-pro no-set-quota-in-pro
+.PHONY: help dev pro pro-supabase migrate-supabase db-check-supabase ingest ingest-supabase eval-assistant no-ingest-in-pro check-env-supabase seed-demo set-quota create-user create-user-pro no-create-user-in-pro web-lint web-test e2e api-types catalog-types down logs test lint clean deploy check-docker check-env check-env-pro dev-env no-seed-in-pro no-set-quota-in-pro
 
 DOCKER ?= docker
 ENV    ?=
@@ -25,6 +25,8 @@ SUPA_ENV := --env-file .env.pro --env-file .env.supabase
 SUPA     := $(COMPOSE) -p moveeasy-supabase $(SUPA_ENV) --profile supabase
 SUPA_RUN := $(COMPOSE) -p moveeasy-supabase $(SUPA_ENV) --profile supabase-migrate
 SUPA_INGEST := $(COMPOSE) -p moveeasy-supabase $(SUPA_ENV) --profile supabase-ingest
+SUPA_CREATE_USER := $(COMPOSE) -p moveeasy-supabase $(SUPA_ENV) --profile supabase-create-user
+CREATE_USER_MODULE := moveeasy.interfaces.cli.create_user
 INGEST_MODULE := moveeasy.interfaces.cli.ingest_knowledge
 EVAL_MODULE := moveeasy.interfaces.cli.evaluate_assistant
 MIGRATE_MODULE := moveeasy.infrastructure.persistence.migrate
@@ -60,6 +62,24 @@ set-quota: no-set-quota-in-pro check-docker dev-env ## Fija el override de cuota
 	  [ -n "$$SQ_LIMIT" ] || { echo "Falta LIMIT (o CLEAR=1). $$usage"; exit 1; }; \
 	  $(DEV) run --rm --build -T api-dev python -m moveeasy.interfaces.cli.set_quota --email "$$SQ_EMAIL" --limit "$$SQ_LIMIT" $$kind_arg; \
 	fi
+
+# Alta de usuarios por el operador (spec 03c): funciona con el registro cerrado. El email llega por
+# entorno (CU_EMAIL), no pegado en la receta. La contraseña NUNCA se pasa como argumento: el
+# comando la pide por prompt oculto o la lee de MOVEEASY_NEW_USER_PASSWORD (`-e VAR` la hereda de tu
+# shell sin ponerla en la línea de comandos).
+create-user: export CU_EMAIL := $(EMAIL)
+create-user: export CU_QUOTA := $(QUOTA)
+create-user: no-create-user-in-pro check-docker dev-env ## Crea un usuario en la BD de dev (registro cerrado o abierto): make create-user EMAIL=<email> [QUOTA=<0..1000>]. Pide la contraseña por prompt oculto o usa MOVEEASY_NEW_USER_PASSWORD
+	@[ -n "$$CU_EMAIL" ] || { echo "Falta EMAIL. Uso: make create-user EMAIL=<email> [QUOTA=<0..1000>]"; exit 1; }
+	@quota_arg=""; [ -z "$$CU_QUOTA" ] || quota_arg="--daily-quota $$CU_QUOTA"; \
+	$(DEV) run --rm --build -e MOVEEASY_NEW_USER_PASSWORD api-dev python -m $(CREATE_USER_MODULE) --email "$$CU_EMAIL" $$quota_arg
+
+create-user-pro: export CU_EMAIL := $(EMAIL)
+create-user-pro: export CU_QUOTA := $(QUOTA)
+create-user-pro: check-docker check-env-supabase ## Crea un usuario en Supabase (pro): make create-user-pro EMAIL=<email> [QUOTA=<0..1000>]. Pide escribir 'pro' para confirmar; contraseña por prompt oculto o MOVEEASY_NEW_USER_PASSWORD
+	@[ -n "$$CU_EMAIL" ] || { echo "Falta EMAIL. Uso: make create-user-pro EMAIL=<email> [QUOTA=<0..1000>]"; exit 1; }
+	@quota_arg=""; [ -z "$$CU_QUOTA" ] || quota_arg="--daily-quota $$CU_QUOTA"; \
+	$(SUPA_CREATE_USER) run --rm --build -e MOVEEASY_NEW_USER_PASSWORD create-user-supabase python -m $(CREATE_USER_MODULE) --environment pro --email "$$CU_EMAIL" $$quota_arg
 
 pro: check-docker check-env-pro ## Levanta pro en local (frontend :3001, API :8080, imágenes runtime, sin /docs). Exige .env.pro relleno por ti
 	@$(PRO) up -d --build --wait || { echo "pro no arrancó. Mira los logs: make logs ENV=pro"; exit 1; }
@@ -103,10 +123,11 @@ web-test: check-docker dev-env ## Frontend: Vitest con cobertura (>= 80 % en lib
 # Los límites por IP de la API (registro, refresh...) y la cuota diaria harían fallar una suite que
 # crea decenas de usuarios: aquí se relajan SOLO para el e2e (variables del shell > .env.dev). La cuota
 # queda en 3 para poder agotarla. `make dev` restablece los valores de .env.dev. Los límites de login
-# por (email, IP) se dejan como están: el e2e los prueba. Requiere Node.js en el host (y Chrome).
+# por (email, IP) se dejan como están: el e2e los prueba. El registro se abre sin captcha (solo dev, spec 03c):
+# la suite crea los usuarios por la UI y la API. Requiere Node.js en el host (y Chrome).
 e2e: check-docker dev-env ## Playwright contra el stack de dev (relaja los límites de la API; luego `make dev` los restablece). Requiere Node.js y Chrome
 	@command -v $(firstword $(NPX)) >/dev/null 2>&1 || { echo "make e2e necesita Node.js ($(NPX)) en el host."; exit 1; }
-	@RATE_LIMIT_REGISTER=1000/hour RATE_LIMIT_REFRESH=1000/minute RATE_LIMIT_ANALYZE=1000/minute \
+	@REGISTRATION_MODE=open CAPTCHA_PROVIDER=disabled RATE_LIMIT_REGISTER=1000/hour RATE_LIMIT_REFRESH=1000/minute RATE_LIMIT_ANALYZE=1000/minute \
 	  RATE_LIMIT_ANALYZE_USER=1000/minute RATE_LIMIT_PACKING=1000/minute RATE_LIMIT_LOGIN_IP="1000/15 minutes" \
 	  RATE_LIMIT_WRITE_USER=1000/minute RATE_LIMIT_WRITE_IP=1000/minute \
 	  ANALYSIS_DAILY_QUOTA_PER_USER=3 $(DEV) up -d --build --wait || { echo "dev no arrancó. Mira los logs: make logs ENV=dev"; exit 1; }
@@ -169,6 +190,9 @@ check-docker:
 
 no-set-quota-in-pro:
 	@[ "$(ENV)" != pro ] || { echo "make set-quota solo actúa sobre dev. En producción se usa el Job de administración (Fase B)."; exit 1; }
+
+no-create-user-in-pro:
+	@[ "$(ENV)" != pro ] || { echo "make create-user solo actúa sobre dev. Para Supabase: make create-user-pro EMAIL=<email>."; exit 1; }
 
 no-ingest-in-pro:
 	@[ "$(ENV)" != pro ] || { echo "make ingest solo actúa sobre la BD de dev. Para Supabase: make ingest-supabase CONFIRM=yes."; exit 1; }

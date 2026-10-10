@@ -164,3 +164,20 @@ class ImportOutcome:
     added: int
     replaced: int  # objetos de la IA no editados que se sustituyeron (modo `replace_ai`)
     kept_edited: int  # objetos de la IA editados por el usuario que se respetaron
+
+
+class CaptchaOutcome(StrEnum):
+    """Resultado de verificar un token de captcha (spec 03c §5.3)."""
+
+    PASSED = "passed"
+    REJECTED = "rejected"  # token inválido, usado, caducado, acción u host distintos
+    UNAVAILABLE = "unavailable"  # servicio caído, timeout o mal configurado
+
+
+@dataclass(frozen=True)
+class PublicConfig:
+    """Lo único que `GET /config/public` expone (spec 03c §5.4)."""
+
+    open: bool
+    captcha_provider: str | None
+    captcha_site_key: str | None

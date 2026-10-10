@@ -117,6 +117,8 @@ make down ENV=supabase
 | `make eval-assistant` | Evalúa la recuperación del asistente con **embeddings reales de Gemini**, en memoria y **sin tocar ninguna base de datos**: tabla de acierto y rechazos por umbral y valor recomendado de `ASSISTANT_MIN_SIMILARITY`. `make eval-assistant WITH_LLM=1` ejecuta además el agente (comprueba citas y que no se filtre el prompt) y `WITH_TOOLS=1` las 12 preguntas con herramientas sobre un mundo de datos en memoria (cifras respaldadas por los resultados, sin datos de otros usuarios, sin obedecer un objeto «malicioso»). Llama a Gemini (nivel gratuito); necesita `.env.pro` y `.env.supabase` como `ingest-supabase` |
 | `make seed-demo` | Crea el usuario de prueba `demo@moveeasy.dev` con una mudanza de ejemplo (dos habitaciones, objetos delicados y uno por revisar) y un segundo usuario `demo2@moveeasy.dev` para probar el acceso cruzado, en la BD de dev. **Solo dev**: en pro el comando se niega y ninguno existe nunca |
 | `make set-quota` | Fija o quita el override de cuota diaria de un usuario en la BD de dev: `make set-quota EMAIL=ana@example.com LIMIT=25` (0..1000) o `make set-quota EMAIL=ana@example.com CLEAR=1`. Con `KIND=assistant` actúa sobre la cuota del asistente de chat (independiente de la de análisis; `0` = chat desactivado para ese usuario). Solo dev; en producción, el Job de administración (Fase B) |
+| `make create-user` | Crea un usuario en la BD de dev, **también con el registro cerrado** (spec 03c): `make create-user EMAIL=ana@example.com [QUOTA=5]`. La contraseña se pide por prompt oculto (dos veces) o se lee de `MOVEEASY_NEW_USER_PASSWORD`; nunca va como argumento. Solo dev |
+| `make create-user-pro` | Lo mismo contra Supabase (pro): `make create-user-pro EMAIL=ana@example.com [QUOTA=5]`. Antes pide escribir `pro` para confirmar. Reutiliza el registro de la spec 03 (misma política de contraseñas y hash) y el override de cuota de 03b |
 | `make pro` | Levanta pro en local con tu `.env.pro` (Postgres local) |
 | `make pro-supabase` | Levanta pro contra tu Supabase (`.env.pro` + `.env.supabase`), sin Postgres local; exige la BD migrada |
 | `make migrate-supabase` | Aplica las migraciones en Supabase: `make migrate-supabase CONFIRM=yes` (sin `CONFIRM` solo muestra el destino) |
@@ -176,6 +178,11 @@ ve `POSTGRES_PASSWORD`, la de `dev` no ve `GEMINI_API_KEY`).
 | `ARGON2_TIME_COST`, `ARGON2_MEMORY_COST_KIB`, `ARGON2_PARALLELISM` | `3`, `65536`, `4` | Parámetros de Argon2id (reducibles solo en tests) |
 | `RATE_LIMIT_LOGIN`, `RATE_LIMIT_LOGIN_IP` | `5/15 minutes`, `30/15 minutes` | **Fallos** de login permitidos por (email, IP) y agregados por IP. El siguiente intento recibe 429 con `Retry-After`, aunque la contraseña sea correcta |
 | `RATE_LIMIT_REGISTER`, `RATE_LIMIT_REFRESH` | `5/hour`, `30/minute` | Peticiones por IP a `/auth/register` y `/auth/refresh` |
+| `REGISTRATION_MODE` | `closed` | `closed` (registro público inexistente, 403 `REGISTRATION_CLOSED`) u `open` (con captcha). Un valor no válido impide arrancar. Spec 03c |
+| `CAPTCHA_PROVIDER` | `disabled` | `turnstile` o `disabled`. `disabled` con `open` solo se admite en dev (el endpoint omite el captcha y se avisa en el log) |
+| `CAPTCHA_SITE_KEY`, `CAPTCHA_SECRET_KEY` | — | Claves de Cloudflare Turnstile (obligatorias con `turnstile`). La de sitio es pública (se sirve en `/config/public`); la secreta **nunca** va al repo, a los logs ni al frontend |
+| `CAPTCHA_ALLOWED_HOSTNAMES` | vacío | Hostnames aceptados en la respuesta de Turnstile (lista separada por comas). Vacío = sin comprobación (aviso al arrancar) |
+| `CAPTCHA_TIMEOUT_SECONDS` | `3` | Tiempo máximo de la llamada a `siteverify` |
 | `RATE_LIMIT_ANALYZE_USER` | `20/minute` | Análisis por usuario (se aplica tras autenticar, además del límite por IP) |
 | `ANALYSIS_DAILY_QUOTA_PER_USER` | `20` en dev (**obligatoria en pro**, sin valor por defecto; sugerido: `3`) | Análisis por usuario y día UTC (sin override). Se reserva de forma atómica antes de llamar a Gemini; solo se devuelve si el proveedor no está disponible (un timeout o una respuesta inválida **consumen** cuota). Al agotarse: 429 `QUOTA_EXCEEDED` con `Retry-After` |
 | `ANALYSIS_GLOBAL_DAILY_CAP` | `10000` en dev (**obligatoria en pro**, sin valor por defecto) | Tope global diario de análisis (spec 03b). Lo consumen solo los usuarios **sin** override de cuota; agotado: 429 `ANALYSIS_CAPACITY_REACHED`. `0` = ningún análisis para ellos |
@@ -329,11 +336,12 @@ Autenticación propia con email y contraseña (Argon2id). El **access token** es
 rotatorio y se guarda hasheado en la BD; viaja en una cookie `HttpOnly` (`Secure` en pro, `SameSite=Lax`,
 `Path=/api/v1/auth`, configurable con `REFRESH_COOKIE_PATH`). Todo `/api/v1/auth/*` y `/api/v1/users/*`
 responde con `Cache-Control: no-store`. **Todo endpoint es privado salvo los públicos**: `/api/v1/auth/*` y
-`/health*` (y `/docs` en dev); un test recorre las rutas de la app y falla si aparece una privada sin autenticar.
+`/api/v1/config/public`, `/health*` (y `/docs` en dev); un test recorre las rutas de la app y falla si aparece una privada sin autenticar.
 
 | Método y ruta | Auth | Éxito | Errores |
 |---|---|---|---|
-| `POST /api/v1/auth/register` `{email, password}` | No | `201` `{id, email}` | `409 EMAIL_ALREADY_REGISTERED`, `422`, `429` |
+| `POST /api/v1/auth/register` `{email, password, captcha_token?}` | No | `201` `{id, email}` | `403 REGISTRATION_CLOSED`, `409 EMAIL_ALREADY_REGISTERED`, `422` (`CAPTCHA_REQUIRED`, `CAPTCHA_FAILED`), `429`, `503 CAPTCHA_UNAVAILABLE` (spec 03c) |
+| `GET /api/v1/config/public` | No | `200` `{registration: {open, captcha: {provider, site_key} \| null}}`, `Cache-Control: no-store` | — |
 | `POST /api/v1/auth/login` `{email, password}` | No | `200` `{access_token, token_type, expires_in}` + cookie de refresh | `401 INVALID_CREDENTIALS` (mensaje único), `429` |
 | `POST /api/v1/auth/refresh` | Cookie | `200` nuevo access + cookie rotada | `401 INVALID_REFRESH_TOKEN` (caducado, revocado o **reutilizado**), `403` (`Origin` no permitido), `429` |
 | `POST /api/v1/auth/logout` | Cookie | `204` (idempotente; borra la cookie y revoca la sesión) | `403` (`Origin` no permitido) |
@@ -362,6 +370,35 @@ curl -s -H "Authorization: Bearer $ACCESS" localhost:8000/api/v1/users/me
 - **Logs de seguridad:** registro, login (correcto, fallido o limitado), reutilización de refresh, logout y
   borrado de cuenta, con `user_id` o el email **hasheado** (HMAC) y la IP. Nunca contraseñas, tokens ni la
   cabecera `Authorization`.
+
+### Control de registro y captcha (spec 03c)
+
+El registro público tiene dos modos, fijados al **arrancar** con `REGISTRATION_MODE` (cambiarlo = cambiar la variable y
+reiniciar; no hace falta reconstruir el frontend, que lo pregunta a `GET /api/v1/config/public`):
+
+- **`closed`** (por defecto, también si falta la variable): `POST /auth/register` responde siempre `403 REGISTRATION_CLOSED`,
+  sea cual sea el cuerpo, y no revela si un email existe. Las cuentas las crea el operador con `make create-user`.
+  El login, el refresh y el resto de la API funcionan igual.
+- **`open`**: el registro exige un token de **Cloudflare Turnstile** verificado en servidor. Orden: modo → límite por IP →
+  límite por email → validación local → captcha → registro. Un valor de modo no válido, o `open` en pro sin
+  `CAPTCHA_PROVIDER=turnstile` y sus dos claves, **impide arrancar**. En dev se admite `open` con `CAPTCHA_PROVIDER=disabled`
+  (sin widget; el arranque lo avisa en el log).
+
+Al arrancar, la API registra una línea con el modo activo (`registro: modo=closed captcha=disabled`), sin secretos.
+
+```bash
+make create-user EMAIL=ana@example.com QUOTA=5          # dev: contraseña por prompt oculto (o MOVEEASY_NEW_USER_PASSWORD)
+make create-user-pro EMAIL=ana@example.com QUOTA=5      # Supabase: pide escribir «pro» para confirmar
+```
+
+`create_user` reutiliza el registro de la spec 03 (misma política de contraseñas y hash) y, con `QUOTA`, el override de
+cuota de la 03b. La contraseña nunca va por argumentos ni se imprime ni se registra; no hay SQL directo.
+
+**Privacidad:** en modo `open` el navegador carga el script de **Cloudflare Turnstile** (tercero) solo en la pantalla de
+registro, desde su URL oficial, y la CSP lo permite solo en esa ruta. El servidor no envía la IP del usuario a Cloudflare.
+La pantalla de registro lo indica. **Riesgo residual:** el `409 EMAIL_ALREADY_REGISTERED` sigue revelando que un email
+existe, pero solo tras superar el captcha y el límite por IP y por email. Procedimientos de cierre/apertura y checklist:
+[`docs/pruebas-manuales.md`](docs/pruebas-manuales.md), bloque Y.
 
 ### Controles de coste del análisis (spec 03b)
 Con el registro abierto, el gasto en Gemini está acotado por tres mandos, sin tocar código:
@@ -469,6 +506,7 @@ proveedor *fake* y pro con Gemini real): [`docs/pruebas-manuales.md`](docs/prueb
 
 **Variables nuevas** (`.env.example`): `ALLOWED_ORIGINS` incluye `http://localhost:3000` y `:3001` (la API comprueba el
 `Origin` en refresh y logout); `WEB_TRUSTED_PROXY_HOPS` (proxies de confianza **delante de Next**; `0` en local);
+`WEB_ALLOWED_DEV_ORIGINS` (solo dev: host del túnel HTTPS, p. ej. ngrok, desde el que abres el frontend con el móvil; sin él Next bloquea sus recursos de desarrollo y la página se queda en «Cargando…»);
 `API_INTERNAL_URL` (solo para `npm run dev` fuera de Docker; compose la fija); `NEXT_PUBLIC_ENABLE_DIAGNOSTICS` (solo build);
 `PROXY_TIMEOUT_MS` (120000 por defecto).
 

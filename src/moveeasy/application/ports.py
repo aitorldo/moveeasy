@@ -5,6 +5,7 @@ from uuid import UUID
 
 from moveeasy.application.dto import (
     AccessToken,
+    CaptchaOutcome,
     ImportOutcome,
     ReservationOutcome,
     RoomSummary,
@@ -17,6 +18,7 @@ from moveeasy.domain.inventory import Move, Room, RoomItem
 from moveeasy.domain.labels import BoxLabel, LabelLayout
 from moveeasy.domain.packing import PackingRules
 from moveeasy.domain.planner import TaskCatalog
+from moveeasy.domain.registration import RegistrationMode
 from moveeasy.domain.session import RefreshToken
 from moveeasy.domain.user import Email, User
 from moveeasy.domain.value_objects import ImageInput
@@ -306,3 +308,26 @@ class TaskCatalogRepository(ABC):
     @abstractmethod
     def get_catalog(self) -> TaskCatalog:
         """Síncrono: el catálogo vive en memoria."""
+
+
+class RegistrationSettings(ABC):
+    """Lectura del modo de registro y del captcha activo (spec 03c)."""
+
+    @property
+    @abstractmethod
+    def mode(self) -> RegistrationMode: ...
+
+    @property
+    @abstractmethod
+    def captcha_provider(self) -> str | None:
+        """`None` = sin captcha (solo posible en dev)."""
+
+    @property
+    @abstractmethod
+    def captcha_site_key(self) -> str | None: ...
+
+
+class CaptchaVerifier(ABC):
+    @abstractmethod
+    async def verify(self, token: str, expected_action: str) -> CaptchaOutcome:
+        """Nunca lanza por fallos del servicio: los devuelve como `UNAVAILABLE`."""

@@ -73,3 +73,26 @@ describe("cabeceras de seguridad estáticas", () => {
     expect(byName["Cross-Origin-Opener-Policy"]).toBe("same-origin");
   });
 });
+
+describe("buildCsp en la pantalla de registro (spec 03c §9)", () => {
+  const d = directives(buildCsp({ nonce: "abc123", dev: false, captcha: true }));
+  const ORIGIN = "https://challenges.cloudflare.com";
+
+  it("permite solo el origen de Turnstile en script, frame y conexión", () => {
+    expect(d["script-src"]).toEqual(["'self'", "'nonce-abc123'", ORIGIN]);
+    expect(d["frame-src"]).toEqual([ORIGIN]);
+    expect(d["connect-src"]).toEqual(["'self'", ORIGIN]);
+  });
+
+  it("sigue sin unsafe-inline, unsafe-eval ni comodines", () => {
+    const csp = buildCsp({ nonce: "abc123", dev: false, captcha: true });
+    expect(csp).not.toMatch(/unsafe-inline|unsafe-eval|\*/);
+    expect(d["frame-ancestors"]).toEqual(["'none'"]);
+  });
+
+  it("sin captcha (resto de pantallas) no hay ningún origen externo ni frame-src", () => {
+    const other = buildCsp({ nonce: "abc123", dev: false });
+    expect(other).not.toContain("cloudflare");
+    expect(directives(other)["frame-src"]).toBeUndefined();
+  });
+});

@@ -1,3 +1,4 @@
+import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -5,17 +6,19 @@ from pathlib import Path
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from moveeasy.domain.registration import registration_allowed
 from moveeasy.infrastructure.config import ConfigurationError, Settings, get_settings
 from moveeasy.infrastructure.logging import configure_logging
 from moveeasy.interfaces.api.composition import build_adapters
 from moveeasy.interfaces.api.errors import PAYLOAD_TOO_LARGE, register_exception_handlers
-from moveeasy.interfaces.api.limits import RequestGuardMiddleware
+from moveeasy.interfaces.api.limits import RegistrationModeGuard, RequestGuardMiddleware
 from moveeasy.interfaces.api.origins import DEV_ORIGIN_REGEX
 from moveeasy.interfaces.api.rate_limiting import FailureThrottle, HitLimiter
 from moveeasy.interfaces.api.routers import (
     assistant,
     auth,
     catalog,
+    config,
     health,
     inventory_rooms,
     items,
@@ -42,6 +45,20 @@ def _assistant_max_body_bytes(settings: Settings) -> int:
         settings.assistant_max_history_messages * settings.assistant_max_message_chars * 4
         + 16 * 1024
     )
+
+
+def _log_registration_mode(settings: Settings) -> None:
+    """Una línea con el modo activo (spec 03c §4) y avisos de configuración. Sin secretos."""
+    log = logging.getLogger("moveeasy.startup")
+    log.info(
+        "registro: modo=%s captcha=%s",
+        settings.registration_mode.value,
+        settings.captcha_provider,
+    )
+    if settings.registration_without_captcha:
+        log.warning("registro abierto SIN captcha (solo dev): cualquiera puede crear cuentas")
+    if settings.captcha_provider == "turnstile" and not settings.captcha_allowed_hostnames:
+        log.warning("CAPTCHA_ALLOWED_HOSTNAMES vacío: no se comprueba el hostname del captcha")
 
 
 def create_app(
@@ -102,12 +119,16 @@ def create_app(
     app.state.assistant_factory = adapters.assistant_factory
     app.state.feedback_repository = adapters.feedback_repository
     app.state.field_help_catalog = adapters.field_help_catalog
+    app.state.registration_settings = adapters.registration_settings
+    app.state.captcha_verifier = adapters.captcha_verifier
     app.state.dispose = adapters.dispose
     # Límites y registro de seguridad (spec 03). En memoria por instancia: riesgo aceptado.
     app.state.login_email_throttle = FailureThrottle(settings.rate_limit_login)
     app.state.login_ip_throttle = FailureThrottle(settings.rate_limit_login_ip)
     # Adivinar la contraseña al borrar la cuenta cuenta como un fallo de login (por usuario)
     app.state.delete_account_throttle = FailureThrottle(settings.rate_limit_login)
+    # Registro: además del límite por IP (guarda), un cupo por email normalizado y hasheado
+    app.state.register_email_limiter = HitLimiter(settings.rate_limit_register)
     app.state.analyze_user_limiter = HitLimiter(settings.rate_limit_analyze_user)
     app.state.write_user_limiter = HitLimiter(settings.rate_limit_write_user)  # RN-13
     app.state.box_labels_limiter = HitLimiter(settings.rate_limit_box_labels)  # spec 08 §5.5
@@ -121,6 +142,7 @@ def create_app(
     if secret is None:  # Settings lo garantiza (en dev, efímero); defensa
         raise ConfigurationError("Configuración inválida: JWT_SECRET: falta (obligatoria)")
     app.state.security_log = SecurityLog(secret.get_secret_value())
+    _log_registration_mode(settings)
 
     # Orden: lo último que se añade es lo más externo. La guardia va dentro de las cabeceras
     # de seguridad y de CORS, para que sus 413/429 también las lleven.
@@ -163,6 +185,13 @@ def create_app(
             trusted_proxy_hops=settings.trusted_proxy_hops,
             too_large_error=PAYLOAD_TOO_LARGE,
         )
+    # Registro cerrado (spec 03c): la guarda más externa de /auth/register, antes del tope de
+    # cuerpo, del límite por IP y de cualquier validación.
+    app.add_middleware(
+        RegistrationModeGuard,
+        path=f"{AUTH_PREFIX}/register",
+        is_open=registration_allowed(settings.registration_mode),
+    )
     app.add_middleware(  # escrituras del inventario: tope de cuerpo y límite por IP (RN-12, RN-13)
         RequestGuardMiddleware,
         path="/api/v1/(inventario)",
@@ -193,6 +222,7 @@ def create_app(
     )
     register_exception_handlers(app)
     app.include_router(health.router)
+    app.include_router(config.router)
     app.include_router(auth.router)
     app.include_router(users.router)
     app.include_router(rooms.router)

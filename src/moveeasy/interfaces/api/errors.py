@@ -39,6 +39,9 @@ from moveeasy.application.errors import (
 from moveeasy.domain.assistant import InvalidAssistantInputError
 from moveeasy.domain.enums import InvalidImageReason
 from moveeasy.domain.exceptions import (
+    CaptchaFailedError,
+    CaptchaRequiredError,
+    CaptchaUnavailableError,
     ExpectedVersionRequiredError,
     InvalidDueDateError,
     InvalidEmailError,
@@ -51,6 +54,7 @@ from moveeasy.domain.exceptions import (
     NoBoxesMatchError,
     PlannerNotFoundError,
     PlanTooLargeError,
+    RegistrationClosedError,
     TemplateItemNotDeletableError,
     TooManyBoxesError,
     VersionConflictError,
@@ -109,6 +113,9 @@ def error_payload(code: str, message: str, details: dict[str, Any] | None = None
     if details is not None:
         error["details"] = details
     return {"error": error}
+
+
+REGISTRATION_CLOSED = ("REGISTRATION_CLOSED", "El registro está cerrado por ahora.")
 
 
 def error_response(
@@ -331,6 +338,26 @@ def register_exception_handlers(app: FastAPI) -> None:
     app.add_exception_handler(
         InvalidDueDateError,
         _vision_handler(422, "INVALID_DUE_DATE", "La fecha límite no es válida."),
+    )
+    # Control de registro y captcha (spec 03c §5.3). Los códigos de Cloudflare no llegan al cliente.
+    app.add_exception_handler(RegistrationClosedError, _vision_handler(403, *REGISTRATION_CLOSED))
+    app.add_exception_handler(
+        CaptchaRequiredError,
+        _vision_handler(422, "CAPTCHA_REQUIRED", "Completa la verificación para registrarte."),
+    )
+    app.add_exception_handler(
+        CaptchaFailedError,
+        _vision_handler(
+            422, "CAPTCHA_FAILED", "No se pudo validar la verificación. Complétala de nuevo."
+        ),
+    )
+    app.add_exception_handler(
+        CaptchaUnavailableError,
+        _vision_handler(
+            503,
+            "CAPTCHA_UNAVAILABLE",
+            "El servicio de verificación no está disponible. Inténtalo más tarde.",
+        ),
     )
     # Autenticación (spec 03). Mensajes genéricos: no revelan si el email existe ni qué falló.
     app.add_exception_handler(

@@ -13,7 +13,9 @@ export function proxy(request: NextRequest) {
     return NextResponse.rewrite(new URL("/no-existe", request.url), { status: 404 });
   }
   const nonce = generateNonce();
-  const csp = buildCsp({ nonce, dev: process.env.NODE_ENV !== "production" });
+  // El script de terceros (Turnstile) solo se permite en la pantalla de registro (spec 03c)
+  const captcha = request.nextUrl.pathname === "/register";
+  const csp = buildCsp({ nonce, dev: process.env.NODE_ENV !== "production", captcha });
 
   // Next lee el nonce de la CSP de la PETICIÓN y lo aplica a sus scripts
   const headers = new Headers(request.headers);

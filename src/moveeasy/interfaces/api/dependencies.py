@@ -62,6 +62,7 @@ from moveeasy.application.ports import (
 from moveeasy.application.quota import GetAnalysisQuota, QuotaMeteredVisionAnalyzer
 from moveeasy.application.refresh_session import RefreshSession
 from moveeasy.application.register_user import RegisterUser
+from moveeasy.application.register_user_public import GetPublicConfig, RegisterUserPublic
 from moveeasy.domain.services import PackingCalculator, RoomAnalysisBuilder
 from moveeasy.domain.volume import VolumePolicy
 from moveeasy.infrastructure.config import Settings, get_settings
@@ -196,6 +197,16 @@ def require_allowed_origin(
 def get_register_user(request: Request) -> RegisterUser:
     s = request.app.state
     return RegisterUser(s.user_repository, s.password_hasher, s.clock, s.id_generator)
+
+
+def get_register_user_public(request: Request) -> RegisterUserPublic:
+    s = request.app.state
+    register = RegisterUser(s.user_repository, s.password_hasher, s.clock, s.id_generator)
+    return RegisterUserPublic(s.registration_settings, s.captcha_verifier, register)
+
+
+def get_public_config(request: Request) -> GetPublicConfig:
+    return GetPublicConfig(request.app.state.registration_settings)
 
 
 def get_login_user(request: Request) -> LoginUser:

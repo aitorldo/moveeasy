@@ -2,7 +2,7 @@
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse, delay } from "msw";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { Budget, BudgetInputs, Municipality } from "@/lib/api/types";
 import { seriousViolations } from "@/test/axe";
@@ -108,6 +108,7 @@ beforeEach(() => {
   );
 });
 afterEach(() => {
+  vi.unstubAllEnvs();
   apps.splice(0).forEach((a) => a.session.dispose());
 });
 
@@ -455,5 +456,25 @@ describe("resultado (AC-04, AC-10, AC-12, AC-13)", () => {
     const { container } = view();
     await screen.findByRole("form", { name: /datos del presupuesto/i });
     expect(await seriousViolations(container)).toEqual([]);
+  });
+});
+
+describe("mapa de empresas cercanas en el presupuesto (spec 11b)", () => {
+  it("con datos guardados ofrece el mapa del municipio y provincia de origen, sin cambiar el resultado", async () => {
+    vi.stubEnv("NEXT_PUBLIC_GOOGLE_MAPS_EMBED_KEY", "K");
+    state.inputs = stored();
+    const { container } = view();
+    expect(await screen.findByRole("heading", { name: "Resultado del presupuesto" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Empresas cercanas" })).toBeInTheDocument();
+    expect(container.querySelector("iframe")).toBeNull();
+    expect(screen.getByRole("link", { name: /Abrir en Google Maps/ }).getAttribute("href")).toContain("en%20Madrid%2C%20Madrid");
+    expect(calls.budgets).toBe(1);
+  });
+
+  it("sin datos guardados (sin municipio de origen) muestra el mensaje y no hay mapa", async () => {
+    vi.stubEnv("NEXT_PUBLIC_GOOGLE_MAPS_EMBED_KEY", "K");
+    const { container } = view();
+    expect(await screen.findByText("Indica el municipio de origen para ver empresas cercanas")).toBeInTheDocument();
+    expect(container.querySelector("iframe")).toBeNull();
   });
 });

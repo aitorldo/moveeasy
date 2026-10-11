@@ -171,6 +171,8 @@ services:
       # Solo dev, para calibrar la resolución de las fotos (spec 10 §13 bis). Vacío = valores por defecto
       NEXT_PUBLIC_PHOTO_TARGET_LONG_SIDE_PX: ${PHOTO_TARGET_LONG_SIDE_PX:-}
       NEXT_PUBLIC_PHOTO_JPEG_QUALITY: ${PHOTO_JPEG_QUALITY:-}
+      # Clave opcional del mapa de empresas cercanas (spec 11b). Vacía = solo el enlace a Google Maps
+      NEXT_PUBLIC_GOOGLE_MAPS_EMBED_KEY: ${NEXT_PUBLIC_GOOGLE_MAPS_EMBED_KEY:-}
       WATCHPACK_POLLING: "true" # recarga fiable con el código montado
     ports: ["127.0.0.1:3000:3000"]
     # node_modules y .next son del contenedor; /data solo lectura para el test de sincronía del catálogo
@@ -245,7 +247,10 @@ services:
       context: ./frontend
       dockerfile: Dockerfile
       target: runtime
-      args: {NEXT_PUBLIC_ENABLE_DIAGNOSTICS: ""}
+      args:
+        NEXT_PUBLIC_ENABLE_DIAGNOSTICS: ""
+        # Se fija en el BUILD (spec 11b). Clave pública restringida por referrer; vacía = sin mapa embebido
+        NEXT_PUBLIC_GOOGLE_MAPS_EMBED_KEY: ${NEXT_PUBLIC_GOOGLE_MAPS_EMBED_KEY:-}
     image: moveeasy-web:runtime
     environment:
       API_INTERNAL_URL: http://api-pro:8080

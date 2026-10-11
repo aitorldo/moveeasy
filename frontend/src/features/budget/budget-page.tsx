@@ -14,6 +14,7 @@ import type { Budget } from "@/lib/api/types";
 import { BUDGET_MESSAGES, fromStored, toBody, DEFAULT_FORM } from "@/lib/budget/budget";
 import { BudgetForm, type BudgetFormValue } from "./budget-form";
 import { BudgetResults } from "./budget-results";
+import { ProvidersMapCard } from "./providers-map-card";
 
 type Problem = { code: string; message: string } | null;
 
@@ -176,6 +177,8 @@ export function BudgetPage({ moveId }: { moveId: string }) {
       )}
 
       {budget ? <BudgetResults budget={budget} moveHref={moveHref} roomCount={roomCount} /> : null}
+
+      <ProvidersMapCard municipality={stored?.origin?.name} province={stored?.origin?.province_name} />
 
       {stored ? (
         <p>

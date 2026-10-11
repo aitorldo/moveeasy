@@ -2013,6 +2013,48 @@ Después: `REGISTRATION_MODE=open`, reinicia, comprueba el log y `/config/public
 - **Verificado por el autor:** **Pendiente de ejecución por el autor.**
 - ☐ OK  ☐ KO  Notas: ______
 
+### Bloque AB — Mapa de empresas cercanas en el presupuesto (spec 11b)
+
+> **Pendiente de ejecución por el autor.** Necesita una clave de Google Maps Embed API (README → «Mapa de empresas
+> cercanas»). Ponla en `NEXT_PUBLIC_GOOGLE_MAPS_EMBED_KEY` de `.env.dev` y `make dev` (en pro, en `.env.pro` y `make pro`:
+> se fija al construir). Usa una mudanza con presupuesto guardado (puedes seguir PM-AA03).
+
+#### PM-AB01 · Mapa de empresas de mudanzas
+- **Valida:** spec 11b §3, §10.1. **Pasos:** abre el presupuesto de una mudanza con origen en un municipio concreto (p. ej. Alcalá de Henares). Comprueba que no se ha cargado ningún mapa. Pulsa «Ver empresas de mudanzas en {municipio}».
+- **Esperado:** aparece el mapa con empresas de mudanzas de esa zona; el aviso «Resultados de Google Maps. No son una recomendación ni un presupuesto…» está visible; no hay errores de CSP en la consola.
+- **Verificado por el autor:** **Pendiente de ejecución por el autor.**
+- ☐ OK  ☐ KO  Notas: ______
+
+#### PM-AB02 · Alquiler de furgonetas
+- **Valida:** spec 11b §3, §10.2. **Pasos:** elige «Alquiler de furgonetas» (escenario «por tu cuenta») y pulsa «Ver alquiler de furgonetas en {municipio}».
+- **Esperado:** al cambiar de opción el mapa anterior desaparece; el botón y el mapa pasan a alquiler de furgonetas.
+- **Verificado por el autor:** **Pendiente de ejecución por el autor.**
+- ☐ OK  ☐ KO  Notas: ______
+
+#### PM-AB03 · Abrir en Google Maps
+- **Valida:** spec 11b §4.2, §10.3. **Pasos:** pulsa «Abrir en Google Maps» (con y sin el mapa abierto).
+- **Esperado:** se abre en una pestaña nueva la búsqueda correcta («empresas de mudanzas en {municipio}, {provincia}» o «alquiler de furgonetas…»). En DevTools → Network ninguna petición a Google lleva la dirección ni datos del usuario.
+- **Verificado por el autor:** **Pendiente de ejecución por el autor.**
+- ☐ OK  ☐ KO  Notas: ______
+
+#### PM-AB04 · Sin clave
+- **Valida:** spec 11b §2, §10.4. **Pasos:** vacía `NEXT_PUBLIC_GOOGLE_MAPS_EMBED_KEY`, reconstruye (`make dev` reinicia el servidor; en pro, `make pro`) y abre el presupuesto.
+- **Esperado:** solo aparece el botón «Abrir en Google Maps», sin botón «Ver…», sin iframe y sin errores.
+- **Verificado por el autor:** **Pendiente de ejecución por el autor.**
+- ☐ OK  ☐ KO  Notas: ______
+
+#### PM-AB05 · Mudanza sin municipio de origen
+- **Valida:** spec 11b §3, §10.5. **Pasos:** abre el presupuesto de una mudanza sin datos guardados.
+- **Esperado:** el bloque muestra «Indica el municipio de origen para ver empresas cercanas» y no hay mapa.
+- **Verificado por el autor:** **Pendiente de ejecución por el autor.**
+- ☐ OK  ☐ KO  Notas: ______
+
+#### PM-AB06 · Móvil y cabeceras
+- **Valida:** spec 11b §10.6, §5. **Pasos:** 1. Repite PM-AB01 en el móvil (túnel de la 03c). 2. En pro: `curl -sI http://localhost:3001/moves/<id>/budget | grep -i content-security` y lo mismo con `/login`.
+- **Esperado:** el mapa ocupa el ancho y se maneja con el dedo; botones cómodos. La CSP del presupuesto incluye `frame-src https://www.google.com`; la de `/login` no.
+- **Verificado por el autor:** **Pendiente de ejecución por el autor.**
+- ☐ OK  ☐ KO  Notas: ______
+
 ## 5. Registro de resultados y hallazgos
 
 ### 5.1 Plantilla de registro (copia esta tabla en tu informe)
@@ -2071,12 +2113,12 @@ El encabezado de la guía dice «Casos ejecutados: N de M; pendientes del autor:
 concreta sea no verificable en local, y así se indica en el caso) y **K = M − N** los que no pueden ejecutarse sin
 algo que el autor aún no tiene. Hoy son 73: PM-E07 (Gemini real, spec 04), PM-J03 (lector de pantalla, spec 04),
 PM-M06 y PM-M07 (Gemini real, spec 06), PM-R05 (lector de pantalla, spec 06), PM-S07 (fallos reales de
-Supabase, spec 05a) PM-T10 a PM-T13 (Gemini real y Supabase, spec 07a), PM-U06 (Gemini real, spec 07b) PM-V01 a PM-V08 (etiquetas de cajas, spec 08) y PM-W01 a PM-W14 (planificador, spec 09) y PM-X01 a PM-X09 (herramientas del checklist, spec 07c) y PM-Y01 a PM-Y12 (control de registro y captcha, spec 03c) y PM-Z01 a PM-Z09 (fotos desde el móvil, spec 10) y PM-AA01 a PM-AA10 (presupuesto, spec 11): estos últimos, redactados y automatizados, sin ejecutar a mano todavía. Ningún caso se marca ☐ OK sin que
+Supabase, spec 05a) PM-T10 a PM-T13 (Gemini real y Supabase, spec 07a), PM-U06 (Gemini real, spec 07b) PM-V01 a PM-V08 (etiquetas de cajas, spec 08) y PM-W01 a PM-W14 (planificador, spec 09) y PM-X01 a PM-X09 (herramientas del checklist, spec 07c) y PM-Y01 a PM-Y12 (control de registro y captcha, spec 03c) y PM-Z01 a PM-Z09 (fotos desde el móvil, spec 10) y PM-AA01 a PM-AA10 (presupuesto, spec 11) y PM-AB01 a PM-AB06 (mapa de empresas, spec 11b): estos últimos, redactados y automatizados, sin ejecutar a mano todavía. Ningún caso se marca ☐ OK sin que
 alguien lo haya ejecutado: las casillas son para quien repita la guía.
 
 ## 6. Trazabilidad
 
-Leyenda: **PM-xx** = caso manual de esta guía (los bloques M a R son de la spec 06; la L es de la 03b; la T, de la 07a; la U, de la 07b; la V, de la 08; la W, de la 09; la X, de la 07c; la Y, de la 03c; la Z, de la 10; la AA, de la 11); **Auto** = lo cubren los tests automáticos del repo (`pytest`,
+Leyenda: **PM-xx** = caso manual de esta guía (los bloques M a R son de la spec 06; la L es de la 03b; la T, de la 07a; la U, de la 07b; la V, de la 08; la W, de la 09; la X, de la 07c; la Y, de la 03c; la Z, de la 10; la AA, de la 11; la AB, de la 11b); **Auto** = lo cubren los tests automáticos del repo (`pytest`,
 `vitest`, `e2e`), sin paso manual útil; **NVL** = no verificable en local (queda para la Fase B).
 
 ### Spec 06 — Inventario por habitación, análisis ampliado y plan de cajas
@@ -2280,6 +2322,17 @@ la entrada del CA-15.
 | AC-17 logs sin municipios, plantas ni importes | Auto (pytest) |
 | AC-18 calibración con presupuestos reales (≥ 70 %) | PM-AA10 (**pendiente del autor**) |
 | AC-19 cobertura y CI sin llamadas externas | Auto (`make lint`, `make test`, `make web-test`) |
+
+### Spec 11b — Mapa de empresas cercanas
+
+| Criterio | Casos / cobertura |
+|---|---|
+| Mapa de Google bajo demanda, texto correcto por escenario | PM-AB01, PM-AB02, PM-AB06; Auto (vitest) |
+| Sin clave la app funciona y ofrece el enlace | PM-AB03, PM-AB04; Auto (vitest) |
+| Solo se envía municipio y provincia | PM-AB03; Auto (vitest) |
+| Ningún cálculo del presupuesto cambia | Auto (vitest, pytest) |
+| Sin municipio de origen: mensaje y sin mapa | PM-AB05; Auto (vitest) |
+| Tests, lint y CI en verde; documentación y `.env.example` | Auto (`make lint`, `make web-test`) |
 
 ### Spec 10 — Fotos desde el móvil
 

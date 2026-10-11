@@ -511,6 +511,7 @@ proveedor *fake* y pro con Gemini real): [`docs/pruebas-manuales.md`](docs/prueb
 `Origin` en refresh y logout); `WEB_TRUSTED_PROXY_HOPS` (proxies de confianza **delante de Next**; `0` en local);
 `PHOTO_TARGET_LONG_SIDE_PX` y `PHOTO_JPEG_QUALITY` (solo dev, calibración de las fotos del móvil; vacío = 1600 px y 0,8); `WEB_ALLOWED_DEV_ORIGINS` (solo dev: host del túnel HTTPS, p. ej. ngrok, desde el que abres el frontend con el móvil; sin él Next bloquea sus recursos de desarrollo y la página se queda en «Cargando…»);
 `API_INTERNAL_URL` (solo para `npm run dev` fuera de Docker; compose la fija); `NEXT_PUBLIC_ENABLE_DIAGNOSTICS` (solo build);
+`NEXT_PUBLIC_GOOGLE_MAPS_EMBED_KEY` (opcional, solo build; mapa de empresas cercanas del presupuesto, spec 11b);
 `PROXY_TIMEOUT_MS` (120000 por defecto).
 
 **`TRUSTED_PROXY_HOPS` con Next delante — entrada para la Fase B.** Con el frontend en medio, la API ve la IP del servidor web, y
@@ -821,9 +822,32 @@ de municipios del TFM en fichero plano (`data/geo/municipalities.csv`); el tarif
 - **Ajustes:** `BUDGET_TARIFF_PATH`, `MUNICIPALITIES_PATH`, `BUDGET_ALLOW_SYNTHETIC`, `TARIFF_MAX_AGE_DAYS`, `RATE_LIMIT_BUDGET` y
   `RATE_LIMIT_MUNICIPALITIES` (tabla de configuración).
 
+### Mapa de empresas cercanas (spec 11b)
+
+Bloque «Empresas cercanas» en la pantalla del presupuesto: un mapa de **Google Maps** (Maps Embed API, modo `search`,
+iframe) con empresas de mudanzas o de alquiler de furgonetas de la zona del **municipio de origen**. Es informativo:
+no cambia ningún cálculo. Un selector elige qué buscar (las dos opciones con empresa comparten búsqueda).
+
+- **Bajo demanda:** el iframe no se carga hasta pulsar «Ver empresas…». «Abrir en Google Maps» (enlace de búsqueda,
+  sin clave) está siempre visible.
+- **Privacidad:** a Google solo se envían el **municipio y la provincia** de origen; nunca la dirección ni datos del
+  usuario. Sin Places API, sin caché, sin tablas y sin llamadas del backend a Google.
+- **Clave opcional** `NEXT_PUBLIC_GOOGLE_MAPS_EMBED_KEY` (`.env.example`). Se fija en el **build**: en local, ponla en
+  `.env.dev` (dev, se lee al arrancar) o en `.env.pro` y reconstruye (`make pro`); en la nube, pásala como
+  `--build-arg` al construir la imagen web (no sirve como variable de Cloud Run). **Sin clave** la app funciona y solo
+  muestra el enlace.
+- **Crear la clave:** Google Cloud Console → *APIs y servicios* → habilitar **Maps Embed API** → *Credenciales* →
+  crear clave de API → restringirla por **referrer HTTP** (`localhost:3000/*`, `localhost:3001/*` y el dominio
+  futuro) y limitarla a **Maps Embed API**. La Embed API no tiene coste de uso, pero el proyecto necesita una cuenta de
+  facturación vinculada; crea una alerta de presupuesto (p. ej. 1 €). La clave es **pública por diseño** (viaja en el
+  iframe): la restricción por referrer y por API es lo que impide un uso indebido.
+- **CSP:** la pantalla del presupuesto (y solo ella) añade `frame-src https://www.google.com`.
+- **Limitación:** sin consentimiento de cookies (la app no tiene banner); al mostrar el mapa Google carga contenido
+  propio y la pantalla lo avisa.
+
 **Riesgos aceptados:** el resultado es orientativo (muestra de calibración pequeña); el municipio de origen y
-destino es un dato personal de la mudanza (se borra con la mudanza o la cuenta, no se envía a terceros y los logs
-no lo contienen); el escenario C no se contrasta con presupuestos de empresas.
+destino es un dato personal de la mudanza (se borra con la mudanza o la cuenta, los logs no lo contienen y solo se
+envían a Google el municipio y la provincia de origen si el usuario abre el mapa); el escenario C no se contrasta con presupuestos de empresas.
 
 ## Asistente de chat (spec 07a)
 

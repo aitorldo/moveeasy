@@ -96,3 +96,18 @@ describe("buildCsp en la pantalla de registro (spec 03c §9)", () => {
     expect(directives(other)["frame-src"]).toBeUndefined();
   });
 });
+
+describe("buildCsp en la pantalla del presupuesto (spec 11b §5)", () => {
+  it("permite solo el origen de Google en frame-src, sin tocar script ni conexión", () => {
+    const csp = buildCsp({ nonce: "abc123", dev: false, providersMap: true });
+    const d = directives(csp);
+    expect(d["frame-src"]).toEqual(["https://www.google.com"]);
+    expect(d["script-src"]).toEqual(["'self'", "'nonce-abc123'"]);
+    expect(d["connect-src"]).toEqual(["'self'"]);
+    expect(csp).not.toMatch(/unsafe-inline|unsafe-eval|\*/);
+  });
+
+  it("sin providersMap no hay frame-src", () => {
+    expect(directives(buildCsp({ nonce: "abc123", dev: false }))["frame-src"]).toBeUndefined();
+  });
+});

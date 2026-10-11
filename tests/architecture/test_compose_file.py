@@ -256,12 +256,22 @@ def test_web_waits_for_a_healthy_api_and_proxies_to_it_by_internal_name(web, api
 def test_no_next_public_variable_carries_a_secret_or_an_internal_url():
     # Spec 10 §13 bis: dos parámetros de calibración de las fotos, SOLO en dev (números)
     photo_tuning = {"NEXT_PUBLIC_PHOTO_TARGET_LONG_SIDE_PX", "NEXT_PUBLIC_PHOTO_JPEG_QUALITY"}
+    # Spec 11b: clave PÚBLICA de Google Maps Embed (restringida por referrer y a esa API), opcional
+    maps_key = "NEXT_PUBLIC_GOOGLE_MAPS_EMBED_KEY"
     for name in ("web-dev", "web-pro"):
         for key, value in env_of(name).items():
             if key.startswith("NEXT_PUBLIC_"):
-                assert key == "NEXT_PUBLIC_ENABLE_DIAGNOSTICS" or key in photo_tuning, key
-                assert "http" not in value and "KEY" not in value
+                allowed = {"NEXT_PUBLIC_ENABLE_DIAGNOSTICS", maps_key} | photo_tuning
+                assert key in allowed, key
+                assert "http" not in value and (key == maps_key or "KEY" not in value)
     assert not photo_tuning & set(env_of("web-pro"))  # producción usa los valores por defecto
+
+
+def test_maps_embed_key_is_optional_and_reaches_the_web_build():
+    """Spec 11b: NEXT_PUBLIC_* se fija en el build, así que web-pro la recibe como build arg."""
+    key = "NEXT_PUBLIC_GOOGLE_MAPS_EMBED_KEY"
+    assert SERVICES["web-pro"]["build"]["args"][key] == "${NEXT_PUBLIC_GOOGLE_MAPS_EMBED_KEY:-}"
+    assert key in env_of("web-dev")
 
 
 def test_diagnostics_are_enabled_in_dev_and_excluded_from_the_pro_image_build():

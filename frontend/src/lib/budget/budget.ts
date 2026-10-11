@@ -68,7 +68,7 @@ export const BUDGET_MESSAGES = {
   needMunicipalities: "Elige un municipio de origen y otro de destino de las sugerencias.",
   noInventory: "Aún no hay inventario del que calcular el presupuesto.",
   searchFailed: "No se pudo buscar municipios. Inténtalo de nuevo.",
-  privacy: "Solo guardamos el municipio de origen y destino, nunca direcciones. No enviamos ningún dato a servicios externos.",
+  privacy: "Solo guardamos el municipio de origen y destino, nunca direcciones. Si usas el mapa de empresas cercanas, se envía a Google solo el municipio y la provincia de origen.",
 } as const;
 
 // --- Importes --------------------------------------------------------------------------------

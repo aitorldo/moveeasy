@@ -29,6 +29,10 @@ ENV NEXT_TELEMETRY_DISABLED=1
 # La imagen de producción se construye SIN él (spec 04, RN-10/RN-11).
 ARG NEXT_PUBLIC_ENABLE_DIAGNOSTICS=""
 ENV NEXT_PUBLIC_ENABLE_DIAGNOSTICS=${NEXT_PUBLIC_ENABLE_DIAGNOSTICS}
+# Clave OPCIONAL de Google Maps Embed API (spec 11b). Es pública por diseño (viaja en el iframe) y se
+# restringe en Google por referrer HTTP y a esa API; no es un secreto. Vacía: solo el enlace a Google Maps.
+ARG NEXT_PUBLIC_GOOGLE_MAPS_EMBED_KEY=""
+ENV NEXT_PUBLIC_GOOGLE_MAPS_EMBED_KEY=${NEXT_PUBLIC_GOOGLE_MAPS_EMBED_KEY}
 COPY --chown=node:node . .
 RUN npm run build
 

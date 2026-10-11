@@ -60,6 +60,13 @@ def test_diagnostics_are_off_in_the_production_build_by_default():
     assert re.search(r'ARG NEXT_PUBLIC_ENABLE_DIAGNOSTICS=""', DOCKERFILE)
 
 
+def test_maps_embed_key_is_an_optional_build_arg_empty_by_default():
+    """Spec 11b: NEXT_PUBLIC_* se fija en el build; sin clave la imagen se construye igual."""
+    assert re.search(r'ARG NEXT_PUBLIC_GOOGLE_MAPS_EMBED_KEY=""', stage("build"))
+    env_line = "ENV NEXT_PUBLIC_GOOGLE_MAPS_EMBED_KEY=${NEXT_PUBLIC_GOOGLE_MAPS_EMBED_KEY}"
+    assert env_line in stage("build")
+
+
 def test_runtime_preloads_the_client_ip_hook_and_listens_on_3001():
     runtime = stage("runtime")
     assert "--require /app/server-hooks/client-ip.cjs" in runtime

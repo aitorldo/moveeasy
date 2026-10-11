@@ -18,6 +18,8 @@ export function generateNonce(): string {
 }
 
 export const TURNSTILE_ORIGIN = "https://challenges.cloudflare.com";
+/** Mapa de empresas cercanas del presupuesto (spec 11b): solo se permite incrustar este origen. */
+export const GOOGLE_MAPS_ORIGIN = "https://www.google.com";
 
 /**
  * CSP estricta en pro: scripts propios con nonce (sin unsafe-inline ni unsafe-eval), conexiones
@@ -28,11 +30,14 @@ export function buildCsp({
   nonce,
   dev,
   captcha = false,
+  providersMap = false,
 }: {
   nonce: string;
   dev: boolean;
   /** Solo la pantalla de registro (spec 03c): permite el widget de Cloudflare Turnstile. */
   captcha?: boolean;
+  /** Solo la pantalla del presupuesto (spec 11b): permite el iframe de Google Maps Embed. */
+  providersMap?: boolean;
 }): string {
   const turnstile = captcha ? [TURNSTILE_ORIGIN] : [];
   const directives: Record<string, string[]> = {
@@ -43,6 +48,7 @@ export function buildCsp({
     "font-src": ["'self'"],
     "connect-src": ["'self'", ...turnstile, ...(dev ? ["ws:", "wss:"] : [])],
     ...(captcha ? { "frame-src": [TURNSTILE_ORIGIN] } : {}),
+    ...(providersMap ? { "frame-src": [GOOGLE_MAPS_ORIGIN] } : {}),
     "object-src": ["'none'"],
     "base-uri": ["'self'"],
     "form-action": ["'self'"],

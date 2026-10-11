@@ -15,7 +15,9 @@ export function proxy(request: NextRequest) {
   const nonce = generateNonce();
   // El script de terceros (Turnstile) solo se permite en la pantalla de registro (spec 03c)
   const captcha = request.nextUrl.pathname === "/register";
-  const csp = buildCsp({ nonce, dev: process.env.NODE_ENV !== "production", captcha });
+  // El iframe de Google Maps solo se permite en la pantalla del presupuesto (spec 11b)
+  const providersMap = /^\/moves\/[^/]+\/budget\/?$/.test(request.nextUrl.pathname);
+  const csp = buildCsp({ nonce, dev: process.env.NODE_ENV !== "production", captcha, providersMap });
 
   // Next lee el nonce de la CSP de la PETICIÓN y lo aplica a sus scripts
   const headers = new Headers(request.headers);

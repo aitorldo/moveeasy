@@ -261,3 +261,12 @@ Supuesto de horas: **lun–jue 1,5 h**, **sáb 3 h**, viernes y domingos libres 
 - [x] Ayudas de campo (catálogo 1.3.0) y `app_link: budget` (catálogo de tareas v2)
 - [x] Documentación: README, bloque AA de la guía de pruebas, plantilla del tarifario y calibración
 - [ ] **Paso 11 (con el autor):** tarifario real, catálogo real de municipios (licencia CNIG/IGN) y calibración con presupuestos de contraste (AC-18)
+
+## Spec 11b — Mapa de empresas cercanas en el presupuesto
+
+- [x] Spec v1.0 copiada a `specs/11b-mapa-proveedores.md`; decisiones: selector en la tarjeta (los 3 escenarios se muestran a la vez) y excepción de RN-11 para la clave pública de la Embed API
+- [x] `buildProviderSearch` (función pura) y `ProvidersMapCard` con iframe bajo demanda y enlace «Abrir en Google Maps»
+- [x] Integración en la pantalla del presupuesto sin tocar cálculos; aviso de privacidad matizado
+- [x] `NEXT_PUBLIC_GOOGLE_MAPS_EMBED_KEY` opcional (Dockerfile, compose, `.env.example`) y `frame-src` de Google solo en el presupuesto
+- [x] Documentación: README, bloque AB de la guía de pruebas y trazabilidad
+- [ ] **Pendiente del autor:** crear la clave (Maps Embed API, restringida por referrer) y ejecutar PM-AB01 a PM-AB06

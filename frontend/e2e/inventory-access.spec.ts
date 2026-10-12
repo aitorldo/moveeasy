@@ -31,8 +31,8 @@ test.describe("acceso cruzado entre dos usuarios (spec 06, CA-9)", () => {
     await expect(intruder.getByText("Dormitorio secreto")).toHaveCount(0);
 
     // y la dueña sigue viendo lo suyo
-    await page.goto(`/moves/${moveId}`);
-    await expect(page.getByText("Dormitorio secreto")).toBeVisible();
+    await page.goto(`/moves/${moveId}/rooms`);
+    await expect(page.getByRole("heading", { level: 3, name: "Dormitorio secreto" })).toBeVisible();
     await other.close();
   });
 

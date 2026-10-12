@@ -60,7 +60,7 @@ describe("validateInitialItems: filas válidas", () => {
   });
 
   it("cada entrada tiene un uid distinto", () => {
-    const result = validateInitialItems([row("silla"), row("mesa"), row("otro", "1", "1")]);
+    const result = validateInitialItems([row("silla"), row("mesa_comedor"), row("otro", "1", "1")]);
     if (!result.ok) throw new Error("debería ser válido");
     expect(new Set(result.entries.map((e) => e.uid)).size).toBe(result.entries.length);
   });
@@ -81,7 +81,7 @@ describe("validateInitialItems: rechazos con la fila que falla (R10: errores acc
     ["otro con volumen 3,01", row("otro", "1", "3.01"), "BAD_VOLUME"],
     ["otro con volumen texto", row("otro", "1", "grande"), "BAD_VOLUME"],
   ])("rechaza %s", (_name, bad, reason) => {
-    expect(validateInitialItems([row("mesa"), bad])).toEqual({
+    expect(validateInitialItems([row("mesa_comedor"), bad])).toEqual({
       ok: false,
       error: { field: "row", index: 1, reason },
     });

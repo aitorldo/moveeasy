@@ -19,6 +19,7 @@ export function NameDialog({
   submitLabel,
   onSubmit,
   onClose,
+  validate,
   children,
 }: {
   title: string;
@@ -30,6 +31,8 @@ export function NameDialog({
   /** Devuelve el nombre ya validado. Rechaza con `ApiError` para mostrar su mensaje. */
   onSubmit: (name: string) => Promise<void>;
   onClose: () => void;
+  /** Validación de los campos extra (`children`): devuelve el mensaje de error o `null`. */
+  validate?: () => string | null;
   children?: ReactNode;
 }) {
   const [error, setError] = useState<string | null>(null);
@@ -45,6 +48,11 @@ export function NameDialog({
     if (problem) {
       setError(NAME_MESSAGES[problem]);
       input.current?.focus();
+      return;
+    }
+    const extra = validate?.() ?? null;
+    if (extra) {
+      setError(extra);
       return;
     }
     submitting.current = true;

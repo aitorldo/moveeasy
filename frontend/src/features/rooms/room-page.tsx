@@ -23,7 +23,7 @@ import { proposalFromAnalysis, type Custom } from "@/lib/inventory/proposal";
 import type { SaveResult } from "@/lib/inventory/save";
 import { plural, volumeLabel } from "@/lib/inventory/text";
 import { warningMessage } from "@/lib/inventory/warnings";
-import { ROOM_LABELS } from "@/lib/plan";
+import { ROOM_LABELS } from "@/lib/inventory/text";
 import { AddItemDialog } from "./add-item-dialog";
 import { AnalyzeRoomPanel } from "./analyze-room-panel";
 import { EditItemDialog } from "./edit-item-dialog";

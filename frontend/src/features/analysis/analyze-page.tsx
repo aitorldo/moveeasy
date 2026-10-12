@@ -4,7 +4,7 @@ import { useState, type FormEvent } from "react";
 
 import { QuotaPanel } from "@/features/account/quota-panel";
 import { ROOM_TYPES, type RoomAnalysis, type RoomType } from "@/lib/api/types";
-import { ROOM_LABELS } from "@/lib/plan";
+import { ROOM_LABELS } from "@/lib/inventory/text";
 import { AddToPlan } from "./add-to-plan";
 import { AnalysisResult } from "./analysis-result";
 import { PhotoCapture } from "./photo-capture";

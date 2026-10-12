@@ -208,12 +208,12 @@ describe("alta de habitación con objetos iniciales (spec 12 fase B: absorbe Man
     const dialog = await openDialog();
     await userEvent.type(within(dialog).getByLabelText("Nombre de la habitación"), "Garaje");
     await addRow(dialog, "silla", "4");
-    await addRow(dialog, "mesa", "1");
+    await addRow(dialog, "mesa_comedor", "1");
     await userEvent.click(within(dialog).getByRole("button", { name: "Añadir" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(imports).toHaveLength(1);
     const items = (imports[0] as { items: { catalog_key: string; quantity: number }[] }).items;
-    expect(items.map((i) => [i.catalog_key, i.quantity])).toEqual([["silla", 4], ["mesa", 1]]);
+    expect(items.map((i) => [i.catalog_key, i.quantity])).toEqual([["silla", 4], ["mesa_comedor", 1]]);
     expect((imports[0] as { mode: string }).mode).toBe("add");
     expect(screen.getByText("Habitación «Garaje» añadida.")).toBeInTheDocument();
   });

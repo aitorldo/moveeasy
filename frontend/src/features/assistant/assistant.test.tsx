@@ -101,11 +101,13 @@ describe("posición en el flujo guiado (spec 12 §9, AC-22)", () => {
     renderChat();
     const user = userEvent.setup();
     const button = await screen.findByRole("button", { name: "Abrir asistente" });
-    expect(button).toHaveClass("bottom-24", "md:bottom-4");
+    expect(button.className).toContain("bottom-[calc(var(--step-actions-h,5rem)+1rem)]"); // sobre la barra, midiéndola
+    expect(button).toHaveClass("md:bottom-4");
     expect(button).not.toHaveClass("bottom-4");
     await user.click(button);
     const panel = await screen.findByRole("dialog", { name: "Asistente de MoveEasy" });
-    expect(panel).toHaveClass("bottom-40", "md:bottom-20");
+    expect(panel.className).toContain("bottom-[calc(var(--step-actions-h,5rem)+4.5rem)]");
+    expect(panel).toHaveClass("md:bottom-20");
   });
 
   it("fuera del flujo (Inicio, Cuenta, lista) conserva su posición de siempre", async () => {
@@ -113,7 +115,7 @@ describe("posición en el flujo guiado (spec 12 §9, AC-22)", () => {
     renderChat();
     const button = await screen.findByRole("button", { name: "Abrir asistente" });
     expect(button).toHaveClass("bottom-4");
-    expect(button).not.toHaveClass("bottom-24");
+    expect(button.className).not.toContain("--step-actions-h");
   });
 });
 

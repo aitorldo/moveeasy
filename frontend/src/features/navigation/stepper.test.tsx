@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { useUnsavedGuard } from "@/features/navigation/navigation-guard";
 import { seriousViolations } from "@/test/axe";
@@ -208,10 +208,32 @@ describe("Barra inferior fija en móvil (§9; AC-22, AC-23)", () => {
     // hueco DEBAJO de las acciones en todos los tamaños: la barra fija (móvil) no tapa el contenido y,
     // en ≥ 768 px, el lanzador del asistente (fijo abajo a la derecha) no tapa «Siguiente»
     const spacer = document.querySelector("[data-step-actions-spacer]");
-    expect(spacer?.className).toContain("h-20");
+    expect(spacer?.className).toContain("--step-actions-h");
     expect(spacer?.className).toContain("md:h-16");
     expect(spacer?.className).not.toContain("md:hidden");
     expect(bar.compareDocumentPosition(spacer!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("AC-22: la barra publica su altura real en --step-actions-h (la usan el hueco y el asistente) y la retira al salir", async () => {
+    const observed: Element[] = [];
+    class FakeResizeObserver {
+      constructor(public callback: () => void) {}
+      observe(el: Element) {
+        observed.push(el);
+      }
+      disconnect() {}
+    }
+    vi.stubGlobal("ResizeObserver", FakeResizeObserver);
+    try {
+      const { unmount } = view(`/moves/${M}/budget`);
+      const bar = await screen.findByRole("navigation", { name: "Acciones del paso" });
+      expect(observed).toContain(bar);
+      expect(document.documentElement.style.getPropertyValue("--step-actions-h")).toMatch(/^\d+px$/);
+      unmount();
+      expect(document.documentElement.style.getPropertyValue("--step-actions-h")).toBe("");
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it("AC-23: los botones miden ≥ 44×44 px (min-h-11 y min-w-11)", async () => {

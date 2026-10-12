@@ -190,6 +190,32 @@ for (const vp of VIEWPORTS) {
       await expect(page).toHaveURL(`/moves/${moveId}/budget`);
     });
 
+    test("AC-22: el asistente flotante no solapa Anterior/Siguiente (cerrado en todos los tamaños; abierto en móvil)", async ({ page }) => {
+      const { moveId } = await moveWithItem(page, `d3asist${vp.name}`);
+      await page.goto(`/moves/${moveId}/budget`);
+      const bar = page.getByRole("navigation", { name: "Acciones del paso" });
+      const links = bar.getByRole("link");
+      await expect(links).toHaveCount(2);
+      await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight)); // el peor caso: final de la página
+      const overlaps = (a: { x: number; y: number; width: number; height: number }, b: typeof a) =>
+        !(a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y);
+
+      const launcher = page.getByRole("button", { name: "Abrir asistente" });
+      await expect(launcher).toBeVisible();
+      const launcherBox = (await launcher.boundingBox())!;
+      for (const link of await links.all()) expect(overlaps(launcherBox, (await link.boundingBox())!), `lanzador a ${vp.name}`).toBe(false);
+
+      if (vp.mobile) {
+        await launcher.click();
+        const panel = page.getByRole("dialog", { name: "Asistente de MoveEasy" });
+        await expect(panel).toBeVisible();
+        const panelBox = (await panel.boundingBox())!;
+        for (const link of await links.all()) expect(overlaps(panelBox, (await link.boundingBox())!), "panel abierto").toBe(false);
+        await page.keyboard.press("Escape");
+        await expect(panel).toHaveCount(0);
+      }
+    });
+
     if (vp.mobile) {
       test("AC-19: el stepper móvil muestra «Paso N de 4: {nombre}» y su desplegable permite cambiar de paso con Escape para cerrar", async ({ page }) => {
         const { moveId } = await moveWithItem(page, "d3toggle");
@@ -208,28 +234,6 @@ for (const vp of VIEWPORTS) {
         await expect(page).toHaveURL(`/moves/${moveId}/budget`);
       });
 
-      test("AC-22: el asistente flotante no solapa Anterior/Siguiente, ni cerrado ni abierto", async ({ page }) => {
-        const { moveId } = await moveWithItem(page, "d3asist");
-        await page.goto(`/moves/${moveId}/budget`);
-        const bar = page.getByRole("navigation", { name: "Acciones del paso" });
-        const links = bar.getByRole("link");
-        await expect(links).toHaveCount(2);
-        const overlaps = async (a: { x: number; y: number; width: number; height: number }, b: typeof a) =>
-          !(a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y);
-
-        const launcher = page.getByRole("button", { name: "Abrir asistente" });
-        await expect(launcher).toBeVisible();
-        const launcherBox = (await launcher.boundingBox())!;
-        for (const link of await links.all()) expect(await overlaps(launcherBox, (await link.boundingBox())!)).toBe(false);
-
-        await launcher.click();
-        const panel = page.getByRole("dialog", { name: "Asistente de MoveEasy" });
-        await expect(panel).toBeVisible();
-        const panelBox = (await panel.boundingBox())!;
-        for (const link of await links.all()) expect(await overlaps(panelBox, (await link.boundingBox())!)).toBe(false);
-        await page.keyboard.press("Escape");
-        await expect(panel).toHaveCount(0);
-      });
     }
   });
 }

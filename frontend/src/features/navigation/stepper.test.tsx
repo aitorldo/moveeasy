@@ -205,7 +205,13 @@ describe("Barra inferior fija en móvil (§9; AC-22, AC-23)", () => {
     expect(bar.className).toContain("fixed");
     expect(bar.className).toContain("bottom-0");
     expect(bar.className).toContain("md:static");
-    expect(document.querySelector("[data-step-actions-spacer]")?.className).toContain("md:hidden");
+    // hueco DEBAJO de las acciones en todos los tamaños: la barra fija (móvil) no tapa el contenido y,
+    // en ≥ 768 px, el lanzador del asistente (fijo abajo a la derecha) no tapa «Siguiente»
+    const spacer = document.querySelector("[data-step-actions-spacer]");
+    expect(spacer?.className).toContain("h-20");
+    expect(spacer?.className).toContain("md:h-16");
+    expect(spacer?.className).not.toContain("md:hidden");
+    expect(bar.compareDocumentPosition(spacer!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it("AC-23: los botones miden ≥ 44×44 px (min-h-11 y min-w-11)", async () => {

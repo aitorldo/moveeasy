@@ -15,8 +15,6 @@ export function StepActions({ moveId, step }: { moveId: string; step: StepKey })
   const nextHref = next ? stepPath(moveId, next.step) : null;
   return (
     <>
-      {/* Hueco bajo el contenido: la barra fija de móvil no debe taparlo */}
-      <div data-step-actions-spacer aria-hidden="true" className="h-20 md:hidden" />
       <nav
         aria-label="Acciones del paso"
         className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-300 bg-white md:static md:z-auto md:bg-transparent"
@@ -37,6 +35,9 @@ export function StepActions({ moveId, step }: { moveId: string; step: StepKey })
       ) : null}
         </div>
       </nav>
+      {/* Hueco bajo las acciones: la barra fija de móvil no debe tapar el contenido y, en escritorio,
+          el lanzador flotante del asistente no debe tapar «Siguiente» */}
+      <div data-step-actions-spacer aria-hidden="true" className="h-20 md:h-16" />
     </>
   );
 }

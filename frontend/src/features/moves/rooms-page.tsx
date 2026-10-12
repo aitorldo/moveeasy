@@ -114,13 +114,15 @@ export function RoomsPage({ moveId }: { moveId: string }) {
           >
             Estimar cajas
           </Link>
-          <button
-            type="button"
-            onClick={() => setAdding(true)}
-            className="rounded bg-blue-800 px-4 py-2 font-medium text-white hover:bg-blue-900"
-          >
-            Añadir habitación
-          </button>
+          {data.rooms.length > 0 ? (
+            <button
+              type="button"
+              onClick={() => setAdding(true)}
+              className="rounded bg-blue-800 px-4 py-2 font-medium text-white hover:bg-blue-900"
+            >
+              Añadir habitación
+            </button>
+          ) : null}
           </div>
         </div>
         {data.rooms.length === 0 ? (

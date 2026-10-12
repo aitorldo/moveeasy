@@ -84,8 +84,8 @@ describe("visualización de la mudanza", () => {
     serve(detail([], { total_volume_m3: "0.00" }));
     renderPrivate(<RoomsPage moveId="m1" />);
     expect(await screen.findByText(/aún no tiene habitaciones/i)).toBeInTheDocument();
-    const cta = screen.getAllByRole("button", { name: "Añadir habitación" });
-    await userEvent.click(cta[cta.length - 1]!);
+    // un único botón «Añadir habitación» (el CTA del estado vacío), no dos
+    await userEvent.click(screen.getByRole("button", { name: "Añadir habitación" }));
     expect(screen.getByRole("dialog", { name: "Añadir habitación" })).toBeInTheDocument();
   });
 

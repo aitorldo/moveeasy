@@ -13,7 +13,7 @@ test.describe("rutas del flujo (D1)", () => {
     await expect(page).toHaveURL(/\/moves\/[^/]+\/rooms$/);
     await expect(page.getByRole("heading", { level: 1, name: "Habitaciones" })).toBeVisible();
     await expect(page.getByText(/aún no tiene habitaciones/i)).toBeVisible();
-    await expect(page.getByRole("button", { name: "Añadir habitación" }).last()).toBeVisible();
+    await expect(page.getByRole("button", { name: "Añadir habitación" })).toBeVisible();
   });
 
   test("AC-04: /moves/{id} redirige al paso recomendado (Habitaciones mientras no haya objetos)", async ({ page }) => {

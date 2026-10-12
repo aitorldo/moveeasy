@@ -95,6 +95,8 @@ test.describe("stepper y botones (D2) a 1280 px", () => {
   test("CL8: recargar una ruta profunda reconstruye el stepper desde la API", async ({ page }) => {
     const { moveId } = await moveWithItem(page, "d2recarga");
     await page.goto(`/moves/${moveId}/budget`);
+    await expect(page.getByRole("navigation", { name: "Pasos de la mudanza" })).toBeVisible();
+    await page.waitForLoadState("networkidle"); // sin un refresh en vuelo: recargar a mitad lo invalidaría (spec 03 RN-5)
     await page.reload();
     const steps = page.getByRole("navigation", { name: "Pasos de la mudanza" });
     await expect(steps.getByRole("link", { name: /Presupuesto/ })).toHaveAttribute("aria-current", "step");

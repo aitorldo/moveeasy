@@ -270,7 +270,7 @@ describe("mudanza por defecto: hay mudanzas pero no hay última abierta válida 
     await summaryOfDefault();
     await waitFor(() => expect(localStorage.getItem(LAST_MOVE_KEY)).toBeNull());
     expect(screen.queryByRole("alert")).toBeNull();
-    expect(screen.queryByText("12.40 m³")).not.toBeNull(); // el resumen de la otra
+    expect(await screen.findByText("12.40 m³")).toBeInTheDocument(); // el resumen de la otra (llega de forma asíncrona)
   });
 
   it("CL9: si la única mudanza desaparece (404) no queda ningún resumen: tutorial, nunca datos de la borrada", async () => {

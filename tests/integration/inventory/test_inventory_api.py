@@ -835,3 +835,58 @@ async def test_import_ids_cannot_be_used_by_another_user(alice, bob):
     )
     (item_id,) = r.json()["item_ids"]
     assert (await bob.patch(f"/items/{item_id}", {"action": "discard"})).status_code == 404
+
+
+# --- Spec 12 R5.12: la actividad sobre el contenido adelanta la mudanza en el listado -------------
+
+
+async def _stamps(alice):
+    return {m["id"]: m["updated_at"] for m in (await alice.get("/moves")).json()}
+
+
+async def test_content_activity_advances_the_moves_updated_at_in_the_listing(alice):
+    older = await alice.make_move("Antigua")
+    newer = await alice.make_move("Nueva")
+    before = await _stamps(alice)
+    assert before[older] <= before[newer]  # la creada después no es anterior
+
+    room = await alice.make_room(older)  # actividad sobre la antigua
+    after_room = await _stamps(alice)
+    assert after_room[older] > before[older]
+    assert after_room[older] > after_room[newer]  # ahora es la modificada más recientemente
+    assert after_room[newer] == before[newer]  # la otra, intacta
+
+    item = (await alice.make_item(room))["id"]
+    after_item = await _stamps(alice)
+    assert after_item[older] > after_room[older]
+
+    assert (await alice.patch(f"/items/{item}", {"quantity": 3})).status_code == 200
+    after_edit = await _stamps(alice)
+    assert after_edit[older] > after_item[older]
+
+    assert (await alice.delete(f"/items/{item}")).status_code == 204
+    assert (await _stamps(alice))[older] > after_edit[older]
+
+
+async def test_importing_a_proposal_and_deleting_a_room_also_advance_it(alice):
+    move = await alice.make_move()
+    room = await alice.make_room(move)
+    t0 = (await _stamps(alice))[move]
+    r = await alice.post(
+        f"/rooms/{room}/items/import",
+        {"mode": "add", "items": [{"catalog_key": "silla", "name": "Silla", "quantity": 1, "approximate": False, "notes": ""}]},
+    )
+    assert r.status_code == 201, r.text
+    t1 = (await _stamps(alice))[move]
+    assert t1 > t0
+    assert (await alice.delete(f"/rooms/{room}")).status_code == 204
+    assert (await _stamps(alice))[move] > t1
+
+
+async def test_someone_elses_activity_does_not_touch_my_move(alice, bob):
+    move = await alice.make_move()
+    room = await alice.make_room(move)
+    before = (await _stamps(alice))[move]
+    assert (await bob.post(f"/rooms/{room}/items", {"catalog_key": "silla", "quantity": 1})).status_code == 404
+    assert (await bob.delete(f"/rooms/{room}")).status_code == 404
+    assert (await _stamps(alice))[move] == before

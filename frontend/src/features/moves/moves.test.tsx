@@ -1,8 +1,9 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { delay, http, HttpResponse } from "msw";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { onMovesChanged } from "@/lib/navigation/moves-changed";
 import { seriousViolations } from "@/test/axe";
 import { API, apps, errorBody, renderPrivate, resetNav } from "@/test/helpers";
 import { server } from "@/test/server";
@@ -121,6 +122,18 @@ describe("crear", () => {
     expect(screen.getByLabelText("Nombre")).toHaveValue("");
   });
 
+  it("R5.2: avisa a la cabecera de que la lista cambió (sin cambiar de ruta)", async () => {
+    const changed = vi.fn();
+    const off = onMovesChanged(changed);
+    renderPrivate(<MovesPage />);
+    await screen.findByRole("link", { name: "Trastero" });
+    await userEvent.type(screen.getByLabelText("Nombre"), "Barcelona");
+    await userEvent.click(screen.getByRole("button", { name: "Crear mudanza" }));
+    await screen.findByRole("link", { name: "Barcelona" });
+    expect(changed).toHaveBeenCalledTimes(1);
+    off();
+  });
+
   it("sin fecha envía move_date null", async () => {
     renderPrivate(<MovesPage />);
     await screen.findByRole("link", { name: "Trastero" });
@@ -173,6 +186,22 @@ describe("renombrar y borrar", () => {
     expect(calls[0]).toEqual({ method: "PATCH", url: "/moves/m2", body: { name: "Garaje" } });
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(screen.getByText("Mudanza renombrada a «Garaje».")).toBeInTheDocument();
+  });
+
+  it("R5.2: renombrar y borrar también avisan a la cabecera", async () => {
+    const changed = vi.fn();
+    const off = onMovesChanged(changed);
+    renderPrivate(<MovesPage />);
+    await userEvent.click(await screen.findByRole("button", { name: "Borrar la mudanza Trastero" }));
+    await userEvent.click(screen.getByRole("button", { name: "Borrar mudanza" }));
+    await waitFor(() => expect(screen.queryByRole("link", { name: "Trastero" })).toBeNull());
+    expect(changed).toHaveBeenCalledTimes(1);
+    await userEvent.click(await screen.findByRole("button", { name: /^Renombrar la mudanza/ }));
+    const dialog = screen.getByRole("dialog", { name: "Renombrar mudanza" });
+    await userEvent.type(within(dialog).getByLabelText("Nombre"), " bis");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Guardar" }));
+    await waitFor(() => expect(changed).toHaveBeenCalledTimes(2));
+    off();
   });
 
   it("el diálogo valida el nombre y se cierra con Escape devolviendo el foco", async () => {

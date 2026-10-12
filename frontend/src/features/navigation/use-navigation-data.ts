@@ -6,6 +6,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useApp, useSession } from "@/features/auth/session-context";
 import { buildBreadcrumbs, parseRoute, type Breadcrumbs } from "@/lib/navigation/breadcrumbs";
 import { createLastMove, resolveActiveMove, type MoveRef } from "@/lib/navigation/last-move";
+import { onMovesChanged } from "@/lib/navigation/moves-changed";
 
 interface Resolved {
   /** Mudanza de la URL con la que se resolvió (para ignorar resultados de otra ruta) */
@@ -58,6 +59,10 @@ export function useNavigationData(): NavigationData {
     if (state.status === "anonymous") store.clear();
   }, [state.status, store]);
 
+  // Crear, renombrar o borrar mudanzas no cambia la ruta: la lista se vuelve a pedir al avisar
+  const refresh = useCallback(() => setReloads((n) => n + 1), []);
+  useEffect(() => onMovesChanged(refresh), [refresh]);
+
   const urlMoveId = route.moveId;
   useEffect(() => {
     if (!authenticated) return;
@@ -96,8 +101,6 @@ export function useNavigationData(): NavigationData {
     () => buildBreadcrumbs(route, { moveName: active?.name ?? null, roomName: room?.id === roomId ? room.name : null }),
     [route, active, room, roomId],
   );
-  const refresh = useCallback(() => setReloads((n) => n + 1), []);
-
   return {
     moves: authenticated ? moves : null,
     active,

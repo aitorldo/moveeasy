@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { newUserLoggedIn } from "./helpers";
+import { createMoveAndRoom, newUserLoggedIn } from "./helpers";
 
 test("CA-3: ni el access token ni datos de sesión en localStorage, sessionStorage, URL o document.cookie", async ({
   page,
@@ -38,4 +38,23 @@ test("el access token no llega a las respuestas de navegación (HTML) ni a la UR
   await newUserLoggedIn(page, "html");
   const html = await (await page.request.get("/")).text();
   expect(html).not.toMatch(/eyJ[A-Za-z0-9_-]{10,}\./); // ningún JWT incrustado
+});
+
+test("spec 12, R5.11/AC-07: la única clave de localStorage es moveeasy.lastMoveId (un UUID) y se borra al cerrar sesión", async ({
+  page,
+}) => {
+  await newUserLoggedIn(page, "ultima");
+  const { moveId } = await createMoveAndRoom(page);
+  await page.goto(`/moves/${moveId}/packing`);
+  await expect(page.getByRole("button", { name: /Mudanza activa/ })).toBeVisible();
+  const snapshot = () =>
+    page.evaluate(() => ({ local: { ...localStorage }, session: { ...sessionStorage }, cookie: document.cookie }));
+  const open = await snapshot();
+  expect(open.local).toEqual({ "moveeasy.lastMoveId": moveId });
+  expect(open.session).toEqual({});
+  expect(open.cookie).toBe("");
+
+  await page.getByRole("button", { name: "Cerrar sesión" }).first().click();
+  await expect(page).toHaveURL(/\/login/);
+  expect((await snapshot()).local).toEqual({});
 });

@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -8,6 +8,7 @@ import { AppProvider } from "@/features/auth/session-context";
 import { NavigationGuardProvider } from "@/features/navigation/navigation-guard";
 import { createApp } from "@/lib/app";
 import { LAST_MOVE_KEY } from "@/lib/navigation/last-move";
+import { notifyMovesChanged } from "@/lib/navigation/moves-changed";
 import { seriousViolations } from "@/test/axe";
 import { apps, errorBody, loggedIn, nav, resetNav } from "@/test/helpers";
 import { ORIGIN, server } from "@/test/server";
@@ -69,12 +70,36 @@ describe("Cabecera: contenido (R5.1, R5.2)", () => {
     }
   });
 
+  it("el enlace «Diagnóstico» solo aparece con el flag de diagnóstico (spec 04; no se pierde con la cabecera nueva)", async () => {
+    listMoves();
+    mount();
+    await screen.findByRole("link", { name: "Cuenta" });
+    expect(screen.queryByRole("link", { name: "Diagnóstico" })).toBeNull();
+    apps.splice(0).forEach((a) => a.session.dispose());
+    cleanup();
+    vi.stubEnv("NEXT_PUBLIC_ENABLE_DIAGNOSTICS", "true");
+    mount();
+    expect(await screen.findByRole("link", { name: "Diagnóstico" })).toHaveAttribute("href", "/diagnostics");
+    vi.unstubAllEnvs();
+  });
+
   it("R5.2: sin mudanzas el selector es el enlace «Crear mi primera mudanza»", async () => {
     listMoves([]);
     mount();
     const link = await screen.findByRole("link", { name: "Crear mi primera mudanza" });
     expect(link).toHaveAttribute("href", "/moves");
     expect(screen.queryByRole("button", { name: /Mudanza activa|Elegir mudanza/ })).toBeNull();
+  });
+
+  it("R5.2: al crearse la primera mudanza (sin cambiar de ruta) el selector pasa de «Crear…» a «Elegir mudanza»", async () => {
+    listMoves([]);
+    nav.pathname = "/moves";
+    mount();
+    await screen.findByRole("link", { name: "Crear mi primera mudanza" });
+    listMoves();
+    act(() => notifyMovesChanged());
+    expect(await selector()).toHaveAccessibleName("Elegir mudanza");
+    expect(screen.queryByRole("link", { name: "Crear mi primera mudanza" })).toBeNull();
   });
 
   it("en el login (anónimo) no hay selector, Cuenta ni petición de mudanzas", async () => {

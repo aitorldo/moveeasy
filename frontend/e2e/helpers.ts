@@ -51,7 +51,7 @@ export async function createMoveAndRoom(page: Page, moveName = "Mudanza e2e", ro
   await page.goto("/moves");
   await page.getByLabel("Nombre", { exact: true }).fill(moveName);
   await page.getByRole("button", { name: "Crear mudanza" }).click();
-  await page.getByRole("link", { name: moveName }).click();
+  await page.getByRole("link", { name: moveName, exact: true }).click();
   await expect(page.getByRole("heading", { level: 1, name: moveName })).toBeVisible();
   const moveId = /\/moves\/([^/]+)/.exec(new URL(page.url()).pathname)?.[1] ?? "";
   await page.getByRole("button", { name: "Añadir habitación" }).click();
@@ -59,7 +59,7 @@ export async function createMoveAndRoom(page: Page, moveName = "Mudanza e2e", ro
   await dialog.getByLabel("Nombre de la habitación").fill(roomName);
   await dialog.getByRole("button", { name: "Añadir" }).click();
   await expect(page.getByRole("heading", { level: 3 }).filter({ hasText: roomName })).toBeVisible();
-  await page.getByRole("link", { name: roomName }).click();
+  await page.getByRole("link", { name: roomName, exact: true }).click();
   await expect(page.getByRole("heading", { level: 1, name: roomName })).toBeVisible();
   const roomId = /\/rooms\/([^/]+)/.exec(new URL(page.url()).pathname)?.[1] ?? "";
   return { moveId, roomId };

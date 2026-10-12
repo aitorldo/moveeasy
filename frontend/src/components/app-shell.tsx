@@ -79,6 +79,15 @@ export function AppShell({ children }: { children: ReactNode }) {
                 >
                   Cuenta
                 </Link>
+                {process.env.NEXT_PUBLIC_ENABLE_DIAGNOSTICS === "true" ? (
+                  <Link
+                    href="/diagnostics"
+                    aria-current={pathname === "/diagnostics" ? "page" : undefined}
+                    className="inline-flex min-h-11 items-center text-blue-900 underline-offset-2 hover:underline aria-[current=page]:font-bold"
+                  >
+                    Diagnóstico
+                  </Link>
+                ) : null}
                 <button
                   type="button"
                   onClick={() => confirmLeave(() => void session.logout())}

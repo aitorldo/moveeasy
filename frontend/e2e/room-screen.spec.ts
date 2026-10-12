@@ -69,7 +69,7 @@ for (const vp of [
       await page.getByRole("tab", { name: /Analizar con IA/ }).click();
       await expect(page).toHaveURL(/\?tab=analyze$/);
       if (vp.mobile) {
-        await page.getByLabel("Habitación").selectOption({ label: "Cocina" });
+        await page.locator("#room-switcher").selectOption({ label: "Cocina" });
       } else {
         await page.getByRole("navigation", { name: "Habitaciones de la mudanza" }).getByRole("link", { name: "Cocina" }).click();
       }

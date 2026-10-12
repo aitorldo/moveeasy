@@ -192,7 +192,9 @@ function RoomScreen({ moveId, roomId }: { moveId: string; roomId: string }) {
       </p>
       <RoomSwitcher moveId={moveId} roomId={roomId} tab={tab} />
       <header className="space-y-2">
-        <h1 className="text-2xl font-bold">{data.name}</h1>
+        <h1 className="truncate text-2xl font-bold" title={data.name}>
+          {data.name}
+        </h1>
         <p className="text-sm text-slate-700">{ROOM_LABELS[data.room_type]}</p>
         <p>
           {plural(totals.item_count, "objeto", "objetos")} · <strong>{volumeLabel(totals.total_volume_m3)}</strong>
@@ -271,6 +273,34 @@ function RoomScreen({ moveId, roomId }: { moveId: string; roomId: string }) {
             </button>
           </div>
         </div>
+      ) : null}
+
+      {report ? (
+        <section aria-labelledby="informe-titulo" className="space-y-2 rounded border border-green-800 bg-green-50 p-4 text-sm">
+          <h2 id="informe-titulo" className="font-semibold">
+            Resultado del guardado
+          </h2>
+          <p>
+            {plural(report.result.added, "objeto guardado", "objetos guardados")}
+            {report.result.replaced > 0 ? `, ${plural(report.result.replaced, "objeto de la IA reemplazado", "objetos de la IA reemplazados")}` : ""}
+            {report.result.kept_edited > 0 ? `, ${plural(report.result.kept_edited, "objeto editado respetado", "objetos editados respetados")}` : ""}.
+          </p>
+          {report.result.warnings.length > 0 ? (
+            <ul className="list-disc pl-5 text-amber-900">
+              {report.result.warnings.map((w) => (
+                <li key={w}>Aviso: {warningMessage(w)}</li>
+              ))}
+            </ul>
+          ) : null}
+          {report.failed.length > 0 ? (
+            <div role="alert" className="font-medium text-red-900">
+              <p>
+                No se pudo marcar como personalizado: {report.failed.map((f) => f.name).join(", ")}. Se han guardado y siguen
+                en «sin catalogar»: resuélvelos desde la lista.
+              </p>
+            </div>
+          ) : null}
+        </section>
       ) : null}
 
       <RoomTabs base={tabsBase} active={tab} onSelect={selectTab} proposalPending={proposal.entries.length > 0} />
@@ -388,37 +418,10 @@ function RoomScreen({ moveId, roomId }: { moveId: string; roomId: string }) {
             proposals.clear(roomId);
             setReport(saved);
             setStatus("Propuesta guardada en la habitación.");
+            selectTab("objects"); // los objetos guardados se ven en la pestaña «Objetos»
             room.reload();
           }}
         />
-      ) : null}
-
-      {report ? (
-        <section aria-labelledby="informe-titulo" className="space-y-2 rounded border border-green-800 bg-green-50 p-4 text-sm">
-          <h2 id="informe-titulo" className="font-semibold">
-            Resultado del guardado
-          </h2>
-          <p>
-            {plural(report.result.added, "objeto guardado", "objetos guardados")}
-            {report.result.replaced > 0 ? `, ${plural(report.result.replaced, "objeto de la IA reemplazado", "objetos de la IA reemplazados")}` : ""}
-            {report.result.kept_edited > 0 ? `, ${plural(report.result.kept_edited, "objeto editado respetado", "objetos editados respetados")}` : ""}.
-          </p>
-          {report.result.warnings.length > 0 ? (
-            <ul className="list-disc pl-5 text-amber-900">
-              {report.result.warnings.map((w) => (
-                <li key={w}>Aviso: {warningMessage(w)}</li>
-              ))}
-            </ul>
-          ) : null}
-          {report.failed.length > 0 ? (
-            <div role="alert" className="font-medium text-red-900">
-              <p>
-                No se pudo marcar como personalizado: {report.failed.map((f) => f.name).join(", ")}. Se han guardado y siguen
-                en «sin catalogar»: resuélvelos desde la lista.
-              </p>
-            </div>
-          ) : null}
-        </section>
       ) : null}
 
       </div>

@@ -32,7 +32,7 @@ for (const vp of VIEWPORTS) {
       const long = "Mudanza-con-un-nombre-larguisimo-sin-espacios-".repeat(2).slice(0, 80);
       const { moveId, roomId } = await createMoveAndRoom(page, long, "Salón");
 
-      for (const path of [`/moves/${moveId}`, `/moves/${moveId}/budget`, `/moves/${moveId}/rooms/${roomId}`, "/account", "/"]) {
+      for (const path of [`/moves/${moveId}/rooms`, `/moves/${moveId}/budget`, `/moves/${moveId}/rooms/${roomId}`, "/account", "/"]) {
         await page.goto(path);
         await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
         // R5.3 / R5.4: dentro de la mudanza la de la URL; fuera, la última abierta
@@ -91,7 +91,7 @@ test.describe("teclado y selector (AC-24, R5.8)", () => {
     const first = await createMoveAndRoom(page, "Primera", "Salón");
     await createMoveAndRoom(page, "Segunda", "Cocina");
 
-    await page.goto(`/moves/${first.moveId}`);
+    await page.goto(`/moves/${first.moveId}/rooms`);
     const selector = page.getByRole("button", { name: "Mudanza activa: Primera" });
     await selector.focus();
     await expect(selector).toBeFocused();
@@ -105,7 +105,8 @@ test.describe("teclado y selector (AC-24, R5.8)", () => {
 
     await page.keyboard.press("Enter");
     await page.getByRole("list", { name: "Tus mudanzas" }).getByRole("link", { name: "Segunda" }).click();
-    await expect(page.getByRole("heading", { level: 1, name: "Segunda" })).toBeVisible();
+    // /moves/{id} redirige al paso recomendado (spec 12, AC-04)
+    await expect(page).toHaveURL(/\/moves\/[^/]+\/rooms$/);
     await expect(page.getByRole("button", { name: "Mudanza activa: Segunda" })).toBeVisible();
   });
 

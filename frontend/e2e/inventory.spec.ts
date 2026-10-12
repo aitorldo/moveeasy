@@ -46,7 +46,7 @@ test.describe("inventario por habitación (spec 06, CA-4 a CA-8)", () => {
     await expect(page.getByRole("row", { name: /Baúl antiguo/ })).toHaveCount(0);
 
     // la tarjeta de la mudanza refleja los objetos
-    await page.goto(`/moves/${moveId}`);
+    await page.goto(`/moves/${moveId}/rooms`);
     await expect(page.getByText("1 objeto", { exact: true })).toBeVisible();
   });
 

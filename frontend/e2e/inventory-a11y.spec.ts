@@ -39,8 +39,8 @@ test.describe("accesibilidad de las pantallas nuevas (spec 06, CA-16)", () => {
     await page.getByRole("button", { name: "Guardar en la habitación" }).click();
     await expect(page.getByRole("heading", { name: "Resultado del guardado" })).toBeVisible();
 
-    await page.goto(`/moves/${moveId}`);
-    await expect(page.getByRole("heading", { level: 1, name: "Mudanza axe" })).toBeVisible();
+    await page.goto(`/moves/${moveId}/rooms`);
+    await expect(page.getByRole("heading", { level: 1, name: "Habitaciones" })).toBeVisible();
     expect(await seriousViolations(page), "mudanza").toEqual([]);
 
     await page.goto(`/moves/${moveId}/packing`);
@@ -58,6 +58,8 @@ test.describe("accesibilidad de las pantallas nuevas (spec 06, CA-16)", () => {
     await name.focus();
     await page.keyboard.type("Mudanza por teclado");
     await page.keyboard.press("Enter"); // envía el formulario
+    await expect(page).toHaveURL(/\/moves\/[^/]+\/rooms$/); // AC-03: aterriza en las habitaciones
+    await page.goto("/moves");
     await expect(page.getByRole("link", { name: "Mudanza por teclado" })).toBeVisible();
 
     const rename = page.getByRole("button", { name: "Renombrar la mudanza Mudanza por teclado" });

@@ -110,7 +110,7 @@ test.describe("inventario por habitación (spec 06, CA-4 a CA-8)", () => {
     await page.keyboard.press("Escape");
 
     await page.goto(`/moves/${moveId}/rooms`);
-    await page.getByRole("link", { name: "Salón" }).click();
+    await page.getByRole("link", { name: "Salón", exact: true }).click(); // exacto: «Continuar en Salón» también existe
     await page.getByRole("button", { name: "Editar Copas de cristal" }).click();
     const edit = page.getByRole("dialog", { name: "Editar objeto" });
     await edit.getByLabel("Delicado").uncheck();

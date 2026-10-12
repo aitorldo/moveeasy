@@ -52,7 +52,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           }
         }}
       >
-        <div className="mx-auto flex max-w-4xl flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2">
+        <div className="relative mx-auto flex max-w-4xl flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2">
           <Link href="/" className="inline-flex min-h-11 items-center text-lg font-bold text-slate-900">
             MoveEasy
           </Link>

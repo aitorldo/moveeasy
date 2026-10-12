@@ -83,7 +83,7 @@ export function MoveSelector({
   return (
     <div
       ref={root}
-      className="relative min-w-0"
+      className="min-w-0 md:relative"
       onKeyDown={(event) => {
         if (event.key === "Escape" && open) {
           event.stopPropagation();
@@ -118,7 +118,7 @@ export function MoveSelector({
         <div
           id={panelId}
           onClick={() => setOpen(false)}
-          className="absolute left-0 z-40 mt-1 max-h-[80vh] w-80 max-w-[calc(100vw-2rem)] overflow-y-auto rounded border border-slate-400 bg-white py-1 text-sm shadow-lg"
+          className="absolute left-4 right-4 top-full z-40 mt-1 max-h-[80vh] overflow-y-auto rounded border border-slate-400 bg-white py-1 text-sm shadow-lg md:left-0 md:right-auto md:top-auto md:w-80"
         >
           {active ? (
             <section aria-label={`Pasos de ${active.name}`}>

@@ -362,6 +362,19 @@ describe("Desplegable de la cabecera con acceso directo a los pasos (R5.13, R5.1
     expect(button).toHaveAttribute("aria-expanded", "false");
   });
 
+  it("AC-30/R9.2: en móvil el panel se ancla a los márgenes de la cabecera (no al botón) y no puede desbordar la pantalla", async () => {
+    listMoves();
+    nav.pathname = "/";
+    mount();
+    const button = await selector();
+    await userEvent.click(button);
+    const panel = document.getElementById(button.getAttribute("aria-controls") ?? "") as HTMLElement;
+    expect(panel).toHaveClass("left-4", "right-4"); // móvil: de margen a margen
+    expect(panel.className).toContain("md:w-80"); // escritorio: ancho fijo bajo el botón
+    expect(panel.className).not.toMatch(/(^|\s)w-80(\s|$)/); // un ancho fijo sin prefijo desbordaría a 360 px
+    expect(button.parentElement?.className).toContain("md:relative"); // el ancla relativa solo en escritorio
+  });
+
   it("AC-30: objetivos ≥ 44 px (min-h-11) en el botón y en todos los enlaces del desplegable", async () => {
     listMoves();
     nav.pathname = "/";

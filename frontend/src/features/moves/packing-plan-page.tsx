@@ -14,6 +14,7 @@ import {
   fillState,
   fillText,
   kindLabel,
+  MATERIAL_LABELS,
   NO_PLAN_FILTERS,
   outsideReason,
   outsideTotal,
@@ -25,7 +26,6 @@ import {
 } from "@/lib/inventory/plan";
 import { plural } from "@/lib/inventory/text";
 import { warningMessage } from "@/lib/inventory/warnings";
-import { MATERIAL_LABELS } from "@/features/packing/packing-result";
 import { BoxDetailDialog } from "./box-detail-dialog";
 import { BoxLabelsDownload } from "./box-labels-download";
 

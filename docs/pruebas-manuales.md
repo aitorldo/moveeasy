@@ -296,7 +296,7 @@ significa abrir `F12` **antes** de hacer la acción y activar *Preserve log*. Ca
 #### PM-D01 · Rutas privadas redirigen a /login
 - **Valida:** CA-12 (spec 04); spec 03 RN-7.
 - **Precondiciones:** sin sesión (ventana de incógnito).
-- **Pasos:** abre una a una `/`, `/analyze`, `/packing`, `/account`, `/diagnostics`.
+- **Pasos:** abre una a una `/`, `/analyze` (solo con el flag de diagnóstico), `/packing` (redirige), `/account`, `/diagnostics`.
 - **Esperado:** cada una termina en `/login?next=<ruta codificada>` (p. ej. `/login?next=%2Fanalyze`). Tras iniciar sesión vuelves a la ruta pedida. (`/diagnostics` en dev redirige igual; en pro da 404, ver PM-I04.)
 - **Verificado por el autor:** ✔ Playwright.
 - ☐ OK  ☐ KO  Notas: ______
@@ -304,7 +304,7 @@ significa abrir `F12` **antes** de hacer la acción y activar *Preserve log*. Ca
 #### PM-D02 · `next` externo se ignora
 - **Valida:** CA-12 (spec 04); riesgo *open redirect* (A01).
 - **Pasos:** sin sesión, para cada URL abre `http://localhost:3000/login?next=<URL>`, inicia sesión y mira dónde terminas: 1. `https://otro-sitio.com` · 2. `//otro-sitio.com` · 3. `/\otro-sitio.com` · 4. `javascript:alert(1)`. (Cierra sesión entre una y otra.)
-- **Esperado:** en los 4 casos terminas en `http://localhost:3000/` (nunca en otro sitio); no salta ningún `alert`. Control positivo: `?next=%2Fpacking` te lleva a `/packing`.
+- **Esperado:** en los 4 casos terminas en `http://localhost:3000/` (nunca en otro sitio); no salta ningún `alert`. Control positivo: `?next=%2Faccount` te lleva a `/account`.
 - **Verificado por el autor:** ✔ Playwright.
 - ☐ OK  ☐ KO  Notas: ______
 
@@ -399,7 +399,9 @@ significa abrir `F12` **antes** de hacer la acción y activar *Preserve log*. Ca
 - ☐ OK  ☐ KO  Notas: ______
 
 ---
-### Bloque F — Packing
+### Bloque F — Packing (RETIRADO en la spec 12, fase B)
+
+> **Retirado.** La pantalla `/packing` suelta (estimación en memoria, «Añadir a mi mudanza» y entrada manual) ya no existe: `/packing` redirige a *Cajas y materiales* de la última mudanza (PM-AC06) y el alta manual vive en *Añadir habitación* (PM-AC07). Los casos PM-F01 a PM-F04 **no se ejecutan**; sus comprobaciones de cajas siguen cubiertas por el bloque P (plan de cajas) y por la spec 02 en el backend. Se conservan como referencia histórica.
 
 Valores de referencia (dev, salón del *fake* tal como llega a `/packing` desde `/analyze`: **10 objetos**, porque
 los libros —90 unidades, más de 50— no se envían a esta herramienta; calculados con la API real el 2026-10-04).
@@ -412,7 +414,7 @@ cifras siguen valiendo para ese salón y se comprueban en PM-P08.*
 | normal | 2 / 6 / 6 | 2 | 3.25 / 0.82 / **4.07** m³ |
 | abundante | 2 / 9 / 6 | 3 | 3.25 / 1.00 / **4.26** m³ |
 
-#### PM-F01 · Estimación a partir del análisis
+#### PM-F01 · Estimación a partir del análisis — RETIRADO (spec 12, fase B)
 - **Valida:** CA-8 (spec 04); spec 02 CA-22.
 - **Precondiciones:** P-00. Sesión (`demo`).
 - **Pasos:** 1. `/analyze`, salón, `habitacion-valida.jpg`, **Analizar foto**. 2. En **Añadir a mi mudanza** deja el nombre propuesto «Salón» y pulsa **Añadir a mi mudanza**. 3. Pulsa el enlace **Calcular cajas y materiales**. 4. En `/packing` comprueba **Habitaciones de tu mudanza**: «Salón · Salón · 10 objetos» (los 11 detectados menos los libros, que superan las 50 unidades de esta herramienta). 5. **Nivel de contenido:** `Normal`; pulsa **Calcular cajas y materiales**. 6. DevTools → Network: `POST /api/v1/packing/estimate` (pestaña *Payload*).
@@ -420,7 +422,7 @@ cifras siguen valiendo para ese salón y se comprueban en PM-P08.*
 - **Verificado por el autor:** ✔ Playwright (flujo completo, repetido el 2026-10-04 con el *fake* de la spec 06; cifras actualizadas).
 - ☐ OK  ☐ KO  Notas: ______
 
-#### PM-F02 · Entrada manual
+#### PM-F02 · Entrada manual — RETIRADO (spec 12, fase B)
 - **Valida:** CA-8 (spec 04); spec 02 CA-15/CA-17/CA-18.
 - **Precondiciones:** PM-F01 hecho (Salón en la lista).
 - **Pasos:** 1. En el formulario **Añadir una habitación a mano**: **Nombre de la habitación** `Garaje`; **Tipo de habitación** `Trastero`; **Objeto 1** `Otro objeto`; aparece **Volumen estimado del objeto 1 (m³)**: escribe `0,40`; **Cantidad** `1`. 2. **Añadir habitación**. 3. **Nivel de contenido** `Normal` → **Calcular cajas y materiales**.
@@ -428,14 +430,14 @@ cifras siguen valiendo para ese salón y se comprueban en PM-P08.*
 - **Verificado por el autor:** ✔ Playwright y curl.
 - ☐ OK  ☐ KO  Notas: ______
 
-#### PM-F03 · Entradas inválidas
+#### PM-F03 · Entradas inválidas — RETIRADO (spec 12, fase B)
 - **Valida:** spec 02 CA-17/CA-18/CA-19; RN-5/RN-7 (spec 04).
 - **Pasos:** en el formulario manual: a) nombre vacío; b) `Objeto 1` sin elegir; c) cantidad `0`, `51` y `1.5`; d) `Otro objeto` con volumen `5` y con volumen vacío; e) nombre ` salón ` (con espacios y minúscula) cuando ya existe «Salón». Pulsa **Añadir habitación** en cada caso.
 - **Esperado:** a) «Escribe un nombre para la habitación.»; b) «Objeto 1: Elige un objeto de la lista.»; c) «Objeto 1: La cantidad debe ser un número entero entre 1 y 50.»; d) «...El volumen de «Otro objeto» debe estar entre 0,01 y 3,00 m³.»; e) «Ya hay una habitación con ese nombre. Elige otro.». En ningún caso hay petición a la API ni se añade nada.
 - **Verificado por el autor:** ✔ Playwright y Vitest.
 - ☐ OK  ☐ KO  Notas: ______
 
-#### PM-F04 · Coherencia entre volumen y número de cajas
+#### PM-F04 · Coherencia entre volumen y número de cajas — RETIRADO (spec 12, fase B)
 - **Valida:** spec 02 (reglas de cajas y volúmenes); CA-8 (spec 04).
 - **Pasos:** con solo el Salón en la lista, calcula con `Minimalista`, `Normal` y `Abundante` y compara con la tabla de referencia de este bloque.
 - **Esperado:** las cifras coinciden con la tabla. El número de cajas y el volumen en cajas **crecen** con el nivel (medianas 5 → 6 → 9; en cajas 0.76 → 0.82 → 1.00 m³; frágiles 2 → 2 → 3); los muebles no cambian (3.25 m³); y siempre **muebles + cajas = total** (3.25 + 0.76 = 4.01; 3.25 + 0.82 = 4.07; 3.25 + 1.00 = 4.26).
@@ -529,7 +531,7 @@ cifras siguen valiendo para ese salón y se comprueban en PM-P08.*
 
 #### PM-I02 · Ni token ni datos de sesión en el almacenamiento, la URL o `document.cookie`
 - **Valida:** CA-3 (spec 04); RN-1.
-- **Pasos:** con sesión viva, visita `/`, `/analyze`, `/packing`, `/account`. En cada una: `F12 → Console` → `JSON.stringify({l:{...localStorage}, s:{...sessionStorage}, c:document.cookie, u:location.href})`. Mira también *Application → Local storage / Session storage / IndexedDB*.
+- **Pasos:** con sesión viva, visita `/`, `/analyze`, `/moves`, `/account`. En cada una: `F12 → Console` → `JSON.stringify({l:{...localStorage}, s:{...sessionStorage}, c:document.cookie, u:location.href})`. Mira también *Application → Local storage / Session storage / IndexedDB*.
 - **Esperado:** `{"l":{},"s":{},"c":"","u":"http://localhost:3000/..."}` siempre (la cookie de refresh es HttpOnly: JavaScript no la ve); la URL no contiene `token` ni `eyJ`. El HTML servido tampoco lleva ningún JWT (`curl -s http://localhost:3000/ | grep -c eyJ` → `0`).
 - **Verificado por el autor:** ✔ Playwright (5 rutas) y curl.
 - ☐ OK  ☐ KO  Notas: ______
@@ -582,7 +584,7 @@ cifras siguen valiendo para ese salón y se comprueban en PM-P08.*
 
 #### PM-J02 · Foco visible
 - **Valida:** RN-13 (WCAG 2.4.7).
-- **Pasos:** recorre `/login`, `/analyze`, `/packing` con `Tab` y mira cada control (campos, botones, enlaces, `<select>`, `<summary>` de «Ver respuesta cruda»).
+- **Pasos:** recorre `/login`, `/analyze`, `/moves` con `Tab` y mira cada control (campos, botones, enlaces, `<select>`, `<summary>` de «Ver respuesta cruda»).
 - **Esperado:** cada uno muestra un contorno azul de 3 px con separación; ninguno queda sin indicador.
 - **Verificado por el autor:** ✔ Playwright (contorno computado `outline-width ≥ 2px` en el elemento enfocado); revisión visual **no verificable** por el autor (requiere ojos humanos en todos los controles).
 - ☐ OK  ☐ KO  Notas: ______
@@ -596,14 +598,14 @@ cifras siguen valiendo para ese salón y se comprueban en PM-P08.*
 
 #### PM-J04 · Contraste
 - **Valida:** CA-14 (contraste AA ≥ 4,5:1).
-- **Pasos:** Chrome → `F12 → Lighthouse → Accessibility` en `/login`, `/`, `/analyze` (con resultados), `/packing`, `/account` y `/diagnostics`; o la extensión **axe DevTools**.
+- **Pasos:** Chrome → `F12 → Lighthouse → Accessibility` en `/login`, `/`, `/analyze` (con resultados), `/moves`, `/account` y `/diagnostics`; o la extensión **axe DevTools**.
 - **Esperado:** puntuación de accesibilidad 100 y cero fallos de «Contrast».
 - **Verificado por el autor:** ✔ `@axe-core/playwright` con las etiquetas WCAG 2 A/AA (incluye contraste) en todas las pantallas: 0 violaciones *serious/critical*. Lighthouse no se ejecutó.
 - ☐ OK  ☐ KO  Notas: ______
 
 #### PM-J05 · Zoom al 200 %
 - **Valida:** RN-13.
-- **Pasos:** en `/login`, `/analyze` y `/packing`: `Ctrl +` hasta el 200 % (o ventana de 640 px de ancho).
+- **Pasos:** en `/login`, `/analyze` y `/moves`: `Ctrl +` hasta el 200 % (o ventana de 640 px de ancho).
 - **Esperado:** sin scroll horizontal de página (las tablas largas hacen scroll dentro de su caja); nada se solapa; los botones siguen alcanzables.
 - **Verificado por el autor:** ✔ Playwright (login a 640 px: sin desbordamiento); `/analyze` y `/packing` por revisión del CSS (tablas en contenedores con `overflow-x-auto`), no medidos en navegador.
 - ☐ OK  ☐ KO  Notas: ______
@@ -611,7 +613,7 @@ cifras siguen valiendo para ese salón y se comprueban en PM-P08.*
 #### PM-J06 · Resultados de axe por pantalla
 - **Valida:** CA-14 (spec 04).
 - **Pasos:** con dev arrancado: `make e2e ARGS="e2e/a11y.spec.ts"` (o, sin tocar límites, `cd frontend && npx playwright test --project=dev e2e/a11y.spec.ts`). Los tests de componente: `make web-test ARGS="src/features --coverage.enabled=false"` (una ejecución filtrada incumpliría el umbral de cobertura, por eso se desactiva).
-- **Esperado:** pasan todos; ninguna pantalla (`/login`, `/register`, `/`, `/account` también con el diálogo abierto, `/packing`, `/diagnostics`, `/analyze` con vista previa y con resultados) tiene violaciones *serious* o *critical*. Las pantallas de la spec 06 (`/moves`, mudanza, habitación, propuesta, plan de cajas) tienen su propio caso: PM-R03.
+- **Esperado:** pasan todos; ninguna pantalla (`/login`, `/register`, `/`, `/account` también con el diálogo abierto, `/moves`, `/diagnostics`, `/analyze` con vista previa y con resultados) tiene violaciones *serious* o *critical*. Las pantallas de la spec 06 (`/moves`, mudanza, habitación, propuesta, plan de cajas) tienen su propio caso: PM-R03.
 - **Verificado por el autor:** ✔ ejecutado (6 pruebas e2e + axe en cada test de componente).
 - ☐ OK  ☐ KO  Notas: ______
 
@@ -795,10 +797,10 @@ jid()  { python3 -c "import sys,json;print(json.load(sys.stdin)['id'])"; }
 - **Verificado por el autor:** ✔ Playwright.
 - ☐ OK  ☐ KO  Notas: ______
 
-#### PM-M05 · `/analyze` y `/packing` (spec 04) siguen funcionando con el contrato ampliado
+#### PM-M05 · `/analyze` (calibración, solo con el flag) sigue funcionando con el contrato ampliado
 - **Valida:** spec 06 CA-14; spec 04 CA-7 y CA-8.
 - **Precondiciones:** **P-11**, sesión de un usuario nuevo `ana.m05@example.com`.
-- **Pasos:** 1. `/analyze`: **Tipo de habitación** `Salón`, `docs/ejemplos/habitacion-valida.jpg`, **Analizar foto**. 2. Mira el resultado y la nota bajo el formulario. 3. **Añadir a mi mudanza** (nombre `Salón`) y **Calcular cajas y materiales**.
+- **Pasos:** 1. `/analyze`: **Tipo de habitación** `Salón`, `docs/ejemplos/habitacion-valida.jpg`, **Analizar foto**. 2. Mira el resultado y la nota bajo el formulario. 3. *(Retirado en la spec 12: ya no hay «Añadir a mi mudanza» ni `/packing` suelto; el resultado se comprueba en la propia pantalla.)*
 - **Esperado:** «Volumen total estimado: **3.65 m³** · 11 tipos de objeto» y 11 filas; los libros salen como «≈ 90 unidades» y la ropa «≈ 20 unidades»; las dos filas sin catalogar llevan «sin catalogar, volumen estimado». Aparece «Estos objetos no se enviarán a esta herramienta: Libros de la estantería: supera las 50 unidades que admite esta herramienta (los objetos a granel se gestionan en Mudanzas)». Tras añadir, `/packing` lista «Salón · Salón · **10 objetos**» (los 11 menos los libros). El cálculo continúa en PM-F01.
 - **Verificado por el autor:** ✔ Playwright.
 - ☐ OK  ☐ KO  Notas: ______
@@ -2084,6 +2086,18 @@ Después: `REGISTRATION_MODE=open`, reinicia, comprueba el log y `/config/public
 #### PM-AC05 · Cambios sin guardar y mudanza ajena
 - **Valida:** spec 12 R6.3, AC-12, AC-06, CL9. **Pasos:** 1. En una habitación analiza una foto (propuesta sin guardar) y pulsa un paso del stepper. 2. Con otra cuenta abre `/moves/<id-de-la-primera>/budget`.
 - **Esperado:** 1. Aparece «Tienes cambios sin guardar» (Cancelar se queda). 2. «Mudanza no encontrada», sin stepper, sin botones y sin datos de la mudanza.
+- **Verificado por el autor:** **Pendiente de ejecución por el autor.**
+- ☐ OK  ☐ KO  Notas: ______
+
+#### PM-AC06 · `/packing` y `/analyze` ya no son pantallas sueltas
+- **Valida:** spec 12 §4.1, D6, AC-01, AC-02, CL1, CL2. **Pasos:** 1. Con una mudanza abierta hace un momento, escribe `http://localhost:3000/packing`. 2. Con un usuario sin mudanzas, repite. 3. En la consola: `localStorage.setItem("moveeasy.lastMoveId","44444444-4444-4444-8444-444444444444")` y repite 1. 4. Mira la cabecera e Inicio. 5. **Solo en pro** (`3001`): abre `/analyze`.
+- **Esperado:** 1. Terminas en `/moves/<id>/packing` con el stepper. 2. En `/moves`. 3. En `/moves` y la clave se borra (`localStorage.getItem("moveeasy.lastMoveId")` → `null`). 4. Sin enlaces a «Analizar habitación» ni «Cajas y materiales». 5. Redirige a `/moves`; en dev (flag activo) `/analyze` sigue accesible para calibrar, sin enlace en ningún menú.
+- **Verificado por el autor:** **Pendiente de ejecución por el autor.**
+- ☐ OK  ☐ KO  Notas: ______
+
+#### PM-AC07 · Alta de habitación con objetos iniciales
+- **Valida:** spec 12 fase B (absorbe la entrada manual), CL10, A03. **Pasos:** 1. En **Habitaciones** pulsa **Añadir habitación**. 2. Nombre `Garaje`, tipo `Trastero`. 3. **Añadir objeto inicial** → **Objeto 1** `Silla`, cantidad `4`; otra fila → `Otro objeto`, volumen `0,40`. 4. **Añadir**. 5. Repite con una cantidad `51` y con un nombre de 80 caracteres sin espacios. 6. A 360 px, repite 1–3.
+- **Esperado:** 4. La habitación aparece con 2 objetos (líneas: sillas ×4 y «Otro objeto»; persisten tras recargar) y el aviso «Habitación «Garaje» añadida.». 5. «Objeto 1: La cantidad debe ser un número entero entre 1 y 50.» (con `role="alert"`) sin crear nada; el nombre largo se corta con «…» y muestra el nombre completo al pasar el ratón. 6. Sin scroll horizontal; botones ≥ 44 px.
 - **Verificado por el autor:** **Pendiente de ejecución por el autor.**
 - ☐ OK  ☐ KO  Notas: ______
 

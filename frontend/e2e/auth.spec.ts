@@ -33,9 +33,9 @@ test.describe("registro, login y sesión (CA-2, CA-4, CA-10, CA-12)", () => {
       await page.goto(route);
       await expect(page).toHaveURL(new RegExp(`/login\\?next=${encodeURIComponent(route).replace(/%/g, "%")}`));
     }
-    await loginViaUi(page, email, PASSWORD, "/packing");
-    await expect(page).toHaveURL("/packing");
-    await expect(page.getByRole("heading", { name: "Cajas y materiales" })).toBeVisible();
+    await loginViaUi(page, email, PASSWORD, "/account");
+    await expect(page).toHaveURL("/account");
+    await expect(page.getByRole("heading", { name: "Cuenta" })).toBeVisible();
   });
 
   test("un next externo se ignora y se va a /", async ({ page }) => {

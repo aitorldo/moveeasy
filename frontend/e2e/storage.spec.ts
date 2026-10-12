@@ -8,7 +8,7 @@ test("CA-3: ni el access token ni datos de sesión en localStorage, sessionStora
 }) => {
   const email = await newUserLoggedIn(page, "almacen");
   const seen: string[] = [];
-  for (const route of ["/", "/analyze", "/packing", "/account", "/diagnostics"]) {
+  for (const route of ["/", "/moves", "/account", "/diagnostics"]) {
     await page.goto(route);
     await expect(page.getByRole("heading").first()).toBeVisible();
     const snapshot = await page.evaluate(() => ({

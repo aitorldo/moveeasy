@@ -34,13 +34,6 @@ describe("endpoints tipados", () => {
     expect((options.form.get("file") as File).name).toBe("foto.jpg");
   });
 
-  it("estimatePacking envía el JSON tal cual", async () => {
-    const { api, request } = setup();
-    const body = { content_level: "normal", rooms: [] } as const;
-    await api.estimatePacking(body as never);
-    expect(request).toHaveBeenCalledWith("/api/v1/packing/estimate", { method: "POST", json: body });
-  });
-
   it("health sin autenticación", async () => {
     const { api, request } = setup();
     await api.healthLive();

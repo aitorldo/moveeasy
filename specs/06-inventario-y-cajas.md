@@ -140,6 +140,8 @@ Códigos de error para el sobre de la spec 00 §6 (v1.4): `NOT_FOUND` ya existí
 | `/moves/[id]/packing` | **Plan de cajas**: resumen y materiales, filtros (habitación, tamaño, solo delicadas), lista de cajas con llenado, detalle de cada caja (contenido, delicados), sección "Objetos fuera de cajas" y aviso de provisionales |
 | `/analyze`, `/packing` (spec 04) | Se mantienen como herramientas de validación mientras no se reemplacen; deben seguir funcionando con el contrato ampliado |
 
+> **Actualización (spec 12, fase B):** `/packing` se retiró (redirige a las cajas de la última mudanza) y `/analyze` solo existe con el flag de diagnóstico. Los contratos `/rooms/analyze` y `/packing/estimate` del backend no cambian.
+
 Comportamientos comunes:
 - Aviso al salir de una propuesta sin guardar (el análisis consume cuota).
 - Las cantidades a granel se muestran como aproximadas ("≈ 70 libros", "armario de dos puertas, llenado medio") y se corrigen con un campo numérico normal.

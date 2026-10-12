@@ -6,7 +6,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ProfileProvider } from "@/features/account/profile-context";
 import { RequireAuth } from "@/features/auth/require-auth";
 import { AppProvider } from "@/features/auth/session-context";
-import { PlanProvider, usePlan } from "@/features/plan/plan-context";
 import { createApp } from "@/lib/app";
 import { seriousViolations } from "@/test/axe";
 import { apps, errorBody, loggedIn, resetNav, TOKEN } from "@/test/helpers";
@@ -47,11 +46,6 @@ const jpeg = (name = "salon.jpg", size = 2048, type = "image/jpeg") => {
   return f;
 };
 
-function PlanProbe() {
-  const { rooms } = usePlan();
-  return <p data-testid="plan">{rooms.map((r) => `${r.label}:${r.items.length}`).join("|")}</p>;
-}
-
 beforeEach(() => {
   resetNav();
   loggedIn();
@@ -68,10 +62,7 @@ function renderPage() {
     <AppProvider app={app}>
       <RequireAuth>
         <ProfileProvider>
-          <PlanProvider>
-            <AnalyzePage />
-            <PlanProbe />
-          </PlanProvider>
+          <AnalyzePage />
         </ProfileProvider>
       </RequireAuth>
     </AppProvider>,
@@ -368,41 +359,17 @@ describe("errores por código", () => {
   });
 });
 
-describe("añadir a la mudanza", () => {
-  async function analyzeOnce() {
+describe("pantalla de calibración (spec 12, D6)", () => {
+  it("tras analizar solo se ve el resultado: ya no hay «Añadir a mi mudanza» ni enlace a /packing", async () => {
     server.use(http.post(ANALYZE, () => HttpResponse.json(analysis())));
     const u = user();
     renderPage();
     await choose(u, jpeg());
     await u.click(screen.getByRole("button", { name: /analizar/i }));
     await screen.findByRole("table", { name: /objetos detectados/i });
-    return u;
-  }
-
-  it("propone un nombre y añade la habitación a la lista en memoria", async () => {
-    const u = await analyzeOnce();
-    const label = screen.getByLabelText(/nombre de la habitación/i) as HTMLInputElement;
-    expect(label.value).toBe("Salón");
-    await u.click(screen.getByRole("button", { name: /añadir a mi mudanza/i }));
-    expect(screen.getByTestId("plan")).toHaveTextContent("Salón:2");
-    expect(await screen.findByRole("link", { name: /calcular cajas/i })).toHaveAttribute("href", "/packing");
+    expect(screen.queryByRole("button", { name: /añadir a mi mudanza/i })).toBeNull();
+    expect(screen.queryByRole("link", { name: /calcular cajas/i })).toBeNull();
     expect(JSON.stringify(localStorage) + JSON.stringify(sessionStorage)).not.toContain("Salón");
-  });
-
-  it("nombre vacío o repetido: error y no se añade", async () => {
-    const u = await analyzeOnce();
-    await u.click(screen.getByRole("button", { name: /añadir a mi mudanza/i })); // añade "Salón"
-    await u.click(screen.getByRole("button", { name: /analizar foto/i })); // otro análisis
-    const input = await screen.findByLabelText(/nombre de la habitación/i);
-    expect((input as HTMLInputElement).value).toBe("Salón 2"); // la sugerencia evita el duplicado
-    await u.clear(input);
-    await u.type(input, "  salón ");
-    await u.click(screen.getByRole("button", { name: /añadir a mi mudanza/i }));
-    expect(await screen.findByRole("alert")).toHaveTextContent(/ya hay una habitación con ese nombre/i);
-    await u.clear(input);
-    await u.click(screen.getByRole("button", { name: /añadir a mi mudanza/i }));
-    expect(screen.getByRole("alert")).toHaveTextContent(/escribe un nombre/i);
-    expect(screen.getByTestId("plan")).toHaveTextContent("Salón:2"); // solo la primera
   });
 });
 

@@ -7,7 +7,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ProfileProvider } from "@/features/account/profile-context";
 import { RequireAuth } from "@/features/auth/require-auth";
 import { AppProvider } from "@/features/auth/session-context";
-import { PlanProvider } from "@/features/plan/plan-context";
 import { createApp } from "@/lib/app";
 import { PhotoError, type PhotoProcessor, type ProcessedPhoto } from "@/lib/photo/browser";
 import { seriousViolations } from "@/test/axe";
@@ -37,9 +36,7 @@ function renderWith(photo?: PhotoProcessor) {
       <AppProvider app={app}>
         <RequireAuth>
           <ProfileProvider>
-            <PlanProvider>
-              <AnalyzePage />
-            </PlanProvider>
+            <AnalyzePage />
           </ProfileProvider>
         </RequireAuth>
       </AppProvider>,

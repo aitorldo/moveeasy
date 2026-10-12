@@ -58,7 +58,7 @@ export async function createMoveAndRoom(page: Page, moveName = "Mudanza e2e", ro
   await page.getByRole("button", { name: "Añadir habitación" }).click();
   const dialog = page.getByRole("dialog", { name: "Añadir habitación" });
   await dialog.getByLabel("Nombre de la habitación").fill(roomName);
-  await dialog.getByRole("button", { name: "Añadir" }).click();
+  await dialog.getByRole("button", { name: "Añadir", exact: true }).click();
   await expect(page.getByRole("heading", { level: 3 }).filter({ hasText: roomName })).toBeVisible();
   await page.getByRole("link", { name: roomName, exact: true }).click();
   await expect(page.getByRole("heading", { level: 1, name: roomName })).toBeVisible();

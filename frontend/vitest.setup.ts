@@ -20,6 +20,9 @@ vi.mock("next/navigation", async () => {
     notFound: () => {
       throw new Error("NEXT_HTTP_ERROR_FALLBACK;404");
     },
+    redirect: (url: string) => {
+      throw new Error(`NEXT_REDIRECT;${url}`);
+    },
   };
 });
 

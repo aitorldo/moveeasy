@@ -4,25 +4,22 @@ import { useState, type FormEvent } from "react";
 
 import { QuotaPanel } from "@/features/account/quota-panel";
 import { ROOM_TYPES, type RoomAnalysis, type RoomType } from "@/lib/api/types";
-import { ROOM_LABELS } from "@/lib/plan";
-import { AddToPlan } from "./add-to-plan";
+import { ROOM_LABELS } from "@/lib/inventory/text";
 import { AnalysisResult } from "./analysis-result";
 import { PhotoCapture } from "./photo-capture";
 import { usePhotoAnalysis } from "./use-photo-analysis";
 
-/** Herramienta de validación de la spec 04: análisis sin estado y paso al plan en memoria. */
+/** Herramienta de calibración (spec 12, D6; solo con el flag de diagnóstico): análisis sin estado, solo muestra el resultado. */
 export function AnalyzePage() {
   const photo = usePhotoAnalysis();
   const [roomType, setRoomType] = useState<RoomType>("salon");
   const [result, setResult] = useState<RoomAnalysis | null>(null);
-  const [resultKey, setResultKey] = useState(0);
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const analysis = await photo.analyze(roomType);
     if (analysis) {
       setResult(analysis);
-      setResultKey((k) => k + 1);
     }
   }
 
@@ -52,10 +49,7 @@ export function AnalyzePage() {
         <PhotoCapture photo={photo} helpId="analyze_photo" />
       </form>
       {result ? (
-        <>
-          <AnalysisResult analysis={result} />
-          <AddToPlan key={resultKey} analysis={result} />
-        </>
+        <AnalysisResult analysis={result} />
       ) : null}
     </div>
   );

@@ -8,16 +8,22 @@ import { GuardedLink as Link } from "@/features/navigation/navigation-guard";
 import { useApp } from "@/features/auth/session-context";
 import { useResource } from "@/features/common/use-resource";
 import { ROOM_TYPES, type RoomCard, type RoomType } from "@/lib/api/types";
-import { formatMoveDate, plural, volumeLabel } from "@/lib/inventory/text";
-import { ROOM_LABELS } from "@/lib/plan";
+import { messageFor, validateInitialItems, type RowInput } from "@/lib/inventory/initial-items";
+import { saveProposal } from "@/lib/inventory/save";
+import { formatMoveDate, plural, ROOM_LABELS, volumeLabel } from "@/lib/inventory/text";
+import { InitialItemsFields } from "./initial-items-fields";
 import { NameDialog } from "./name-dialog";
 
 /** Tarjeta de habitación: nº de objetos, volumen y pendientes de revisión (con texto, no solo color). */
 function RoomCardView({ room, moveId }: { room: RoomCard; moveId: string }) {
   return (
-    <li className="space-y-1 rounded border border-slate-300 bg-white p-4">
+    <li className="min-w-0 space-y-1 rounded border border-slate-300 bg-white p-4">
       <h3 className="font-semibold">
-        <Link href={`/moves/${encodeURIComponent(moveId)}/rooms/${room.id}`} className="text-blue-900 underline">
+        <Link
+          href={`/moves/${encodeURIComponent(moveId)}/rooms/${room.id}`}
+          title={room.name}
+          className="block truncate text-blue-900 underline"
+        >
           {room.name}
         </Link>
       </h3>
@@ -42,6 +48,7 @@ export function RoomsPage({ moveId }: { moveId: string }) {
   const move = useResource((signal) => api.getMove(moveId, signal), moveId);
   const [adding, setAdding] = useState(false);
   const [roomType, setRoomType] = useState<RoomType>("salon");
+  const [initialRows, setInitialRows] = useState<RowInput[]>([]);
   const [status, setStatus] = useState<string | null>(null);
 
   // Inexistente, borrada en otra pestaña o ajena (404): mensaje y enlace, sin redirigir (spec 12, R5.9)
@@ -119,7 +126,7 @@ export function RoomsPage({ moveId }: { moveId: string }) {
             </button>
           </div>
         ) : (
-          <ul className="grid gap-3 sm:grid-cols-2">
+          <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             {data.rooms.map((room) => (
               <RoomCardView key={room.id} room={room} moveId={moveId} />
             ))}
@@ -134,11 +141,41 @@ export function RoomsPage({ moveId }: { moveId: string }) {
           label="Nombre de la habitación"
           initial=""
           submitLabel="Añadir"
-          onClose={() => setAdding(false)}
-          onSubmit={async (name) => {
-            await api.createRoom(moveId, { name, room_type: roomType });
-            setStatus(`Habitación «${name}» añadida.`);
+          onClose={() => {
             setAdding(false);
+            setInitialRows([]);
+          }}
+          validate={() => {
+            const result = validateInitialItems(initialRows);
+            return result.ok ? null : messageFor(result.error);
+          }}
+          onSubmit={async (name) => {
+            const parsed = validateInitialItems(initialRows);
+            if (!parsed.ok) throw new Error("filas inválidas"); // ya lo habría parado `validate`
+            const created = await api.createRoom(moveId, { name, room_type: roomType });
+            let unresolved = 0;
+            if (parsed.entries.length > 0) {
+              try {
+                const saved = await saveProposal(
+                  { importItems: api.importItems, updateItem: api.updateItem },
+                  created.id,
+                  "add",
+                  parsed.entries,
+                );
+                unresolved = saved.failed.length;
+              } catch (e) {
+                // Importación atómica fallida: no se deja una habitación vacía a medias
+                await api.deleteRoom(created.id).catch(() => undefined);
+                throw e;
+              }
+            }
+            setStatus(
+              unresolved > 0
+                ? `Habitación «${name}» añadida; ${plural(unresolved, "objeto quedó", "objetos quedaron")} pendiente${unresolved === 1 ? "" : "s"} de revisión.`
+                : `Habitación «${name}» añadida.`,
+            );
+            setAdding(false);
+            setInitialRows([]);
             move.reload();
           }}
         >
@@ -160,6 +197,7 @@ export function RoomsPage({ moveId }: { moveId: string }) {
               ))}
             </select>
           </div>
+          <InitialItemsFields rows={initialRows} onChange={setInitialRows} />
         </NameDialog>
       ) : null}
     </div>

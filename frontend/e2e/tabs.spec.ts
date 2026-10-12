@@ -21,8 +21,8 @@ test.describe("varias pestañas (RN-2/RN-18, CA-5, CA-11)", () => {
     }
     // y la sesión sigue viva en el servidor: una tercera carga también entra
     const third = await context.newPage();
-    await third.goto("/packing");
-    await expect(third.getByRole("heading", { name: "Cajas y materiales" })).toBeVisible();
+    await third.goto("/moves");
+    await expect(third.getByRole("heading", { name: "Mis mudanzas" })).toBeVisible();
   });
 
   test("tres pestañas abiertas a la vez con el mismo cookie", async ({ page, context }) => {
@@ -31,8 +31,8 @@ test.describe("varias pestañas (RN-2/RN-18, CA-5, CA-11)", () => {
     await loginViaUi(page, email);
     await expect(page.getByRole("heading", { name: "Inicio" })).toBeVisible();
     const tabs = await Promise.all([context.newPage(), context.newPage(), context.newPage()]);
-    await Promise.all(tabs.map((t) => t.goto("/analyze")));
-    for (const tab of tabs) await expect(tab.getByRole("heading", { name: "Analizar habitación" })).toBeVisible();
+    await Promise.all(tabs.map((t) => t.goto("/account")));
+    for (const tab of tabs) await expect(tab.getByRole("heading", { name: "Cuenta" })).toBeVisible();
   });
 
   test("el logout en una pestaña deja anónimas a las demás", async ({ page, context }) => {
@@ -93,7 +93,7 @@ test.describe("varias pestañas (RN-2/RN-18, CA-5, CA-11)", () => {
     });
     expect(deleted.status()).toBe(204);
     const other = await context.newPage();
-    await other.goto("/analyze");
+    await other.goto("/account");
     await expect(other).toHaveURL(/\/login/); // el refresh falla: anónimo
   });
 });

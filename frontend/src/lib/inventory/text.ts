@@ -1,3 +1,5 @@
+import type { RoomType } from "@/lib/api/types";
+
 /** Textos y validaciones del inventario (spec 06). Sin React. */
 
 export const MAX_NAME = 80; // mudanza, habitación y objeto (backend: 1-80)
@@ -40,3 +42,17 @@ export function formatMoveDate(iso: string | null | undefined): string | null {
 export function dateOrNull(value: string): string | null {
   return DATE.test(value) ? value : null;
 }
+
+/** Nombre de cada tipo de habitación, para mostrar. */
+export const ROOM_LABELS: Record<RoomType, string> = {
+  salon: "Salón",
+  dormitorio: "Dormitorio",
+  cocina: "Cocina",
+  bano: "Baño",
+  comedor: "Comedor",
+  despacho: "Despacho",
+  infantil: "Habitación infantil",
+  trastero: "Trastero",
+  terraza: "Terraza",
+  otro: "Otra habitación",
+};

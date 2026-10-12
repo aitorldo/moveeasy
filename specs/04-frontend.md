@@ -61,8 +61,8 @@ El código de `lib/` no depende de React, para poder testearse sin interfaz.
 |---|---|---|
 | `/login`, `/register` | Público | Formularios con validación de la política de contraseña (spec 03 RN-1), errores por código, `429` con cuenta atrás de `Retry-After` |
 | `/` | Privado | Resumen: email, cuota (`limit`, `used`, `resets_at`) y accesos a las funcionalidades |
-| `/analyze` | Privado | Subida de foto(s) de una habitación (límites de tipo, tamaño y número **según la spec 01**), vista previa con texto alternativo, resultados (objetos, volúmenes) y botón "ver respuesta cruda (JSON)" |
-| `/packing` | Privado | Estimación de cajas y materiales a partir del último análisis ("usar resultado del análisis") o de datos introducidos a mano (**según la spec 02**), con "ver respuesta cruda (JSON)" |
+| `/analyze` | Privado | Subida de foto(s) de una habitación (límites de tipo, tamaño y número **según la spec 01**), vista previa con texto alternativo, resultados (objetos, volúmenes) y botón "ver respuesta cruda (JSON)" *(Spec 12: solo existe con `NEXT_PUBLIC_ENABLE_DIAGNOSTICS=true`, para calibración; sin él redirige a `/moves`. Ya no ofrece «Añadir a mi mudanza».)* |
+| `/packing` | Privado | Estimación de cajas y materiales a partir del último análisis ("usar resultado del análisis") o de datos introducidos a mano (**según la spec 02**), con "ver respuesta cruda (JSON)" *(Spec 12: **retirada**; redirige a *Cajas y materiales* de la última mudanza válida o a `/moves`. La entrada manual pasó a «Añadir habitación» con objetos iniciales.)* |
 | `/account` | Privado | Perfil, cuota, cierre de sesión y borrado de cuenta (pide la contraseña) |
 | `/diagnostics` | Privado, **solo dev** (404 en pro) | Ver sección 6 |
 

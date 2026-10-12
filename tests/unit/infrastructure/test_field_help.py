@@ -101,7 +101,6 @@ def test_the_versioned_catalog_loads_and_covers_the_known_screens():
         "/register",
         "/account",
         "/analyze",
-        "/packing",
         "/moves",
         "/moves/[id]",
         "/moves/[id]/rooms/[roomId]",

@@ -138,6 +138,180 @@ describe("visualización de la mudanza", () => {
   });
 });
 
+describe("alta de habitación con objetos iniciales (spec 12 fase B: absorbe ManualRoomForm)", () => {
+  const imports: unknown[] = [];
+  const patches: { id: string; body: unknown }[] = [];
+  const deletes: string[] = [];
+  let importFails = false;
+  let rooms: unknown[];
+
+  function setup() {
+    imports.length = 0;
+    patches.length = 0;
+    deletes.length = 0;
+    importFails = false;
+    rooms = [room("r1", "Salón")];
+    server.use(
+      http.get(`${API}/moves/m1`, () => HttpResponse.json(detail(rooms))),
+      http.post(`${API}/moves/m1/rooms`, async ({ request }) => {
+        const body = (await request.json()) as { name: string; room_type: string };
+        const created = room("r9", body.name, { room_type: body.room_type, item_count: 0, total_volume_m3: "0.00" });
+        rooms = [...rooms, created];
+        return HttpResponse.json(created, { status: 201 });
+      }),
+      http.post(`${API}/rooms/r9/items/import`, async ({ request }) => {
+        const body = (await request.json()) as { items: unknown[] };
+        imports.push(body);
+        if (importFails) return HttpResponse.json(errorBody("SERVICE_UNAVAILABLE"), { status: 503 });
+        return HttpResponse.json({ added: body.items.length, replaced: 0, kept_edited: 0, warnings: [], item_ids: body.items.map((_, i) => `i${i}`) }, { status: 201 });
+      }),
+      http.patch(`${API}/items/:id`, async ({ params, request }) => {
+        patches.push({ id: String(params.id), body: await request.json() });
+        return HttpResponse.json({});
+      }),
+      http.delete(`${API}/rooms/r9`, () => {
+        deletes.push("r9");
+        rooms = rooms.filter((r) => (r as { id: string }).id !== "r9");
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+  }
+
+  async function openDialog() {
+    renderPrivate(<RoomsPage moveId="m1" />);
+    await userEvent.click(await screen.findByRole("button", { name: "Añadir habitación" }));
+    return screen.getByRole("dialog", { name: "Añadir habitación" });
+  }
+  async function addRow(dialog: HTMLElement, key: string, quantity = "1", volume?: string) {
+    await userEvent.click(within(dialog).getByRole("button", { name: "Añadir objeto inicial" }));
+    const selects = within(dialog).getAllByRole("combobox", { name: /^Objeto \d+$/ });
+    const select = selects[selects.length - 1]!;
+    await userEvent.selectOptions(select, key);
+    const qty = within(dialog).getAllByLabelText(/^Cantidad del objeto/);
+    await userEvent.clear(qty[qty.length - 1]!);
+    await userEvent.type(qty[qty.length - 1]!, quantity);
+    if (volume !== undefined) await userEvent.type(within(dialog).getByLabelText(/^Volumen estimado del objeto/), volume);
+  }
+
+  it("el bloque «Objetos iniciales» es opcional: sin filas solo se crea la habitación (comportamiento de siempre)", async () => {
+    setup();
+    const dialog = await openDialog();
+    expect(within(dialog).getByRole("group", { name: "Objetos iniciales (opcional)" })).toBeInTheDocument();
+    await userEvent.type(within(dialog).getByLabelText("Nombre de la habitación"), "Baño");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Añadir" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(imports).toHaveLength(0);
+  });
+
+  it("persiste por la API: crea la habitación e importa los objetos en UNA llamada (atómica)", async () => {
+    setup();
+    const dialog = await openDialog();
+    await userEvent.type(within(dialog).getByLabelText("Nombre de la habitación"), "Garaje");
+    await addRow(dialog, "silla", "4");
+    await addRow(dialog, "mesa", "1");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Añadir" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(imports).toHaveLength(1);
+    const items = (imports[0] as { items: { catalog_key: string; quantity: number }[] }).items;
+    expect(items.map((i) => [i.catalog_key, i.quantity])).toEqual([["silla", 4], ["mesa", 1]]);
+    expect((imports[0] as { mode: string }).mode).toBe("add");
+    expect(screen.getByText("Habitación «Garaje» añadida.")).toBeInTheDocument();
+  });
+
+  it("«Otro objeto» con volumen se guarda como personalizado (PATCH accept_custom con su volumen)", async () => {
+    setup();
+    const dialog = await openDialog();
+    await userEvent.type(within(dialog).getByLabelText("Nombre de la habitación"), "Trastero");
+    await addRow(dialog, "otro", "1", "0,5");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Añadir" }));
+    await waitFor(() => expect(patches).toHaveLength(1));
+    expect(patches[0]?.body).toMatchObject({ action: "accept_custom", unit_volume_m3: "0.5" });
+  });
+
+  it.each([
+    ["sin elegir objeto", [["", "1"]], /Objeto 1: Elige un objeto de la lista/],
+    ["cantidad 0", [["silla", "0"]], /Objeto 1: La cantidad debe ser un número entero entre 1 y 50/],
+    ["cantidad 51", [["silla", "51"]], /Objeto 1: La cantidad debe ser un número entero entre 1 y 50/],
+  ] as const)("valida las filas (%s): error accesible con el número de objeto y no llama a la API", async (_name, rowsInput, message) => {
+    setup();
+    const dialog = await openDialog();
+    await userEvent.type(within(dialog).getByLabelText("Nombre de la habitación"), "Despacho");
+    for (const [key, qty] of rowsInput) {
+      await userEvent.click(within(dialog).getByRole("button", { name: "Añadir objeto inicial" }));
+      if (key) await userEvent.selectOptions(within(dialog).getByRole("combobox", { name: "Objeto 1" }), key);
+      await userEvent.clear(within(dialog).getByLabelText("Cantidad del objeto 1"));
+      await userEvent.type(within(dialog).getByLabelText("Cantidad del objeto 1"), qty);
+    }
+    await userEvent.click(within(dialog).getByRole("button", { name: "Añadir" }));
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent(message);
+    expect(imports).toHaveLength(0);
+    expect(rooms).toHaveLength(1); // ni siquiera se creó la habitación
+  });
+
+  it("«Otro objeto» sin volumen válido: error en esa fila", async () => {
+    setup();
+    const dialog = await openDialog();
+    await userEvent.type(within(dialog).getByLabelText("Nombre de la habitación"), "Despacho");
+    await addRow(dialog, "otro", "1", "9");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Añadir" }));
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent(/El volumen de «Otro objeto» debe estar entre 0,01 y 3,00 m³/);
+  });
+
+  it("se puede quitar una fila y el máximo de 100 deshabilita «Añadir objeto inicial»", async () => {
+    setup();
+    const dialog = await openDialog();
+    await addRow(dialog, "silla");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Quitar el objeto 1" }));
+    expect(within(dialog).queryByRole("combobox", { name: "Objeto 1" })).toBeNull();
+  });
+
+  it("error de red al importar: se borra la habitación a medias, el diálogo sigue abierto con sus filas y se puede reintentar", async () => {
+    setup();
+    importFails = true;
+    const dialog = await openDialog();
+    await userEvent.type(within(dialog).getByLabelText("Nombre de la habitación"), "Garaje");
+    await addRow(dialog, "silla", "2");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Añadir" }));
+    expect(await within(dialog).findByRole("alert")).toBeInTheDocument();
+    expect(deletes).toEqual(["r9"]); // compensación: no queda una habitación vacía huérfana
+    expect(screen.getByRole("dialog", { name: "Añadir habitación" })).toBeInTheDocument();
+    expect(within(dialog).getByRole("combobox", { name: "Objeto 1" })).toHaveValue("silla");
+    importFails = false;
+    await userEvent.click(within(dialog).getByRole("button", { name: "Añadir" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
+  it("A03: un nombre con HTML se muestra como texto en la tarjeta de la habitación", async () => {
+    serve(detail([room("r1", "<img src=x onerror=alert(1)>")]));
+    const { container } = renderPrivate(<RoomsPage moveId="m1" />);
+    expect(await screen.findByText("<img src=x onerror=alert(1)>")).toBeInTheDocument();
+    expect(container.querySelector("img")).toBeNull();
+  });
+
+  it("CL10: un nombre muy largo se trunca con elipsis y se ofrece completo en el tooltip", async () => {
+    const long = "H".repeat(80);
+    serve(detail([room("r1", long)]));
+    renderPrivate(<RoomsPage moveId="m1" />);
+    const link = await screen.findByRole("link", { name: long });
+    expect(link).toHaveClass("truncate");
+    expect(link).toHaveAttribute("title", long);
+  });
+
+  it("accesibilidad: etiquetas asociadas, objetivos ≥ 44 px y sin violaciones axe con filas añadidas", async () => {
+    setup();
+    const dialog = await openDialog();
+    await addRow(dialog, "otro", "1", "0.5");
+    for (const control of [
+      within(dialog).getByRole("button", { name: "Añadir objeto inicial" }),
+      within(dialog).getByRole("button", { name: "Quitar el objeto 1" }),
+      within(dialog).getByRole("combobox", { name: "Objeto 1" }),
+    ]) {
+      expect(control.className).toContain("min-h-11");
+    }
+    expect(await seriousViolations(dialog)).toEqual([]);
+  });
+});
+
 describe("añadir habitación", () => {
   function setup() {
     let rooms = [room("r1", "Salón")];

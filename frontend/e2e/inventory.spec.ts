@@ -55,7 +55,7 @@ test.describe("inventario por habitación (spec 06, CA-4 a CA-8)", () => {
     await newUserLoggedIn(page, "flujo");
     const { moveId } = await createMoveAndRoom(page, "Mudanza completa", "Salón");
 
-    await page.getByRole("button", { name: "Analizar fotos" }).click();
+    await page.getByRole("tab", { name: /Analizar con IA/ }).click();
     await page.getByLabel("Foto de la habitación").setInputFiles(VALID_IMAGE);
     await page.getByRole("button", { name: "Analizar foto", exact: true }).click();
     const proposal = page.getByRole("region", { name: /Propuesta del análisis/ });
@@ -110,7 +110,7 @@ test.describe("inventario por habitación (spec 06, CA-4 a CA-8)", () => {
     await page.keyboard.press("Escape");
 
     await page.goto(`/moves/${moveId}/rooms`);
-    await page.getByRole("link", { name: "Salón" }).click();
+    await page.getByRole("link", { name: "Salón", exact: true }).click(); // exacto: «Continuar en Salón» también existe
     await page.getByRole("button", { name: "Editar Copas de cristal" }).click();
     const edit = page.getByRole("dialog", { name: "Editar objeto" });
     await edit.getByLabel("Delicado").uncheck();
@@ -127,22 +127,38 @@ test.describe("inventario por habitación (spec 06, CA-4 a CA-8)", () => {
     expect(dialogs.count()).toBe(0); // ningún alert(): el texto del modelo no se interpreta
   });
 
-  test("la propuesta solo vive en memoria: nada en el almacenamiento y recargar la descarta", async ({ page }) => {
+  test("la propuesta se guarda como borrador (solo JSON, sin fotos) y recargar ofrece recuperarla sin volver a analizar (spec 12 R6.4)", async ({ page }) => {
+    let analyses = 0;
+    page.on("request", (r) => {
+      if (r.method() === "POST" && r.url().includes("/api/v1/rooms/analyze")) analyses++;
+    });
     await newUserLoggedIn(page, "memoria");
-    await createMoveAndRoom(page);
-    await page.getByRole("button", { name: "Analizar fotos" }).click();
+    const { moveId, roomId } = await createMoveAndRoom(page);
+    await page.getByRole("tab", { name: /Analizar con IA/ }).click();
     await page.getByLabel("Foto de la habitación").setInputFiles(VALID_IMAGE);
     await page.getByRole("button", { name: "Analizar foto", exact: true }).click();
     await expect(page.getByRole("region", { name: /Propuesta del análisis/ })).toBeVisible();
+    await page.waitForLoadState("networkidle");
     const stored = await page.evaluate(() => ({
-      local: Object.keys(localStorage), // spec 12, R5.11: solo la última mudanza abierta (un UUID)
-      session: Object.keys(sessionStorage).length,
+      local: Object.keys(localStorage).sort(),
+      session: Object.entries(sessionStorage),
       cookie: document.cookie,
     }));
-    expect(stored).toEqual({ local: ["moveeasy.lastMoveId"], session: 0, cookie: "" });
+    // localStorage: solo «última mudanza» y «última habitación» (UUID); sessionStorage: solo el borrador
+    expect(stored.local).toEqual([`moveeasy.lastMoveId`, `moveeasy.lastRoom:${moveId}`].sort());
+    expect(stored.session).toHaveLength(1);
+    expect(stored.session[0]?.[0]).toBe(`moveeasy.proposal:${moveId}:${roomId}`);
+    expect(stored.session[0]?.[1]).not.toMatch(/data:|blob:|base64|[A-Za-z0-9+/=]{150,}/i); // AC-17: nunca fotos
+    expect(stored.cookie).toBe("");
+
     page.on("dialog", (d) => void d.accept()); // el aviso del navegador al recargar
     await page.reload();
     await expect(page.getByRole("region", { name: /Propuesta del análisis/ })).toHaveCount(0);
+    const notice = page.getByRole("status", { name: "Propuesta sin guardar" });
+    await expect(notice).toBeVisible();
+    await notice.getByRole("button", { name: "Recuperar propuesta" }).click();
+    await expect(page.getByRole("region", { name: /Propuesta del análisis/ })).toBeVisible();
+    expect(analyses).toBe(1); // AC-16: recuperar no gasta cuota
   });
 
   test("límites: el alta de la mudanza 6 devuelve un mensaje por código", async ({ page }) => {

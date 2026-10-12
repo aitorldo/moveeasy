@@ -198,10 +198,10 @@ describe("detalle de habitación", () => {
     expect(await seriousViolations(container)).toEqual([]);
   });
 
-  it("una habitación inexistente o ajena (404) vuelve a la mudanza", async () => {
+  it("una habitación inexistente o ajena (404) vuelve a las habitaciones de la mudanza con un aviso", async () => {
     server.use(http.get(`${API}/rooms/r1`, () => HttpResponse.json(errorBody("NOT_FOUND"), { status: 404 })));
     view();
-    await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/moves/m1"));
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/moves/m1/rooms?aviso=habitacion-borrada"));
   });
 });
 

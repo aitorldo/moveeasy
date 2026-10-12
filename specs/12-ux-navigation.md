@@ -2,13 +2,17 @@
 
 | Campo | Valor |
 |---|---|
-| Estado | En implementación (fases A–E hechas; F en curso) |
+| Estado | **Implementada** (fases A–F; cerrada el 2026-10-13) |
 | Fecha | 2026-10-12 |
-| Afecta a | Frontend (rutas, cabecera, stepper, Inicio, habitación). Backend: solo fase F (`moves.updated_at` refleja la actividad, R5.12) |
+| Afecta a | Frontend (rutas, cabecera, stepper, Inicio, habitación). Backend: solo `moves.updated_at`, que refleja la actividad (R5.12); sin endpoint nuevo ni migración |
 | Relacionada con | Specs 04 (frontend; enmendada su RN-1), 09 (planificador), 11 (presupuesto) |
 | Fuera de esta spec | Perfil de mudanza compartido (`MoveProfile`) y borrador de propuestas IA en servidor → iteración 2 |
 
 ### Changelog
+
+- **v1.0 (2026-10-13)**: cierre. Estado «Implementada». Erratas corregidas: §4.1 (fila de `/moves/[id]/rooms` ambigua), §6.2 (Presupuesto «completado» = datos guardados **y** al menos un objeto; el resultado no se guarda y no se calcula solo para pintar el stepper), §7 (datos de Inicio: 4 peticiones paralelas, sin endpoint `summary`), §14 (tests reales por fase) y §16 (preguntas resueltas). Decisiones confirmadas durante las fases y recogidas aquí: el aviso de salir con propuesta pendiente se mantiene al salir de la mudanza; `/packing` solo usa la última abierta válida (no la mudanza por defecto); el flag de diagnóstico no se comprueba en la API (§11).
+
+- **v0.6 (2026-10-13)**: fase F2. Detalla la pantalla de habitación (R8.4 a R8.7): pestaña en la URL, patrón de pestañas, conmutador sin N+1 y sin confirmación al cambiar de habitación, borrador de la propuesta con esquema estricto, habitación borrada y vuelta a «Objetos» tras guardar. Amplía R5.11 con `moveeasy.lastRoom:{moveId}` y el borrador en `sessionStorage`.
 
 - **v0.5 (2026-10-13)**: fase F. Añade R5.12 (mudanza por defecto = la modificada más recientemente), R5.13 (desplegable de la cabecera con acceso directo a los pasos) y R5.14 (origen del estado de los pasos), AC-28 a AC-31, CL13 y CL14, y la fila F de §15. Se numeran R5.12–R5.14 porque R5.8–R5.11 ya existían desde la fase C. «Modificada» = actividad: `moves.updated_at` se actualiza también al crear, editar o borrar habitaciones y objetos o importar una propuesta (antes solo al renombrar o cambiar la fecha). Sustituye la decisión de la fase E de mostrar «Elige una mudanza» cuando hay mudanzas pero ninguna última abierta válida: ahora Inicio muestra el resumen de la mudanza por defecto; «Elige una mudanza» solo queda para el fallo del listado (CL13).
 
@@ -72,7 +76,7 @@ Hoy la navegación es plana y global, con flujos duplicados (`/analyze` y `/pack
 |---|---|
 | `/packing` | `/moves/[ultima-valida]/packing` si existe; si no, `/moves` |
 | `/analyze` (sin flag) | `/moves` |
-| `/moves/[id]/rooms` (ruta antigua con tarjetas dentro de `/moves/[id]`) | Sin cambio funcional, solo cambia el contenedor |
+| `/moves/[id]` | Redirige al paso recomendado (§6.4); las tarjetas de habitaciones viven ahora en `/moves/[id]/rooms` |
 
 ## 5. Cabecera y mudanza activa
 
@@ -87,7 +91,7 @@ Hoy la navegación es plana y global, con flujos duplicados (`/analyze` y `/pack
 - R5.8 *(ampliada por R5.13)* El selector es un desplegable: botón con el nombre de la mudanza activa (truncado con elipsis y tooltip) que lista las mudanzas del usuario, con «Ver todas las mudanzas» (`/moves`) y «Nueva mudanza». Con mudanzas pero sin activa, el botón dice «Elegir mudanza». La cabecera sustituye los enlaces «Inicio», «Mudanzas», «Analizar habitación» y «Cajas y materiales»; el logo lleva a Inicio. `/analyze` y `/packing` siguen existiendo hasta la fase B y se alcanzan desde Inicio.
 - R5.9 Si la mudanza de la URL no existe o no es del usuario (404 de la API, que no distingue ambos casos), la pantalla permanece en la ruta, muestra «Mudanza no encontrada» con un enlace a `/moves`, no se guarda como última abierta y la cabecera muestra el selector sin activa. Sustituye a la redirección automática actual.
 - R5.10 La cabecera valida el id guardado con `GET /api/v1/moves` (lista del propio usuario, acotada por `max_moves_per_user`): solo es válido si figura en ella. Se borra `moveeasy.lastMoveId` al cerrar sesión, al caducar o perder la sesión (incluida la propagada desde otra pestaña) y al detectar que ya no es válido. Un error de red no lo borra.
-- R5.11 Excepción acotada a la RN-1 de la spec 04: `moveeasy.lastMoveId` (un UUID, sin datos de sesión ni del usuario) es la única clave permitida en `localStorage`. Un test E2E sigue exigiendo que `sessionStorage` y las cookies legibles estén vacíos y que `localStorage` no contenga nada más.
+- R5.11 Excepción acotada a la RN-1 de la spec 04. En `localStorage` solo se admiten `moveeasy.lastMoveId` y `moveeasy.lastRoom:{moveId}` (un UUID cada una, sin datos de sesión ni del usuario). En `sessionStorage` solo el borrador de la propuesta de IA, `moveeasy.proposal:{moveId}:{roomId}` (R6.4): únicamente el JSON de los objetos propuestos, nunca fotos. Las cookies legibles siguen vacías. Todo se borra al perder la sesión (AC-07). Un test E2E inspecciona los tres almacenes.
 
 - R5.12 Si no hay última abierta válida y el usuario tiene mudanzas, la activa por defecto es la **modificada más recientemente** según la API (empate: la creada más recientemente). Así Inicio siempre puede mostrar el resumen. «Modificada» incluye renombrar o cambiar la fecha y también la **actividad sobre su contenido** (crear, editar o borrar habitaciones y objetos, e importar una propuesta): el servidor actualiza `updated_at` de la mudanza en esas operaciones. La elección por defecto no se guarda como «última abierta» hasta que el usuario entra en una mudanza. Solo si falla la carga del listado se muestra el estado de error recuperable (CL13).
 - R5.13 El selector de la cabecera es un desplegable (escritorio y móvil) que permite moverse sin pasar por pantallas intermedias. Contiene: (a) los 4 pasos de la mudanza activa como enlaces directos a `/moves/{activa}/{paso}`, con su estado en texto e icono, accesibles desde cualquier pantalla (Inicio, Cuenta u otro paso) y nunca bloqueados; (b) las otras mudanzas (nombre y fecha): elegir una lleva a su paso recomendado; (c) «Todas mis mudanzas» (`/moves`); (d) «Nueva mudanza». Es un botón de disclosure con una lista de enlaces (no `role="menu"`).
@@ -112,7 +116,7 @@ Los estados se transmiten siempre con texto e icono, nunca solo con color.
 |---|---|---|
 | 1 Habitaciones | ≥ 1 habitación con ≥ 1 objeto | — |
 | 2 Cajas | ≥ 1 habitación con ≥ 1 objeto (se calcula al vuelo) | «Añade objetos para calcular cajas» → enlace a paso 1 |
-| 3 Presupuesto | Inputs guardados y resultado calculado | «Calcula cajas y volumen primero» (aviso, no bloqueo) |
+| 3 Presupuesto | Datos guardados **y** al menos un objeto (hay con qué calcular; el resultado no se guarda, spec 11 D3) | «Calcula cajas y volumen primero» (aviso, no bloqueo) |
 | 4 Planificador | Checklist generado | Sin fecha: «Indica la fecha de mudanza» |
 
 ### 6.3 Botones
@@ -139,14 +143,18 @@ Redirige al primer paso no completado en el orden 1→4. Si todos están complet
 - Cuota de análisis visible (lateral en escritorio, bajo la tarjeta en móvil).
 - Lista breve de otras mudanzas.
 
-**Datos:** se pueden obtener con las llamadas existentes (fase E, opción 1) o con un endpoint agregado `GET /moves/{id}/summary` (opción 2).
+**Datos (decidido en la fase E):** llamadas existentes, 4 peticiones paralelas para la mudanza activa (`GET /moves/{id}`, `/packing-plan`, `/budget`, `/planner/progress`) y ninguna para las demás; `budget` 200/404 y `progress` 200/404 indican si hay datos guardados y planificador. No se añadió `GET /moves/{id}/summary` (opción 2, descrita abajo, queda como mejora si el presupuesto pesa en producción).
 Si se opta por la 2: caso de uso `GetMoveSummary` en `application`, que solo orquesta puertos existentes; el `domain` no cambia y el endpoint comprueba propiedad (A01).
 
 ## 8. Habitación
 
 - R8.1 Conmutador de habitaciones (pestañas en escritorio, desplegable en móvil) que conserva la pestaña activa (Objetos / Analizar con IA).
 - R8.2 Pestañas «Objetos» y «Analizar con IA» claramente diferenciadas (resuelve la brecha de §7 del análisis).
-- R8.3 Se recuerda la última habitación abierta por mudanza (`localStorage`, solo conveniencia).
+- R8.3 Se recuerda la última habitación abierta por mudanza (`localStorage`, clave `moveeasy.lastRoom:{moveId}`, solo conveniencia). Se valida contra las habitaciones de esa mudanza que devuelve la API y se descarta si no existe. Uso: enlace secundario «Continuar en {habitación}» en `/moves/[id]/rooms`.
+- R8.4 La pestaña activa va en la URL (`?tab=objects|analyze`), validada contra esa lista cerrada (cualquier otro valor cae en `objects`). Patrón WAI-ARIA de pestañas (`tablist`/`tab`/`tabpanel`, flechas, Inicio y Fin). Una propuesta pendiente se indica con texto en la pestaña «Analizar con IA».
+- R8.5 El conmutador usa las habitaciones que ya carga el flujo de la mudanza (sin pedir el detalle de cada una). Con una sola habitación no se muestra. En escritorio es una fila de enlaces que se desplaza dentro de su contenedor; en móvil, un desplegable nativo. Son enlaces normales: cambiar de habitación con una propuesta pendiente no la pierde y no pide confirmación; el aviso de cambios sin guardar solo salta al salir de la mudanza o de la habitación por otros enlaces. Cambiar de habitación mueve el foco al `h1` y actualiza el título del documento.
+- R8.6 Recuperación de la propuesta (R6.4): el borrador usa un esquema estricto y versionado (lista de campos permitidos; sin imágenes, `data:`/`blob:` ni base64) y su contenido se trata como no fiable al leerlo. Si la habitación ya no existe o no es de esa mudanza se descarta. «Recuperar propuesta» no vuelve a llamar al análisis (no gasta cuota) y la propuesta recuperada pasa por la misma validación de servidor al guardarla.
+- R8.7 Una habitación borrada desde otra pestaña lleva a `/moves/[id]/rooms?aviso=habitacion-borrada` con un aviso (valor validado contra una lista cerrada). Tras guardar una propuesta se vuelve a «Objetos» y el resultado del guardado se muestra sobre las pestañas.
 
 ## 9. Responsive
 
@@ -276,7 +284,7 @@ Formato Dado / Cuando / Entonces. Cada criterio mapea a uno o más tests (§14).
 | E2E + axe | Auditoría a11y por pantalla; navegación solo teclado | AC-24…AC-27 |
 | Cobertura | Los servicios y funciones puras de esta spec deben alcanzar ≥ 80 % | Objetivo del TFM |
 
-**Tests existentes afectados (fase B):** `analyze.test`, `packing.test` (suelto) y `PlanProvider`. Se reescriben o eliminan en una PR propia.
+**Tests por fase (reales):** A/C: `last-move`, `breadcrumbs`, `header`. D: `steps`, `move-flow-provider`, `stepper`, `use-focus-heading`, `guided-flow`. B: `packing-redirect`, `analyze-route`, `initial-items`, alta en `rooms-page`. E: `days-until`, `summary`, `home-page`, `home.spec`. F: `pickDefaultMove`, `header` (desplegable), `header-dropdown.spec`, repositorios y API (`moves.updated_at`), `proposal-draft`, `last-room`, `tab`, `room-screen`, `room-screen.spec`. Los tests de `/analyze` y `/packing` sueltos y de `PlanProvider` se retiraron en la fase B.
 
 ## 15. Plan de implementación (una PR por fase, cada una con sus tests)
 
@@ -291,8 +299,12 @@ Formato Dado / Cuando / Entonces. Cada criterio mapea a uno o más tests (§14).
 
 Orden: **A → C → D → B → E → F**. Iteración 2: `MoveProfile` (persistir `content_level`, compartir preguntas presupuesto → planificador; cambia specs 09 y 11) y borrador de propuesta IA en servidor.
 
-## 16. Preguntas abiertas
+## 16. Preguntas abiertas (resueltas)
 
-1. Fase E: ¿llamadas existentes o endpoint agregado `summary`? (Recomendado: empezar con las existentes y añadir el endpoint solo si la latencia lo pide.)
-2. ¿Estado de «Presupuesto completado» exige resultado calculado o basta con inputs guardados? (Propuesta: resultado calculado.)
-3. ¿Hoja inferior o desplegable para el stepper en móvil? (Propuesta: desplegable, más sencillo de hacer accesible.)
+1. Fase E: ¿llamadas existentes o endpoint agregado `summary`? → **Llamadas existentes** (4 peticiones paralelas, ~70 ms medidos en dev).
+2. ¿«Presupuesto completado» exige resultado calculado? → **Datos guardados y al menos un objeto** (§6.2).
+3. ¿Hoja inferior o desplegable para el stepper en móvil? → **Desplegable** («Paso N de 4: …»).
+
+## 17. Cierre
+
+Las fases A–F están implementadas y probadas. Pendiente fuera de esta spec (iteración 2 y otros): `MoveProfile` (persistir `content_level` y compartir preguntas presupuesto → planificador), borrador de la propuesta de IA en servidor, atar el análisis a una habitación propia (`POST /rooms/{id}/analyze`) para poder controlar el flag y la propiedad en servidor, y retirar `POST /packing/estimate`, que ningún cliente usa.

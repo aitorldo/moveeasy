@@ -9,6 +9,8 @@ import {
   STEP_ORDER,
   stepPath,
   type FlowData,
+  type StepKey,
+  type StepState,
 } from "./steps";
 
 const M = "11111111-1111-4111-8111-111111111111";
@@ -18,8 +20,8 @@ const WITH_ROOMS: FlowData = { ...EMPTY, rooms: [{ itemCount: 0 }, { itemCount: 
 const WITH_ITEMS: FlowData = { ...EMPTY, rooms: [{ itemCount: 0 }, { itemCount: 4 }], moveDate: "2026-12-01" };
 const ALL_DONE: FlowData = { ...WITH_ITEMS, hasBudgetInputs: true, hasPlanner: true };
 
-const by = (data: FlowData, current: Parameters<typeof deriveStepStates>[1] = null) =>
-  Object.fromEntries(deriveStepStates(data, current).map((s) => [s.step, s]));
+const by = (data: FlowData, current: StepKey | null = null) =>
+  Object.fromEntries(deriveStepStates(data, current).map((s) => [s.step, s])) as Record<StepKey, StepState>;
 
 describe("deriveStepStates: orden y etiquetas (D4, AC-08)", () => {
   it("AC-08: siempre los 4 pasos en el orden Habitaciones → Cajas → Presupuesto → Planificador", () => {

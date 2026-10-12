@@ -70,13 +70,22 @@ describe("QuotaPanel con límite efectivo 0 (spec 03b, RN-11)", () => {
 });
 
 describe("HomePage", () => {
-  it("muestra el email, la cuota y los accesos", async () => {
+  it("muestra el email, la cuota y los accesos que quedan", async () => {
     renderPage(<HomePage />);
     expect(await screen.findByText("ana@example.com")).toBeInTheDocument();
     expect(await screen.findByText(/3 de 20/)).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /analizar habitación/i })).toHaveAttribute("href", "/analyze");
-    expect(screen.getByRole("link", { name: /cajas y materiales/i })).toHaveAttribute("href", "/packing");
+    expect(screen.getByRole("link", { name: /mis mudanzas/i })).toHaveAttribute("href", "/moves");
     expect(screen.getByRole("link", { name: /cuenta/i })).toHaveAttribute("href", "/account");
+  });
+
+  it("AC-02 (spec 12, fase B): Inicio ya no enlaza a /analyze ni a /packing", async () => {
+    renderPage(<HomePage />);
+    await screen.findByText("ana@example.com");
+    expect(screen.queryByRole("link", { name: /analizar habitación/i })).toBeNull();
+    expect(screen.queryByRole("link", { name: /cajas y materiales/i })).toBeNull();
+    for (const link of screen.getAllByRole("link")) {
+      expect(link.getAttribute("href")).not.toMatch(/^\/(analyze|packing)/);
+    }
   });
 
   it("estado de carga y error con reintento (RN-14)", async () => {

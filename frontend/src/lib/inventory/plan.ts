@@ -77,3 +77,15 @@ export const outsideTotal = (rooms: readonly RoomPlan[]): number => rooms.reduce
 export const hasProvisional = (box: Pick<PlanBox, "has_provisional">): boolean => box.has_provisional;
 
 export type OutsideRow = OutsideItem;
+
+/** Nombre de cada material de embalaje, para mostrar. */
+export const MATERIAL_LABELS: Record<string, string> = {
+  cinta_adhesiva: "Cinta adhesiva",
+  rotulador: "Rotuladores",
+  etiqueta: "Etiquetas",
+  plastico_burbuja: "Plástico de burbuja",
+  papel_embalar: "Papel de embalar",
+  film_estirable: "Film estirable",
+  manta_proteccion: "Mantas de protección",
+  cantonera: "Cantoneras",
+};

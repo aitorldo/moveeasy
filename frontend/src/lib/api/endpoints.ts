@@ -35,8 +35,6 @@ import type {
   Room,
   UpdateMoveBody,
   HealthReady,
-  PackingRequest,
-  PackingResult,
   RoomAnalysis,
   RoomType,
   UserProfile,
@@ -63,8 +61,6 @@ export function createEndpoints(client: Pick<ApiClient, "request" | "stream" | "
       return client.request<RoomAnalysis>("/api/v1/rooms/analyze", { method: "POST", form });
     },
 
-    estimatePacking: (body: PackingRequest) =>
-      client.request<PackingResult>("/api/v1/packing/estimate", { method: "POST", json: body }),
 
     // --- Inventario (spec 06) ---
     listMoves: (signal?: AbortSignal) => client.request<Move[]>("/api/v1/moves", { signal }),

@@ -10,6 +10,12 @@ test.describe("producción (CA-13)", () => {
     }
   });
 
+  test("spec 12 AC-02: /analyze (solo diagnóstico) redirige a /moves en el servidor", async ({ request }) => {
+    const response = await request.get("/analyze", { maxRedirects: 0 });
+    expect([307, 308]).toContain(response.status());
+    expect(new URL(response.headers().location ?? "", "http://localhost").pathname).toBe("/moves");
+  });
+
   test("cabeceras de seguridad y CSP estricta con nonce", async ({ request }) => {
     const response = await request.get("/login");
     const h = response.headers();

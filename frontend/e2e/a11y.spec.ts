@@ -21,7 +21,7 @@ test.describe("accesibilidad (CA-14)", () => {
 
   test("pantallas privadas con datos: cero violaciones serious/critical", async ({ page }) => {
     await newUserLoggedIn(page, "axe");
-    for (const route of ["/", "/account", "/packing", "/diagnostics"]) {
+    for (const route of ["/", "/account", "/moves", "/diagnostics"]) {
       await page.goto(route);
       await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
       await page.waitForLoadState("networkidle");

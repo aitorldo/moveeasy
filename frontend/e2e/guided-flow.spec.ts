@@ -237,3 +237,81 @@ for (const vp of VIEWPORTS) {
     }
   });
 }
+
+
+// --- Fase B: rutas sueltas retiradas y alta manual absorbida en /rooms ---------------------------
+
+test.describe("rutas sueltas retiradas (fase B)", () => {
+  test("AC-01: /packing lleva a Cajas y materiales de la última mudanza abierta", async ({ page }) => {
+    await newUserLoggedIn(page, "b1ultima");
+    const { moveId } = await createMoveAndRoom(page, "Última", "Salón"); // abrirla la guarda como última
+    await page.goto("/packing");
+    await expect(page).toHaveURL(`/moves/${moveId}/packing`);
+    await expect(page.getByRole("navigation", { name: "Pasos de la mudanza" })).toBeVisible();
+  });
+
+  test("CL1: /packing sin mudanzas lleva a /moves", async ({ page }) => {
+    await newUserLoggedIn(page, "b1vacio");
+    await page.goto("/packing");
+    await expect(page).toHaveURL("/moves");
+    await expect(page.getByRole("heading", { level: 1, name: "Mis mudanzas" })).toBeVisible();
+  });
+
+  test("CL2/AC-05: /packing con una última mudanza ajena o inexistente lleva a /moves y la descarta", async ({ page }) => {
+    await newUserLoggedIn(page, "b1ajena");
+    await createMoveAndRoom(page, "Mía", "Salón");
+    await page.evaluate(() => localStorage.setItem("moveeasy.lastMoveId", "44444444-4444-4444-8444-444444444444"));
+    await page.goto("/packing");
+    await expect(page).toHaveURL("/moves");
+    expect(await page.evaluate(() => localStorage.getItem("moveeasy.lastMoveId"))).toBeNull();
+  });
+
+  test("la cabecera y Inicio no enlazan a /analyze ni a /packing", async ({ page }) => {
+    await newUserLoggedIn(page, "b1enlaces");
+    for (const path of ["/", "/moves", "/account"]) {
+      await page.goto(path);
+      await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+      await expect(page.locator('a[href="/analyze"], a[href="/packing"]'), path).toHaveCount(0);
+    }
+  });
+});
+
+for (const vp of [
+  { name: "360", width: 360, height: 740 },
+  { name: "1280", width: 1280, height: 800 },
+] as const) {
+  test.describe(`alta manual con objetos iniciales a ${vp.name} px`, () => {
+    test.use({ viewport: { width: vp.width, height: vp.height } });
+
+    test("se añade con varios objetos, persiste, sin scroll horizontal y sin violaciones axe", async ({ page }) => {
+      await newUserLoggedIn(page, `b2manual${vp.name}`);
+      const { moveId } = await createMoveAndRoom(page, "Con manual", "Salón");
+      await page.goto(`/moves/${moveId}/rooms`);
+      await page.getByRole("button", { name: "Añadir habitación" }).click();
+      const dialog = page.getByRole("dialog", { name: "Añadir habitación" });
+      await dialog.getByLabel("Nombre de la habitación").fill("H".repeat(80)); // CL10
+      await dialog.getByRole("button", { name: "Añadir objeto inicial" }).click();
+      await dialog.getByLabel("Objeto 1", { exact: true }).selectOption("silla");
+      await dialog.getByLabel("Cantidad del objeto 1").fill("4");
+      await dialog.getByRole("button", { name: "Añadir objeto inicial" }).click();
+      await dialog.getByLabel("Objeto 2", { exact: true }).selectOption("otro");
+      await dialog.getByLabel(/Volumen estimado del objeto 2/).fill("0,40");
+
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      expect(overflow, "scroll horizontal con el diálogo").toBeLessThanOrEqual(0);
+      expect(await seriousViolations(page), "diálogo con filas").toEqual([]);
+
+      await dialog.getByRole("button", { name: "Añadir", exact: true }).click();
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+      await page.waitForLoadState("networkidle");
+      await page.reload();
+      const card = page.getByRole("link", { name: "H".repeat(80) });
+      await expect(card).toBeVisible();
+      await expect(card).toHaveAttribute("title", "H".repeat(80));
+      await expect(page.getByText("5 objetos", { exact: true })).toBeVisible(); // 4 sillas + 1 «otro»
+      const after = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      expect(after, "scroll horizontal en /rooms").toBeLessThanOrEqual(0);
+      expect(await seriousViolations(page), "rooms con la nueva habitación").toEqual([]);
+    });
+  });
+}

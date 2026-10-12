@@ -2,7 +2,8 @@ import { expect, test } from "@playwright/test";
 
 import { GIF_IMAGE, newUserLoggedIn, quotaOf, VALID_IMAGE, alertOf } from "./helpers";
 
-test.describe("análisis de habitación (CA-7) y packing (CA-8)", () => {
+// /analyze es la pantalla de CALIBRACIÓN (spec 12, D6): solo existe con el flag de diagnóstico (activo en dev).
+test.describe("análisis de habitación (CA-7), pantalla de calibración", () => {
   test("foto válida con el proveedor fake: resultados, JSON crudo y cuota que baja (CA-9)", async ({ page }) => {
     await newUserLoggedIn(page, "analisis");
     await page.goto("/analyze");
@@ -108,53 +109,6 @@ test.describe("análisis de habitación (CA-7) y packing (CA-8)", () => {
     await expect(page.getByText(hostile, { exact: true }).first()).toBeVisible();
     expect(await page.evaluate(() => (window as unknown as { __pwned?: number }).__pwned)).toBeUndefined();
     expect(await page.locator("table img").count()).toBe(0);
-  });
-
-  test("CA-8: packing a partir del análisis y con entrada manual", async ({ page }) => {
-    await newUserLoggedIn(page, "packing");
-    await page.goto("/analyze");
-    await page.getByLabel("Foto de la habitación").setInputFiles(VALID_IMAGE);
-    await page.getByRole("button", { name: "Analizar foto" }).click();
-    await expect(page.getByRole("table", { name: "Objetos detectados" })).toBeVisible();
-    await page.getByRole("button", { name: "Añadir a mi mudanza" }).click();
-    await page.getByRole("link", { name: "Calcular cajas y materiales" }).click();
-
-    await expect(page).toHaveURL("/packing");
-    const rooms = page.getByRole("list", { name: "Habitaciones añadidas" });
-    await expect(rooms.getByText("Salón")).toBeVisible();
-
-    // entrada manual: una habitación más con un objeto «otro» con volumen
-    const form = page.getByRole("form", { name: "Añadir una habitación a mano" });
-    await form.getByLabel("Nombre de la habitación").fill("Garaje");
-    await form.getByLabel("Tipo de habitación").selectOption("trastero");
-    await form.getByLabel("Objeto 1", { exact: true }).selectOption("otro");
-    await form.getByLabel(/Volumen estimado del objeto 1/).fill("0,40");
-    await form.getByRole("button", { name: "Añadir habitación" }).click();
-    await expect(rooms.getByText("Garaje")).toBeVisible();
-
-    await page.getByLabel("Nivel de contenido").selectOption("abundante");
-    await page.getByRole("button", { name: "Calcular cajas y materiales" }).click();
-    await expect(page.getByRole("heading", { name: "Resultado" })).toBeVisible();
-    const buy = page.getByRole("table", { name: "Cajas a comprar" });
-    await expect(buy).toBeVisible();
-    await expect(page.getByRole("table", { name: "Cajas por habitación" })).toContainText("Garaje");
-    await expect(page.getByText(/Cinta adhesiva/)).toBeVisible();
-    await expect(page.getByText(/Volumen total:/)).toBeVisible();
-    await page.getByText("Ver respuesta cruda (JSON)").click();
-    await expect(page.getByText(/"rules_version"/)).toBeVisible();
-  });
-
-  test("packing: entradas inválidas se explican y el servidor rechaza claves desconocidas", async ({ page }) => {
-    await newUserLoggedIn(page, "packinvalido");
-    await page.goto("/packing");
-    await expect(page.getByText(/Aún no has añadido ninguna habitación/)).toBeVisible();
-    await expect(page.getByRole("button", { name: "Calcular cajas y materiales" })).toBeDisabled();
-    const form = page.getByRole("form", { name: "Añadir una habitación a mano" });
-    await form.getByLabel("Nombre de la habitación").fill("Cocina");
-    await form.getByLabel("Objeto 1", { exact: true }).selectOption("silla");
-    await form.getByLabel(/Cantidad del objeto 1/).fill("51");
-    await form.getByRole("button", { name: "Añadir habitación" }).click();
-    await expect(alertOf(form)).toContainText(/entero entre 1 y 50/);
   });
 
   test("CA-9: con la cuota agotada el botón queda deshabilitado y se muestra la hora de reinicio", async ({ page }) => {

@@ -95,6 +95,28 @@ beforeEach(() => {
 });
 afterEach(() => vi.restoreAllMocks());
 
+describe("posición en el flujo guiado (spec 12 §9, AC-22)", () => {
+  it("AC-22: dentro de /moves/[id]/<paso> el botón y el panel se elevan sobre la barra Anterior/Siguiente en móvil", async () => {
+    nav.pathname = "/moves/11111111-1111-4111-8111-111111111111/budget";
+    renderChat();
+    const user = userEvent.setup();
+    const button = await screen.findByRole("button", { name: "Abrir asistente" });
+    expect(button).toHaveClass("bottom-24", "md:bottom-4");
+    expect(button).not.toHaveClass("bottom-4");
+    await user.click(button);
+    const panel = await screen.findByRole("dialog", { name: "Asistente de MoveEasy" });
+    expect(panel).toHaveClass("bottom-40", "md:bottom-20");
+  });
+
+  it("fuera del flujo (Inicio, Cuenta, lista) conserva su posición de siempre", async () => {
+    nav.pathname = "/account";
+    renderChat();
+    const button = await screen.findByRole("button", { name: "Abrir asistente" });
+    expect(button).toHaveClass("bottom-4");
+    expect(button).not.toHaveClass("bottom-24");
+  });
+});
+
 describe("visibilidad", () => {
   it("sin sesión no hay botón ni panel", async () => {
     anonymous();

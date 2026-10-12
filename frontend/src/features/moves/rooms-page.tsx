@@ -93,27 +93,9 @@ export function RoomsPage({ moveId }: { moveId: string }) {
       <section aria-labelledby="habitaciones-titulo" className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 id="habitaciones-titulo" className="text-xl font-bold">
-            Habitaciones
+            Tus habitaciones
           </h2>
           <div className="flex flex-wrap gap-2">
-          <Link
-            href={`/moves/${encodeURIComponent(moveId)}/planner`}
-            className="rounded border border-blue-800 px-4 py-2 font-medium text-blue-900 hover:bg-blue-50"
-          >
-            Planificador
-          </Link>
-          <Link
-            href={`/moves/${encodeURIComponent(moveId)}/budget`}
-            className="rounded border border-blue-800 px-4 py-2 font-medium text-blue-900 hover:bg-blue-50"
-          >
-            Presupuesto
-          </Link>
-          <Link
-            href={`/moves/${encodeURIComponent(moveId)}/packing`}
-            className="rounded border border-blue-800 px-4 py-2 font-medium text-blue-900 hover:bg-blue-50"
-          >
-            Estimar cajas
-          </Link>
           {data.rooms.length > 0 ? (
             <button
               type="button"

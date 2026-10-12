@@ -27,7 +27,7 @@ test.describe("accesibilidad de las pantallas nuevas (spec 06, CA-16)", () => {
     await expect(page.getByRole("row", { name: /Silla/ })).toBeVisible();
     expect(await seriousViolations(page), "habitación con objetos").toEqual([]);
 
-    await page.getByRole("button", { name: "Analizar fotos" }).click();
+    await page.getByRole("tab", { name: /Analizar con IA/ }).click();
     await page.getByLabel("Foto de la habitación").setInputFiles(VALID_IMAGE);
     await page.getByRole("button", { name: "Analizar foto", exact: true }).click();
     await expect(page.getByRole("region", { name: /Propuesta del análisis/ })).toBeVisible();

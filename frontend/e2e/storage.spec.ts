@@ -40,7 +40,7 @@ test("el access token no llega a las respuestas de navegación (HTML) ni a la UR
   expect(html).not.toMatch(/eyJ[A-Za-z0-9_-]{10,}\./); // ningún JWT incrustado
 });
 
-test("spec 12, R5.11/AC-07: la única clave de localStorage es moveeasy.lastMoveId (un UUID) y se borra al cerrar sesión", async ({
+test("spec 12, R5.11/AC-07: en localStorage solo hay lastMoveId y lastRoom (UUID) y se borran al cerrar sesión", async ({
   page,
 }) => {
   await newUserLoggedIn(page, "ultima");
@@ -50,7 +50,9 @@ test("spec 12, R5.11/AC-07: la única clave de localStorage es moveeasy.lastMove
   const snapshot = () =>
     page.evaluate(() => ({ local: { ...localStorage }, session: { ...sessionStorage }, cookie: document.cookie }));
   const open = await snapshot();
-  expect(open.local).toEqual({ "moveeasy.lastMoveId": moveId });
+  const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+  expect(Object.keys(open.local).sort()).toEqual(["moveeasy.lastMoveId", `moveeasy.lastRoom:${moveId}`].sort());
+  for (const value of Object.values(open.local)) expect(value).toMatch(uuid);
   expect(open.session).toEqual({});
   expect(open.cookie).toBe("");
 

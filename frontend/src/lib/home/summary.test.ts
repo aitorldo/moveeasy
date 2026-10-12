@@ -81,7 +81,8 @@ describe("buildMoveSummary: mudanza completa (AC-14)", () => {
     expect(s.volume).toEqual({ state: "ok", text: "12.40 m³" });
     expect(s.pending).toEqual({ state: "ok", text: "Sin objetos pendientes de revisión" });
     expect(s.boxes).toEqual({ state: "ok", text: "12 cajas" });
-    expect(s.budget).toEqual({ state: "ok", text: "de 600 € a 1.400 €" });
+    expect(s.budget.state).toBe("ok");
+    expect(s.budget.text.replace(/\s/g, " ")).toMatch(/^de 600 € a 1\.?400 €$/); // es-ES: espacio duro y, en 4 cifras, sin separador de miles
     expect(s.checklist).toMatchObject({ state: "ok", percent: 25, text: "5 de 20 tareas" });
   });
 

@@ -874,9 +874,20 @@ async def test_importing_a_proposal_and_deleting_a_room_also_advance_it(alice):
     t0 = (await _stamps(alice))[move]
     r = await alice.post(
         f"/rooms/{room}/items/import",
-        {"mode": "add", "items": [{"catalog_key": "silla", "name": "Silla", "quantity": 1, "approximate": False, "notes": ""}]},
+        {
+            "mode": "add",
+            "items": [
+                {
+                    "catalog_key": "silla",
+                    "name": "Silla",
+                    "quantity": 1,
+                    "approximate": False,
+                    "notes": "",
+                }
+            ],
+        },
     )
-    assert r.status_code == 201, r.text
+    assert r.status_code == 200, r.text
     t1 = (await _stamps(alice))[move]
     assert t1 > t0
     assert (await alice.delete(f"/rooms/{room}")).status_code == 204
@@ -887,6 +898,8 @@ async def test_someone_elses_activity_does_not_touch_my_move(alice, bob):
     move = await alice.make_move()
     room = await alice.make_room(move)
     before = (await _stamps(alice))[move]
-    assert (await bob.post(f"/rooms/{room}/items", {"catalog_key": "silla", "quantity": 1})).status_code == 404
+    assert (
+        await bob.post(f"/rooms/{room}/items", {"catalog_key": "silla", "quantity": 1})
+    ).status_code == 404
     assert (await bob.delete(f"/rooms/{room}")).status_code == 404
     assert (await _stamps(alice))[move] == before

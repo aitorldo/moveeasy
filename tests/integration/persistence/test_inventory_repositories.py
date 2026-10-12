@@ -506,7 +506,7 @@ async def test_the_sql_repositories_honour_the_reader_contract(moves, rooms, ite
     await exercise_reader_contract(moves, rooms, items, alice, bob)
 
 
-# --- La actividad sobre el contenido actualiza `moves.updated_at` (spec 12, R5.12) --------------------
+# --- La actividad sobre el contenido actualiza `moves.updated_at` (spec 12, R5.12) -----------
 # «Modificada más recientemente» = actividad: renombrar/fecha ya lo hacía UpdateMove; ahora también
 # crear, editar y borrar habitaciones u objetos, e importar una propuesta. Nunca retrocede.
 
@@ -539,7 +539,9 @@ async def test_deleting_a_room_touches_its_move(tree, moves, rooms):
 
 async def test_adding_an_item_touches_the_move_of_its_room(tree, moves, items):
     move, room = tree
-    await items.add_with_limit(make_item(move.owner_id, room.id, created_at=LATER, updated_at=LATER), 300)
+    await items.add_with_limit(
+        make_item(move.owner_id, room.id, created_at=LATER, updated_at=LATER), 300
+    )
     assert await _stamp(moves, move.owner_id, move.id) == LATER
 
 
@@ -569,7 +571,9 @@ async def test_the_move_timestamp_never_goes_backwards(tree, moves, items):
     assert await _stamp(moves, move.owner_id, move.id) == LATER
 
 
-async def test_a_foreign_or_failed_operation_does_not_touch_the_move(tree, moves, rooms, items, bob):
+async def test_a_foreign_or_failed_operation_does_not_touch_the_move(
+    tree, moves, rooms, items, bob
+):
     move, room = tree
     # otro usuario no puede borrar la habitación (False) ni añadir objetos a ella (False)
     assert await rooms.delete(bob, room.id) is False

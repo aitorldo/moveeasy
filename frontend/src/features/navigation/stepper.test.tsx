@@ -194,7 +194,7 @@ describe("Stepper móvil (§9, R10.6 adaptado; AC-19, AC-23)", () => {
   it("CL10: nombres siempre truncables (truncate) y con el texto completo disponible", async () => {
     view(`/moves/${M}/rooms`);
     const button = await toggle(/Paso 1 de 4/);
-    expect(within(button).getByText("Habitaciones")).toHaveClass("truncate");
+    expect(within(button).getByText(/Paso 1 de 4: Habitaciones/)).toHaveClass("truncate");
   });
 });
 

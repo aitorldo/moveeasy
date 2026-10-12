@@ -28,7 +28,7 @@ export function MoveFlowFrame({ children }: { children: ReactNode }) {
   const current = states?.find((s) => s.current) ?? null;
   return (
     <div className="space-y-6">
-      {states ? <Stepper moveId={moveId} states={states} /> : null}
+      {states ? <Stepper key={step} moveId={moveId} states={states} /> : null}
       {flow.status === "error" ? (
         <div role="alert" className="flex flex-wrap items-center gap-3 rounded border-2 border-red-800 bg-red-50 p-3 text-sm text-red-950">
           <p>No se ha podido cargar el estado de los pasos. Comprueba tu conexión.</p>

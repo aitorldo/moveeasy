@@ -1,3 +1,7 @@
+"use client";
+
+import { useId, useRef, useState } from "react";
+
 import { GuardedLink as Link } from "@/features/navigation/navigation-guard";
 import { stepPath, type StepState } from "@/lib/navigation/steps";
 
@@ -27,11 +31,54 @@ const TONES: Record<StepState["status"], string> = {
 /**
  * Stepper orientativo (spec 12, §6, D3): los 4 pasos siempre accesibles. `<nav>` con lista
  * ordenada y `aria-current="step"` en el actual (R10.3). Solo pinta lo que calcula `deriveStepStates`.
+ *
+ * Una sola lista para ambas variantes (§9): en escritorio siempre visible; en móvil plegada tras
+ * «Paso N de 4: {nombre}», un desplegable (no hoja inferior) que se abre con teclado, se cierra con
+ * Escape devolviendo el foco, al elegir un paso y al sacar el foco de él.
  */
 export function Stepper({ moveId, states }: { moveId: string; states: StepState[] }) {
+  const [open, setOpen] = useState(false);
+  const listId = useId();
+  const root = useRef<HTMLElement>(null);
+  const toggle = useRef<HTMLButtonElement>(null);
+  const index = states.findIndex((s) => s.current);
+  const current = index >= 0 ? states[index] : undefined;
+
   return (
-    <nav aria-label="Pasos de la mudanza">
-      <ol className="grid gap-2 md:grid-cols-4">
+    <nav
+      ref={root}
+      aria-label="Pasos de la mudanza"
+      onKeyDown={(event) => {
+        if (event.key === "Escape" && open) {
+          setOpen(false);
+          toggle.current?.focus();
+        }
+      }}
+      onBlur={(event) => {
+        if (open && !root.current?.contains(event.relatedTarget as Node | null)) setOpen(false);
+      }}
+      className="space-y-2"
+    >
+      {current ? (
+        <button
+          ref={toggle}
+          type="button"
+          aria-expanded={open}
+          aria-controls={listId}
+          onClick={() => setOpen((v) => !v)}
+          className="flex min-h-11 w-full items-center justify-between gap-2 rounded border-2 border-blue-800 bg-blue-50 px-3 py-2 text-left font-semibold text-slate-900 md:hidden"
+        >
+          <span className="min-w-0 truncate">
+            Paso {index + 1} de {states.length}: {current.label}
+          </span>
+          <span aria-hidden="true">{open ? "▴" : "▾"}</span>
+        </button>
+      ) : null}
+      <ol
+        id={listId}
+        onClick={() => setOpen(false)}
+        className={`${open ? "grid" : "hidden"} gap-2 md:grid md:grid-cols-4`}
+      >
         {states.map((state) => {
           const href = stepPath(moveId, state.step);
           return (

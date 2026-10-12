@@ -1,7 +1,7 @@
 import { GuardedLink as Link } from "@/features/navigation/navigation-guard";
 import { nextStep, previousStep, stepPath, type StepKey } from "@/lib/navigation/steps";
 
-const BUTTON = "inline-flex min-h-11 items-center justify-center rounded px-4 py-2 font-medium";
+const BUTTON = "inline-flex min-h-11 min-w-11 items-center justify-center rounded px-4 py-2 font-medium";
 
 /**
  * «← Anterior» y «Siguiente: {nombre} →» (spec 12, R6.1 y R6.2). Son enlaces, no botones: Siguiente
@@ -14,7 +14,14 @@ export function StepActions({ moveId, step }: { moveId: string; step: StepKey })
   const previousHref = previous ? stepPath(moveId, previous.step) : null;
   const nextHref = next ? stepPath(moveId, next.step) : null;
   return (
-    <nav aria-label="Acciones del paso" className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-300 pt-4">
+    <>
+      {/* Hueco bajo el contenido: la barra fija de móvil no debe taparlo */}
+      <div data-step-actions-spacer aria-hidden="true" className="h-20 md:hidden" />
+      <nav
+        aria-label="Acciones del paso"
+        className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-300 bg-white md:static md:z-auto md:bg-transparent"
+      >
+        <div className="mx-auto flex max-w-4xl items-center justify-between gap-3 px-4 py-2 md:px-0 md:pt-4">
       {previous && previousHref ? (
         <Link href={previousHref} className={`${BUTTON} border border-slate-600 text-slate-900 hover:bg-slate-100`}>
           <span aria-hidden="true">← Anterior</span>
@@ -28,6 +35,8 @@ export function StepActions({ moveId, step }: { moveId: string; step: StepKey })
           Siguiente: {next.label} →
         </Link>
       ) : null}
-    </nav>
+        </div>
+      </nav>
+    </>
   );
 }

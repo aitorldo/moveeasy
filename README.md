@@ -544,7 +544,7 @@ ajeno responde `404` (nunca `403`), en cada endpoint.
 
 | Ruta del frontend | Qué hace |
 |---|---|
-| `/` (Inicio) | Sin mudanzas, tutorial de 3 pasos y «Nueva mudanza». Con mudanza activa, resumen (fecha y días restantes, m³, objetos pendientes, cajas estimadas, rango de presupuesto y % del checklist), «Continuar: {paso}», cuota y otras mudanzas (spec 12). Si la última abierta no vale, «Elige una mudanza» |
+| `/` (Inicio) | Sin mudanzas, tutorial de 3 pasos y «Nueva mudanza». Con mudanza activa, resumen (fecha y días restantes, m³, objetos pendientes, cajas estimadas, rango de presupuesto y % del checklist), «Continuar: {paso}», cuota y otras mudanzas (spec 12). Sin última abierta válida se muestra la **modificada más recientemente** (renombrar, fecha, habitaciones u objetos; `moves.updated_at` refleja la actividad). Si falla el listado, error con «Reintentar». El desplegable de la cabecera da acceso directo a los 4 pasos de la mudanza activa, a las otras mudanzas, a «Todas mis mudanzas» y a «Nueva mudanza» |
 | `/moves` | Lista de mudanzas: crear, renombrar y borrar (con confirmación) |
 | `/moves/[id]` | Redirige al primer paso sin completar (spec 12) |
 | `/moves/[id]/rooms` | Paso 1 «Habitaciones»: tarjetas (objetos, volumen y **pendientes de revisión**) y «Añadir habitación», con **objetos iniciales** opcionales |

@@ -1,12 +1,12 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
 import { Alert } from "@/components/form";
 import { useOptionalAssistant } from "@/features/assistant/assistant-context";
 import { useApp } from "@/features/auth/session-context";
 import { useResource } from "@/features/common/use-resource";
+import { MoveNotFound } from "@/features/navigation/move-not-found";
 import { GuardedLink as Link } from "@/features/navigation/navigation-guard";
 import type { PlannerItem } from "@/lib/api/types";
 import { PLANNER_MESSAGES, plannerErrorMessage } from "@/lib/planner/planner";
@@ -19,7 +19,6 @@ const NO_ITEMS: PlannerItem[] = [];
 /** Planificador de una mudanza (spec 09): configuración inicial o checklist por fases. */
 export function PlannerPage({ moveId }: { moveId: string }) {
   const { api } = useApp();
-  const router = useRouter();
   const assistant = useOptionalAssistant();
   const move = useResource((signal) => api.getMove(moveId, signal), `move:${moveId}`);
   const planner = useResource((signal) => api.planner(moveId, signal), `planner:${moveId}`);
@@ -33,14 +32,11 @@ export function PlannerPage({ moveId }: { moveId: string }) {
   const [createError, setCreateError] = useState<string | null>(null);
 
   const gone = move.error?.code === "NOT_FOUND" || planner.error?.code === "NOT_FOUND";
-  useEffect(() => {
-    if (gone) router.replace("/moves");
-  }, [gone, router]);
 
   const moveHref = `/moves/${encodeURIComponent(moveId)}`;
   const missing = planner.error?.code === "PLANNER_NOT_FOUND";
 
-  if (gone) return <p role="status">{PLANNER_MESSAGES.gone}</p>;
+  if (gone) return <MoveNotFound />;
   if ((planner.loading && !planner.data && !missing) || (planner.data && items.loading && !items.data)) {
     return (
       <p role="status" className="text-slate-700">

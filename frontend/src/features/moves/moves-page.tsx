@@ -10,6 +10,7 @@ import { useApp } from "@/features/auth/session-context";
 import { useResource } from "@/features/common/use-resource";
 import { ApiError, GENERIC_MESSAGE } from "@/lib/api/errors";
 import type { Move } from "@/lib/api/types";
+import { notifyMovesChanged } from "@/lib/navigation/moves-changed";
 import { dateOrNull, formatMoveDate, NAME_MESSAGES, validateName } from "@/lib/inventory/text";
 import { NameDialog } from "./name-dialog";
 
@@ -49,6 +50,7 @@ export function MovesPage() {
       if (nameInput.current) nameInput.current.value = "";
       if (dateInput.current) dateInput.current.value = "";
       moves.reload();
+      notifyMovesChanged();
     } catch (e) {
       setCreateError(errorText(e));
     } finally {
@@ -75,6 +77,7 @@ export function MovesPage() {
     setDeleting(null);
     setDeletePending(false);
     moves.reload();
+    notifyMovesChanged();
   }
 
   const list = moves.data;
@@ -171,6 +174,7 @@ export function MovesPage() {
             setStatus(`Mudanza renombrada a «${name}».`);
             setRenaming(null);
             moves.reload();
+            notifyMovesChanged();
           }}
         />
       ) : null}

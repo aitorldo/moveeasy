@@ -88,7 +88,7 @@ Activada únicamente con `NEXT_PUBLIC_ENABLE_DIAGNOSTICS=true` en **tiempo de bu
 
 ## 7. Reglas de negocio y técnicas
 
-1. **RN-1 Token en memoria:** ni el access token ni datos de sesión sensibles se escriben en almacenamiento del navegador. Un test e2e inspecciona `localStorage`, `sessionStorage` y `document.cookie`.
+1. **RN-1 Token en memoria:** ni el access token ni datos de sesión sensibles se escriben en almacenamiento del navegador. Un test e2e inspecciona `localStorage`, `sessionStorage` y `document.cookie`. *(Excepción acordada en la spec 12, R5.11: `moveeasy.lastMoveId`, un UUID sin datos de sesión, puede estar en `localStorage` y se borra al perder la sesión; el test e2e admite solo esa clave.)*
 2. **RN-2 Refresh single-flight:** como máximo una petición de refresh en vuelo por pestaña, y serializada entre pestañas con `navigator.locks`. Si el navegador no lo soporta, solo se garantiza dentro de la pestaña y se documenta como limitación.
 3. **RN-3 `StrictMode`:** en desarrollo React ejecuta los efectos dos veces. La carga inicial de sesión no debe provocar dos refresh simultáneos (lo evita RN-2); hay un test específico, porque con reutilización estricta un doble refresh cerraría la sesión.
 4. **RN-4 Un solo reintento:** ante `401`, un refresh y una repetición de la petición original; si vuelve a fallar, sesión cerrada. Sin bucles.

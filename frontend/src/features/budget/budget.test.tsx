@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { Budget, BudgetInputs, Municipality } from "@/lib/api/types";
 import { seriousViolations } from "@/test/axe";
-import { API, apps, errorBody, renderPrivate, resetNav } from "@/test/helpers";
+import { API, apps, errorBody, renderPrivate, resetNav, router } from "@/test/helpers";
 import { server } from "@/test/server";
 import { BudgetPage } from "./budget-page";
 
@@ -122,6 +122,16 @@ async function pick(u: ReturnType<typeof user>, label: RegExp, typed: string, op
   await u.click(await screen.findByRole("option", { name: option }));
   return input;
 }
+
+describe("mudanza inexistente o ajena (AC-06, R5.9)", () => {
+  it("404 de la mudanza: «Mudanza no encontrada» con enlace a la lista, sin redirigir", async () => {
+    server.use(http.get(`${API}/moves/m1`, () => HttpResponse.json(errorBody("NOT_FOUND"), { status: 404 })));
+    view();
+    expect(await screen.findByRole("heading", { level: 1, name: "Mudanza no encontrada" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Ver mis mudanzas" })).toHaveAttribute("href", "/moves");
+    expect(router.replace).not.toHaveBeenCalled();
+  });
+});
 
 describe("combobox de municipios (AC-02, WCAG)", () => {
   it("sigue el patrón ARIA: combobox, listbox, aria-expanded y aria-activedescendant", async () => {

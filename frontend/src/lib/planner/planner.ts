@@ -231,7 +231,6 @@ export function regenerateText(s: PlannerSummary): string {
 
 export const PLANNER_MESSAGES = {
   loading: "Cargando el planificador…",
-  gone: "Esta mudanza ya no existe. Volviendo a tus mudanzas…",
 } as const;
 
 /** Mensaje de un error de acción (429 con el tiempo de espera). Nunca texto del servidor. */

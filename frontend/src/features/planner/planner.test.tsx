@@ -471,12 +471,14 @@ describe("regenerar, borrar y límites", () => {
 });
 
 describe("estados", () => {
-  it("una mudanza que no existe vuelve al listado", async () => {
+  it("una mudanza que no existe o es ajena: «Mudanza no encontrada» con enlace a la lista (AC-06)", async () => {
     server.use(http.get(`${API}/moves/m1`, () => HttpResponse.json(errorBody("NOT_FOUND"), { status: 404 })));
     server.use(http.get(`${API}/moves/m1/planner`, () => HttpResponse.json(errorBody("NOT_FOUND"), { status: 404 })));
     view();
-    expect(await screen.findByText(/Esta mudanza ya no existe/)).toBeInTheDocument();
-    await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/moves"));
+    // AC-06 / R5.9 / CL9: se queda en la ruta con «Mudanza no encontrada» y un enlace a elegir otra
+    expect(await screen.findByRole("heading", { level: 1, name: "Mudanza no encontrada" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Ver mis mudanzas" })).toHaveAttribute("href", "/moves");
+    expect(router.replace).not.toHaveBeenCalled();
   });
 
   it("un fallo de carga ofrece reintentar", async () => {

@@ -1,8 +1,8 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 
+import { MoveNotFound } from "@/features/navigation/move-not-found";
 import { GuardedLink as Link } from "@/features/navigation/navigation-guard";
 import { useApp } from "@/features/auth/session-context";
 import { useResource } from "@/features/common/use-resource";
@@ -146,21 +146,15 @@ function RoomSection({ room, boxes, showOutside, onDetail }: { room: RoomPlan; b
 /** Plan de cajas de una mudanza: resumen, materiales, filtros, cajas con llenado y detalle. */
 export function PackingPlanPage({ moveId }: { moveId: string }) {
   const { api } = useApp();
-  const router = useRouter();
   const [level, setLevel] = useState<ContentLevel>("normal");
   const plan = useResource((signal) => api.packingPlan(moveId, level, signal), `${moveId}:${level}`);
   const [filters, setFilters] = useState<PlanFilters>(NO_PLAN_FILTERS);
   const [detail, setDetail] = useState<{ box: PlanBox; room: string } | null>(null);
 
-  const gone = plan.error?.code === "NOT_FOUND";
-  useEffect(() => {
-    if (gone) router.replace("/moves");
-  }, [gone, router]);
-
   const data = plan.data;
   const visible = useMemo(() => (data ? visibleRooms(data.rooms, filters) : []), [data, filters]);
 
-  if (gone) return <p role="status">Esta mudanza ya no existe. Volviendo a tus mudanzas…</p>;
+  if (plan.error?.code === "NOT_FOUND") return <MoveNotFound />;
   if (plan.loading && !data) {
     return (
       <p role="status" className="text-slate-700">

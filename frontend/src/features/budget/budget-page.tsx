@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { Alert } from "@/components/form";
@@ -8,6 +7,7 @@ import { ConfirmDialog } from "@/components/confirm-dialog";
 import { useApp } from "@/features/auth/session-context";
 import { useCountdown } from "@/features/auth/use-countdown";
 import { useResource } from "@/features/common/use-resource";
+import { MoveNotFound } from "@/features/navigation/move-not-found";
 import { GuardedLink as Link } from "@/features/navigation/navigation-guard";
 import { ApiError, GENERIC_MESSAGE } from "@/lib/api/errors";
 import type { Budget } from "@/lib/api/types";
@@ -26,7 +26,6 @@ function problemOf(error: unknown): Problem {
 /** Presupuesto orientativo de una mudanza (spec 11): formulario, cálculo bajo demanda y resultado. */
 export function BudgetPage({ moveId }: { moveId: string }) {
   const { api } = useApp();
-  const router = useRouter();
   const move = useResource((signal) => api.getMove(moveId, signal), `move:${moveId}`);
   const inputs = useResource((signal) => api.budgetInputs(moveId, signal), `budget-inputs:${moveId}`);
   const [budget, setBudget] = useState<Budget | null>(null);
@@ -41,9 +40,6 @@ export function BudgetPage({ moveId }: { moveId: string }) {
   const autoDone = useRef(false);
 
   const gone = move.error?.code === "NOT_FOUND";
-  useEffect(() => {
-    if (gone) router.replace("/moves");
-  }, [gone, router]);
 
   const calculate = useCallback(async () => {
     setPending(true);
@@ -116,7 +112,7 @@ export function BudgetPage({ moveId }: { moveId: string }) {
   }
 
   const moveHref = `/moves/${encodeURIComponent(moveId)}`;
-  if (gone) return <p role="status">Esta mudanza ya no existe. Volviendo a tus mudanzas…</p>;
+  if (gone) return <MoveNotFound />;
   if ((move.loading && !move.data) || (inputs.loading && !inputs.data && !missingInputs)) {
     return (
       <p role="status" className="text-slate-700">

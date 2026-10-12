@@ -1,9 +1,9 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
 import { LiveStatus } from "@/components/live-status";
+import { MoveNotFound } from "@/features/navigation/move-not-found";
 import { GuardedLink as Link } from "@/features/navigation/navigation-guard";
 import { useApp } from "@/features/auth/session-context";
 import { useResource } from "@/features/common/use-resource";
@@ -38,20 +38,14 @@ function RoomCardView({ room, moveId }: { room: RoomCard; moveId: string }) {
 
 export function MoveDetailPage({ moveId }: { moveId: string }) {
   const { api } = useApp();
-  const router = useRouter();
   const move = useResource((signal) => api.getMove(moveId, signal), moveId);
   const [adding, setAdding] = useState(false);
   const [roomType, setRoomType] = useState<RoomType>("salon");
   const [status, setStatus] = useState<string | null>(null);
 
-  // La mudanza ya no existe (borrada en otra pestaña): se vuelve a la lista
-  const gone = move.error?.code === "NOT_FOUND";
-  useEffect(() => {
-    if (gone) router.replace("/moves");
-  }, [gone, router]);
-
+  // Inexistente, borrada en otra pestaña o ajena (404): mensaje y enlace, sin redirigir (spec 12, R5.9)
   const data = move.data;
-  if (gone) return <p role="status">Esta mudanza ya no existe. Volviendo a tus mudanzas…</p>;
+  if (move.error?.code === "NOT_FOUND") return <MoveNotFound />;
   if (move.loading && !data) {
     return (
       <p role="status" className="text-slate-700">

@@ -297,6 +297,14 @@ describe("alta de habitación con objetos iniciales (spec 12 fase B: absorbe Man
     expect(link).toHaveAttribute("title", long);
   });
 
+  it("CL10/R9.2: la rejilla de tarjetas se puede encoger (una columna con min-w-0) para que un nombre largo no desborde a 360 px", async () => {
+    serve(detail([room("r1", "H".repeat(80))]));
+    renderPrivate(<RoomsPage moveId="m1" />);
+    const card = (await screen.findByRole("link", { name: "H".repeat(80) })).closest("li");
+    expect(card).toHaveClass("min-w-0");
+    expect(card?.parentElement).toHaveClass("grid-cols-1", "sm:grid-cols-2");
+  });
+
   it("accesibilidad: etiquetas asociadas, objetivos ≥ 44 px y sin violaciones axe con filas añadidas", async () => {
     setup();
     const dialog = await openDialog();

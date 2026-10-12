@@ -2097,7 +2097,7 @@ Después: `REGISTRATION_MODE=open`, reinicia, comprueba el log y `/config/public
 
 #### PM-AC07 · Alta de habitación con objetos iniciales
 - **Valida:** spec 12 fase B (absorbe la entrada manual), CL10, A03. **Pasos:** 1. En **Habitaciones** pulsa **Añadir habitación**. 2. Nombre `Garaje`, tipo `Trastero`. 3. **Añadir objeto inicial** → **Objeto 1** `Silla`, cantidad `4`; otra fila → `Otro objeto`, volumen `0,40`. 4. **Añadir**. 5. Repite con una cantidad `51` y con un nombre de 80 caracteres sin espacios. 6. A 360 px, repite 1–3.
-- **Esperado:** 4. La habitación aparece con 5 objetos (persisten tras recargar) y el aviso «Habitación «Garaje» añadida.». 5. «Objeto 1: La cantidad debe ser un número entero entre 1 y 50.» (con `role="alert"`) sin crear nada; el nombre largo se corta con «…» y muestra el nombre completo al pasar el ratón. 6. Sin scroll horizontal; botones ≥ 44 px.
+- **Esperado:** 4. La habitación aparece con 2 objetos (líneas: sillas ×4 y «Otro objeto»; persisten tras recargar) y el aviso «Habitación «Garaje» añadida.». 5. «Objeto 1: La cantidad debe ser un número entero entre 1 y 50.» (con `role="alert"`) sin crear nada; el nombre largo se corta con «…» y muestra el nombre completo al pasar el ratón. 6. Sin scroll horizontal; botones ≥ 44 px.
 - **Verificado por el autor:** **Pendiente de ejecución por el autor.**
 - ☐ OK  ☐ KO  Notas: ______
 

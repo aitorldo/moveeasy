@@ -308,7 +308,7 @@ for (const vp of [
       const card = page.getByRole("link", { name: "H".repeat(80) });
       await expect(card).toBeVisible();
       await expect(card).toHaveAttribute("title", "H".repeat(80));
-      await expect(page.getByText("5 objetos", { exact: true })).toBeVisible(); // 4 sillas + 1 «otro»
+      await expect(page.getByText("2 objetos", { exact: true })).toBeVisible(); // 2 líneas: sillas ×4 y «otro» ×1
       const after = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
       expect(after, "scroll horizontal en /rooms").toBeLessThanOrEqual(0);
       expect(await seriousViolations(page), "rooms con la nueva habitación").toEqual([]);

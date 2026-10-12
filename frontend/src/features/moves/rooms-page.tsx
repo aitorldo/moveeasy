@@ -17,7 +17,7 @@ import { NameDialog } from "./name-dialog";
 /** Tarjeta de habitación: nº de objetos, volumen y pendientes de revisión (con texto, no solo color). */
 function RoomCardView({ room, moveId }: { room: RoomCard; moveId: string }) {
   return (
-    <li className="space-y-1 rounded border border-slate-300 bg-white p-4">
+    <li className="min-w-0 space-y-1 rounded border border-slate-300 bg-white p-4">
       <h3 className="font-semibold">
         <Link
           href={`/moves/${encodeURIComponent(moveId)}/rooms/${room.id}`}
@@ -126,7 +126,7 @@ export function RoomsPage({ moveId }: { moveId: string }) {
             </button>
           </div>
         ) : (
-          <ul className="grid gap-3 sm:grid-cols-2">
+          <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             {data.rooms.map((room) => (
               <RoomCardView key={room.id} room={room} moveId={moveId} />
             ))}

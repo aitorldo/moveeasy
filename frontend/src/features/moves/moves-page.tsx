@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useRef, useState, type FormEvent } from "react";
 
 import { Alert, Field, SubmitButton } from "@/components/form";
@@ -19,6 +20,7 @@ const errorText = (e: unknown) => (e instanceof ApiError ? e.userMessage : GENER
 /** Lista de mudanzas: crear, renombrar y borrar (spec 06 §9). Los nombres se muestran como texto. */
 export function MovesPage() {
   const { api } = useApp();
+  const router = useRouter();
   const moves = useResource((signal) => api.listMoves(signal), "moves");
   const [status, setStatus] = useState<string | null>(null);
   const [renaming, setRenaming] = useState<Move | null>(null);
@@ -51,6 +53,7 @@ export function MovesPage() {
       if (dateInput.current) dateInput.current.value = "";
       moves.reload();
       notifyMovesChanged();
+      router.push(`/moves/${encodeURIComponent(created.id)}/rooms`); // R5.7: a añadir habitaciones
     } catch (e) {
       setCreateError(errorText(e));
     } finally {

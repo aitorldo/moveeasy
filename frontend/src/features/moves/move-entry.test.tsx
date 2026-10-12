@@ -11,7 +11,7 @@ import { MoveEntry } from "./move-entry";
 const M = "11111111-1111-4111-8111-111111111111";
 
 function serve({
-  rooms = [] as { item_count: number }[],
+  rooms = [] as readonly { item_count: number }[],
   inputs = false,
   planner = false,
   moveDate = "2026-12-01" as string | null,

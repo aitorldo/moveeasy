@@ -501,7 +501,7 @@ describe("la habitación", () => {
     view();
     await userEvent.click(await screen.findByRole("button", { name: "Borrar habitación" }));
     await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Borrar habitación" }));
-    await waitFor(() => expect(router.push).toHaveBeenCalledWith("/moves/m1"));
+    await waitFor(() => expect(router.push).toHaveBeenCalledWith("/moves/m1/rooms"));
     expect(calls).toEqual([{ method: "DELETE", url: "/rooms/r1" }]);
   });
 });

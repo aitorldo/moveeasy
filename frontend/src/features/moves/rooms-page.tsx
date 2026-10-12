@@ -36,7 +36,8 @@ function RoomCardView({ room, moveId }: { room: RoomCard; moveId: string }) {
   );
 }
 
-export function MoveDetailPage({ moveId }: { moveId: string }) {
+/** Paso 1 «Habitaciones» (spec 12, §4): lista, alta y edición de habitaciones, con totales y pendientes. */
+export function RoomsPage({ moveId }: { moveId: string }) {
   const { api } = useApp();
   const move = useResource((signal) => api.getMove(moveId, signal), moveId);
   const [adding, setAdding] = useState(false);
@@ -75,7 +76,10 @@ export function MoveDetailPage({ moveId }: { moveId: string }) {
         </Link>
       </p>
       <header className="space-y-1">
-        <h1 className="text-2xl font-bold">{data.name}</h1>
+        <h1 className="text-2xl font-bold">Habitaciones</h1>
+        <p className="truncate font-semibold" title={data.name}>
+          {data.name}
+        </p>
         <p className="text-sm text-slate-700">{date ? `Fecha: ${date}` : "Sin fecha"}</p>
         <p>
           Volumen total: <strong>{volumeLabel(data.total_volume_m3)}</strong> ·{" "}
@@ -120,7 +124,16 @@ export function MoveDetailPage({ moveId }: { moveId: string }) {
           </div>
         </div>
         {data.rooms.length === 0 ? (
-          <p>Esta mudanza aún no tiene habitaciones. Añade la primera.</p>
+          <div className="space-y-3">
+            <p>Esta mudanza aún no tiene habitaciones. Añade la primera.</p>
+            <button
+              type="button"
+              onClick={() => setAdding(true)}
+              className="min-h-11 rounded bg-blue-800 px-4 py-2 font-medium text-white hover:bg-blue-900"
+            >
+              Añadir habitación
+            </button>
+          </div>
         ) : (
           <ul className="grid gap-3 sm:grid-cols-2">
             {data.rooms.map((room) => (

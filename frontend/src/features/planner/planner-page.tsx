@@ -33,7 +33,7 @@ export function PlannerPage({ moveId }: { moveId: string }) {
 
   const gone = move.error?.code === "NOT_FOUND" || planner.error?.code === "NOT_FOUND";
 
-  const moveHref = `/moves/${encodeURIComponent(moveId)}`;
+  const moveHref = `/moves/${encodeURIComponent(moveId)}/rooms`;
   const missing = planner.error?.code === "PLANNER_NOT_FOUND";
 
   if (gone) return <MoveNotFound />;

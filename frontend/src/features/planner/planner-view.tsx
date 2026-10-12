@@ -223,7 +223,7 @@ export function PlannerView({ moveId, planner, initialItems, initialStatus, onCh
   return (
     <div className="space-y-6">
       <p>
-        <Link href={`/moves/${encodeURIComponent(moveId)}`} className="text-blue-900 underline">
+        <Link href={`/moves/${encodeURIComponent(moveId)}/rooms`} className="text-blue-900 underline">
           ← Volver a la mudanza
         </Link>
       </p>

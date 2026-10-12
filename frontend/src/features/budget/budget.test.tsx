@@ -340,7 +340,7 @@ describe("estados (caso 17)", () => {
     view();
     const alert = await screen.findByRole("alert");
     expect(alert).toHaveTextContent(/aún no hay inventario/i);
-    expect(within(alert).getByRole("link", { name: /añadir o analizar habitaciones/i })).toHaveAttribute("href", "/moves/m1");
+    expect(within(alert).getByRole("link", { name: /añadir o analizar habitaciones/i })).toHaveAttribute("href", "/moves/m1/rooms");
     expect(screen.queryByRole("table")).not.toBeInTheDocument();
   });
 
@@ -399,7 +399,7 @@ describe("resultado (AC-04, AC-10, AC-12, AC-13)", () => {
     expect(screen.getByText(/datos de prueba: los importes no son reales/i)).toBeInTheDocument();
     expect(screen.getByText(/20 m³/)).toBeInTheDocument();
     expect(screen.getByText(/a partir de tus 2 habitaciones/i)).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /revisar el inventario/i })).toHaveAttribute("href", "/moves/m1");
+    expect(screen.getByRole("link", { name: /revisar el inventario/i })).toHaveAttribute("href", "/moves/m1/rooms");
     expect(screen.getByText(/\(aproximada\)/)).toBeInTheDocument();
   });
 

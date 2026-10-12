@@ -111,7 +111,7 @@ export function BudgetPage({ moveId }: { moveId: string }) {
     }
   }
 
-  const moveHref = `/moves/${encodeURIComponent(moveId)}`;
+  const moveHref = `/moves/${encodeURIComponent(moveId)}/rooms`;
   if (gone) return <MoveNotFound />;
   if ((move.loading && !move.data) || (inputs.loading && !inputs.data && !missingInputs)) {
     return (

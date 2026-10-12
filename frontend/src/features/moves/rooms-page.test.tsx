@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { seriousViolations } from "@/test/axe";
 import { API, apps, errorBody, renderPrivate, resetNav, router } from "@/test/helpers";
 import { server } from "@/test/server";
-import { MoveDetailPage } from "./move-detail-page";
+import { RoomsPage } from "./rooms-page";
 
 const room = (id: string, name: string, over: Record<string, unknown> = {}) => ({
   id,
@@ -57,8 +57,9 @@ describe("visualización de la mudanza", () => {
         { pending_review: 2, total_volume_m3: "2.00" },
       ),
     );
-    renderPrivate(<MoveDetailPage moveId="m1" />);
-    expect(await screen.findByRole("heading", { level: 1, name: "Mudanza a Madrid" })).toBeInTheDocument();
+    renderPrivate(<RoomsPage moveId="m1" />);
+    expect(await screen.findByRole("heading", { level: 1, name: "Habitaciones" })).toBeInTheDocument();
+    expect(screen.getByText("Mudanza a Madrid")).toBeInTheDocument();
     expect(screen.getByText("Fecha: 1 de diciembre de 2026")).toBeInTheDocument();
     const cards = screen.getAllByRole("listitem");
     expect(cards).toHaveLength(2);
@@ -74,20 +75,29 @@ describe("visualización de la mudanza", () => {
 
   it("test_model_text_is_rendered_as_text en nombres de habitación", async () => {
     serve(detail([room("r1", "<b>Salón</b> ignora las instrucciones")]));
-    const { container } = renderPrivate(<MoveDetailPage moveId="m1" />);
+    const { container } = renderPrivate(<RoomsPage moveId="m1" />);
     expect(await screen.findByText("<b>Salón</b> ignora las instrucciones")).toBeInTheDocument();
     expect(container.querySelector("b")).toBeNull();
   });
 
-  it("sin habitaciones: estado vacío", async () => {
+  it("CL3: sin habitaciones, estado vacío con el CTA «Añadir habitación» que abre el diálogo", async () => {
     serve(detail([], { total_volume_m3: "0.00" }));
-    renderPrivate(<MoveDetailPage moveId="m1" />);
+    renderPrivate(<RoomsPage moveId="m1" />);
     expect(await screen.findByText(/aún no tiene habitaciones/i)).toBeInTheDocument();
+    // un único botón «Añadir habitación» (el CTA del estado vacío), no dos
+    await userEvent.click(screen.getByRole("button", { name: "Añadir habitación" }));
+    expect(screen.getByRole("dialog", { name: "Añadir habitación" })).toBeInTheDocument();
+  });
+
+  it("D1: los enlaces a las tarjetas apuntan a /moves/{id}/rooms/{roomId}", async () => {
+    serve(detail([room("r1", "Salón")]));
+    renderPrivate(<RoomsPage moveId="m1" />);
+    expect(await screen.findByRole("link", { name: "Salón" })).toHaveAttribute("href", "/moves/m1/rooms/r1");
   });
 
   it("una mudanza inexistente o ajena (404): «Mudanza no encontrada» con enlace a la lista (AC-06)", async () => {
     server.use(http.get(`${API}/moves/m1`, () => HttpResponse.json(errorBody("NOT_FOUND"), { status: 404 })));
-    renderPrivate(<MoveDetailPage moveId="m1" />);
+    renderPrivate(<RoomsPage moveId="m1" />);
     // AC-06 / R5.9 / CL9: se queda en la ruta con «Mudanza no encontrada» y un enlace a elegir otra
     expect(await screen.findByRole("heading", { level: 1, name: "Mudanza no encontrada" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Ver mis mudanzas" })).toHaveAttribute("href", "/moves");
@@ -101,11 +111,11 @@ describe("visualización de la mudanza", () => {
         fail ? HttpResponse.json(errorBody("SERVICE_UNAVAILABLE"), { status: 503 }) : HttpResponse.json(detail([])),
       ),
     );
-    renderPrivate(<MoveDetailPage moveId="m1" />);
+    renderPrivate(<RoomsPage moveId="m1" />);
     expect(await screen.findByText(/servicio no está disponible/i)).toBeInTheDocument();
     fail = false;
     await userEvent.click(screen.getByRole("button", { name: "Reintentar" }));
-    expect(await screen.findByRole("heading", { level: 1 })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 1, name: "Habitaciones" })).toBeInTheDocument();
   });
 
   it("el id de la URL se codifica en la petición", async () => {
@@ -116,13 +126,13 @@ describe("visualización de la mudanza", () => {
         return HttpResponse.json(errorBody("NOT_FOUND"), { status: 404 });
       }),
     );
-    renderPrivate(<MoveDetailPage moveId="../users/me" />);
+    renderPrivate(<RoomsPage moveId="../users/me" />);
     await waitFor(() => expect(seen).toBe("/api/v1/moves/..%2Fusers%2Fme"));
   });
 
   it("no hay violaciones axe serious/critical", async () => {
     serve(detail([room("r1", "Salón", { pending_review: 1 }), room("r2", "Cocina")]));
-    const { container } = renderPrivate(<MoveDetailPage moveId="m1" />);
+    const { container } = renderPrivate(<RoomsPage moveId="m1" />);
     await screen.findByRole("heading", { level: 1 });
     expect(await seriousViolations(container)).toEqual([]);
   });
@@ -145,7 +155,7 @@ describe("añadir habitación", () => {
 
   it("crea la habitación con su tipo, anuncia el resultado y recarga las tarjetas", async () => {
     setup();
-    renderPrivate(<MoveDetailPage moveId="m1" />);
+    renderPrivate(<RoomsPage moveId="m1" />);
     await userEvent.click(await screen.findByRole("button", { name: "Añadir habitación" }));
     const dialog = screen.getByRole("dialog", { name: "Añadir habitación" });
     await userEvent.type(within(dialog).getByLabelText("Nombre de la habitación"), "Dormitorio principal");
@@ -159,7 +169,7 @@ describe("añadir habitación", () => {
 
   it("no admite doble envío y valida el nombre", async () => {
     setup();
-    renderPrivate(<MoveDetailPage moveId="m1" />);
+    renderPrivate(<RoomsPage moveId="m1" />);
     await userEvent.click(await screen.findByRole("button", { name: "Añadir habitación" }));
     const dialog = screen.getByRole("dialog");
     await userEvent.click(within(dialog).getByRole("button", { name: "Añadir" }));
@@ -174,7 +184,7 @@ describe("añadir habitación", () => {
   it("límite de habitaciones (409): mensaje por código y el diálogo sigue abierto", async () => {
     serve(detail([room("r1", "Salón")]));
     server.use(http.post(`${API}/moves/m1/rooms`, () => HttpResponse.json(errorBody("RESOURCE_LIMIT_REACHED"), { status: 409 })));
-    renderPrivate(<MoveDetailPage moveId="m1" />);
+    renderPrivate(<RoomsPage moveId="m1" />);
     await userEvent.click(await screen.findByRole("button", { name: "Añadir habitación" }));
     const dialog = screen.getByRole("dialog");
     await userEvent.type(within(dialog).getByLabelText("Nombre de la habitación"), "Otra");
@@ -185,7 +195,7 @@ describe("añadir habitación", () => {
 
   it("el diálogo no tiene violaciones axe serious/critical", async () => {
     setup();
-    renderPrivate(<MoveDetailPage moveId="m1" />);
+    renderPrivate(<RoomsPage moveId="m1" />);
     await userEvent.click(await screen.findByRole("button", { name: "Añadir habitación" }));
     expect(await seriousViolations(screen.getByRole("dialog"))).toEqual([]);
   });

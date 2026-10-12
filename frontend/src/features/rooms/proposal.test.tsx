@@ -425,7 +425,7 @@ describe("aviso al salir sin guardar y propuesta en memoria", () => {
     expect(router.push).not.toHaveBeenCalled();
     await u.click(screen.getByRole("link", { name: "← Volver a la mudanza" }));
     await u.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Salir sin guardar" }));
-    expect(router.push).toHaveBeenCalledWith("/moves/m1");
+    expect(router.push).toHaveBeenCalledWith("/moves/m1/rooms");
   });
 
   it("el diálogo de salida no tiene violaciones axe serious/critical", async () => {

@@ -242,7 +242,7 @@ describe("estados", () => {
     server.use(http.get(`${API}/moves/m1/packing-plan`, () => HttpResponse.json({ ...PLAN, rooms: [], omitted_rooms: [{ room_id: "x", name: "Salón" }], warnings: ["EMPTY_PLAN"], provisional: { count: 0, volume_m3: "0.00" } })));
     view();
     expect(await screen.findByText(/aún no hay objetos para encajar/i)).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Añade objetos a las habitaciones" })).toHaveAttribute("href", "/moves/m1");
+    expect(screen.getByRole("link", { name: "Añade objetos a las habitaciones" })).toHaveAttribute("href", "/moves/m1/rooms");
     expect(screen.getByText(/No hay nada que encajar todavía/)).toBeInTheDocument();
   });
   it("mudanza inexistente o ajena (404): «Mudanza no encontrada» con enlace a la lista (AC-06)", async () => {

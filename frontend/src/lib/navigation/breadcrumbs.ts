@@ -54,7 +54,7 @@ export function buildBreadcrumbs(
   const moveHref = `/moves/${moveId}`;
   const moveLabel = names.moveName ?? "Mudanza";
   const all: Crumb[] = [{ label: "Mudanzas", href: "/moves" }, { label: moveLabel, href: moveHref }];
-  if (step !== null) all.push({ label: STEP_LABELS[step], href: moveHref });
+  if (step !== null) all.push({ label: STEP_LABELS[step], href: `${moveHref}/${step}` });
   if (roomId !== null) all.push({ label: names.roomName ?? "Habitación", href: null });
 
   const items = all.map((crumb, i) => (i === all.length - 1 ? { ...crumb, href: null } : crumb));

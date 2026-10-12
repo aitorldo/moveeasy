@@ -178,7 +178,7 @@ export function PackingPlanPage({ moveId }: { moveId: string }) {
   const shownBoxes = visible.reduce((n, v) => n + v.boxes.length, 0);
   const filtering = filters.roomId !== "all" || filters.size !== "all" || filters.fragileOnly;
   const empty = data.rooms.length === 0;
-  const moveHref = `/moves/${encodeURIComponent(moveId)}`;
+  const moveHref = `/moves/${encodeURIComponent(moveId)}/rooms`;
 
   return (
     <div className="space-y-6">

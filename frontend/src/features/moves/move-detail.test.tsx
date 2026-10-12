@@ -85,10 +85,13 @@ describe("visualización de la mudanza", () => {
     expect(await screen.findByText(/aún no tiene habitaciones/i)).toBeInTheDocument();
   });
 
-  it("una mudanza inexistente o ajena (404) vuelve a la lista", async () => {
+  it("una mudanza inexistente o ajena (404): «Mudanza no encontrada» con enlace a la lista (AC-06)", async () => {
     server.use(http.get(`${API}/moves/m1`, () => HttpResponse.json(errorBody("NOT_FOUND"), { status: 404 })));
     renderPrivate(<MoveDetailPage moveId="m1" />);
-    await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/moves"));
+    // AC-06 / R5.9 / CL9: se queda en la ruta con «Mudanza no encontrada» y un enlace a elegir otra
+    expect(await screen.findByRole("heading", { level: 1, name: "Mudanza no encontrada" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Ver mis mudanzas" })).toHaveAttribute("href", "/moves");
+    expect(router.replace).not.toHaveBeenCalled();
   });
 
   it("otro error: mensaje y reintento", async () => {

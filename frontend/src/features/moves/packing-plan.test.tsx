@@ -245,10 +245,13 @@ describe("estados", () => {
     expect(screen.getByRole("link", { name: "Añade objetos a las habitaciones" })).toHaveAttribute("href", "/moves/m1");
     expect(screen.getByText(/No hay nada que encajar todavía/)).toBeInTheDocument();
   });
-  it("mudanza inexistente o ajena (404): vuelve a la lista", async () => {
+  it("mudanza inexistente o ajena (404): «Mudanza no encontrada» con enlace a la lista (AC-06)", async () => {
     server.use(http.get(`${API}/moves/m1/packing-plan`, () => HttpResponse.json(errorBody("NOT_FOUND"), { status: 404 })));
     view();
-    await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/moves"));
+    // AC-06 / R5.9 / CL9: se queda en la ruta con «Mudanza no encontrada» y un enlace a elegir otra
+    expect(await screen.findByRole("heading", { level: 1, name: "Mudanza no encontrada" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Ver mis mudanzas" })).toHaveAttribute("href", "/moves");
+    expect(router.replace).not.toHaveBeenCalled();
   });
   it("límite de cajas (409) o error de servicio: mensaje por código y reintento", async () => {
     let fail = true;

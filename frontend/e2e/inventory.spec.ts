@@ -135,11 +135,11 @@ test.describe("inventario por habitación (spec 06, CA-4 a CA-8)", () => {
     await page.getByRole("button", { name: "Analizar foto", exact: true }).click();
     await expect(page.getByRole("region", { name: /Propuesta del análisis/ })).toBeVisible();
     const stored = await page.evaluate(() => ({
-      local: Object.keys(localStorage).length,
+      local: Object.keys(localStorage), // spec 12, R5.11: solo la última mudanza abierta (un UUID)
       session: Object.keys(sessionStorage).length,
       cookie: document.cookie,
     }));
-    expect(stored).toEqual({ local: 0, session: 0, cookie: "" });
+    expect(stored).toEqual({ local: ["moveeasy.lastMoveId"], session: 0, cookie: "" });
     page.on("dialog", (d) => void d.accept()); // el aviso del navegador al recargar
     await page.reload();
     await expect(page.getByRole("region", { name: /Propuesta del análisis/ })).toHaveCount(0);

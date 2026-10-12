@@ -2,13 +2,15 @@
 
 | Campo | Valor |
 |---|---|
-| Estado | En implementación (fases A–E hechas; F en curso) |
+| Estado | **Implementada** (fases A–F; cerrada el 2026-10-13) |
 | Fecha | 2026-10-12 |
-| Afecta a | Frontend (rutas, cabecera, stepper, Inicio, habitación). Backend: solo fase F (`moves.updated_at` refleja la actividad, R5.12) |
+| Afecta a | Frontend (rutas, cabecera, stepper, Inicio, habitación). Backend: solo `moves.updated_at`, que refleja la actividad (R5.12); sin endpoint nuevo ni migración |
 | Relacionada con | Specs 04 (frontend; enmendada su RN-1), 09 (planificador), 11 (presupuesto) |
 | Fuera de esta spec | Perfil de mudanza compartido (`MoveProfile`) y borrador de propuestas IA en servidor → iteración 2 |
 
 ### Changelog
+
+- **v1.0 (2026-10-13)**: cierre. Estado «Implementada». Erratas corregidas: §4.1 (fila de `/moves/[id]/rooms` ambigua), §6.2 (Presupuesto «completado» = datos guardados **y** al menos un objeto; el resultado no se guarda y no se calcula solo para pintar el stepper), §7 (datos de Inicio: 4 peticiones paralelas, sin endpoint `summary`), §14 (tests reales por fase) y §16 (preguntas resueltas). Decisiones confirmadas durante las fases y recogidas aquí: el aviso de salir con propuesta pendiente se mantiene al salir de la mudanza; `/packing` solo usa la última abierta válida (no la mudanza por defecto); el flag de diagnóstico no se comprueba en la API (§11).
 
 - **v0.6 (2026-10-13)**: fase F2. Detalla la pantalla de habitación (R8.4 a R8.7): pestaña en la URL, patrón de pestañas, conmutador sin N+1 y sin confirmación al cambiar de habitación, borrador de la propuesta con esquema estricto, habitación borrada y vuelta a «Objetos» tras guardar. Amplía R5.11 con `moveeasy.lastRoom:{moveId}` y el borrador en `sessionStorage`.
 
@@ -74,7 +76,7 @@ Hoy la navegación es plana y global, con flujos duplicados (`/analyze` y `/pack
 |---|---|
 | `/packing` | `/moves/[ultima-valida]/packing` si existe; si no, `/moves` |
 | `/analyze` (sin flag) | `/moves` |
-| `/moves/[id]/rooms` (ruta antigua con tarjetas dentro de `/moves/[id]`) | Sin cambio funcional, solo cambia el contenedor |
+| `/moves/[id]` | Redirige al paso recomendado (§6.4); las tarjetas de habitaciones viven ahora en `/moves/[id]/rooms` |
 
 ## 5. Cabecera y mudanza activa
 
@@ -114,7 +116,7 @@ Los estados se transmiten siempre con texto e icono, nunca solo con color.
 |---|---|---|
 | 1 Habitaciones | ≥ 1 habitación con ≥ 1 objeto | — |
 | 2 Cajas | ≥ 1 habitación con ≥ 1 objeto (se calcula al vuelo) | «Añade objetos para calcular cajas» → enlace a paso 1 |
-| 3 Presupuesto | Inputs guardados y resultado calculado | «Calcula cajas y volumen primero» (aviso, no bloqueo) |
+| 3 Presupuesto | Datos guardados **y** al menos un objeto (hay con qué calcular; el resultado no se guarda, spec 11 D3) | «Calcula cajas y volumen primero» (aviso, no bloqueo) |
 | 4 Planificador | Checklist generado | Sin fecha: «Indica la fecha de mudanza» |
 
 ### 6.3 Botones
@@ -141,7 +143,7 @@ Redirige al primer paso no completado en el orden 1→4. Si todos están complet
 - Cuota de análisis visible (lateral en escritorio, bajo la tarjeta en móvil).
 - Lista breve de otras mudanzas.
 
-**Datos:** se pueden obtener con las llamadas existentes (fase E, opción 1) o con un endpoint agregado `GET /moves/{id}/summary` (opción 2).
+**Datos (decidido en la fase E):** llamadas existentes, 4 peticiones paralelas para la mudanza activa (`GET /moves/{id}`, `/packing-plan`, `/budget`, `/planner/progress`) y ninguna para las demás; `budget` 200/404 y `progress` 200/404 indican si hay datos guardados y planificador. No se añadió `GET /moves/{id}/summary` (opción 2, descrita abajo, queda como mejora si el presupuesto pesa en producción).
 Si se opta por la 2: caso de uso `GetMoveSummary` en `application`, que solo orquesta puertos existentes; el `domain` no cambia y el endpoint comprueba propiedad (A01).
 
 ## 8. Habitación
@@ -282,7 +284,7 @@ Formato Dado / Cuando / Entonces. Cada criterio mapea a uno o más tests (§14).
 | E2E + axe | Auditoría a11y por pantalla; navegación solo teclado | AC-24…AC-27 |
 | Cobertura | Los servicios y funciones puras de esta spec deben alcanzar ≥ 80 % | Objetivo del TFM |
 
-**Tests existentes afectados (fase B):** `analyze.test`, `packing.test` (suelto) y `PlanProvider`. Se reescriben o eliminan en una PR propia.
+**Tests por fase (reales):** A/C: `last-move`, `breadcrumbs`, `header`. D: `steps`, `move-flow-provider`, `stepper`, `use-focus-heading`, `guided-flow`. B: `packing-redirect`, `analyze-route`, `initial-items`, alta en `rooms-page`. E: `days-until`, `summary`, `home-page`, `home.spec`. F: `pickDefaultMove`, `header` (desplegable), `header-dropdown.spec`, repositorios y API (`moves.updated_at`), `proposal-draft`, `last-room`, `tab`, `room-screen`, `room-screen.spec`. Los tests de `/analyze` y `/packing` sueltos y de `PlanProvider` se retiraron en la fase B.
 
 ## 15. Plan de implementación (una PR por fase, cada una con sus tests)
 
@@ -297,8 +299,12 @@ Formato Dado / Cuando / Entonces. Cada criterio mapea a uno o más tests (§14).
 
 Orden: **A → C → D → B → E → F**. Iteración 2: `MoveProfile` (persistir `content_level`, compartir preguntas presupuesto → planificador; cambia specs 09 y 11) y borrador de propuesta IA en servidor.
 
-## 16. Preguntas abiertas
+## 16. Preguntas abiertas (resueltas)
 
-1. Fase E: ¿llamadas existentes o endpoint agregado `summary`? (Recomendado: empezar con las existentes y añadir el endpoint solo si la latencia lo pide.)
-2. ¿Estado de «Presupuesto completado» exige resultado calculado o basta con inputs guardados? (Propuesta: resultado calculado.)
-3. ¿Hoja inferior o desplegable para el stepper en móvil? (Propuesta: desplegable, más sencillo de hacer accesible.)
+1. Fase E: ¿llamadas existentes o endpoint agregado `summary`? → **Llamadas existentes** (4 peticiones paralelas, ~70 ms medidos en dev).
+2. ¿«Presupuesto completado» exige resultado calculado? → **Datos guardados y al menos un objeto** (§6.2).
+3. ¿Hoja inferior o desplegable para el stepper en móvil? → **Desplegable** («Paso N de 4: …»).
+
+## 17. Cierre
+
+Las fases A–F están implementadas y probadas. Pendiente fuera de esta spec (iteración 2 y otros): `MoveProfile` (persistir `content_level` y compartir preguntas presupuesto → planificador), borrador de la propuesta de IA en servidor, atar el análisis a una habitación propia (`POST /rooms/{id}/analyze`) para poder controlar el flag y la propiedad en servidor, y retirar `POST /packing/estimate`, que ningún cliente usa.

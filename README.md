@@ -548,7 +548,7 @@ ajeno responde `404` (nunca `403`), en cada endpoint.
 | `/moves` | Lista de mudanzas: crear, renombrar y borrar (con confirmación) |
 | `/moves/[id]` | Redirige al primer paso sin completar (spec 12) |
 | `/moves/[id]/rooms` | Paso 1 «Habitaciones»: tarjetas (objetos, volumen y **pendientes de revisión**) y «Añadir habitación», con **objetos iniciales** opcionales |
-| `/moves/[id]/rooms/[roomId]` | Objetos por categoría con filtros, alta (del catálogo o personalizado), edición, borrado y **«Analizar fotos»** con panel de propuesta |
+| `/moves/[id]/rooms/[roomId]` | Pestañas **Objetos** (por categoría, con filtros, alta, edición y borrado; en móvil, tarjetas) y **Analizar con IA** (`?tab=analyze`, con panel de propuesta que se puede **recuperar tras recargar**), conmutador de habitaciones y «Continuar en {habitación}» en `/rooms` |
 | `/moves/[id]/packing` | **Plan de cajas**: resumen, materiales, filtros, detalle de cada caja, «fuera de cajas» y avisos de provisionales |
 | `/analyze` (spec 04) | **Solo con `NEXT_PUBLIC_ENABLE_DIAGNOSTICS=true`** (calibración); sin el flag redirige a `/moves`. Sin enlace en ningún menú |
 | `/packing` | Retirada (spec 12): redirige a *Cajas y materiales* de la última mudanza válida o a `/moves` |
@@ -767,7 +767,7 @@ cambiar fecha o perfil, regenerar, dos usuarios, borrar) están en el bloque W d
 
 ## Fotos desde el móvil (spec 10)
 
-En «Analizar fotos» de una habitación (y en `/analyze`, solo con el flag de diagnóstico), la foto se elige con **«Hacer foto»** (cámara del sistema; solo
+En la pestaña «Analizar con IA» de una habitación (y en `/analyze`, solo con el flag de diagnóstico), la foto se elige con **«Hacer foto»** (cámara del sistema; solo
 en dispositivos táctiles) o **«Elegir de la galería»** (en escritorio, «Elegir archivo»). Se analiza **una foto cada
 vez** (una foto = un análisis = una unidad de cuota) y se puede **quitar** o **cambiar** antes de analizar.
 

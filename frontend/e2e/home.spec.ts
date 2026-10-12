@@ -58,9 +58,9 @@ for (const vp of [
       await page.goto("/");
       const card = page.getByRole("region", { name: "Piso Inicio" });
       await expect(card).toBeVisible();
-      await expect(card.getByText("12 cajas").or(card.getByText(/\d+ cajas?$/))).toBeVisible();
+      await expect(card.getByText(/^\d+ cajas?$/)).toBeVisible();
       await expect(card.getByText("Sin fecha")).toBeVisible();
-      await expect(card.getByText("Pendiente")).toBeVisible(); // presupuesto y checklist aún sin crear
+      await expect(card.getByText("Pendiente", { exact: true })).toHaveCount(2); // presupuesto y checklist aún sin crear
       const cta = page.getByRole("link", { name: "Continuar: Presupuesto" });
       await expect(cta).toBeVisible();
       await expect(cta).toHaveAttribute("href", `/moves/${moveId}/budget`);

@@ -2101,6 +2101,32 @@ Después: `REGISTRATION_MODE=open`, reinicia, comprueba el log y `/config/public
 - **Verificado por el autor:** **Pendiente de ejecución por el autor.**
 - ☐ OK  ☐ KO  Notas: ______
 
+#### Bloque AD — Inicio con resumen (spec 12, fase E)
+
+#### PM-AD01 · Inicio sin mudanzas
+- **Valida:** spec 12 §7, AC-13, CL1. **Pasos:** 1. Entra con un usuario nuevo. 2. Pulsa **Nueva mudanza** y crea una.
+- **Esperado:** 1. Título **Inicio**, «Has iniciado sesión como …», el tutorial «Empieza tu mudanza» con 3 pasos (Crea tu mudanza · Añade habitaciones y fotos · Calcula y planifica), un único botón primario **Nueva mudanza** y la cuota (lateral en escritorio, debajo en móvil). Sin tarjetas de acceso. 2. Vas a `/moves`; al crear aterrizas en `/moves/<id>/rooms`.
+- **Verificado por el autor:** **Pendiente de ejecución por el autor.**
+- ☐ OK  ☐ KO  Notas: ______
+
+#### PM-AD02 · Resumen de la mudanza activa y «Continuar»
+- **Valida:** spec 12 §7, AC-14, CL6, CL10. **Pasos:** 1. Con una mudanza con objetos y sin presupuesto, abre `/`. 2. Pon una fecha pasada en la mudanza y repite. 3. Crea el presupuesto y el planificador y repite.
+- **Esperado:** 1. Tarjeta con el nombre (truncado con «…» y tooltip si es largo), fecha y «Faltan N días» o «Sin fecha», volumen total, objetos pendientes de revisión, **cajas estimadas**, presupuesto «Pendiente», checklist «Pendiente» y un único botón **Continuar: Presupuesto**. 2. «Fecha pasada» (nunca días negativos). 3. El presupuesto muestra «de X € a Y €» (rango global de los escenarios disponibles), el checklist una barra con «N %» y «M de T tareas», y el botón pasa a **Continuar: Planificador**. «Otras mudanzas» lista las demás con su fecha, sin cargar su detalle.
+- **Verificado por el autor:** **Pendiente de ejecución por el autor.**
+- ☐ OK  ☐ KO  Notas: ______
+
+#### PM-AD03 · Hay mudanzas pero la última abierta no vale
+- **Valida:** spec 12 R5.4, R5.5, CL2, CL9 (decisión de la fase E). **Pasos:** 1. En la consola: `localStorage.setItem("moveeasy.lastMoveId","44444444-4444-4444-8444-444444444444")` y abre `/`. 2. Borra la mudanza activa desde otra pestaña y recarga Inicio.
+- **Esperado:** 1. «Elige una mudanza» con la lista y **Nueva mudanza**; no se elige ninguna sola, no hay error visible y la clave se borra. 2. Lo mismo, sin mensaje de error.
+- **Verificado por el autor:** **Pendiente de ejecución por el autor.**
+- ☐ OK  ☐ KO  Notas: ______
+
+#### PM-AD04 · Un bloque caído no tumba el resumen
+- **Valida:** spec 12 CL12. **Pasos:** 1. Con DevTools bloquea `GET /api/v1/moves/<id>/budget` (Network → Block request URL) y recarga Inicio. 2. Desbloquéalo y pulsa **Reintentar**.
+- **Esperado:** 1. Solo el presupuesto dice «No disponible»; el resto del resumen y el CTA siguen, y aparece **Reintentar**. 2. Se recupera sin recargar y el botón desaparece. Un 404 «aún no hay presupuesto» NO es un fallo: dice «Pendiente» sin Reintentar.
+- **Verificado por el autor:** **Pendiente de ejecución por el autor.**
+- ☐ OK  ☐ KO  Notas: ______
+
 ## 5. Registro de resultados y hallazgos
 
 ### 5.1 Plantilla de registro (copia esta tabla en tu informe)

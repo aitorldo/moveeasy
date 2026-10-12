@@ -4,6 +4,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { useSession } from "@/features/auth/session-context";
+import { NavigationDataProvider } from "@/features/navigation/navigation-data-context";
 import { BreadcrumbNav } from "@/features/navigation/breadcrumb-nav";
 import { MoveSelector } from "@/features/navigation/move-selector";
 import { GuardedLink as Link, useNavigationGuard } from "@/features/navigation/navigation-guard";
@@ -30,7 +31,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   }, [pathname]);
 
   return (
-    <>
+    <NavigationDataProvider data={nav}>
       <a
         href="#contenido"
         className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-50 focus:rounded focus:bg-white focus:px-3 focus:py-2 focus:text-blue-900"
@@ -104,6 +105,6 @@ export function AppShell({ children }: { children: ReactNode }) {
       <main id="contenido" ref={main} tabIndex={-1} className="mx-auto max-w-4xl px-4 py-6 outline-none">
         {children}
       </main>
-    </>
+    </NavigationDataProvider>
   );
 }

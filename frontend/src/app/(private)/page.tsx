@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 
-import { HomePage } from "@/features/account/home-page";
+import { HomePage } from "@/features/home/home-page";
 
 export const metadata: Metadata = { title: "Inicio" };
 

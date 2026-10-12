@@ -544,6 +544,7 @@ ajeno responde `404` (nunca `403`), en cada endpoint.
 
 | Ruta del frontend | Qué hace |
 |---|---|
+| `/` (Inicio) | Sin mudanzas, tutorial de 3 pasos y «Nueva mudanza». Con mudanza activa, resumen (fecha y días restantes, m³, objetos pendientes, cajas estimadas, rango de presupuesto y % del checklist), «Continuar: {paso}», cuota y otras mudanzas (spec 12). Si la última abierta no vale, «Elige una mudanza» |
 | `/moves` | Lista de mudanzas: crear, renombrar y borrar (con confirmación) |
 | `/moves/[id]` | Redirige al primer paso sin completar (spec 12) |
 | `/moves/[id]/rooms` | Paso 1 «Habitaciones»: tarjetas (objetos, volumen y **pendientes de revisión**) y «Añadir habitación», con **objetos iniciales** opcionales |

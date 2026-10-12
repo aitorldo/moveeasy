@@ -40,6 +40,20 @@ export interface StepState {
   status: StepStatus;
 }
 
+/** Estado de los pasos a partir de lo que devuelve la API (lo comparten el stepper y el resumen de Inicio). */
+export function toFlowData(
+  move: { move_date: string | null; rooms: readonly { item_count: number }[] },
+  hasBudgetInputs: boolean,
+  hasPlanner: boolean,
+): FlowData {
+  return {
+    moveDate: move.move_date,
+    rooms: move.rooms.map((room) => ({ itemCount: room.item_count })),
+    hasBudgetInputs,
+    hasPlanner,
+  };
+}
+
 const hasObjects = (data: FlowData) => data.rooms.some((room) => room.itemCount > 0);
 
 /**

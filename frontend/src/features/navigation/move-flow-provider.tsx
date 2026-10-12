@@ -6,7 +6,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import { useApp } from "@/features/auth/session-context";
 import { ApiError } from "@/lib/api/errors";
 import { notifyMovesChanged } from "@/lib/navigation/moves-changed";
-import type { FlowData } from "@/lib/navigation/steps";
+import { toFlowData, type FlowData } from "@/lib/navigation/steps";
 
 export type FlowStatus = "loading" | "ready" | "notFound" | "error";
 
@@ -61,12 +61,7 @@ export function MoveFlowProvider({ moveId, children }: { moveId: string; childre
     ])
       .then(([move, hasBudgetInputs, hasPlanner]) => {
         if (signal.aborted) return;
-        const data: FlowData = {
-          moveDate: move.move_date,
-          rooms: move.rooms.map((room) => ({ itemCount: room.item_count })),
-          hasBudgetInputs,
-          hasPlanner,
-        };
+        const data = toFlowData(move, hasBudgetInputs, hasPlanner);
         setState({ status: "ready", data, loadedFor: pathname });
       })
       .catch((error: unknown) => {

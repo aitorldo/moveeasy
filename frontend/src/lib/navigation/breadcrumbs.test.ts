@@ -70,7 +70,7 @@ describe("buildBreadcrumbs: R5.6 / R10.4", () => {
   it("R5.6: ruta de habitación → Mudanzas › {mudanza} › Habitaciones › {habitación}", () => {
     const { items, short } = buildBreadcrumbs(parseRoute(`/moves/${M}/rooms/${R}`), names);
     expect(items.map((i) => i.label)).toEqual(["Mudanzas", "Piso Madrid", "Habitaciones", "Salón"]);
-    expect(items.map((i) => i.href)).toEqual(["/moves", `/moves/${M}`, `/moves/${M}`, null]);
+    expect(items.map((i) => i.href)).toEqual(["/moves", `/moves/${M}`, `/moves/${M}/rooms`, null]);
     expect(short).toEqual({ label: "Piso Madrid", href: `/moves/${M}` });
   });
 

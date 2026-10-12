@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { onMovesChanged } from "@/lib/navigation/moves-changed";
 import { seriousViolations } from "@/test/axe";
-import { API, apps, errorBody, renderPrivate, resetNav } from "@/test/helpers";
+import { API, apps, errorBody, renderPrivate, resetNav, router } from "@/test/helpers";
 import { server } from "@/test/server";
 import { MovesPage } from "./moves-page";
 
@@ -132,6 +132,15 @@ describe("crear", () => {
     await screen.findByRole("link", { name: "Barcelona" });
     expect(changed).toHaveBeenCalledTimes(1);
     off();
+  });
+
+  it("AC-03/R5.7: tras crear la mudanza se aterriza en /moves/{nuevo-id}/rooms", async () => {
+    renderPrivate(<MovesPage />);
+    await screen.findByRole("link", { name: "Trastero" });
+    await userEvent.type(screen.getByLabelText("Nombre"), "Barcelona");
+    await userEvent.click(screen.getByRole("button", { name: "Crear mudanza" }));
+    await waitFor(() => expect(router.push).toHaveBeenCalledTimes(1));
+    expect(router.push).toHaveBeenCalledWith(expect.stringMatching(/^\/moves\/[^/]+\/rooms$/));
   });
 
   it("sin fecha envía move_date null", async () => {

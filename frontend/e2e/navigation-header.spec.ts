@@ -98,7 +98,7 @@ test.describe("teclado y selector (AC-24, R5.8)", () => {
     await page.keyboard.press("Enter");
     await expect(selector).toHaveAttribute("aria-expanded", "true");
     await page.keyboard.press("Tab");
-    await expect(page.getByRole("link", { name: "Primera", exact: true })).toBeFocused();
+    await expect(page.getByRole("list", { name: "Tus mudanzas" }).getByRole("link", { name: "Primera", exact: true })).toBeFocused();
     await page.keyboard.press("Escape");
     await expect(selector).toBeFocused();
     await expect(selector).toHaveAttribute("aria-expanded", "false");

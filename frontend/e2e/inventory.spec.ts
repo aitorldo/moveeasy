@@ -109,7 +109,7 @@ test.describe("inventario por habitación (spec 06, CA-4 a CA-8)", () => {
     await expect(page.getByRole("dialog", { name: /Caja/ })).toBeVisible();
     await page.keyboard.press("Escape");
 
-    await page.goto(`/moves/${moveId}`);
+    await page.goto(`/moves/${moveId}/rooms`);
     await page.getByRole("link", { name: "Salón" }).click();
     await page.getByRole("button", { name: "Editar Copas de cristal" }).click();
     const edit = page.getByRole("dialog", { name: "Editar objeto" });
@@ -147,12 +147,14 @@ test.describe("inventario por habitación (spec 06, CA-4 a CA-8)", () => {
 
   test("límites: el alta de la mudanza 6 devuelve un mensaje por código", async ({ page }) => {
     await newUserLoggedIn(page, "limite");
-    await page.goto("/moves");
     for (let n = 1; n <= 5; n++) {
+      await page.goto("/moves"); // crear una mudanza lleva a sus habitaciones (AC-03)
       await page.getByLabel("Nombre", { exact: true }).fill(`M${n}`);
       await page.getByRole("button", { name: "Crear mudanza" }).click();
-      await expect(page.getByRole("link", { name: `M${n}` })).toBeVisible();
+      await expect(page).toHaveURL(/\/moves\/[^/]+\/rooms$/);
     }
+    await page.goto("/moves");
+    for (let n = 1; n <= 5; n++) await expect(page.getByRole("link", { name: `M${n}`, exact: true })).toBeVisible();
     await page.getByLabel("Nombre", { exact: true }).fill("M6");
     await page.getByRole("button", { name: "Crear mudanza" }).click();
     await expect(alertOf(page)).toContainText(/has alcanzado el límite permitido/i);

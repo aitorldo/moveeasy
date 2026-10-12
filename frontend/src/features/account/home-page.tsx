@@ -7,8 +7,6 @@ import { QuotaPanel } from "./quota-panel";
 
 const SECTIONS = [
   { href: "/moves", title: "Mis mudanzas", text: "Organiza habitaciones y objetos y calcula las cajas." },
-  { href: "/analyze", title: "Analizar habitación", text: "Sube una foto y obtén los objetos y el volumen." },
-  { href: "/packing", title: "Cajas y materiales", text: "Calcula cuántas cajas y materiales necesitas." },
   { href: "/account", title: "Cuenta", text: "Tu perfil, tu cuota y el cierre de sesión." },
 ];
 

@@ -49,6 +49,9 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+/** Texto de una miga sin el separador decorativo (aria-hidden) */
+const crumbText = (item: HTMLElement) => (item.textContent ?? "").replace(/^›/, "");
+
 const selector = () => screen.findByRole("button", { name: /Mudanza activa|Elegir mudanza/ });
 
 describe("Cabecera: contenido (R5.1, R5.2)", () => {
@@ -228,7 +231,7 @@ describe("Cabecera: migas (R5.6, R10.4)", () => {
     await selector();
     const crumbs = await screen.findByRole("navigation", { name: "Migas de pan" });
     const items = within(crumbs).getAllByRole("listitem");
-    expect(items.map((i) => i.textContent)).toEqual(["Mudanzas", "Piso Madrid", "Presupuesto"]);
+    expect(items.map(crumbText)).toEqual(["Mudanzas", "Piso Madrid", "Presupuesto"]);
     expect(within(items[0]!).getByRole("link", { name: "Mudanzas" })).toHaveAttribute("href", "/moves");
     expect(within(items[1]!).getByRole("link", { name: "Piso Madrid" })).toHaveAttribute("href", `/moves/${A}`);
     expect(within(items[2]!).queryByRole("link")).toBeNull();
@@ -243,7 +246,7 @@ describe("Cabecera: migas (R5.6, R10.4)", () => {
     mount();
     const crumbs = await screen.findByRole("navigation", { name: "Migas de pan" });
     await waitFor(() =>
-      expect(within(crumbs).getAllByRole("listitem").map((i) => i.textContent)).toEqual(["Mudanzas", "Piso Madrid", "Habitaciones", "Salón"]),
+      expect(within(crumbs).getAllByRole("listitem").map(crumbText)).toEqual(["Mudanzas", "Piso Madrid", "Habitaciones", "Salón"]),
     );
   });
 
@@ -253,7 +256,7 @@ describe("Cabecera: migas (R5.6, R10.4)", () => {
     mount();
     const crumbs = await screen.findByRole("navigation", { name: "Migas de pan" });
     const short = await within(crumbs).findByRole("link", { name: /Volver a Piso Madrid/ });
-    expect(short).toHaveTextContent("‹ Piso Madrid");
+    expect(short).toHaveTextContent(/‹\s*Piso Madrid/);
     expect(short).toHaveAttribute("href", `/moves/${A}`);
     expect(short).toHaveClass("min-h-11");
     expect(short.closest("div,span")?.className ?? "").toContain("md:hidden");

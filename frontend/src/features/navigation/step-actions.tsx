@@ -1,3 +1,7 @@
+"use client";
+
+import { useEffect, useRef } from "react";
+
 import { GuardedLink as Link } from "@/features/navigation/navigation-guard";
 import { nextStep, previousStep, stepPath, type StepKey } from "@/lib/navigation/steps";
 
@@ -9,6 +13,24 @@ const BUTTON = "inline-flex min-h-11 min-w-11 items-center justify-center rounde
  * Anterior y el último no tiene Siguiente (AC-11).
  */
 export function StepActions({ moveId, step }: { moveId: string; step: StepKey }) {
+  const bar = useRef<HTMLElement>(null);
+
+  // La barra fija de móvil envuelve sus textos según el ancho: publica su altura REAL para que el
+  // hueco bajo el contenido y el asistente flotante la esquiven sin números mágicos (AC-22)
+  useEffect(() => {
+    const element = bar.current;
+    if (!element || typeof ResizeObserver === "undefined") return;
+    const root = document.documentElement;
+    const publish = () => root.style.setProperty("--step-actions-h", `${element.offsetHeight}px`);
+    publish();
+    const observer = new ResizeObserver(publish);
+    observer.observe(element);
+    return () => {
+      observer.disconnect();
+      root.style.removeProperty("--step-actions-h");
+    };
+  }, []);
+
   const previous = previousStep(step);
   const next = nextStep(step);
   const previousHref = previous ? stepPath(moveId, previous.step) : null;
@@ -16,6 +38,7 @@ export function StepActions({ moveId, step }: { moveId: string; step: StepKey })
   return (
     <>
       <nav
+        ref={bar}
         aria-label="Acciones del paso"
         className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-300 bg-white md:static md:z-auto md:bg-transparent"
       >
@@ -37,7 +60,7 @@ export function StepActions({ moveId, step }: { moveId: string; step: StepKey })
       </nav>
       {/* Hueco bajo las acciones: la barra fija de móvil no debe tapar el contenido y, en escritorio,
           el lanzador flotante del asistente no debe tapar «Siguiente» */}
-      <div data-step-actions-spacer aria-hidden="true" className="h-20 md:h-16" />
+      <div data-step-actions-spacer aria-hidden="true" className="h-[calc(var(--step-actions-h,5rem)+1rem)] md:h-16" />
     </>
   );
 }

@@ -163,7 +163,7 @@ export function AssistantWidget() {
         aria-expanded={chat.open}
         aria-controls={chat.open ? panelId : undefined}
         onClick={() => (chat.open ? chat.closePanel() : chat.openPanel())}
-        className={`fixed ${inFlow ? "bottom-24 md:bottom-4" : "bottom-4"} right-4 z-30 min-h-11 rounded-full bg-blue-800 px-4 py-2 font-medium text-white shadow-lg hover:bg-blue-900`}
+        className={`fixed ${inFlow ? "bottom-[calc(var(--step-actions-h,5rem)+1rem)] md:bottom-4" : "bottom-4"} right-4 z-30 min-h-11 rounded-full bg-blue-800 px-4 py-2 font-medium text-white shadow-lg hover:bg-blue-900`}
       >
         {chat.open ? "Cerrar asistente" : "Abrir asistente"}
       </button>
@@ -180,7 +180,7 @@ export function AssistantWidget() {
               chat.closePanel();
             }
           }}
-          className={`fixed ${inFlow ? "bottom-40 h-[min(34rem,calc(100vh-12rem))] md:bottom-20 md:h-[min(34rem,calc(100vh-7rem))]" : "bottom-20 h-[min(34rem,calc(100vh-7rem))]"} right-4 z-30 flex w-[min(26rem,calc(100vw-2rem))] flex-col rounded border border-slate-400 bg-slate-50 shadow-xl`}
+          className={`fixed ${inFlow ? "bottom-[calc(var(--step-actions-h,5rem)+4.5rem)] h-[min(34rem,calc(100vh-var(--step-actions-h,5rem)-8rem))] md:bottom-20 md:h-[min(34rem,calc(100vh-7rem))]" : "bottom-20 h-[min(34rem,calc(100vh-7rem))]"} right-4 z-30 flex w-[min(26rem,calc(100vw-2rem))] flex-col rounded border border-slate-400 bg-slate-50 shadow-xl`}
         >
           <header className="flex items-center justify-between gap-2 border-b border-slate-300 p-3">
             <h2 id={titleId} className="text-base font-bold">

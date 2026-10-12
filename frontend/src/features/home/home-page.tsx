@@ -2,8 +2,8 @@
 
 import Link from "next/link";
 
-import { ProfileGate } from "./profile-gate";
-import { QuotaPanel } from "./quota-panel";
+import { ProfileGate } from "@/features/account/profile-gate";
+import { QuotaPanel } from "@/features/account/quota-panel";
 
 const SECTIONS = [
   { href: "/moves", title: "Mis mudanzas", text: "Organiza habitaciones y objetos y calcula las cajas." },

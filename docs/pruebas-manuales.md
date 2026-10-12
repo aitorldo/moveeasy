@@ -2115,15 +2115,29 @@ Después: `REGISTRATION_MODE=open`, reinicia, comprueba el log y `/config/public
 - **Verificado por el autor:** **Pendiente de ejecución por el autor.**
 - ☐ OK  ☐ KO  Notas: ______
 
-#### PM-AD03 · Hay mudanzas pero la última abierta no vale
-- **Valida:** spec 12 R5.4, R5.5, CL2, CL9 (decisión de la fase E). **Pasos:** 1. En la consola: `localStorage.setItem("moveeasy.lastMoveId","44444444-4444-4444-8444-444444444444")` y abre `/`. 2. Borra la mudanza activa desde otra pestaña y recarga Inicio.
-- **Esperado:** 1. «Elige una mudanza» con la lista y **Nueva mudanza**; no se elige ninguna sola, no hay error visible y la clave se borra. 2. Lo mismo, sin mensaje de error.
+#### PM-AD03 · Hay mudanzas pero no hay última abierta válida: mudanza por defecto
+- **Valida:** spec 12 R5.4, R5.5, R5.12, AC-28, CL2, CL9, CL13, CL14. **Pasos:** 1. En la consola: `localStorage.setItem("moveeasy.lastMoveId","44444444-4444-4444-8444-444444444444")` y abre `/`. 2. Cierra sesión y entra de nuevo con varias mudanzas. 3. Corta la red (DevTools → Offline) y recarga Inicio. 4. Vuelve a conectar y pulsa **Reintentar**.
+- **Esperado:** 1. Se descarta en silencio (sin error) y Inicio muestra el resumen de la mudanza **modificada más recientemente** (renombrar, cambiar la fecha, o añadir/editar/borrar habitaciones u objetos cuentan); la clave **no** se vuelve a escribir hasta que entres en una mudanza. 2. Igual: tras un nuevo login no hay última abierta y se aplica la por defecto. 3. «No se han podido cargar tus mudanzas» con **Reintentar** (nunca el tutorial ni «Crear mi primera mudanza»). 4. Vuelve el resumen.
 - **Verificado por el autor:** **Pendiente de ejecución por el autor.**
 - ☐ OK  ☐ KO  Notas: ______
 
 #### PM-AD04 · Un bloque caído no tumba el resumen
 - **Valida:** spec 12 CL12. **Pasos:** 1. Con DevTools bloquea `GET /api/v1/moves/<id>/budget` (Network → Block request URL) y recarga Inicio. 2. Desbloquéalo y pulsa **Reintentar**.
 - **Esperado:** 1. Solo el presupuesto dice «No disponible»; el resto del resumen y el CTA siguen, y aparece **Reintentar**. 2. Se recupera sin recargar y el botón desaparece. Un 404 «aún no hay presupuesto» NO es un fallo: dice «Pendiente» sin Reintentar.
+- **Verificado por el autor:** **Pendiente de ejecución por el autor.**
+- ☐ OK  ☐ KO  Notas: ______
+
+#### Bloque AE — Desplegable de la cabecera (spec 12, fase F1)
+
+#### PM-AE01 · Moverse a cualquier paso desde cualquier pantalla
+- **Valida:** spec 12 R5.13, R5.14, AC-29. **Pasos:** 1. Desde Inicio, Cuenta y un paso de la mudanza, pulsa el botón **Mudanza activa: …** de la cabecera. 2. Elige **Planificador**. 3. Repite con otro paso.
+- **Esperado:** el desplegable lista **Habitaciones, Cajas y materiales, Presupuesto, Planificador** con su estado en texto e icono (✔ Completado · ● En curso · ○ Pendiente · ⚠ Falta: …) y ninguno está bloqueado; cada uno lleva directo a `/moves/<id>/<paso>`. Dentro de una mudanza el paso actual va resaltado. Fuera de una mudanza los estados se cargan al abrirlo (solo de la mudanza activa).
+- **Verificado por el autor:** **Pendiente de ejecución por el autor.**
+- ☐ OK  ☐ KO  Notas: ______
+
+#### PM-AE02 · Cambiar de mudanza y teclado
+- **Valida:** spec 12 AC-30, AC-31, CL10. **Pasos:** 1. Con dos mudanzas, abre el desplegable y elige la otra (en «Otras mudanzas», con su fecha). 2. Con cambios sin guardar (propuesta de IA sin guardar en una habitación), repite. 3. Solo teclado: `Tab` hasta el botón, `Intro`/`Espacio` abre, `Tab` recorre los pasos, `Esc` cierra y devuelve el foco. 4. A 360 px, con un nombre de mudanza de 80 caracteres.
+- **Esperado:** 1. Vas a su paso recomendado y pasa a ser la «última abierta». 2. Aparece «Tienes cambios sin guardar». 3. Todo operable, foco visible. 4. El panel cabe en pantalla (de margen a margen), sin scroll horizontal, y el nombre largo se corta con «…» y tooltip.
 - **Verificado por el autor:** **Pendiente de ejecución por el autor.**
 - ☐ OK  ☐ KO  Notas: ______
 

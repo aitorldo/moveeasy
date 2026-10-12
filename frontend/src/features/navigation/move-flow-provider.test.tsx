@@ -40,6 +40,7 @@ function Probe() {
   const flow = useMoveFlow();
   return (
     <div>
+      <button onClick={flow.ensure}>asegurar</button>
       <p data-testid="status">{flow.status}</p>
       <p data-testid="data">{flow.data ? JSON.stringify(flow.data) : "none"}</p>
       <button onClick={flow.reload}>recargar</button>
@@ -131,5 +132,76 @@ describe("MoveFlowProvider: errores (R5.9, CL9, CL12, A01)", () => {
     world.inputs = () => HttpResponse.json(errorBody("SERVICE_UNAVAILABLE"), { status: 503 });
     mount();
     await waitFor(() => expect(screen.getByTestId("status")).toHaveTextContent("error"));
+  });
+});
+
+
+// --- Spec 12 fase F (R5.13, R5.14): un único punto de carga, global y perezoso fuera de una mudanza ----
+
+const OTHER = "22222222-2222-4222-8222-222222222222";
+
+function mountWith(props: { moveId: string | null; eager?: boolean }) {
+  const app = createApp();
+  apps.push(app);
+  const tree = (p: typeof props) => (
+    <AppProvider app={app}>
+      <MoveFlowProvider moveId={p.moveId} eager={p.eager}>
+        <Probe />
+      </MoveFlowProvider>
+    </AppProvider>
+  );
+  const view = render(tree(props));
+  return { ...view, update: (p: typeof props) => view.rerender(tree(p)) };
+}
+
+describe("MoveFlowProvider global y perezoso (R5.14)", () => {
+  it("sin mudanza (null): estado «idle» y ninguna petición", async () => {
+    mountWith({ moveId: null });
+    await new Promise((r) => setTimeout(r, 40));
+    expect(screen.getByTestId("status")).toHaveTextContent("idle");
+    expect(screen.getByTestId("data")).toHaveTextContent("none");
+    expect(calls).toEqual([]);
+  });
+
+  it("perezoso (eager=false): no pide nada hasta que alguien lo pide con ensure() (p. ej. al abrir el desplegable)", async () => {
+    mountWith({ moveId: M, eager: false });
+    await new Promise((r) => setTimeout(r, 40));
+    expect(calls).toEqual([]);
+    expect(screen.getByTestId("status")).toHaveTextContent("idle");
+    act(() => screen.getByRole("button", { name: "asegurar" }).click());
+    await waitFor(() => expect(screen.getByTestId("status")).toHaveTextContent("ready"));
+    expect([...calls].sort()).toEqual(["inputs", "move", "planner"]);
+  });
+
+  it("ensure() repetido no vuelve a pedir lo ya cargado", async () => {
+    mountWith({ moveId: M, eager: false });
+    act(() => screen.getByRole("button", { name: "asegurar" }).click());
+    await waitFor(() => expect(screen.getByTestId("status")).toHaveTextContent("ready"));
+    act(() => screen.getByRole("button", { name: "asegurar" }).click());
+    await new Promise((r) => setTimeout(r, 40));
+    expect(calls).toHaveLength(3);
+  });
+
+  it("A01: al cambiar de mudanza no se enseñan los datos de la anterior (ni un instante)", async () => {
+    server.use(
+      http.get(`${API}/moves/${OTHER}`, () => HttpResponse.json({ id: OTHER, name: "Otra", move_date: null, rooms: [], total_volume_m3: "0", pending_review: 0 })),
+      http.get(`${API}/moves/${OTHER}/budget/inputs`, () => HttpResponse.json(errorBody("BUDGET_INPUTS_NOT_FOUND"), { status: 404 })),
+      http.get(`${API}/moves/${OTHER}/planner`, () => HttpResponse.json(errorBody("PLANNER_NOT_FOUND"), { status: 404 })),
+    );
+    const view = mountWith({ moveId: M });
+    await waitFor(() => expect(screen.getByTestId("status")).toHaveTextContent("ready"));
+    expect(data().rooms).toHaveLength(1);
+    view.update({ moveId: OTHER });
+    expect(screen.getByTestId("data")).toHaveTextContent("none"); // en el mismo render: nada de la otra
+    await waitFor(() => expect(screen.getByTestId("status")).toHaveTextContent("ready"));
+    expect(data().rooms).toEqual([]);
+  });
+
+  it("A07: al perder la sesión se descartan los datos", async () => {
+    const view = mountWith({ moveId: M });
+    await waitFor(() => expect(screen.getByTestId("status")).toHaveTextContent("ready"));
+    act(() => apps[0]!.session.endSession());
+    await waitFor(() => expect(screen.getByTestId("data")).toHaveTextContent("none"));
+    view.unmount();
   });
 });

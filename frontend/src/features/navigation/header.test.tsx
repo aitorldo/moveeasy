@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { AppShell } from "@/components/app-shell";
 import { AppProvider } from "@/features/auth/session-context";
-import { NavigationGuardProvider } from "@/features/navigation/navigation-guard";
+import { NavigationGuardProvider, useUnsavedGuard } from "@/features/navigation/navigation-guard";
 import { createApp } from "@/lib/app";
 import { LAST_MOVE_KEY } from "@/lib/navigation/last-move";
 import { notifyMovesChanged } from "@/lib/navigation/moves-changed";
@@ -17,10 +17,21 @@ const A = "11111111-1111-4111-8111-111111111111";
 const B = "22222222-2222-4222-8222-222222222222";
 const FOREIGN = "44444444-4444-4444-8444-444444444444";
 const ROOM = "55555555-5555-4555-8555-555555555555";
+// B es la modificada más recientemente (R5.12): la mudanza por defecto cuando no hay última abierta
 const MOVES = [
-  { id: A, name: "Piso Madrid", move_date: null },
-  { id: B, name: "Trastero", move_date: null },
+  { id: A, name: "Piso Madrid", move_date: "2026-12-01", created_at: "2026-09-01T10:00:00Z", updated_at: "2026-09-02T10:00:00Z" },
+  { id: B, name: "Trastero", move_date: null, created_at: "2026-09-03T10:00:00Z", updated_at: "2026-10-01T10:00:00Z" },
 ];
+
+// Datos del estado de los pasos (los pide el punto único de carga, no el desplegable)
+let flowCalls: string[];
+function flowEndpoints(id: string, rooms: { item_count: number }[] = [{ item_count: 3 }]) {
+  server.use(
+    http.get(`${ORIGIN}/api/v1/moves/${id}`, () => (flowCalls.push(`move:${id}`), HttpResponse.json({ id, name: "x", move_date: null, rooms, total_volume_m3: "1", pending_review: 0 }))),
+    http.get(`${ORIGIN}/api/v1/moves/${id}/budget/inputs`, () => (flowCalls.push(`inputs:${id}`), HttpResponse.json(errorBody("BUDGET_INPUTS_NOT_FOUND"), { status: 404 }))),
+    http.get(`${ORIGIN}/api/v1/moves/${id}/planner`, () => (flowCalls.push(`planner:${id}`), HttpResponse.json(errorBody("PLANNER_NOT_FOUND"), { status: 404 }))),
+  );
+}
 
 const listMoves = (moves: unknown[] = MOVES) =>
   server.use(http.get(`${ORIGIN}/api/v1/moves`, () => HttpResponse.json(moves)));
@@ -44,6 +55,9 @@ beforeEach(() => {
   resetNav();
   localStorage.clear();
   loggedIn();
+  flowCalls = [];
+  flowEndpoints(A);
+  flowEndpoints(B);
 });
 afterEach(() => {
   apps.splice(0).forEach((a) => a.session.dispose());
@@ -91,14 +105,14 @@ describe("Cabecera: contenido (R5.1, R5.2)", () => {
     expect(screen.queryByRole("button", { name: /Mudanza activa|Elegir mudanza/ })).toBeNull();
   });
 
-  it("R5.2: al crearse la primera mudanza (sin cambiar de ruta) el selector pasa de «Crear…» a «Elegir mudanza»", async () => {
+  it("R5.2: al crearse la primera mudanza (sin cambiar de ruta) el selector pasa de «Crear…» a la mudanza por defecto", async () => {
     listMoves([]);
     nav.pathname = "/moves";
     mount();
     await screen.findByRole("link", { name: "Crear mi primera mudanza" });
     listMoves();
     act(() => notifyMovesChanged());
-    expect(await selector()).toHaveAccessibleName("Elegir mudanza");
+    expect(await selector()).toHaveAccessibleName("Mudanza activa: Trastero"); // la por defecto (R5.12)
     expect(screen.queryByRole("link", { name: "Crear mi primera mudanza" })).toBeNull();
   });
 
@@ -129,20 +143,53 @@ describe("Cabecera: mudanza activa (R5.3, R5.4, R5.5, R5.8)", () => {
     expect(await selector()).toHaveAccessibleName("Mudanza activa: Piso Madrid");
   });
 
-  it("AC-05/R5.5: un lastMoveId de otro usuario o inexistente se descarta sin error visible", async () => {
+  it("AC-05/R5.5: un lastMoveId de otro usuario o inexistente se descarta sin error visible y se aplica la por defecto (R5.12)", async () => {
     localStorage.setItem(LAST_MOVE_KEY, FOREIGN);
     listMoves();
     nav.pathname = "/";
     mount();
-    expect(await selector()).toHaveAccessibleName("Elegir mudanza");
+    expect(await selector()).toHaveAccessibleName("Mudanza activa: Trastero");
     expect(screen.queryByRole("alert")).toBeNull();
     expect(localStorage.getItem(LAST_MOVE_KEY)).toBeNull();
+  });
+
+  it("AC-28/R5.12: sin última abierta, la activa es la modificada más recientemente y NO se guarda como última abierta", async () => {
+    listMoves();
+    nav.pathname = "/account";
+    mount();
+    expect(await selector()).toHaveAccessibleName("Mudanza activa: Trastero");
+    expect(localStorage.getItem(LAST_MOVE_KEY)).toBeNull();
+  });
+
+  it("R5.4: la última abierta válida gana a la modificada más reciente", async () => {
+    localStorage.setItem(LAST_MOVE_KEY, A);
+    listMoves();
+    nav.pathname = "/account";
+    mount();
+    expect(await selector()).toHaveAccessibleName("Mudanza activa: Piso Madrid");
+  });
+
+  it("CL13: si falla el listado hay error recuperable con «Reintentar»; no «Crear mi primera mudanza» ni tutorial", async () => {
+    let fail = true;
+    server.use(http.get(`${ORIGIN}/api/v1/moves`, () => (fail ? HttpResponse.error() : HttpResponse.json(MOVES))));
+    nav.pathname = "/account";
+    mount();
+    const retry = await screen.findByRole("button", { name: "Reintentar mudanzas" });
+    expect(screen.queryByRole("link", { name: "Crear mi primera mudanza" })).toBeNull();
+    fail = false;
+    await userEvent.click(retry);
+    expect(await selector()).toHaveAccessibleName("Mudanza activa: Trastero");
+    expect(screen.queryByRole("button", { name: "Reintentar mudanzas" })).toBeNull();
   });
 
   it("AC-06/R5.9/CL9: si la URL apunta a una mudanza ajena o borrada, el selector queda sin activa y no se guarda", async () => {
     listMoves();
     nav.pathname = `/moves/${FOREIGN}/planner`;
+    for (const path of ["", "/budget/inputs", "/planner"]) {
+      server.use(http.get(`${ORIGIN}/api/v1/moves/${FOREIGN}${path}`, () => HttpResponse.json(errorBody("NOT_FOUND"), { status: 404 })));
+    }
     mount();
+    // la URL manda: no se sustituye por la mudanza por defecto (se muestra «Mudanza no encontrada» en la pantalla)
     expect(await selector()).toHaveAccessibleName("Elegir mudanza");
     expect(localStorage.getItem(LAST_MOVE_KEY)).toBeNull();
   });
@@ -153,6 +200,7 @@ describe("Cabecera: mudanza activa (R5.3, R5.4, R5.5, R5.8)", () => {
     nav.pathname = "/";
     mount();
     expect(await screen.findByRole("link", { name: "Cuenta" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Reintentar mudanzas" })).toBeInTheDocument();
     expect(localStorage.getItem(LAST_MOVE_KEY)).toBe(A);
     expect(screen.queryByRole("alert")).toBeNull();
   });
@@ -168,39 +216,6 @@ describe("Cabecera: mudanza activa (R5.3, R5.4, R5.5, R5.8)", () => {
     nav.pathname = `/moves/${A}`;
     mount();
     expect(await selector()).toHaveAccessibleName("Mudanza activa: Piso Madrid");
-  });
-
-  it("R5.8: el desplegable lista mis mudanzas, «Ver todas» y «Nueva mudanza»; Escape lo cierra y devuelve el foco", async () => {
-    listMoves();
-    nav.pathname = `/moves/${A}`;
-    mount();
-    const user = userEvent.setup();
-    const button = await selector();
-    expect(button).toHaveAttribute("aria-expanded", "false");
-    await user.click(button);
-    expect(button).toHaveAttribute("aria-expanded", "true");
-    const list = screen.getByRole("list", { name: "Tus mudanzas" });
-    const links = within(list).getAllByRole("link");
-    expect(links.map((l) => l.textContent)).toEqual(["Piso Madrid", "Trastero", "Ver todas las mudanzas", "Nueva mudanza"]);
-    expect(links[1]).toHaveAttribute("href", `/moves/${B}`);
-    expect(within(list).getByRole("link", { name: "Piso Madrid" })).toHaveAttribute("aria-current", "true");
-    await user.keyboard("{Escape}");
-    expect(button).toHaveAttribute("aria-expanded", "false");
-    expect(button).toHaveFocus();
-  });
-
-  it("R5.8: el desplegable se cierra al elegir un destino y se alcanza solo con teclado", async () => {
-    listMoves();
-    nav.pathname = `/moves/${A}`;
-    mount();
-    const user = userEvent.setup();
-    const button = await selector();
-    button.focus();
-    await user.keyboard("{Enter}");
-    await user.tab();
-    expect(screen.getByRole("link", { name: "Piso Madrid" })).toHaveFocus();
-    await user.click(screen.getByRole("link", { name: "Trastero" }));
-    expect(button).toHaveAttribute("aria-expanded", "false");
   });
 
   it("A03: el nombre de una mudanza con HTML se muestra como texto", async () => {
@@ -221,6 +236,226 @@ describe("Cabecera: mudanza activa (R5.3, R5.4, R5.5, R5.8)", () => {
     const label = within(button).getByText(long);
     expect(label).toHaveClass("truncate");
     expect(button).toHaveAttribute("title", long);
+  });
+});
+
+describe("Desplegable de la cabecera con acceso directo a los pasos (R5.13, R5.14; AC-29, AC-30, AC-31)", () => {
+  const stepLinks = () => within(screen.getByRole("list", { name: "Pasos de la mudanza activa" })).getAllByRole("link");
+
+  it("AC-29: desde Inicio/Cuenta lista los 4 pasos de la mudanza activa (por defecto) con enlace directo y estado en texto e icono", async () => {
+    listMoves();
+    nav.pathname = "/account";
+    mount();
+    const user = userEvent.setup();
+    await user.click(await selector());
+    await waitFor(() => expect(stepLinks()[0]).toHaveTextContent("Completado")); // estado cargado al abrir
+    expect(stepLinks().map((l) => l.getAttribute("href"))).toEqual([
+      `/moves/${B}/rooms`,
+      `/moves/${B}/packing`,
+      `/moves/${B}/budget`,
+      `/moves/${B}/planner`,
+    ]);
+    const labels = stepLinks().map((l) => l.textContent ?? "");
+    expect(labels[0]).toMatch(/Habitaciones.*Completado/);
+    expect(labels[1]).toMatch(/Cajas y materiales.*Completado/);
+    expect(labels[2]).toMatch(/Presupuesto.*Pendiente/);
+    expect(labels[3]).toMatch(/Planificador.*Falta: fecha de mudanza/);
+    for (const link of stepLinks()) expect(link.querySelector("[aria-hidden='true']")).not.toBeNull(); // icono decorativo
+  });
+
+  it("D3: ningún paso está bloqueado aunque falten datos (todos son enlaces)", async () => {
+    flowEndpoints(B, []);
+    listMoves();
+    nav.pathname = "/account";
+    mount();
+    await userEvent.click(await selector());
+    await waitFor(() => expect(stepLinks()[1]).toHaveTextContent(/Falta/));
+    expect(stepLinks()).toHaveLength(4);
+    for (const link of stepLinks()) expect(link).not.toHaveAttribute("aria-disabled");
+  });
+
+  it("R5.14: dentro de una mudanza no hace peticiones propias: usa las del stepper (una vez cada una)", async () => {
+    listMoves();
+    nav.pathname = `/moves/${A}/budget`;
+    mount();
+    await userEvent.click(await selector());
+    await waitFor(() => expect(stepLinks()[0]).toHaveTextContent("Completado"));
+    expect(flowCalls.filter((c) => c.endsWith(A)).sort()).toEqual([`inputs:${A}`, `move:${A}`, `planner:${A}`]);
+    expect(flowCalls.filter((c) => c.endsWith(B))).toEqual([]); // nunca las de otras mudanzas
+  });
+
+  it("R5.14: fuera de una mudanza no se pide nada hasta abrir el desplegable, y solo de la activa", async () => {
+    listMoves();
+    nav.pathname = "/";
+    mount();
+    const button = await selector();
+    await new Promise((r) => setTimeout(r, 40));
+    expect(flowCalls).toEqual([]);
+    await userEvent.click(button);
+    await waitFor(() => expect(flowCalls.length).toBe(3));
+    expect(flowCalls.every((c) => c.endsWith(B))).toBe(true);
+  });
+
+  it("el paso de la pantalla actual lleva aria-current='page'", async () => {
+    listMoves();
+    nav.pathname = `/moves/${A}/budget`;
+    mount();
+    await userEvent.click(await selector());
+    const current = stepLinks().filter((l) => l.getAttribute("aria-current") === "page");
+    expect(current).toHaveLength(1);
+    expect(current[0]).toHaveTextContent("Presupuesto");
+  });
+
+  it("(b) otras mudanzas con nombre y fecha; elegir una lleva a /moves/{id} (paso recomendado)", async () => {
+    listMoves();
+    nav.pathname = `/moves/${A}`;
+    mount();
+    await userEvent.click(await selector());
+    const others = within(screen.getByRole("list", { name: "Otras mudanzas" })).getAllByRole("link");
+    expect(others).toHaveLength(1);
+    expect(others[0]).toHaveTextContent("Trastero");
+    expect(others[0]).toHaveTextContent("Sin fecha");
+    expect(others[0]).toHaveAttribute("href", `/moves/${B}`);
+    expect(others[0]).toHaveClass("min-h-11");
+  });
+
+  it("(c)(d) «Todas mis mudanzas» y «Nueva mudanza» apuntan a /moves", async () => {
+    listMoves();
+    nav.pathname = "/";
+    mount();
+    await userEvent.click(await selector());
+    expect(screen.getByRole("link", { name: "Todas mis mudanzas" })).toHaveAttribute("href", "/moves");
+    expect(screen.getByRole("link", { name: "Nueva mudanza" })).toHaveAttribute("href", "/moves");
+  });
+
+  it("AC-30: botón de disclosure (aria-expanded/aria-controls, sin role=menu); Enter y Espacio abren, Escape cierra y devuelve el foco", async () => {
+    listMoves();
+    nav.pathname = "/";
+    mount();
+    const user = userEvent.setup();
+    const button = await selector();
+    expect(button).toHaveAttribute("aria-expanded", "false");
+    button.focus();
+    await user.keyboard("{Enter}");
+    expect(button).toHaveAttribute("aria-expanded", "true");
+    const panel = document.getElementById(button.getAttribute("aria-controls") ?? "");
+    expect(panel).not.toBeNull();
+    expect(screen.queryByRole("menu")).toBeNull();
+    await user.keyboard("{Escape}");
+    expect(button).toHaveAttribute("aria-expanded", "false");
+    expect(button).toHaveFocus();
+    await user.keyboard(" ");
+    expect(button).toHaveAttribute("aria-expanded", "true");
+  });
+
+  it("AC-30: se alcanza solo con teclado (Tab entra en los pasos) y se cierra al elegir un destino", async () => {
+    listMoves();
+    nav.pathname = "/";
+    mount();
+    const user = userEvent.setup();
+    const button = await selector();
+    button.focus();
+    await user.keyboard("{Enter}");
+    await user.tab();
+    expect(stepLinks()[0]).toHaveFocus();
+    await user.click(screen.getByRole("link", { name: "Nueva mudanza" }));
+    expect(button).toHaveAttribute("aria-expanded", "false");
+  });
+
+  it("AC-30/R9.2: en móvil el panel se ancla a los márgenes de la cabecera (no al botón) y no puede desbordar la pantalla", async () => {
+    listMoves();
+    nav.pathname = "/";
+    mount();
+    const button = await selector();
+    await userEvent.click(button);
+    const panel = document.getElementById(button.getAttribute("aria-controls") ?? "") as HTMLElement;
+    expect(panel).toHaveClass("left-4", "right-4"); // móvil: de margen a margen
+    expect(panel.className).toContain("md:w-80"); // escritorio: ancho fijo bajo el botón
+    expect(panel.className).not.toMatch(/(^|\s)w-80(\s|$)/); // un ancho fijo sin prefijo desbordaría a 360 px
+    expect(button.parentElement?.className).toContain("md:relative"); // el ancla relativa solo en escritorio
+  });
+
+  it("AC-30: objetivos ≥ 44 px (min-h-11) en el botón y en todos los enlaces del desplegable", async () => {
+    listMoves();
+    nav.pathname = "/";
+    mount();
+    const button = await selector();
+    await userEvent.click(button);
+    expect(button).toHaveClass("min-h-11");
+    const panel = document.getElementById(button.getAttribute("aria-controls") ?? "") as HTMLElement;
+    for (const link of within(panel).getAllByRole("link")) expect(link).toHaveClass("min-h-11");
+  });
+
+  it("AC-31: con cambios sin guardar, elegir otra mudanza o un paso pide confirmación (NavigationGuard)", async () => {
+    function Dirty() {
+      useUnsavedGuard(true);
+      return <p>sin guardar</p>;
+    }
+    listMoves();
+    nav.pathname = `/moves/${A}/rooms`;
+    const app = createApp();
+    apps.push(app);
+    render(
+      <AppProvider app={app}>
+        <NavigationGuardProvider>
+          <AppShell>
+            <Dirty />
+          </AppShell>
+        </NavigationGuardProvider>
+      </AppProvider>,
+    );
+    const user = userEvent.setup();
+    await user.click(await selector());
+    await user.click(within(screen.getByRole("list", { name: "Otras mudanzas" })).getByRole("link", { name: /Trastero/ }));
+    expect(await screen.findByRole("dialog", { name: "Tienes cambios sin guardar" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Cancelar" }));
+    await user.click(await selector());
+    await user.click(stepLinks()[2]!);
+    expect(await screen.findByRole("dialog", { name: "Tienes cambios sin guardar" })).toBeInTheDocument();
+  });
+
+  it("AC-31/R5.14: al entrar en otra mudanza se actualiza «última abierta»", async () => {
+    listMoves();
+    nav.pathname = `/moves/${A}`;
+    const view = mount();
+    await selector();
+    await waitFor(() => expect(localStorage.getItem(LAST_MOVE_KEY)).toBe(A));
+    nav.pathname = `/moves/${B}`; // el usuario eligió «Trastero» en el desplegable y navegó
+    view.rerender(
+      <AppProvider app={view.app}>
+        <NavigationGuardProvider>
+          <AppShell>
+            <h1>Contenido</h1>
+          </AppShell>
+        </NavigationGuardProvider>
+      </AppProvider>,
+    );
+    await waitFor(() => expect(localStorage.getItem(LAST_MOVE_KEY)).toBe(B));
+  });
+
+  it("CL10/A03: nombres largos truncados con elipsis y tooltip; HTML como texto", async () => {
+    const long = `<img src=x onerror=alert(1)>${"y".repeat(60)}`;
+    listMoves([MOVES[0], { ...MOVES[1], name: long }]);
+    nav.pathname = `/moves/${A}`;
+    const { container } = mount();
+    await userEvent.click(await selector());
+    const link = within(screen.getByRole("list", { name: "Otras mudanzas" })).getByRole("link");
+    expect(link).toHaveAttribute("title", long);
+    expect(within(link).getByText(long)).toHaveClass("truncate");
+    expect(container.querySelector("img")).toBeNull();
+  });
+
+  it("sin violaciones axe serious/critical con el desplegable abierto dentro y fuera de una mudanza", async () => {
+    listMoves();
+    for (const path of ["/", `/moves/${A}/budget`]) {
+      nav.pathname = path;
+      const { container, unmount } = mount();
+      await userEvent.click(await selector());
+      await waitFor(() => expect(stepLinks()[0]).toHaveTextContent(/Completado|Pendiente|En curso/));
+      expect(await seriousViolations(container), path).toEqual([]);
+      unmount();
+      apps.splice(0).forEach((x) => x.session.dispose());
+    }
   });
 });
 
@@ -340,7 +575,7 @@ describe("Cabecera: responsive y accesibilidad (spec 12 §9, §10)", () => {
     server.use(http.get(`${ORIGIN}/api/v1/rooms/${ROOM}`, () => HttpResponse.json({ id: ROOM, name: "Salón", room_type: "salon", items: [] })));
     const { container } = mount();
     await userEvent.click(await selector());
-    await screen.findByRole("list", { name: "Tus mudanzas" });
+    await screen.findByRole("list", { name: "Pasos de la mudanza activa" });
     expect(await seriousViolations(container)).toEqual([]);
   });
 });

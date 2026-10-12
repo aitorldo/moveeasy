@@ -6,7 +6,7 @@ inexistente (None / False) y no se modifica.
 
 import asyncio
 from dataclasses import replace
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 from uuid import uuid4
 
@@ -504,3 +504,87 @@ async def test_the_sql_repositories_honour_the_reader_contract(moves, rooms, ite
     from tests.unit.application.readers_contract import exercise_reader_contract
 
     await exercise_reader_contract(moves, rooms, items, alice, bob)
+
+
+# --- La actividad sobre el contenido actualiza `moves.updated_at` (spec 12, R5.12) -----------
+# «Modificada más recientemente» = actividad: renombrar/fecha ya lo hacía UpdateMove; ahora también
+# crear, editar y borrar habitaciones u objetos, e importar una propuesta. Nunca retrocede.
+
+LATER = NOW + timedelta(days=1)
+
+
+async def _stamp(moves, owner, move_id):
+    return (await moves.get(owner, move_id)).updated_at
+
+
+async def test_adding_a_room_touches_its_move(alice, moves, rooms):
+    move = make_move(alice)
+    await moves.add_with_limit(move, 5)
+    assert await _stamp(moves, alice, move.id) == NOW
+    await rooms.add_with_limit(make_room(alice, move.id, created_at=LATER, updated_at=LATER), 30)
+    assert await _stamp(moves, alice, move.id) == LATER
+
+
+async def test_renaming_a_room_touches_its_move(tree, moves, rooms):
+    move, room = tree
+    await rooms.save(replace(room, name="Otro nombre", updated_at=LATER))
+    assert await _stamp(moves, move.owner_id, move.id) == LATER
+
+
+async def test_deleting_a_room_touches_its_move(tree, moves, rooms):
+    move, room = tree
+    assert await rooms.delete(move.owner_id, room.id) is True
+    assert await _stamp(moves, move.owner_id, move.id) > NOW
+
+
+async def test_adding_an_item_touches_the_move_of_its_room(tree, moves, items):
+    move, room = tree
+    await items.add_with_limit(
+        make_item(move.owner_id, room.id, created_at=LATER, updated_at=LATER), 300
+    )
+    assert await _stamp(moves, move.owner_id, move.id) == LATER
+
+
+async def test_importing_a_proposal_touches_the_move(tree, moves, items):
+    move, room = tree
+    proposal = [make_item(move.owner_id, room.id, source=ItemSource.AI, updated_at=LATER)]
+    outcome = await items.import_items(move.owner_id, room.id, proposal, ImportMode.ADD, 300)
+    assert outcome.added == 1
+    assert await _stamp(moves, move.owner_id, move.id) >= LATER
+
+
+async def test_editing_and_deleting_an_item_touch_the_move(tree, moves, items):
+    move, room = tree
+    item = make_item(move.owner_id, room.id)
+    await items.add_with_limit(item, 300)
+    await items.save(replace(item, notes="cambiada", updated_at=LATER))
+    assert await _stamp(moves, move.owner_id, move.id) == LATER
+    assert await items.delete(move.owner_id, item.id) is True
+    assert await _stamp(moves, move.owner_id, move.id) > LATER  # el borrado usa la hora real
+
+
+async def test_the_move_timestamp_never_goes_backwards(tree, moves, items):
+    move, room = tree
+    await items.add_with_limit(make_item(move.owner_id, room.id, updated_at=LATER), 300)
+    older = make_item(move.owner_id, room.id, updated_at=NOW)  # una escritura con hora anterior
+    await items.add_with_limit(older, 300)
+    assert await _stamp(moves, move.owner_id, move.id) == LATER
+
+
+async def test_a_foreign_or_failed_operation_does_not_touch_the_move(
+    tree, moves, rooms, items, bob
+):
+    move, room = tree
+    # otro usuario no puede borrar la habitación (False) ni añadir objetos a ella (False)
+    assert await rooms.delete(bob, room.id) is False
+    assert await items.add_with_limit(make_item(bob, room.id, updated_at=LATER), 300) is False
+    assert await _stamp(moves, move.owner_id, move.id) == NOW
+
+
+async def test_a_rolled_back_item_creation_does_not_touch_the_move(tree, moves, items):
+    move, room = tree
+    await items.add_with_limit(make_item(move.owner_id, room.id), 1)
+    with pytest.raises(ResourceLimitReachedError):
+        await items.add_with_limit(make_item(move.owner_id, room.id, updated_at=LATER), 1)
+    # el primero ya había tocado la mudanza con NOW; el rechazado (transacción revertida) no
+    assert await _stamp(moves, move.owner_id, move.id) == NOW

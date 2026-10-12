@@ -21,7 +21,9 @@ const B = "22222222-2222-4222-8222-222222222222";
 const FOREIGN = "44444444-4444-4444-8444-444444444444";
 
 interface World {
-  moves: { id: string; name: string; move_date: string | null }[];
+  moves: { id: string; name: string; move_date: string | null; created_at?: string; updated_at?: string }[];
+  /** ids cuyo detalle responde 404 */
+  gone: Set<string>;
   move: Record<string, unknown>;
   plan: () => Response;
   budget: () => Response;
@@ -59,10 +61,12 @@ beforeEach(() => {
   loggedIn();
   calls = {};
   world = {
+    // B es la modificada más recientemente (R5.12): la mudanza por defecto si no hay última abierta
     moves: [
-      { id: A, name: "Piso Madrid", move_date: "2099-12-01" },
-      { id: B, name: "Trastero", move_date: null },
+      { id: A, name: "Piso Madrid", move_date: "2099-12-01", created_at: "2026-09-01T10:00:00Z", updated_at: "2026-09-02T10:00:00Z" },
+      { id: B, name: "Trastero", move_date: null, created_at: "2026-09-03T10:00:00Z", updated_at: "2026-10-01T10:00:00Z" },
     ],
+    gone: new Set(),
     move: detail(),
     plan: planOk,
     budget: budgetOk,
@@ -74,7 +78,9 @@ beforeEach(() => {
     http.get(`${API}/moves`, () => HttpResponse.json(world.moves)),
     http.get(`${API}/moves/:id`, ({ params }) => {
       count(`move:${params.id}`);
-      if (world.moveStatus === 200) return HttpResponse.json(world.move);
+      if (world.gone.has(String(params.id))) return HttpResponse.json(errorBody("NOT_FOUND"), { status: 404 });
+      const own = world.moves.find((m) => m.id === params.id);
+      if (world.moveStatus === 200) return HttpResponse.json({ ...world.move, id: params.id, ...(own ? { name: own.name } : {}) });
       return HttpResponse.json(errorBody(world.moveStatus === 404 ? "NOT_FOUND" : "SERVICE_UNAVAILABLE"), { status: world.moveStatus });
     }),
     http.get(`${API}/moves/:id/packing-plan`, ({ params }) => (count(`plan:${params.id}`), world.plan())),
@@ -232,33 +238,83 @@ describe("Peticiones: solo la mudanza activa, sin N+1 (decisión abierta nº 1)"
   });
 });
 
-describe("hay mudanzas pero lastMove no vale (CL2, CL9; caso no cubierto por la spec)", () => {
-  it("lastMove ajeno o inexistente → «Elige una mudanza» sin error visible y sin elegir ninguna", async () => {
-    localStorage.setItem(LAST_MOVE_KEY, FOREIGN);
+describe("mudanza por defecto: hay mudanzas pero no hay última abierta válida (R5.12, AC-28, CL2, CL9, CL13, CL14)", () => {
+  const summaryOfDefault = async () => screen.findByRole("region", { name: "Trastero" });
+
+  it("AC-28: sin lastMove → resumen de la modificada más recientemente (no «Elige una mudanza») y NO se guarda como última abierta", async () => {
     mount();
-    expect(await screen.findByRole("heading", { level: 2, name: "Elige una mudanza" })).toBeInTheDocument();
-    expect(screen.queryByRole("alert")).toBeNull();
-    const list = screen.getByRole("list", { name: "Tus mudanzas" });
-    expect(within(list).getAllByRole("link").map((l) => l.getAttribute("href"))).toEqual([`/moves/${A}`, `/moves/${B}`]);
-    expect(within(main()).getByRole("link", { name: "Nueva mudanza" })).toHaveAttribute("data-primary");
+    const card = await summaryOfDefault();
+    expect(await within(card).findByText("12 cajas")).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Elige una mudanza" })).toBeNull();
+    expect(screen.getByRole("link", { name: /Continuar:/ })).toHaveAttribute("href", expect.stringContaining(`/moves/${B}/`));
     expect(main().querySelectorAll("[data-primary]")).toHaveLength(1);
     expect(localStorage.getItem(LAST_MOVE_KEY)).toBeNull();
-    expect(Object.keys(calls)).toEqual([]); // no se pide el resumen de ninguna
-    expect(screen.queryByText(/Continuar:/)).toBeNull();
+    // las demás se listan sin pedir su detalle
+    expect(total(`move:${A}`)).toBe(0);
+    expect(within(screen.getByRole("list", { name: "Otras mudanzas" })).getByRole("link", { name: /Piso Madrid/ })).toHaveAttribute("href", `/moves/${A}`);
   });
 
-  it("sin lastMove guardado → también «Elige una mudanza»", async () => {
+  it("CL2/A01: lastMove ajeno o inexistente → se descarta en silencio, sin error visible, y se aplica la por defecto", async () => {
+    localStorage.setItem(LAST_MOVE_KEY, FOREIGN);
     mount();
-    expect(await screen.findByRole("heading", { level: 2, name: "Elige una mudanza" })).toBeInTheDocument();
+    await summaryOfDefault();
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(localStorage.getItem(LAST_MOVE_KEY)).toBeNull();
+    expect(total(`move:${FOREIGN}`)).toBe(0); // nunca se pide algo que la lista no confirma
   });
 
-  it("CL9: la activa desaparece (404 al pedirla) → «Elige una mudanza» y se limpia lastMove", async () => {
+  it("CL9: la activa desaparece (404 al pedir su resumen) → se limpia lastMove y pasa a la siguiente por defecto, sin error", async () => {
     localStorage.setItem(LAST_MOVE_KEY, A);
-    world.moveStatus = 404;
+    world.gone.add(A);
     mount();
-    expect(await screen.findByRole("heading", { level: 2, name: "Elige una mudanza" })).toBeInTheDocument();
+    await summaryOfDefault();
     await waitFor(() => expect(localStorage.getItem(LAST_MOVE_KEY)).toBeNull());
     expect(screen.queryByRole("alert")).toBeNull();
+    expect(await screen.findByText("12.40 m³")).toBeInTheDocument(); // el resumen de la otra (llega de forma asíncrona)
+  });
+
+  it("CL9: si la única mudanza desaparece (404) no queda ningún resumen: tutorial, nunca datos de la borrada", async () => {
+    world.moves = [world.moves[1]!];
+    world.gone.add(B);
+    mount();
+    expect(await screen.findByRole("heading", { level: 2, name: /Empieza tu mudanza/ })).toBeInTheDocument();
+    expect(screen.queryByText("12.40 m³")).toBeNull();
+  });
+
+  it("CL13: si falla el listado hay un error recuperable con «Reintentar»; no se muestra el tutorial ni «sin mudanzas»", async () => {
+    let fail = true;
+    server.use(http.get(`${API}/moves`, () => (fail ? HttpResponse.error() : HttpResponse.json(world.moves))));
+    mount();
+    const alert = await screen.findByRole("alert", {}, { timeout: 3000 });
+    expect(alert).toHaveTextContent(/No se han podido cargar tus mudanzas/);
+    expect(screen.queryByRole("heading", { name: /Empieza tu mudanza/ })).toBeNull();
+    expect(screen.queryByText(/Continuar:/)).toBeNull();
+    fail = false;
+    await userEvent.click(within(main()).getByRole("button", { name: "Reintentar" }));
+    await summaryOfDefault();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("CL14: con la misma fecha de modificación gana la creada más recientemente", async () => {
+    world.moves = [
+      { id: A, name: "Piso Madrid", move_date: null, created_at: "2026-09-01T10:00:00Z", updated_at: "2026-10-01T10:00:00Z" },
+      { id: B, name: "Trastero", move_date: null, created_at: "2026-09-05T10:00:00Z", updated_at: "2026-10-01T10:00:00Z" },
+    ];
+    mount();
+    await summaryOfDefault();
+  });
+
+  it("la última abierta válida gana a la modificada más reciente (R5.4)", async () => {
+    localStorage.setItem(LAST_MOVE_KEY, A);
+    mount();
+    expect(await screen.findByRole("region", { name: "Piso Madrid" })).toBeInTheDocument();
+  });
+
+  it("solo 4 peticiones para la mudanza por defecto y ninguna para las demás", async () => {
+    mount();
+    await summaryOfDefault();
+    await screen.findByText("5 de 20 tareas");
+    expect(calls).toEqual({ [`move:${B}`]: 1, [`plan:${B}`]: 1, [`budget:${B}`]: 1, [`progress:${B}`]: 1 });
   });
 });
 
@@ -383,14 +439,14 @@ describe("textos y estados (CL6, CL10, A03, accesibilidad)", () => {
     for (const link of within(others).getAllByRole("link")) expect(link).toHaveClass("min-h-11");
   });
 
-  it("sin violaciones axe serious/critical (resumen completo y «Elige una mudanza»)", async () => {
+  it("sin violaciones axe serious/critical (resumen completo y error del listado)", async () => {
     const { container, unmount } = mount();
     await screen.findByText("5 de 20 tareas");
     expect(await seriousViolations(container)).toEqual([]);
     unmount();
-    localStorage.clear();
+    server.use(http.get(`${API}/moves`, () => HttpResponse.error()));
     const second = mount();
-    await screen.findByRole("heading", { level: 2, name: "Elige una mudanza" });
+    await screen.findByRole("alert", {}, { timeout: 3000 });
     expect(await seriousViolations(second.container)).toEqual([]);
   });
 });
@@ -398,9 +454,10 @@ describe("textos y estados (CL6, CL10, A03, accesibilidad)", () => {
 describe("A01 / A07 (spec 12 §11)", () => {
   it("A01: ante 404 de la activa no se muestra ningún dato de ella ni se guarda nada en el navegador", async () => {
     localStorage.setItem(LAST_MOVE_KEY, A);
-    world.moveStatus = 404;
+    world.moves = [world.moves[0]!]; // solo existe esa y responde 404
+    world.gone.add(A);
     mount();
-    await screen.findByRole("heading", { level: 2, name: "Elige una mudanza" });
+    await screen.findByRole("heading", { level: 2, name: /Empieza tu mudanza/ });
     expect(screen.queryByText("12.40 m³")).toBeNull();
     expect(Object.keys(localStorage)).not.toContain("moveeasy.summary");
     expect(JSON.stringify({ ...localStorage, ...sessionStorage })).not.toContain("12.40");

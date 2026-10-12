@@ -24,8 +24,9 @@ export function PackingRedirect() {
       .then((list) => {
         if (controller.signal.aborted) return;
         const moves = list.map((m) => ({ id: m.id, name: m.name }));
-        const { active } = resolveActiveMove({ moves, urlMoveId: null, store: createLastMove() });
-        router.replace((active && stepPath(active.id, "packing")) ?? "/moves");
+        // AC-01: solo la última abierta VÁLIDA; la mudanza por defecto (R5.12) no cuenta aquí
+        const { active, isDefault } = resolveActiveMove({ moves, urlMoveId: null, store: createLastMove() });
+        router.replace((active && !isDefault && stepPath(active.id, "packing")) || "/moves");
       })
       .catch(() => {
         // Sin poder validar, no se fía del id guardado: a la lista (y no se borra nada)

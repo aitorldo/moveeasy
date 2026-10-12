@@ -6,7 +6,7 @@ import functools
 import logging
 from collections.abc import Callable, Sequence
 from dataclasses import replace
-from datetime import date, datetime
+from datetime import UTC, date, datetime
 from decimal import Decimal
 from typing import Any, TypeVar
 from uuid import UUID
@@ -587,6 +587,37 @@ class SqlMoveRepository(MoveRepository):
             return result.first() is not None
 
 
+def _move_of_room(owner_id: UUID, room_id: UUID):
+    return (
+        select(RoomModel.move_id)
+        .where(RoomModel.id == room_id, RoomModel.owner_id == owner_id)
+        .scalar_subquery()
+    )
+
+
+def _move_of_item(owner_id: UUID, item_id: UUID):
+    return (
+        select(RoomModel.move_id)
+        .join(RoomItemModel, RoomItemModel.room_id == RoomModel.id)
+        .where(RoomItemModel.id == item_id, RoomItemModel.owner_id == owner_id)
+        .scalar_subquery()
+    )
+
+
+async def _touch_move(session: AsyncSession, owner_id: UUID, move_id, at: datetime) -> None:
+    """La actividad sobre el contenido de una mudanza la marca como modificada (spec 12, R5.12).
+
+    Va en la MISMA transacción que la operación: si esta se revierte, la mudanza no se toca. Nunca
+    retrocede (`greatest`). Si el padre no existe o es de otro usuario (`move_id` nulo o ajeno) no
+    casa ninguna fila y no hace nada.
+    """
+    await session.execute(
+        update(MoveModel)
+        .where(MoveModel.id == move_id, MoveModel.owner_id == owner_id)
+        .values(updated_at=func.greatest(MoveModel.updated_at, at))
+    )
+
+
 @_translate_db_errors
 class SqlRoomRepository(RoomRepository):
     def __init__(self, session_factory: SessionFactory) -> None:
@@ -622,6 +653,7 @@ class SqlRoomRepository(RoomRepository):
                     updated_at=stored.updated_at,
                 )
             )
+            await _touch_move(session, stored.owner_id, stored.move_id, stored.updated_at)
             return stored
 
     async def list_by_move(self, owner_id: UUID, move_id: UUID) -> list[Room]:
@@ -652,10 +684,19 @@ class SqlRoomRepository(RoomRepository):
                 .values(name=room.name, room_type=room.room_type.value, updated_at=room.updated_at)
                 .returning(RoomModel.id)
             )
-            return result.first() is not None
+            found = result.first() is not None
+            if found:
+                await _touch_move(
+                    session, room.owner_id, _move_of_room(room.owner_id, room.id), room.updated_at
+                )
+            return found
 
     async def delete(self, owner_id: UUID, room_id: UUID) -> bool:
         async with self._sessions() as session, session.begin():
+            # Antes de borrar: después ya no se sabría de qué mudanza era
+            await _touch_move(
+                session, owner_id, _move_of_room(owner_id, room_id), datetime.now(UTC)
+            )
             result = await session.execute(
                 delete(RoomModel)
                 .where(RoomModel.id == room_id, RoomModel.owner_id == owner_id)
@@ -709,6 +750,9 @@ class SqlItemRepository(ItemRepository):
             if await _count(session, RoomItemModel.id, *where) >= max_items:
                 raise ResourceLimitReachedError("items")
             session.add(_new_item_row(item))
+            await _touch_move(
+                session, item.owner_id, _move_of_room(item.owner_id, item.room_id), item.updated_at
+            )
             return True
 
     async def import_items(
@@ -743,6 +787,8 @@ class SqlItemRepository(ItemRepository):
             if await _count(session, RoomItemModel.id, *where) + len(items) > max_items:
                 raise ResourceLimitReachedError("items")
             session.add_all(_new_item_row(i) for i in items)
+            at = max((i.updated_at for i in items), default=datetime.now(UTC))
+            await _touch_move(session, owner_id, _move_of_room(owner_id, room_id), at)
             return ImportOutcome(added=len(items), replaced=replaced, kept_edited=kept)
 
     async def get(self, owner_id: UUID, item_id: UUID) -> RoomItem | None:
@@ -791,10 +837,18 @@ class SqlItemRepository(ItemRepository):
                 .values(**_item_values(item))
                 .returning(RoomItemModel.id)
             )
-            return result.first() is not None
+            found = result.first() is not None
+            if found:
+                await _touch_move(
+                    session, item.owner_id, _move_of_item(item.owner_id, item.id), item.updated_at
+                )
+            return found
 
     async def delete(self, owner_id: UUID, item_id: UUID) -> bool:
         async with self._sessions() as session, session.begin():
+            await _touch_move(
+                session, owner_id, _move_of_item(owner_id, item_id), datetime.now(UTC)
+            )
             result = await session.execute(
                 delete(RoomItemModel)
                 .where(RoomItemModel.id == item_id, RoomItemModel.owner_id == owner_id)

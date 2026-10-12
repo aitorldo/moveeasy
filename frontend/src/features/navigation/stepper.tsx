@@ -5,7 +5,7 @@ import { useId, useRef, useState } from "react";
 import { GuardedLink as Link } from "@/features/navigation/navigation-guard";
 import { stepPath, type StepState } from "@/lib/navigation/steps";
 
-const ICONS = { completed: "✔", current: "●", pending: "○", warning: "⚠" } as const;
+export const ICONS = { completed: "✔", current: "●", pending: "○", warning: "⚠" } as const;
 
 /** Texto del estado (§6.1): el estado se transmite SIEMPRE con texto, nunca solo con color. */
 export function statusText(state: StepState): string {

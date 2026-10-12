@@ -4,10 +4,12 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { useSession } from "@/features/auth/session-context";
+import { MoveFlowProvider } from "@/features/navigation/move-flow-provider";
 import { NavigationDataProvider } from "@/features/navigation/navigation-data-context";
 import { BreadcrumbNav } from "@/features/navigation/breadcrumb-nav";
 import { MoveSelector } from "@/features/navigation/move-selector";
 import { GuardedLink as Link, useNavigationGuard } from "@/features/navigation/navigation-guard";
+import { parseRoute } from "@/lib/navigation/breadcrumbs";
 import { useNavigationData } from "@/features/navigation/use-navigation-data";
 
 export function AppShell({ children }: { children: ReactNode }) {
@@ -20,6 +22,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const menuButton = useRef<HTMLButtonElement>(null);
   const authenticated = state.status === "authenticated";
+  // Estado de los pasos: el de la mudanza de la URL (carga siempre) o, fuera de una mudanza, el de la activa (perezoso)
+  const urlMoveId = parseRoute(pathname).moveId;
 
   // Tras NAVEGAR el foco pasa al contenido (RN-13): un lector de pantalla no se queda en el enlace.
   // Se compara con la ruta anterior (no con "es la primera vez"): StrictMode ejecuta el efecto dos
@@ -32,6 +36,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   return (
     <NavigationDataProvider data={nav}>
+      <MoveFlowProvider moveId={urlMoveId ?? nav.active?.id ?? null} eager={urlMoveId !== null}>
       <a
         href="#contenido"
         className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-50 focus:rounded focus:bg-white focus:px-3 focus:py-2 focus:text-blue-900"
@@ -47,14 +52,14 @@ export function AppShell({ children }: { children: ReactNode }) {
           }
         }}
       >
-        <div className="mx-auto flex max-w-4xl flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2">
+        <div className="relative mx-auto flex max-w-4xl flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2">
           <Link href="/" className="inline-flex min-h-11 items-center text-lg font-bold text-slate-900">
             MoveEasy
           </Link>
           {authenticated ? (
             <>
               <div className="min-w-0 flex-1">
-                <MoveSelector moves={nav.moves} active={nav.active} onOpen={nav.refresh} />
+                <MoveSelector moves={nav.moves} active={nav.active} failed={nav.listFailed} onOpen={nav.refresh} />
               </div>
               <button
                 ref={menuButton}
@@ -105,6 +110,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       <main id="contenido" ref={main} tabIndex={-1} className="mx-auto max-w-4xl px-4 py-6 outline-none">
         {children}
       </main>
+      </MoveFlowProvider>
     </NavigationDataProvider>
   );
 }

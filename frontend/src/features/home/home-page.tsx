@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useMemo, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useState } from "react";
 
 import { useProfile } from "@/features/account/profile-context";
 import { QuotaPanel } from "@/features/account/quota-panel";
@@ -8,7 +8,7 @@ import { GuardedLink as Link } from "@/features/navigation/navigation-guard";
 import { useSharedNavigationData } from "@/features/navigation/navigation-data-context";
 import { buildMoveSummary, type Field, type MoveSummary } from "@/lib/home/summary";
 import { formatMoveDate } from "@/lib/inventory/text";
-import { createLastMove, type MoveRef } from "@/lib/navigation/last-move";
+import { createLastMove, pickDefaultMove, type MoveRef } from "@/lib/navigation/last-move";
 import { notifyMovesChanged } from "@/lib/navigation/moves-changed";
 import { useMoveSummary } from "./use-move-summary";
 
@@ -68,16 +68,23 @@ function MoveLinks({ moves, label }: { moves: readonly MoveRef[]; label: string 
   );
 }
 
-function ChooseMove({ moves }: { moves: readonly MoveRef[] }) {
+function ListError({ onRetry }: { onRetry: () => void }) {
   return (
-    <section aria-labelledby="elige-titulo" className={CARD}>
-      <h2 id="elige-titulo" className="text-xl font-bold">
-        Elige una mudanza
+    <section aria-labelledby="error-titulo" className={CARD}>
+      <h2 id="error-titulo" className="text-xl font-bold">
+        Tus mudanzas
       </h2>
-      <MoveLinks moves={moves} label="Tus mudanzas" />
-      <Link href="/moves" data-primary className={PRIMARY}>
-        Nueva mudanza
-      </Link>
+      <p role="alert" className="font-medium text-red-800">
+        No se han podido cargar tus mudanzas. Comprueba tu conexión e inténtalo de nuevo.
+      </p>
+      <div className="flex flex-wrap items-center gap-3">
+        <button type="button" onClick={onRetry} className="min-h-11 rounded border border-slate-600 px-4 py-2 hover:bg-slate-100">
+          Reintentar
+        </button>
+        <Link href="/moves" className={LINK}>
+          Ir a mis mudanzas
+        </Link>
+      </div>
     </section>
   );
 }
@@ -189,18 +196,20 @@ function SummaryCard({ move, onGone }: { move: MoveRef; onGone: (id: string) => 
 }
 
 /**
- * Inicio (spec 12 §7). Tres estados, todos con un único CTA primario: sin mudanzas (tutorial),
- * con mudanza activa (resumen) y «hay mudanzas pero la última abierta no vale» (elegir una; no se
- * elige ninguna automáticamente). La lista de mudanzas y la validación de `lastMove` vienen de la
- * cabecera; solo se pide el resumen de la mudanza activa y nunca el de las demás (sin N+1).
+ * Inicio (spec 12 §7). Con mudanzas, siempre el resumen de la activa: la última abierta válida o, si
+ * no la hay, la modificada más recientemente (R5.12, AC-28); sin mudanzas, el tutorial; y si falla el
+ * listado, un error recuperable (CL13), nunca el tutorial. La lista y la validación de `lastMove`
+ * vienen de la cabecera; solo se pide el resumen de la activa y nunca el de las demás (sin N+1).
  */
 export function HomePage() {
   const nav = useSharedNavigationData();
   const { profile, error, loading, reload } = useProfile();
-  const [gone, setGone] = useState<string | null>(null);
+  // Mudanzas cuyo resumen respondió 404 (CL9): se descartan y se pasa a la siguiente por defecto
+  const [gone, setGone] = useState<readonly string[]>([]);
+  const markGone = useCallback((id: string) => setGone((current) => (current.includes(id) ? current : [...current, id])), []);
 
-  const moves = nav.moves;
-  const active = nav.active && nav.active.id !== gone ? nav.active : null;
+  const moves = nav.moves && nav.moves.filter((m) => !gone.includes(m.id));
+  const active = nav.active && !gone.includes(nav.active.id) ? nav.active : pickDefaultMove(moves ?? []);
   const others = moves && active ? moves.filter((m) => m.id !== active.id) : [];
 
   return (
@@ -227,16 +236,16 @@ export function HomePage() {
 
       <div className="grid gap-6 md:grid-cols-[minmax(0,1fr)_20rem] md:items-start">
         <div className="min-w-0 md:col-start-1">
-          {moves === null ? (
+          {nav.listFailed ? (
+            <ListError onRetry={nav.refresh} />
+          ) : moves === null ? (
             <p role="status" className="text-slate-700">
               Cargando tus mudanzas…
             </p>
-          ) : moves.length === 0 ? (
-            <Onboarding />
           ) : active ? (
-            <SummaryCard key={active.id} move={active} onGone={setGone} />
+            <SummaryCard key={active.id} move={active} onGone={markGone} />
           ) : (
-            <ChooseMove moves={moves} />
+            <Onboarding />
           )}
         </div>
         {profile ? (

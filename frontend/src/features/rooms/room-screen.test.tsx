@@ -353,6 +353,26 @@ describe("Conmutador de habitaciones (R8.1; AC-15)", () => {
   });
 });
 
+describe("Nombre largo y resultado del guardado (CL10; fase F2)", () => {
+  it("CL10: el título (h1) se trunca con elipsis y ofrece el nombre completo, sin ensanchar la página", async () => {
+    const long = "H".repeat(80);
+    world.room[R1] = roomBody(R1, long, {}, [item("i1", "Silla de comedor")]);
+    mount();
+    const h1 = await screen.findByRole("heading", { level: 1, name: long });
+    expect(h1).toHaveClass("truncate");
+    expect(h1).toHaveAttribute("title", long);
+  });
+
+  it("tras guardar la propuesta se vuelve a «Objetos» y el resultado del guardado se ve sin cambiar de pestaña", async () => {
+    mount();
+    const user = await analyze();
+    await user.click(screen.getByRole("button", { name: "Guardar en la habitación" }));
+    expect(await screen.findByRole("heading", { name: "Resultado del guardado" })).toBeVisible();
+    expect(screen.getByRole("tab", { name: "Objetos" })).toHaveAttribute("aria-selected", "true");
+    expect(router.replace).toHaveBeenLastCalledWith(`/moves/${M}/rooms/${R1}`, { scroll: false });
+  });
+});
+
 describe("Última habitación abierta por mudanza (R8.3)", () => {
   it("al abrir una habitación se recuerda para esa mudanza", async () => {
     mount(R2);

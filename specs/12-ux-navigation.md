@@ -10,6 +10,7 @@
 
 ### Changelog
 
+- **v0.3 (2026-10-12)**: fase B. El flag de diagnóstico NO puede comprobarse en servidor: `POST /api/v1/rooms/analyze` es un único endpoint sin estado (lo usan `/analyze` y «Analizar fotos» de la habitación) y no distingue el origen. §11 se corrige: el control de coste es autenticación + cuota + límites + tope global (spec 03b) y el flag solo gobierna la pantalla `/analyze` (build + redirección en el servidor Next). Se absorbe `ManualRoomForm` como «Objetos iniciales» opcionales de *Añadir habitación* (§4, fila del paso 1) y se limpia el catálogo de ayudas (1.4.0).
 - **v0.2 (2026-10-12)**: erratas y decisiones de la fase C. Corrige la numeración de las specs relacionadas (09 = planificador, 11 = presupuesto). Define el selector (R5.8), la validación del id guardado con `GET /moves` (R5.4/R5.5), el comportamiento ante una mudanza inexistente o ajena (R5.9, AC-06, CL9), la limpieza al perder la sesión (R5.10) y la excepción acotada a la RN-1 de la spec 04 (R5.11).
 
 ---
@@ -54,7 +55,7 @@ Hoy la navegación es plana y global, con flujos duplicados (`/analyze` y `/pack
 | — | `/` | Inicio (ver §7) |
 | — | `/moves` | Seleccionar / crear / renombrar / borrar mudanza |
 | — | `/moves/[id]` | Redirige al paso recomendado (ver §6.4) |
-| 1 | `/moves/[id]/rooms` | Lista, alta y edición de habitaciones; total m³ y pendientes de revisión. El alta manual absorbe `ManualRoomForm` |
+| 1 | `/moves/[id]/rooms` | Lista, alta y edición de habitaciones; total m³ y pendientes de revisión. El alta manual absorbe `ManualRoomForm`: «Añadir habitación» admite **objetos iniciales** opcionales (catálogo + cantidad; «Otro objeto» con volumen), que se guardan con la habitación (importación atómica; si falla, se borra la habitación creada) |
 | 1a | `/moves/[id]/rooms/[roomId]` | Objetos (tabla, alta, personalizados) + pestaña «Analizar con IA» |
 | 2 | `/moves/[id]/packing` | Cajas y materiales (única versión) |
 | 3 | `/moves/[id]/budget` | Preguntas → resultado → mapa. Si ya hay resultado, se muestra primero |
@@ -177,7 +178,7 @@ Si se opta por la 2: caso de uso `GetMoveSummary` en `application`, que solo orq
 | Riesgo | Control exigido |
 |---|---|
 | A01 Control de acceso | El id de `localStorage` no es de confianza: cada petición `/moves/{id}/*` valida propiedad en el servidor. Redirecciones solo a rutas internas |
-| A01 / A04 Abuso de coste LLM | El análisis solo se ejecuta desde una habitación de una mudanza propia, con cuota y rate limiting. `/analyze` suelto queda tras flag y requiere rol/flag servidor, no solo ocultar el enlace |
+| A01 / A04 Abuso de coste LLM | `POST /rooms/analyze` exige autenticación, cuota diaria por usuario, límites por IP y por usuario y tope global (spec 03b); el análisis de usuario ocurre dentro de una habitación. `/analyze` queda tras el flag de build (`NEXT_PUBLIC_ENABLE_DIAGNOSTICS`) y, sin él, redirige en el servidor Next. **El flag no se comprueba en la API** (endpoint único sin estado; hacerlo rompería el análisis de la habitación): atar el análisis a una habitación propia (`/rooms/{id}/analyze`) queda como mejora futura |
 | A03 Inyección / XSS | Nombres de mudanza, habitación y objeto se renderizan escapados en cabecera, migas y selector |
 | A04 Privacidad | `sessionStorage` solo guarda el JSON de la propuesta, **nunca fotos**; se borra al cerrar sesión |
 | A05 Configuración | Flag de diagnóstico controlado en servidor |
@@ -207,7 +208,7 @@ Formato Dado / Cuando / Entonces. Cada criterio mapea a uno o más tests (§14).
 
 **Rutas y redirecciones**
 - **AC-01** Dado un usuario autenticado, cuando abre `/packing`, entonces es redirigido a `/moves/{última válida}/packing`, o a `/moves` si no hay.
-- **AC-02** Dado un usuario sin flag de diagnóstico, cuando abre `/analyze`, entonces es redirigido a `/moves` y la cabecera no muestra «Analizar habitación».
+- **AC-02** Dado un usuario sin flag de diagnóstico, cuando abre `/analyze`, entonces es redirigido a `/moves` (en el servidor, sin pintar la pantalla) y ni la cabecera ni Inicio muestran «Analizar habitación» ni «Cajas y materiales» (tampoco con el flag).
 - **AC-03** Dado un usuario, cuando crea una mudanza, entonces aterriza en `/moves/{nuevo-id}/rooms`.
 - **AC-04** Dado `/moves/{id}`, cuando se carga, entonces redirige al primer paso no completado (o al 4 si todos lo están).
 

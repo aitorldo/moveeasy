@@ -464,9 +464,9 @@ pro**: el comando se niega a ejecutarse con `APP_ENV=pro`, y `make seed-demo ENV
 
 ## Frontend (spec 04)
 Frontend **real pero mínimo** (base del final) para validar en local todo lo que hace el backend: registro, login,
-sesión por refresh, análisis de habitación, packing, cuota y límites, y la diferencia entre dev y pro. Vive en
+sesión por refresh, análisis de habitación, cuota y límites, y la diferencia entre dev y pro. Vive en
 `frontend/` (Next.js App Router + TypeScript estricto + Tailwind), organizado por *features* (`auth`, `analysis`,
-`packing`, `account`, `diagnostics`) y con la lógica sin React en `src/lib` (cliente de la API, sesión, proxy, CSP).
+`moves`, `rooms`, `account`, `diagnostics`…) y con la lógica sin React en `src/lib` (cliente de la API, sesión, proxy, CSP).
 
 ```bash
 make dev        # http://localhost:3000 (frontend) y :8000 (API); make seed-demo crea demo@moveeasy.dev
@@ -502,7 +502,7 @@ proveedor *fake* y pro con Gemini real): [`docs/pruebas-manuales.md`](docs/prueb
   `unsafe-inline` ni `unsafe-eval` en pro), `connect-src 'self'`, `frame-ancestors 'none'`, `nosniff`, `Referrer-Policy`,
   `Permissions-Policy`; sin *source maps* públicos; imagen no-root, `read_only` en pro y sin npm en ejecución.
   `/diagnostics` solo existe si se construye con `NEXT_PUBLIC_ENABLE_DIAGNOSTICS=true` (dev); en la imagen de pro es un 404 real.
-- **Catálogo (solución temporal):** la entrada manual de packing usa una copia generada y versionada de
+- **Catálogo (solución temporal):** el alta de habitación con objetos iniciales usa una copia generada y versionada de
   `data/volume_catalog.json` (la imagen web se construye con el contexto `frontend/`). Es solo una ayuda de validación:
   el servidor es la autoridad. La spec 06 ya expone `GET /api/v1/catalog`, que usan las pantallas de inventario (buscador
   del catálogo); la copia generada solo la siguen usando las herramientas de la spec 04 (`make catalog-types`).
@@ -545,10 +545,12 @@ ajeno responde `404` (nunca `403`), en cada endpoint.
 | Ruta del frontend | Qué hace |
 |---|---|
 | `/moves` | Lista de mudanzas: crear, renombrar y borrar (con confirmación) |
-| `/moves/[id]` | Tarjetas de habitaciones (objetos, volumen y **pendientes de revisión**), «Añadir habitación» y «Estimar cajas» |
+| `/moves/[id]` | Redirige al primer paso sin completar (spec 12) |
+| `/moves/[id]/rooms` | Paso 1 «Habitaciones»: tarjetas (objetos, volumen y **pendientes de revisión**) y «Añadir habitación», con **objetos iniciales** opcionales |
 | `/moves/[id]/rooms/[roomId]` | Objetos por categoría con filtros, alta (del catálogo o personalizado), edición, borrado y **«Analizar fotos»** con panel de propuesta |
 | `/moves/[id]/packing` | **Plan de cajas**: resumen, materiales, filtros, detalle de cada caja, «fuera de cajas» y avisos de provisionales |
-| `/analyze`, `/packing` (spec 04) | Herramientas de validación que se mantienen con el contrato ampliado |
+| `/analyze` (spec 04) | **Solo con `NEXT_PUBLIC_ENABLE_DIAGNOSTICS=true`** (calibración); sin el flag redirige a `/moves`. Sin enlace en ningún menú |
+| `/packing` | Retirada (spec 12): redirige a *Cajas y materiales* de la última mudanza válida o a `/moves` |
 
 **API** (todas con autenticación; errores en el sobre de la spec 00 §6; esquemas con `extra="forbid"`, así que no se
 puede asignar `owner_id`, `source` ni `status`):
@@ -764,7 +766,7 @@ cambiar fecha o perfil, regenerar, dos usuarios, borrar) están en el bloque W d
 
 ## Fotos desde el móvil (spec 10)
 
-En `/analyze` y en «Analizar fotos» de una habitación, la foto se elige con **«Hacer foto»** (cámara del sistema; solo
+En «Analizar fotos» de una habitación (y en `/analyze`, solo con el flag de diagnóstico), la foto se elige con **«Hacer foto»** (cámara del sistema; solo
 en dispositivos táctiles) o **«Elegir de la galería»** (en escritorio, «Elegir archivo»). Se analiza **una foto cada
 vez** (una foto = un análisis = una unidad de cuota) y se puede **quitar** o **cambiar** antes de analizar.
 
@@ -1050,6 +1052,6 @@ Dockerfile         # stages dev y runtime
 docker-compose.yml # perfiles dev y pro
 Makefile           # make dev | pro | seed-demo | down | logs | test | lint | clean
 tests/unit, tests/integration, tests/architecture
-frontend/          # Next.js (src/app, src/features: auth, analysis, packing, moves, rooms…), src/lib, e2e/ (Playwright), Dockerfile
+frontend/          # Next.js (src/app, src/features: auth, analysis, moves, rooms, navigation…), src/lib, e2e/ (Playwright), Dockerfile
 docs/              # pruebas-manuales.md y ejemplos/ (imágenes de prueba)
 ```

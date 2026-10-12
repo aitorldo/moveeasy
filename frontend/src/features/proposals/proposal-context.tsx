@@ -1,9 +1,11 @@
 "use client";
 
-import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 
 import { useSession } from "@/features/auth/session-context";
 import type { ProposalEntry } from "@/lib/inventory/proposal";
+import { createLastRoom } from "@/lib/rooms/last-room";
+import { createProposalDraft } from "@/lib/rooms/proposal-draft";
 
 export interface RoomProposal {
   entries: ProposalEntry[];
@@ -37,6 +39,14 @@ export function ProposalProvider({ children }: { children: ReactNode }) {
     setWasAuthenticated(authenticated);
     if (!authenticated) setByRoom(new Map());
   }
+
+  // A07: al cerrar sesión (o perderla por caducidad, otra pestaña o cuenta borrada) también se borran
+  // los borradores de propuesta de `sessionStorage` y la última habitación abierta de cada mudanza
+  useEffect(() => {
+    if (state.status !== "anonymous") return;
+    createProposalDraft().clearAll();
+    createLastRoom().clearAll();
+  }, [state.status]);
 
   const get = useCallback((roomId: string) => byRoom.get(roomId) ?? EMPTY, [byRoom]);
   const append = useCallback((roomId: string, entries: ProposalEntry[], warnings: string[]) => {

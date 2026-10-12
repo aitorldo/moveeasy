@@ -436,7 +436,7 @@ describe("aviso al salir sin guardar y propuesta en memoria", () => {
     expect(await seriousViolations(await screen.findByRole("dialog"))).toEqual([]);
   });
 
-  it("test_proposal_survives_leaving_the_room_and_is_restored_on_return (solo memoria)", async () => {
+  it("test_proposal_survives_leaving_the_room_and_is_restored_on_return (en memoria; el borrador es una capa aparte)", async () => {
     function Harness() {
       return <ToggleRoom />;
     }
@@ -456,9 +456,11 @@ describe("aviso al salir sin guardar y propuesta en memoria", () => {
     await u.click(screen.getByRole("button", { name: "alternar" }));
     expect(screen.getByText("otra pantalla")).toBeInTheDocument();
     await u.click(screen.getByRole("button", { name: "alternar" }));
+    // al volver, la pestaña «Analizar con IA» avisa con texto de que hay una propuesta sin guardar
+    await u.click(await screen.findByRole("tab", { name: /Analizar con IA.*propuesta sin guardar/ }));
     expect(await screen.findByRole("heading", { name: /Propuesta del análisis/ })).toBeInTheDocument();
     expect(within(panel()).getByText("Sillas del comedor")).toBeInTheDocument();
-    expect(window.localStorage.length + window.sessionStorage.length).toBe(0); // nada en almacenamiento
+    expect(window.localStorage.length).toBe(0); // nada en localStorage (el borrador vive en sessionStorage y se prueba en room-screen)
     expect(document.cookie).toBe("");
   });
 

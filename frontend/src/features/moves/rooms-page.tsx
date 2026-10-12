@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { useMemo, useState } from "react";
 
 import { LiveStatus } from "@/components/live-status";
 import { MoveNotFound } from "@/features/navigation/move-not-found";
@@ -9,6 +10,8 @@ import { useApp } from "@/features/auth/session-context";
 import { useResource } from "@/features/common/use-resource";
 import { ROOM_TYPES, type RoomCard, type RoomType } from "@/lib/api/types";
 import { messageFor, validateInitialItems, type RowInput } from "@/lib/inventory/initial-items";
+import { createLastRoom, resolveLastRoom } from "@/lib/rooms/last-room";
+import { roomHref } from "@/lib/rooms/tab";
 import { saveProposal } from "@/lib/inventory/save";
 import { formatMoveDate, plural, ROOM_LABELS, volumeLabel } from "@/lib/inventory/text";
 import { InitialItemsFields } from "./initial-items-fields";
@@ -50,6 +53,20 @@ export function RoomsPage({ moveId }: { moveId: string }) {
   const [roomType, setRoomType] = useState<RoomType>("salon");
   const [initialRows, setInitialRows] = useState<RowInput[]>([]);
   const [status, setStatus] = useState<string | null>(null);
+  const searchParams = useSearchParams();
+  // Aviso de una habitación borrada desde otra pestaña (lista cerrada: un valor desconocido se ignora)
+  const notice =
+    searchParams.get("aviso") === "habitacion-borrada"
+      ? "La habitación ya no existe: se ha borrado desde otra pestaña o dispositivo."
+      : null;
+  // Última habitación abierta de esta mudanza (R8.3): solo si sigue siendo una de sus habitaciones (A01)
+  const lastRoom = useMemo(
+    () =>
+      move.data
+        ? resolveLastRoom(moveId, move.data.rooms.map((r) => ({ id: r.id, name: r.name })), createLastRoom())
+        : null,
+    [move.data, moveId],
+  );
 
   // Inexistente, borrada en otra pestaña o ajena (404): mensaje y enlace, sin redirigir (spec 12, R5.9)
   const data = move.data;
@@ -88,6 +105,17 @@ export function RoomsPage({ moveId }: { moveId: string }) {
           {data.name}
         </p>
         <p className="text-sm text-slate-700">{date ? `Fecha: ${date}` : "Sin fecha"}</p>
+        {lastRoom ? (
+          <p>
+            <Link
+              href={roomHref(moveId, lastRoom.id, "objects") ?? `/moves/${encodeURIComponent(moveId)}/rooms`}
+              title={lastRoom.name}
+              className="inline-flex min-h-11 max-w-full items-center text-blue-900 underline"
+            >
+              <span className="truncate">Continuar en {lastRoom.name}</span>
+            </Link>
+          </p>
+        ) : null}
         <p>
           Volumen total: <strong>{volumeLabel(data.total_volume_m3)}</strong> ·{" "}
           {data.pending_review > 0
@@ -95,7 +123,7 @@ export function RoomsPage({ moveId }: { moveId: string }) {
             : "sin objetos pendientes de revisión"}
         </p>
       </header>
-      <LiveStatus message={status} />
+      <LiveStatus message={status ?? notice} />
 
       <section aria-labelledby="habitaciones-titulo" className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">

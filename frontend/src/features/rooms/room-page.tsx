@@ -1,7 +1,7 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useEffect, useId, useMemo, useState } from "react";
 
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { LiveStatus } from "@/components/live-status";
@@ -24,17 +24,40 @@ import type { SaveResult } from "@/lib/inventory/save";
 import { plural, volumeLabel } from "@/lib/inventory/text";
 import { warningMessage } from "@/lib/inventory/warnings";
 import { ROOM_LABELS } from "@/lib/inventory/text";
+import { createLastRoom } from "@/lib/rooms/last-room";
+import { parseRoomTab, ROOM_TAB_LABELS, roomHref, type RoomTab } from "@/lib/rooms/tab";
 import { AddItemDialog } from "./add-item-dialog";
 import { AnalyzeRoomPanel } from "./analyze-room-panel";
 import { EditItemDialog } from "./edit-item-dialog";
 import { ItemGroups } from "./item-table";
 import { ProposalPanel } from "./proposal-panel";
 import { AssignDialog, CustomDialog } from "./resolve-dialogs";
+import { panelId, RoomTabs, tabId } from "./room-tabs";
+import { RoomSwitcher } from "./room-switcher";
+import { useRoomDraft, type RoomState } from "./use-room-draft";
 
-/** Detalle de una habitación: objetos por categoría, filtros, alta, edición y borrado. */
-export function RoomPage({ moveId, roomId }: { moveId: string; roomId: string }) {
+/**
+ * Detalle de una habitación (spec 12 §8): conmutador de habitaciones, pestañas «Objetos» y «Analizar
+ * con IA» (en la URL, `?tab=`), borrador recuperable de la propuesta y última habitación abierta.
+ * Se remonta al cambiar de mudanza o de habitación, así que nada del estado local se arrastra.
+ */
+export function RoomPage(props: { moveId: string; roomId: string }) {
+  return <RoomScreen key={`${props.moveId}:${props.roomId}`} {...props} />;
+}
+
+function RoomScreen({ moveId, roomId }: { moveId: string; roomId: string }) {
   const { api } = useApp();
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const urlTab = parseRoomTab(searchParams.get("tab"));
+  const [tab, setTab] = useState<RoomTab>(urlTab);
+  // La URL manda (atrás/adelante, enlaces): se sincroniza durante el render, no en un efecto
+  const [seenUrlTab, setSeenUrlTab] = useState(urlTab);
+  if (urlTab !== seenUrlTab) {
+    setSeenUrlTab(urlTab);
+    setTab(urlTab);
+  }
+  const tabsBase = useId();
   const room = useResource((signal) => api.getRoom(roomId, signal), roomId);
   const catalogRes = useResource((signal) => api.catalog(undefined, signal), "catalog");
   const [filters, setFilters] = useState(NO_FILTERS);
@@ -49,15 +72,37 @@ export function RoomPage({ moveId, roomId }: { moveId: string; roomId: string })
   const [dialogError, setDialogError] = useState<string | null>(null);
   const proposals = useProposals();
   const proposal = proposals.get(roomId);
-  const [analyzing, setAnalyzing] = useState(false);
   const [report, setReport] = useState<SaveResult | null>(null);
   const [resolving, setResolving] = useState<{ item: Item; action: "assign" | "custom" } | null>(null);
   useUnsavedGuard(proposal.entries.length > 0); // aviso al salir con la propuesta sin guardar
 
   const gone = room.error?.code === "NOT_FOUND";
+  // La habitación debe ser de ESTA mudanza: el id de la URL no es de confianza (A01)
+  const foreign = room.data !== null && room.data.move_id !== moveId;
+  const roomState: RoomState = gone || foreign ? "invalid" : room.data ? "ok" : "loading";
+  const draft = useRoomDraft(moveId, roomId, roomState);
+
   useEffect(() => {
-    if (gone) router.replace(`/moves/${encodeURIComponent(moveId)}`);
+    if (!gone) return;
+    createLastRoom().clear(moveId); // borrada (p. ej. desde otra pestaña): se descarta
+    router.replace(`/moves/${encodeURIComponent(moveId)}/rooms?aviso=habitacion-borrada`);
   }, [gone, router, moveId]);
+
+  // Última habitación abierta de esta mudanza (R8.3): solo conveniencia, validada al usarla
+  useEffect(() => {
+    if (roomState === "ok") createLastRoom().remember(moveId, roomId);
+  }, [roomState, moveId, roomId]);
+
+  const roomName = room.data?.name;
+  useEffect(() => {
+    if (roomName) document.title = `${roomName} · ${ROOM_TAB_LABELS[tab]}`; // R10.5
+  }, [roomName, tab]);
+
+  function selectTab(next: RoomTab) {
+    setTab(next);
+    const href = roomHref(moveId, roomId, next);
+    if (href) router.replace(href, { scroll: false });
+  }
 
   const catalog = useMemo(
     () => new Map<string, CatalogEntry>((catalogRes.data?.items ?? []).map((e) => [e.key, e])),
@@ -145,6 +190,7 @@ export function RoomPage({ moveId, roomId }: { moveId: string; roomId: string })
           ← Volver a la mudanza
         </Link>
       </p>
+      <RoomSwitcher moveId={moveId} roomId={roomId} tab={tab} />
       <header className="space-y-2">
         <h1 className="text-2xl font-bold">{data.name}</h1>
         <p className="text-sm text-slate-700">{ROOM_LABELS[data.room_type]}</p>
@@ -171,14 +217,6 @@ export function RoomPage({ moveId, roomId }: { moveId: string; roomId: string })
           </button>
           <button
             type="button"
-            onClick={() => setAnalyzing((open) => !open)}
-            aria-expanded={analyzing}
-            className="rounded border border-blue-800 px-3 py-2 font-medium text-blue-900 hover:bg-blue-50"
-          >
-            Analizar fotos
-          </button>
-          <button
-            type="button"
             onClick={() => {
               setRoomType(data.room_type);
               setRenaming(true);
@@ -201,65 +239,49 @@ export function RoomPage({ moveId, roomId }: { moveId: string; roomId: string })
       </header>
       <LiveStatus message={status} />
 
-      {analyzing ? (
-        <AnalyzeRoomPanel
-          roomType={data.room_type}
-          onAnalysis={(analysis: RoomAnalysis) => {
-            proposals.append(roomId, proposalFromAnalysis(analysis, () => crypto.randomUUID()), analysis.warnings);
-            setReport(null);
-            setStatus(`Foto analizada: ${plural(analysis.items.length, "objeto añadido", "objetos añadidos")} a la propuesta (sin guardar).`);
-          }}
-        />
-      ) : null}
-
-      {proposal.entries.length > 0 ? (
-        <ProposalPanel
-          roomId={roomId}
-          entries={proposal.entries}
-          warnings={proposal.warnings}
-          catalog={catalog}
-          onChange={(change) => proposals.update(roomId, change)}
-          onDiscardAll={() => {
-            proposals.clear(roomId);
-            setStatus("Propuesta descartada.");
-          }}
-          onSaved={(saved) => {
-            proposals.clear(roomId);
-            setReport(saved);
-            setStatus("Propuesta guardada en la habitación.");
-            room.reload();
-          }}
-        />
-      ) : null}
-
-      {report ? (
-        <section aria-labelledby="informe-titulo" className="space-y-2 rounded border border-green-800 bg-green-50 p-4 text-sm">
-          <h2 id="informe-titulo" className="font-semibold">
-            Resultado del guardado
-          </h2>
+      {draft.offer ? (
+        <div
+          role="status"
+          aria-label="Propuesta sin guardar"
+          className="space-y-2 rounded border-2 border-amber-800 bg-amber-50 p-3 text-sm text-slate-900"
+        >
           <p>
-            {plural(report.result.added, "objeto guardado", "objetos guardados")}
-            {report.result.replaced > 0 ? `, ${plural(report.result.replaced, "objeto de la IA reemplazado", "objetos de la IA reemplazados")}` : ""}
-            {report.result.kept_edited > 0 ? `, ${plural(report.result.kept_edited, "objeto editado respetado", "objetos editados respetados")}` : ""}.
+            <span aria-hidden="true">⚠ </span>
+            Hay una propuesta de IA sin guardar de esta habitación ({plural(draft.offer.entries.length, "objeto", "objetos")}).
+            Puedes recuperarla sin volver a analizar la foto, así que no gasta cuota.
           </p>
-          {report.result.warnings.length > 0 ? (
-            <ul className="list-disc pl-5 text-amber-900">
-              {report.result.warnings.map((w) => (
-                <li key={w}>Aviso: {warningMessage(w)}</li>
-              ))}
-            </ul>
-          ) : null}
-          {report.failed.length > 0 ? (
-            <div role="alert" className="font-medium text-red-900">
-              <p>
-                No se pudo marcar como personalizado: {report.failed.map((f) => f.name).join(", ")}. Se han guardado y siguen
-                en «sin catalogar»: resuélvelos desde la lista.
-              </p>
-            </div>
-          ) : null}
-        </section>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                draft.recover();
+                selectTab("analyze");
+                setStatus("Propuesta recuperada (sin guardar).");
+              }}
+              className="min-h-11 rounded bg-blue-800 px-4 py-2 font-medium text-white hover:bg-blue-900"
+            >
+              Recuperar propuesta
+            </button>
+            <button
+              type="button"
+              onClick={draft.discard}
+              className="min-h-11 rounded border border-slate-600 px-4 py-2 hover:bg-slate-100"
+            >
+              Eliminar borrador
+            </button>
+          </div>
+        </div>
       ) : null}
 
+      <RoomTabs base={tabsBase} active={tab} onSelect={selectTab} proposalPending={proposal.entries.length > 0} />
+
+      <div
+        role="tabpanel"
+        id={panelId(tabsBase, "objects")}
+        aria-labelledby={tabId(tabsBase, "objects")}
+        hidden={tab !== "objects"}
+        className="space-y-6"
+      >
       <form role="search" aria-label="Filtrar objetos" onSubmit={(e) => e.preventDefault()} className="grid gap-3 sm:grid-cols-3">
         <div className="space-y-1">
           <label htmlFor="filtro-texto" className="block text-sm font-medium">
@@ -332,6 +354,74 @@ export function RoomPage({ moveId, roomId }: { moveId: string; roomId: string })
           }}
         />
       )}
+
+      </div>
+
+      <div
+        role="tabpanel"
+        id={panelId(tabsBase, "analyze")}
+        aria-labelledby={tabId(tabsBase, "analyze")}
+        hidden={tab !== "analyze"}
+        className="space-y-6"
+      >
+      <AnalyzeRoomPanel
+        roomType={data.room_type}
+        onAnalysis={(analysis: RoomAnalysis) => {
+          proposals.append(roomId, proposalFromAnalysis(analysis, () => crypto.randomUUID()), analysis.warnings);
+          setReport(null);
+          setStatus(`Foto analizada: ${plural(analysis.items.length, "objeto añadido", "objetos añadidos")} a la propuesta (sin guardar).`);
+        }}
+      />
+
+      {proposal.entries.length > 0 ? (
+        <ProposalPanel
+          roomId={roomId}
+          entries={proposal.entries}
+          warnings={proposal.warnings}
+          catalog={catalog}
+          onChange={(change) => proposals.update(roomId, change)}
+          onDiscardAll={() => {
+            proposals.clear(roomId);
+            setStatus("Propuesta descartada.");
+          }}
+          onSaved={(saved) => {
+            proposals.clear(roomId);
+            setReport(saved);
+            setStatus("Propuesta guardada en la habitación.");
+            room.reload();
+          }}
+        />
+      ) : null}
+
+      {report ? (
+        <section aria-labelledby="informe-titulo" className="space-y-2 rounded border border-green-800 bg-green-50 p-4 text-sm">
+          <h2 id="informe-titulo" className="font-semibold">
+            Resultado del guardado
+          </h2>
+          <p>
+            {plural(report.result.added, "objeto guardado", "objetos guardados")}
+            {report.result.replaced > 0 ? `, ${plural(report.result.replaced, "objeto de la IA reemplazado", "objetos de la IA reemplazados")}` : ""}
+            {report.result.kept_edited > 0 ? `, ${plural(report.result.kept_edited, "objeto editado respetado", "objetos editados respetados")}` : ""}.
+          </p>
+          {report.result.warnings.length > 0 ? (
+            <ul className="list-disc pl-5 text-amber-900">
+              {report.result.warnings.map((w) => (
+                <li key={w}>Aviso: {warningMessage(w)}</li>
+              ))}
+            </ul>
+          ) : null}
+          {report.failed.length > 0 ? (
+            <div role="alert" className="font-medium text-red-900">
+              <p>
+                No se pudo marcar como personalizado: {report.failed.map((f) => f.name).join(", ")}. Se han guardado y siguen
+                en «sin catalogar»: resuélvelos desde la lista.
+              </p>
+            </div>
+          ) : null}
+        </section>
+      ) : null}
+
+      </div>
 
       {adding ? (
         <AddItemDialog

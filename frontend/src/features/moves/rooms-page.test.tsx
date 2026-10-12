@@ -6,6 +6,8 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { seriousViolations } from "@/test/axe";
 import { API, apps, errorBody, renderPrivate, resetNav, router } from "@/test/helpers";
 import { server } from "@/test/server";
+import { createLastRoom, LAST_ROOM_PREFIX } from "@/lib/rooms/last-room";
+import { nav } from "@/test/helpers";
 import { RoomsPage } from "./rooms-page";
 
 const room = (id: string, name: string, over: Record<string, unknown> = {}) => ({
@@ -380,5 +382,61 @@ describe("añadir habitación", () => {
     renderPrivate(<RoomsPage moveId="m1" />);
     await userEvent.click(await screen.findByRole("button", { name: "Añadir habitación" }));
     expect(await seriousViolations(screen.getByRole("dialog"))).toEqual([]);
+  });
+});
+
+
+describe("Continuar en la última habitación y aviso de habitación borrada (spec 12 R8.3)", () => {
+  const MOVE = "11111111-1111-4111-8111-111111111111";
+  const R1 = "55555555-5555-4555-8555-555555555555";
+  const R2 = "66666666-6666-4666-8666-666666666666";
+  const rooms = () => [room(R1, "Salón"), room(R2, "Cocina")];
+  function serveMove() {
+    server.use(http.get(`${API}/moves/${MOVE}`, () => HttpResponse.json({ ...detail(rooms()), id: MOVE })));
+  }
+  beforeEach(() => {
+    localStorage.clear();
+    nav.search = "";
+  });
+
+  it("R8.3: con una última habitación válida aparece un enlace secundario «Continuar en {habitación}»", async () => {
+    createLastRoom().remember(MOVE, R2);
+    serveMove();
+    renderPrivate(<RoomsPage moveId={MOVE} />);
+    const link = await screen.findByRole("link", { name: "Continuar en Cocina" });
+    expect(link).toHaveAttribute("href", `/moves/${MOVE}/rooms/${R2}`);
+    expect(link).toHaveClass("min-h-11");
+    expect(link).not.toHaveAttribute("data-primary"); // secundario
+  });
+
+  it("A01: si la guardada ya no existe en la mudanza (borrada o ajena) no hay enlace y se limpia", async () => {
+    createLastRoom().remember(MOVE, "77777777-7777-4777-8777-777777777777");
+    serveMove();
+    renderPrivate(<RoomsPage moveId={MOVE} />);
+    await screen.findByRole("heading", { level: 1, name: "Habitaciones" });
+    expect(screen.queryByRole("link", { name: /^Continuar en/ })).toBeNull();
+    expect(localStorage.getItem(`${LAST_ROOM_PREFIX}${MOVE}`)).toBeNull();
+  });
+
+  it("sin nada guardado o sin habitaciones (CL3): no hay enlace", async () => {
+    serveMove();
+    renderPrivate(<RoomsPage moveId={MOVE} />);
+    await screen.findByRole("heading", { level: 1, name: "Habitaciones" });
+    expect(screen.queryByRole("link", { name: /^Continuar en/ })).toBeNull();
+  });
+
+  it("una habitación borrada desde otra pestaña aterriza aquí con un aviso (?aviso=habitacion-borrada)", async () => {
+    nav.search = "aviso=habitacion-borrada";
+    serveMove();
+    renderPrivate(<RoomsPage moveId={MOVE} />);
+    expect(await screen.findByText("La habitación ya no existe: se ha borrado desde otra pestaña o dispositivo.")).toBeInTheDocument();
+  });
+
+  it("un valor de aviso desconocido se ignora (lista cerrada)", async () => {
+    nav.search = "aviso=<script>";
+    serveMove();
+    renderPrivate(<RoomsPage moveId={MOVE} />);
+    await screen.findByRole("heading", { level: 1, name: "Habitaciones" });
+    expect(screen.queryByText(/ya no existe/)).toBeNull();
   });
 });

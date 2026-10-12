@@ -148,7 +148,7 @@ describe("Pestañas «Objetos» / «Analizar con IA» (R8.2; WAI-ARIA tabs; ?tab
   it("el panel «Analizar con IA» no está visible en «Objetos» (formulario de foto oculto)", async () => {
     mount();
     await tabs();
-    expect(screen.queryByLabelText(/foto de la habitación/i)).toBeNull();
+    expect(screen.getByLabelText(/foto de la habitación/i)).not.toBeVisible(); // montado (conserva la foto elegida) pero oculto
   });
 
   it("?tab=analyze abre la pestaña de análisis", async () => {
@@ -220,9 +220,9 @@ describe("Pestañas «Objetos» / «Analizar con IA» (R8.2; WAI-ARIA tabs; ?tab
     vi.stubGlobal("matchMedia", (query: string) => ({ matches: query.includes("coarse"), media: query, addEventListener() {}, removeEventListener() {} }));
     nav.search = "tab=analyze";
     mount();
-    expect(await screen.findByRole("button", { name: "Hacer foto" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Hacer foto de la habitación" })).toBeInTheDocument();
     expect(screen.getByTestId("room-photo-camera-input")).toHaveAttribute("capture", "environment");
-    expect(screen.getByRole("button", { name: /galería/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Elegir foto de la galería" })).toBeInTheDocument();
     vi.unstubAllGlobals();
   });
 
@@ -432,7 +432,7 @@ describe("Recuperar la propuesta de IA tras recargar (R6.4; AC-16, AC-17; CL7)",
     apps.splice(0).forEach((a) => a.session.dispose());
     loggedIn();
     mount();
-    await userEvent.click(within(await recover()).getByRole("button", { name: "Descartar propuesta" }));
+    await userEvent.click(within(await recover()).getByRole("button", { name: "Eliminar borrador" }));
     await waitFor(() => expect(draftKeys()).toEqual([]));
     expect(screen.queryByRole("heading", { name: /Propuesta del análisis/ })).toBeNull();
     expect(screen.queryByRole("status", { name: "Propuesta sin guardar" })).toBeNull();
@@ -442,8 +442,8 @@ describe("Recuperar la propuesta de IA tras recargar (R6.4; AC-16, AC-17; CL7)",
     mount();
     const user = await analyze();
     await waitFor(() => expect(draftKeys()).toHaveLength(1));
-    await user.click(screen.getByRole("button", { name: /Descartar (toda|todo)/ }));
-    await user.click(await screen.findByRole("button", { name: /^Descartar/, hidden: false }).catch(() => screen.getByRole("button", { name: "Descartar propuesta" })));
+    await user.click(screen.getByRole("button", { name: "Descartar la propuesta" }));
+    await user.click(within(await screen.findByRole("dialog", { name: "Descartar la propuesta" })).getByRole("button", { name: "Descartar propuesta" }));
     await waitFor(() => expect(draftKeys()).toEqual([]));
   });
 

@@ -82,7 +82,8 @@ export function NavigationGuardProvider({ children }: { children: ReactNode }) {
         >
           <p>
             Has analizado fotos y la propuesta aún no está guardada en la habitación. Si sales, seguirá en esta
-            sesión mientras no recargues la página ni cierres sesión; el análisis ya ha consumido cuota.
+            sesión y, si recargas la página, podrás recuperarla en esta pestaña; si cierras sesión se perderá. El
+            análisis ya ha consumido cuota.
           </p>
         </ConfirmDialog>
       ) : null}

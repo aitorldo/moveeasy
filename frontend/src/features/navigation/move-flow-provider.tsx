@@ -7,6 +7,7 @@ import { useApp, useSession } from "@/features/auth/session-context";
 import { ApiError } from "@/lib/api/errors";
 import { notifyMovesChanged } from "@/lib/navigation/moves-changed";
 import { toFlowData, type FlowData } from "@/lib/navigation/steps";
+import type { RoomRef } from "@/lib/rooms/last-room";
 
 export type FlowStatus = "idle" | "loading" | "ready" | "notFound" | "error";
 
@@ -16,6 +17,8 @@ interface FlowValue {
   data: FlowData | null;
   /** Ruta con la que se cargó `data`: sirve para no actuar con datos de otra pantalla */
   loadedFor: string | null;
+  /** Habitaciones de la mudanza (id y nombre), de la MISMA carga: alimentan el conmutador sin N+1 */
+  rooms: RoomRef[] | null;
   reload: () => void;
   /** Pide la carga si aún no se ha hecho (modo perezoso: p. ej. al abrir el desplegable) */
   ensure: () => void;
@@ -41,6 +44,7 @@ interface Loaded {
   forMove: string;
   status: "ready" | "notFound" | "error";
   data: FlowData | null;
+  rooms: RoomRef[] | null;
   loadedFor: string;
 }
 
@@ -95,13 +99,19 @@ export function MoveFlowProvider({
     ])
       .then(([move, hasBudgetInputs, hasPlanner]) => {
         if (signal.aborted) return;
-        setLoaded({ forMove: moveId, status: "ready", data: toFlowData(move, hasBudgetInputs, hasPlanner), loadedFor: pathname });
+        setLoaded({
+          forMove: moveId,
+          status: "ready",
+          data: toFlowData(move, hasBudgetInputs, hasPlanner),
+          rooms: move.rooms.map((room) => ({ id: room.id, name: room.name })),
+          loadedFor: pathname,
+        });
       })
       .catch((error: unknown) => {
         if (signal.aborted) return;
         if (isCode(error, "NOT_FOUND")) {
           // Inexistente, borrada o ajena (la API no distingue): ni datos ni estados (A01)
-          setLoaded({ forMove: moveId, status: "notFound", data: null, loadedFor: pathname });
+          setLoaded({ forMove: moveId, status: "notFound", data: null, rooms: null, loadedFor: pathname });
           notifyMovesChanged(); // la cabecera revalida y limpia lastMove (CL9)
           return;
         }
@@ -109,6 +119,7 @@ export function MoveFlowProvider({
           forMove: moveId,
           status: "error",
           data: current?.forMove === moveId ? current.data : null,
+          rooms: current?.forMove === moveId ? current.rooms : null,
           loadedFor: pathname,
         }));
       });
@@ -120,8 +131,8 @@ export function MoveFlowProvider({
 
   const value = useMemo<FlowValue>(() => {
     const own = authenticated && moveId !== null && loaded?.forMove === moveId ? loaded : null;
-    if (own) return { status: own.status, data: own.data, loadedFor: own.loadedFor, reload, ensure };
-    return { status: active ? "loading" : "idle", data: null, loadedFor: null, reload, ensure };
+    if (own) return { status: own.status, data: own.data, rooms: own.rooms, loadedFor: own.loadedFor, reload, ensure };
+    return { status: active ? "loading" : "idle", data: null, rooms: null, loadedFor: null, reload, ensure };
   }, [authenticated, moveId, loaded, active, reload, ensure]);
 
   return <FlowContext value={value}>{children}</FlowContext>;
@@ -131,4 +142,9 @@ export function useMoveFlow(): FlowValue {
   const value = useContext(FlowContext);
   if (!value) throw new Error("useMoveFlow debe usarse dentro de <MoveFlowProvider>");
   return value;
+}
+
+/** Como `useMoveFlow`, pero `null` fuera de un proveedor (pantallas que funcionan sin el flujo). */
+export function useOptionalMoveFlow(): FlowValue | null {
+  return useContext(FlowContext);
 }

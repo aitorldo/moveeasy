@@ -8,20 +8,23 @@ import { parseRoute } from "@/lib/navigation/breadcrumbs";
 const GIVE_UP_MS = 5000;
 
 /**
- * Al cambiar de paso, el foco pasa al `h1` de la nueva pantalla (spec 12, R10.5; AC-25). No actúa en
- * la carga inicial ni al moverse dentro del mismo paso. El `h1` puede no existir aún (la pantalla
+ * Al cambiar de paso o de habitación, el foco pasa al `h1` de la nueva pantalla (spec 12, R10.5; AC-25).
+ * No actúa en la carga inicial ni al moverse dentro del mismo paso (salvo de una habitación a otra). El `h1` puede no existir aún (la pantalla
  * está cargando datos): se espera a que aparezca, con un tope. Se difiere un instante para ir
  * DESPUÉS de `AppShell`, que al cambiar de ruta deja el foco en `<main>` (RN-13).
  */
 export function useFocusHeadingOnStep(): void {
   const pathname = usePathname();
-  const step = parseRoute(pathname).step;
-  const previous = useRef(step);
+  const { step, roomId } = parseRoute(pathname);
+  // Cambiar de paso, o de habitación dentro de las habitaciones (R10.5 en la fase F), mueve el foco
+  const place = `${step ?? ""}:${roomId ?? ""}`;
+  const previous = useRef({ step, roomId });
 
   useEffect(() => {
     const before = previous.current;
-    previous.current = step;
-    if (step === null || before === step) return;
+    previous.current = { step, roomId };
+    const switchedRoom = before.roomId !== null && roomId !== null && before.roomId !== roomId;
+    if (step === null || (before.step === step && !switchedRoom)) return;
 
     const main = document.querySelector("main");
     if (!main) return;
@@ -53,5 +56,6 @@ export function useFocusHeadingOnStep(): void {
       clearTimeout(giveUp);
       observer?.disconnect();
     };
-  }, [step]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `place` resume (step, roomId)
+  }, [place]);
 }

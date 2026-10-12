@@ -41,6 +41,15 @@ describe("Foco al h1 al cambiar de paso (R10.5, AC-25)", () => {
     await waitFor(() => expect(screen.getByRole("heading", { level: 1 })).toHaveFocus());
   });
 
+  it("R10.5 (fase F): al cambiar de habitación (/rooms/A → /rooms/B) el foco pasa al h1 de la nueva", async () => {
+    nav.pathname = `/moves/${M}/rooms/55555555-5555-4555-8555-555555555555`;
+    const { rerender } = render(<Harness />);
+    expect(screen.getByRole("heading", { level: 1 })).not.toHaveFocus();
+    nav.pathname = `/moves/${M}/rooms/66666666-6666-4666-8666-666666666666`;
+    rerender(<Harness />);
+    await waitFor(() => expect(screen.getByRole("heading", { level: 1 })).toHaveFocus());
+  });
+
   it("no mueve el foco al navegar dentro del mismo paso (p. ej. de /rooms a /rooms/[roomId])", async () => {
     nav.pathname = `/moves/${M}/rooms`;
     const { rerender } = render(<Harness />);

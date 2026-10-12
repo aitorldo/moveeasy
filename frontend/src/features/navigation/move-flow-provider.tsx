@@ -3,20 +3,22 @@
 import { usePathname } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 
-import { useApp } from "@/features/auth/session-context";
+import { useApp, useSession } from "@/features/auth/session-context";
 import { ApiError } from "@/lib/api/errors";
 import { notifyMovesChanged } from "@/lib/navigation/moves-changed";
 import { toFlowData, type FlowData } from "@/lib/navigation/steps";
 
-export type FlowStatus = "loading" | "ready" | "notFound" | "error";
+export type FlowStatus = "idle" | "loading" | "ready" | "notFound" | "error";
 
 interface FlowValue {
   status: FlowStatus;
-  /** Último estado conocido. Un fallo posterior NO lo borra (CL12). */
+  /** Último estado conocido DE ESTA mudanza. Un fallo posterior NO lo borra (CL12). */
   data: FlowData | null;
   /** Ruta con la que se cargó `data`: sirve para no actuar con datos de otra pantalla */
   loadedFor: string | null;
   reload: () => void;
+  /** Pide la carga si aún no se ha hecho (modo perezoso: p. ej. al abrir el desplegable) */
+  ensure: () => void;
 }
 
 const FlowContext = createContext<FlowValue | null>(null);
@@ -34,24 +36,56 @@ async function exists(load: () => Promise<unknown>, missingCode: string): Promis
   }
 }
 
+interface Loaded {
+  /** Mudanza a la que pertenecen estos datos: nunca se enseñan con otra (A01) */
+  forMove: string;
+  status: "ready" | "notFound" | "error";
+  data: FlowData | null;
+  loadedFor: string;
+}
+
 /**
- * Único punto de carga de los datos del stepper (spec 12, §6; CL8): mudanza, presupuesto guardado y
- * planificador, en paralelo, UNA vez por cambio de ruta (el layout de `/moves/[id]` persiste entre
- * pasos). Lo que devuelve la API es la única fuente: ante un 404 no hay datos que pintar (A01) y se
- * avisa a la cabecera para que limpie la última mudanza (CL9). Un fallo de red conserva el último
- * estado (CL12).
+ * Único punto de carga del estado de los pasos (spec 12 §6, R5.14; CL8): mudanza, presupuesto guardado
+ * y planificador, en paralelo, una vez por cambio de ruta. Lo leen el stepper, el aviso del paso y el
+ * desplegable de la cabecera, así que vive en `AppShell`, por encima de todas las pantallas.
+ *
+ * - `moveId = null`: sin mudanza, nada que cargar.
+ * - `eager`: dentro de `/moves/[id]/*` carga siempre; fuera (Inicio, Cuenta) es perezoso y solo carga
+ *   cuando alguien llama a `ensure()`, de modo que no hay peticiones que nadie pidió.
+ * - Con un 404 no hay datos que pintar (A01) y se avisa a la cabecera para limpiar `lastMove` (CL9).
+ *   Un fallo de red conserva el último estado (CL12). Al perder la sesión se descarta todo (A07).
  */
-export function MoveFlowProvider({ moveId, children }: { moveId: string; children: ReactNode }) {
+export function MoveFlowProvider({
+  moveId,
+  eager = true,
+  children,
+}: {
+  moveId: string | null;
+  eager?: boolean;
+  children: ReactNode;
+}) {
   const { api } = useApp();
+  const { state: session } = useSession();
   const pathname = usePathname();
+  const authenticated = session.status === "authenticated";
   const [reloads, setReloads] = useState(0);
-  const [state, setState] = useState<{
-    status: FlowStatus;
-    data: FlowData | null;
-    loadedFor: string | null;
-  }>({ status: "loading", data: null, loadedFor: null });
+  const [wantedFor, setWantedFor] = useState<string | null>(null);
+  const [loaded, setLoaded] = useState<Loaded | null>(null);
+
+  // Al perder la sesión se descarta lo cargado (se ajusta durante el render, no en un efecto)
+  const [wasAuthenticated, setWasAuthenticated] = useState(authenticated);
+  if (authenticated !== wasAuthenticated) {
+    setWasAuthenticated(authenticated);
+    if (!authenticated) {
+      setLoaded(null);
+      setWantedFor(null);
+    }
+  }
+
+  const active = authenticated && moveId !== null && (eager || wantedFor === moveId);
 
   useEffect(() => {
+    if (!active || moveId === null) return;
     const controller = new AbortController();
     const { signal } = controller;
     Promise.all([
@@ -61,24 +95,35 @@ export function MoveFlowProvider({ moveId, children }: { moveId: string; childre
     ])
       .then(([move, hasBudgetInputs, hasPlanner]) => {
         if (signal.aborted) return;
-        const data = toFlowData(move, hasBudgetInputs, hasPlanner);
-        setState({ status: "ready", data, loadedFor: pathname });
+        setLoaded({ forMove: moveId, status: "ready", data: toFlowData(move, hasBudgetInputs, hasPlanner), loadedFor: pathname });
       })
       .catch((error: unknown) => {
         if (signal.aborted) return;
         if (isCode(error, "NOT_FOUND")) {
           // Inexistente, borrada o ajena (la API no distingue): ni datos ni estados (A01)
-          setState({ status: "notFound", data: null, loadedFor: pathname });
-          notifyMovesChanged(); // la cabecera revalida y limpia lastMoveId (CL9)
+          setLoaded({ forMove: moveId, status: "notFound", data: null, loadedFor: pathname });
+          notifyMovesChanged(); // la cabecera revalida y limpia lastMove (CL9)
           return;
         }
-        setState((current) => ({ ...current, status: "error", loadedFor: pathname }));
+        setLoaded((current) => ({
+          forMove: moveId,
+          status: "error",
+          data: current?.forMove === moveId ? current.data : null,
+          loadedFor: pathname,
+        }));
       });
     return () => controller.abort();
-  }, [api, moveId, pathname, reloads]);
+  }, [api, active, moveId, pathname, reloads]);
 
   const reload = useCallback(() => setReloads((n) => n + 1), []);
-  const value = useMemo(() => ({ ...state, reload }), [state, reload]);
+  const ensure = useCallback(() => setWantedFor(moveId), [moveId]);
+
+  const value = useMemo<FlowValue>(() => {
+    const own = authenticated && moveId !== null && loaded?.forMove === moveId ? loaded : null;
+    if (own) return { status: own.status, data: own.data, loadedFor: own.loadedFor, reload, ensure };
+    return { status: active ? "loading" : "idle", data: null, loadedFor: null, reload, ensure };
+  }, [authenticated, moveId, loaded, active, reload, ensure]);
+
   return <FlowContext value={value}>{children}</FlowContext>;
 }
 

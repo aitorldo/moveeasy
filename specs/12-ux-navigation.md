@@ -2,13 +2,15 @@
 
 | Campo | Valor |
 |---|---|
-| Estado | Aprobada para las fases A y C (§15); las demás, borrador |
+| Estado | En implementación (fases A–E hechas; F en curso) |
 | Fecha | 2026-10-12 |
-| Afecta a | Frontend (rutas, cabecera, stepper, Inicio). Backend: solo fase E (opcional) |
+| Afecta a | Frontend (rutas, cabecera, stepper, Inicio, habitación). Backend: solo fase F (`moves.updated_at` refleja la actividad, R5.12) |
 | Relacionada con | Specs 04 (frontend; enmendada su RN-1), 09 (planificador), 11 (presupuesto) |
 | Fuera de esta spec | Perfil de mudanza compartido (`MoveProfile`) y borrador de propuestas IA en servidor → iteración 2 |
 
 ### Changelog
+
+- **v0.5 (2026-10-13)**: fase F. Añade R5.12 (mudanza por defecto = la modificada más recientemente), R5.13 (desplegable de la cabecera con acceso directo a los pasos) y R5.14 (origen del estado de los pasos), AC-28 a AC-31, CL13 y CL14, y la fila F de §15. Se numeran R5.12–R5.14 porque R5.8–R5.11 ya existían desde la fase C. «Modificada» = actividad: `moves.updated_at` se actualiza también al crear, editar o borrar habitaciones y objetos o importar una propuesta (antes solo al renombrar o cambiar la fecha). Sustituye la decisión de la fase E de mostrar «Elige una mudanza» cuando hay mudanzas pero ninguna última abierta válida: ahora Inicio muestra el resumen de la mudanza por defecto; «Elige una mudanza» solo queda para el fallo del listado (CL13).
 
 - **v0.4 (2026-10-12)**: fase E. Datos de Inicio con las llamadas existentes (decisión abierta nº 1): 4 peticiones paralelas para la mudanza activa (`GET /moves/{id}`, `/packing-plan`, `/budget`, `/planner/progress`) y ninguna para las demás; `budget` 200/404 y `progress` 200/404 sustituyen a `budget/inputs` y `planner` para saber qué pasos están completos, con una 5.ª petición puntual solo si fallan de verdad. Sin endpoint `summary`. «Cajas estimadas» = suma de `boxes_planned` del plan de cajas (sin fórmula en el frontend). «Rango de presupuesto» = mínimo más bajo y máximo más alto de los escenarios disponibles. Caso no cubierto: hay mudanzas pero `lastMove` no vale → «Elige una mudanza» con la lista y «Nueva mudanza» (no se elige ninguna). Lista de mudanzas compartida con la cabecera.
 - **v0.3 (2026-10-12)**: fase B. El flag de diagnóstico NO puede comprobarse en servidor: `POST /api/v1/rooms/analyze` es un único endpoint sin estado (lo usan `/analyze` y «Analizar fotos» de la habitación) y no distingue el origen. §11 se corrige: el control de coste es autenticación + cuota + límites + tope global (spec 03b) y el flag solo gobierna la pantalla `/analyze` (build + redirección en el servidor Next). Se absorbe `ManualRoomForm` como «Objetos iniciales» opcionales de *Añadir habitación* (§4, fila del paso 1) y se limpia el catálogo de ayudas (1.4.0).
@@ -78,14 +80,18 @@ Hoy la navegación es plana y global, con flujos duplicados (`/analyze` y `/pack
 - R5.1 La cabecera muestra: logo · selector de mudanza activa · Cuenta · Cerrar sesión.
 - R5.2 Sin mudanzas: el selector es el enlace «Crear mi primera mudanza».
 - R5.3 Dentro de `/moves/[id]/*` la mudanza activa es la de la URL y se guarda como «última abierta» en `localStorage` (clave `moveeasy.lastMoveId`).
-- R5.4 Fuera de una mudanza (Inicio, Cuenta), la activa es la última abierta, **si la API confirma que existe y pertenece al usuario**.
+- R5.4 Fuera de una mudanza (Inicio, Cuenta), la activa es la última abierta, **si la API confirma que existe y pertenece al usuario**. Si no hay última abierta válida, se aplica R5.12.
 - R5.5 Si el id guardado no es válido (404/403), se descarta en silencio y se muestra el selector.
 - R5.6 Migas en escritorio: `Mudanzas › {mudanza} › {paso} › {habitación}`. En móvil: solo el nivel superior, `‹ {mudanza}`.
 - R5.7 Crear una mudanza redirige a `/moves/[id]/rooms` (corrige P7). *(Fase D: depende de la ruta `/rooms`.)*
-- R5.8 El selector es un desplegable: botón con el nombre de la mudanza activa (truncado con elipsis y tooltip) que lista las mudanzas del usuario, con «Ver todas las mudanzas» (`/moves`) y «Nueva mudanza». Con mudanzas pero sin activa, el botón dice «Elegir mudanza». La cabecera sustituye los enlaces «Inicio», «Mudanzas», «Analizar habitación» y «Cajas y materiales»; el logo lleva a Inicio. `/analyze` y `/packing` siguen existiendo hasta la fase B y se alcanzan desde Inicio.
+- R5.8 *(ampliada por R5.13)* El selector es un desplegable: botón con el nombre de la mudanza activa (truncado con elipsis y tooltip) que lista las mudanzas del usuario, con «Ver todas las mudanzas» (`/moves`) y «Nueva mudanza». Con mudanzas pero sin activa, el botón dice «Elegir mudanza». La cabecera sustituye los enlaces «Inicio», «Mudanzas», «Analizar habitación» y «Cajas y materiales»; el logo lleva a Inicio. `/analyze` y `/packing` siguen existiendo hasta la fase B y se alcanzan desde Inicio.
 - R5.9 Si la mudanza de la URL no existe o no es del usuario (404 de la API, que no distingue ambos casos), la pantalla permanece en la ruta, muestra «Mudanza no encontrada» con un enlace a `/moves`, no se guarda como última abierta y la cabecera muestra el selector sin activa. Sustituye a la redirección automática actual.
 - R5.10 La cabecera valida el id guardado con `GET /api/v1/moves` (lista del propio usuario, acotada por `max_moves_per_user`): solo es válido si figura en ella. Se borra `moveeasy.lastMoveId` al cerrar sesión, al caducar o perder la sesión (incluida la propagada desde otra pestaña) y al detectar que ya no es válido. Un error de red no lo borra.
 - R5.11 Excepción acotada a la RN-1 de la spec 04: `moveeasy.lastMoveId` (un UUID, sin datos de sesión ni del usuario) es la única clave permitida en `localStorage`. Un test E2E sigue exigiendo que `sessionStorage` y las cookies legibles estén vacíos y que `localStorage` no contenga nada más.
+
+- R5.12 Si no hay última abierta válida y el usuario tiene mudanzas, la activa por defecto es la **modificada más recientemente** según la API (empate: la creada más recientemente). Así Inicio siempre puede mostrar el resumen. «Modificada» incluye renombrar o cambiar la fecha y también la **actividad sobre su contenido** (crear, editar o borrar habitaciones y objetos, e importar una propuesta): el servidor actualiza `updated_at` de la mudanza en esas operaciones. La elección por defecto no se guarda como «última abierta» hasta que el usuario entra en una mudanza. Solo si falla la carga del listado se muestra el estado de error recuperable (CL13).
+- R5.13 El selector de la cabecera es un desplegable (escritorio y móvil) que permite moverse sin pasar por pantallas intermedias. Contiene: (a) los 4 pasos de la mudanza activa como enlaces directos a `/moves/{activa}/{paso}`, con su estado en texto e icono, accesibles desde cualquier pantalla (Inicio, Cuenta u otro paso) y nunca bloqueados; (b) las otras mudanzas (nombre y fecha): elegir una lleva a su paso recomendado; (c) «Todas mis mudanzas» (`/moves`); (d) «Nueva mudanza». Es un botón de disclosure con una lista de enlaces (no `role="menu"`).
+- R5.14 El estado de los pasos del desplegable sale del mismo punto de carga que el stepper y el resumen de Inicio, sin peticiones propias adicionales. De las otras mudanzas solo se muestran nombre y fecha (sin N+1). Los cambios sin guardar pasan por `NavigationGuard`. Elegir otra mudanza actualiza «última abierta».
 
 ## 6. Stepper (dentro de `/moves/[id]/*`)
 
@@ -127,7 +133,7 @@ Redirige al primer paso no completado en el orden 1→4. Si todos están complet
 
 **Sin mudanzas:** tutorial de 3 pasos (Crea → Añade habitaciones y fotos → Calcula y planifica) + botón primario «Nueva mudanza».
 
-**Con mudanza activa:**
+**Con mudanza activa** (la última abierta válida o, si no la hay, la modificada más recientemente, R5.12; «Elige una mudanza» solo si falla el listado):
 - Tarjeta de resumen: nombre, fecha, días restantes, m³ totales, objetos pendientes de revisión, cajas estimadas, rango de presupuesto, % de checklist.
 - Un único CTA primario: «Continuar: {paso recomendado}».
 - Cuota de análisis visible (lateral en escritorio, bajo la tarjeta en móvil).
@@ -202,6 +208,8 @@ Si se opta por la 2: caso de uso `GetMoveSummary` en `application`, que solo orq
 | CL10 | Nombre de mudanza/habitación muy largo | Se trunca con elipsis y tooltip; no rompe el layout en 360 px |
 | CL11 | Dos pestañas con mudanzas distintas | Cada una usa su URL; `lastMoveId` es solo la última escrita |
 | CL12 | Pérdida de red al cambiar de paso | Mensaje de error recuperable; el stepper no cambia de estado |
+| CL13 | El usuario tiene mudanzas pero falla la carga del listado | Error recuperable con «Reintentar»; no se muestra «sin mudanzas» ni el tutorial |
+| CL14 | Dos mudanzas con la misma fecha de modificación | Gana la creada más recientemente |
 
 ## 13. Criterios de aceptación
 
@@ -248,6 +256,12 @@ Formato Dado / Cuando / Entonces. Cada criterio mapea a uno o más tests (§14).
 - **AC-26** Cero violaciones críticas/serias de axe en cada pantalla del flujo a 360 y 1280 px.
 - **AC-27** El contraste cumple AA en estados del stepper y avisos.
 
+**Mudanza por defecto y desplegable de la cabecera**
+- **AC-28** Dado un usuario con mudanzas y sin última abierta válida, cuando entra en Inicio, entonces se muestra el resumen de la mudanza modificada más recientemente (R5.12).
+- **AC-29** Dada una mudanza activa, cuando se abre el desplegable de la cabecera desde cualquier pantalla, entonces lista los 4 pasos con su estado y cada uno navega directamente a `/moves/{id}/{paso}`.
+- **AC-30** El desplegable es operable por teclado (Enter/Espacio abre, Escape cierra y devuelve el foco al botón), tiene etiqueta accesible, objetivos ≥ 44×44 px y funciona sin scroll horizontal a 360 y 1280 px.
+- **AC-31** Dado el desplegable, cuando se elige otra mudanza, entonces se navega a su paso recomendado y se actualiza «última abierta»; con cambios sin guardar se muestra la confirmación de `NavigationGuard`.
+
 ## 14. Plan de tests (junto al código)
 
 | Nivel | Qué | Cubre |
@@ -273,8 +287,9 @@ Formato Dado / Cuando / Entonces. Cada criterio mapea a uno o más tests (§14).
 | D | Stepper, Anterior/Siguiente, ruta `/rooms` (§4, §6) | Medio |
 | B | Retirar `/analyze` y `/packing` del menú + redirecciones; absorber `ManualRoomForm`; eliminar `PlanProvider` | Medio |
 | E | Inicio con resumen (§7) | Medio |
+| F | Pantalla de habitación: conmutador de habitaciones y pestañas Objetos / Analizar con IA (§8); recuperación de propuesta IA desde `sessionStorage` (R6.4); tabla de objetos en tarjetas y subida de foto con cámara en móvil (§9); desplegable de la cabecera con acceso directo a los pasos (R5.13, R5.14); mudanza por defecto = última modificada (R5.12) | Medio (cambio de backend mínimo: `moves.updated_at` refleja la actividad) |
 
-Orden: **A → C → D → B → E**. Iteración 2: `MoveProfile` (persistir `content_level`, compartir preguntas presupuesto → planificador; cambia specs 09 y 11) y borrador de propuesta IA en servidor.
+Orden: **A → C → D → B → E → F**. Iteración 2: `MoveProfile` (persistir `content_level`, compartir preguntas presupuesto → planificador; cambia specs 09 y 11) y borrador de propuesta IA en servidor.
 
 ## 16. Preguntas abiertas
 

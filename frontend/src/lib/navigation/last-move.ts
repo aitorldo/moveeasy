@@ -20,6 +20,8 @@ export interface StorageLike {
 export interface MoveRef {
   id: string;
   name: string;
+  /** Fecha de la mudanza (AAAA-MM-DD) si la lista la trae; Inicio la muestra en «Otras mudanzas» */
+  moveDate?: string | null;
 }
 
 export interface LastMoveStore {

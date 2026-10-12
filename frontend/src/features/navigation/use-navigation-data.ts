@@ -71,7 +71,7 @@ export function useNavigationData(): NavigationData {
       .listMoves(controller.signal)
       .then((list) => {
         if (controller.signal.aborted) return;
-        const refs = list.map((m) => ({ id: m.id, name: m.name }));
+        const refs = list.map((m) => ({ id: m.id, name: m.name, moveDate: m.move_date }));
         setMoves(refs);
         setResolved({ urlMoveId, ...resolveActiveMove({ moves: refs, urlMoveId, store }) });
       })

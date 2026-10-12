@@ -115,7 +115,7 @@ export function buildMoveSummary(raw: SummaryRaw, now: Date): MoveSummary {
 
   return {
     name: data?.name ?? null,
-    date: data ? dateField(data.move_date, now) : { text: "No disponible", daysText: null, state: "none" },
+    date: data ? dateField(data.move_date, now) : { text: move.status === "loading" ? "Cargando…" : "No disponible", daysText: null, state: "none" },
     volume: moveField((m) => ({ state: "ok", text: volumeLabel(m.total_volume_m3) })),
     pending: moveField((m) => ({
       state: "ok",

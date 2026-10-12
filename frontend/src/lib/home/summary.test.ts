@@ -179,6 +179,12 @@ describe("buildMoveSummary: bloques ausentes o caídos (CL12)", () => {
     expect([s.boxes.state, s.budget.state, s.checklist.state]).toEqual(["loading", "loading", "loading"]);
   });
 
+  it("la propia mudanza cargando: la fecha dice «Cargando…», no «No disponible»", () => {
+    const s = buildMoveSummary({ ...full, move: { status: "loading" } }, NOW);
+    expect(s.date.text).toBe("Cargando…");
+    expect(s.volume.state).toBe("loading");
+  });
+
   it("la propia mudanza caída: sin nombre ni CTA (la pantalla ofrece «Reintentar»)", () => {
     const s = buildMoveSummary({ ...full, move: failed }, NOW);
     expect(s.name).toBeNull();

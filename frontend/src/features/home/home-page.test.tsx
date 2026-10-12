@@ -74,7 +74,8 @@ beforeEach(() => {
     http.get(`${API}/moves`, () => HttpResponse.json(world.moves)),
     http.get(`${API}/moves/:id`, ({ params }) => {
       count(`move:${params.id}`);
-      return world.moveStatus === 200 ? HttpResponse.json(world.move) : HttpResponse.json(errorBody("NOT_FOUND"), { status: world.moveStatus });
+      if (world.moveStatus === 200) return HttpResponse.json(world.move);
+      return HttpResponse.json(errorBody(world.moveStatus === 404 ? "NOT_FOUND" : "SERVICE_UNAVAILABLE"), { status: world.moveStatus });
     }),
     http.get(`${API}/moves/:id/packing-plan`, ({ params }) => (count(`plan:${params.id}`), world.plan())),
     http.get(`${API}/moves/:id/budget`, ({ params }) => (count(`budget:${params.id}`), world.budget())),
@@ -343,7 +344,7 @@ describe("textos y estados (CL6, CL10, A03, accesibilidad)", () => {
     world.move = detail({ move_date: null });
     mount();
     const card = await screen.findByRole("region", { name: "Piso Madrid" });
-    expect(within(card).getByText("Sin fecha")).toBeInTheDocument();
+    expect(await within(card).findByText("Sin fecha")).toBeInTheDocument();
   });
 
   it("CL10/A03: nombre largo truncado con elipsis y tooltip; HTML como texto", async () => {

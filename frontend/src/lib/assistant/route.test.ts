@@ -13,7 +13,7 @@ describe("screenFromPath", () => {
     ["/register", "/register"],
     ["/account", "/account"],
     ["/analyze", "/analyze"],
-    ["/packing", "/packing"],
+    ["/packing", "/"], // ruta retirada (spec 12, fase B): ya no tiene ayuda propia
     ["/moves", "/moves"],
     ["/moves/", "/moves"],
   ])("la ruta estática %s es la plantilla %s sin move_id", (path, route) => {

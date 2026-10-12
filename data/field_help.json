@@ -1,5 +1,5 @@
 {
-  "version": "1.3.0",
+  "version": "1.4.0",
   "routes": {
     "/": {
       "fields": []
@@ -91,84 +91,6 @@
             "Hacer la foto a contraluz o con poca luz",
             "Meter toda la habitación en una foto: para armarios o estanterías haz fotos de detalle por separado",
             "Subir un fichero que no es una imagen (HEIC en el ordenador no es compatible)"
-          ]
-        },
-        {
-          "field_id": "analyze_room_name",
-          "label": "Nombre de la habitación",
-          "description": "El nombre con el que se añade la habitación a tu mudanza. Debe ser único entre tus habitaciones, sin distinguir mayúsculas.",
-          "examples": [
-            "Salón"
-          ],
-          "common_mistakes": [
-            "Repetir el nombre de una habitación que ya añadiste"
-          ]
-        }
-      ]
-    },
-    "/packing": {
-      "fields": [
-        {
-          "field_id": "packing_content_level",
-          "label": "Nivel de contenido",
-          "description": "Cuánto contenido estimar además de los objetos que indicas: minimalista, normal o abundante. Solo cambia el contenido estimado de cada habitación, no los objetos que añadiste.",
-          "examples": [
-            "Normal"
-          ],
-          "common_mistakes": [
-            "Esperar que cambie los objetos que ya añadiste"
-          ]
-        },
-        {
-          "field_id": "packing_room_name",
-          "label": "Nombre de la habitación",
-          "description": "El nombre de la habitación que añades a mano. Debe ser único entre tus habitaciones.",
-          "examples": [
-            "Garaje"
-          ],
-          "common_mistakes": [
-            "Dejarlo vacío",
-            "Repetir un nombre ya usado"
-          ]
-        },
-        {
-          "field_id": "packing_room_type",
-          "label": "Tipo de habitación",
-          "description": "El tipo de habitación; determina el contenido base que se estima para ella.",
-          "examples": [
-            "Trastero"
-          ],
-          "common_mistakes": []
-        },
-        {
-          "field_id": "packing_item",
-          "label": "Objeto",
-          "description": "El objeto de la lista del catálogo. Si no está, elige «Otro objeto» e indica su volumen estimado.",
-          "examples": [],
-          "common_mistakes": [
-            "No elegir ningún objeto"
-          ]
-        },
-        {
-          "field_id": "packing_item_quantity",
-          "label": "Cantidad del objeto",
-          "description": "El número de unidades, un entero entre 1 y 50.",
-          "examples": [
-            "2"
-          ],
-          "common_mistakes": [
-            "Poner 0, un decimal o más de 50"
-          ]
-        },
-        {
-          "field_id": "packing_item_volume",
-          "label": "Volumen estimado (m³)",
-          "description": "Solo para «Otro objeto»: el volumen estimado de una unidad, entre 0,01 y 3,00 m³, con coma o con punto.",
-          "examples": [
-            "0,40"
-          ],
-          "common_mistakes": [
-            "Salirse del rango de 0,01 a 3,00 m³"
           ]
         }
       ]

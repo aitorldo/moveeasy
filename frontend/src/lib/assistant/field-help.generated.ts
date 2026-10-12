@@ -1,7 +1,7 @@
 // GENERADO por scripts/gen-field-help.mjs desde data/field_help.json. No editar a mano:
 // ejecuta `make catalog-types`.
 
-export const FIELD_HELP_VERSION = "1.3.0";
+export const FIELD_HELP_VERSION = "1.4.0";
 
 /** Plantilla de ruta -> identificadores de campo con ayuda (contenido en el servidor). */
 export const FIELD_HELP_IDS: Readonly<Record<string, readonly string[]>> = {
@@ -19,16 +19,7 @@ export const FIELD_HELP_IDS: Readonly<Record<string, readonly string[]>> = {
   ],
   "/analyze": [
     "analyze_room_type",
-    "analyze_photo",
-    "analyze_room_name"
-  ],
-  "/packing": [
-    "packing_content_level",
-    "packing_room_name",
-    "packing_room_type",
-    "packing_item",
-    "packing_item_quantity",
-    "packing_item_volume"
+    "analyze_photo"
   ],
   "/moves": [
     "move_name",

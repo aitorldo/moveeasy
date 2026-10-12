@@ -18,6 +18,8 @@ interface Resolved {
 export interface NavigationData {
   /** `null` mientras se cargan (o sin sesión) */
   moves: MoveRef[] | null;
+  /** El listado no se pudo cargar y no hay uno anterior (CL13): error recuperable, no «sin mudanzas» */
+  listFailed: boolean;
   active: MoveRef | null;
   notFound: boolean;
   breadcrumbs: Breadcrumbs;
@@ -43,6 +45,7 @@ export function useNavigationData(): NavigationData {
   const [resolved, setResolved] = useState<Resolved | null>(null);
   const [room, setRoom] = useState<{ id: string; name: string } | null>(null);
   const [reloads, setReloads] = useState(0);
+  const [listFailed, setListFailed] = useState(false);
 
   // Al perder la sesión se descarta lo cacheado (se ajusta durante el render, no en un efecto)
   const [wasAuthenticated, setWasAuthenticated] = useState(authenticated);
@@ -52,6 +55,7 @@ export function useNavigationData(): NavigationData {
       setMoves(null);
       setResolved(null);
       setRoom(null);
+      setListFailed(false);
     }
   }
 
@@ -71,13 +75,15 @@ export function useNavigationData(): NavigationData {
       .listMoves(controller.signal)
       .then((list) => {
         if (controller.signal.aborted) return;
-        const refs = list.map((m) => ({ id: m.id, name: m.name, moveDate: m.move_date }));
+        const refs = list.map((m) => ({ id: m.id, name: m.name, moveDate: m.move_date, updatedAt: m.updated_at, createdAt: m.created_at }));
         setMoves(refs);
+        setListFailed(false);
         setResolved({ urlMoveId, ...resolveActiveMove({ moves: refs, urlMoveId, store }) });
       })
       .catch(() => {
-        // Sin red o error del servidor: la cabecera sigue sin selector actualizado y NO se borra
-        // nada de lo guardado (R5.10). Las pantallas muestran sus propios errores.
+        // Sin red o error del servidor: NO se borra nada de lo guardado (R5.10). Si ya había una lista
+        // se conserva; si no, se avisa con un error recuperable (CL13), nunca como «sin mudanzas».
+        if (!controller.signal.aborted) setListFailed(true);
       });
     return () => controller.abort();
   }, [api, authenticated, pathname, urlMoveId, store, reloads]);
@@ -103,6 +109,7 @@ export function useNavigationData(): NavigationData {
   );
   return {
     moves: authenticated ? moves : null,
+    listFailed: authenticated && moves === null && listFailed,
     active,
     notFound: current?.notFound ?? false,
     breadcrumbs,

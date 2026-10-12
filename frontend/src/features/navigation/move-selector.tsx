@@ -1,31 +1,47 @@
 "use client";
 
+import { usePathname } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 
 import { GuardedLink as Link } from "@/features/navigation/navigation-guard";
+import { parseRoute, STEP_LABELS } from "@/lib/navigation/breadcrumbs";
 import type { MoveRef } from "@/lib/navigation/last-move";
+import { deriveStepStates, STEP_ORDER, stepPath } from "@/lib/navigation/steps";
+import { formatMoveDate } from "@/lib/inventory/text";
+import { useMoveFlow } from "./move-flow-provider";
+import { ICONS, statusText } from "./stepper";
 
-const ITEM = "block min-h-11 truncate px-3 py-2 text-blue-900 hover:bg-slate-100";
+const ITEM = "flex min-h-11 items-center gap-2 px-3 py-2 text-blue-900 hover:bg-slate-100";
 
 /**
- * Selector de mudanza activa (spec 12, R5.2 y R5.8). Sin mudanzas es el enlace «Crear mi primera
- * mudanza». Con ellas, un desplegable de enlaces: Escape lo cierra y devuelve el foco al botón,
- * y se cierra al elegir destino, al hacer clic fuera o al sacar el foco de él. Los nombres se
- * pintan como texto y se truncan con elipsis (el nombre completo va en `title`).
+ * Selector de mudanza activa y acceso directo a sus pasos (spec 12, R5.2, R5.8, R5.13, R5.14).
+ *
+ * Botón de disclosure (`aria-expanded`, `aria-controls`) con listas de enlaces; no es `role="menu"`.
+ * Contenido: (a) los 4 pasos de la mudanza activa, siempre accesibles (D3), con su estado en texto
+ * e icono; (b) las otras mudanzas (nombre y fecha); (c) «Todas mis mudanzas»; (d) «Nueva mudanza».
+ * El estado de los pasos sale del punto único de carga (`MoveFlowProvider`): fuera de una mudanza se
+ * pide al abrir y solo de la activa. Escape cierra y devuelve el foco; clic fuera y salir con Tab
+ * también cierran. Los nombres se pintan como texto y se truncan con elipsis y tooltip.
  */
 export function MoveSelector({
   moves,
   active,
+  failed,
   onOpen,
 }: {
   moves: MoveRef[] | null;
   active: MoveRef | null;
+  /** El listado no se pudo cargar (CL13) */
+  failed: boolean;
+  /** Pide de nuevo el listado (al abrir, o al pulsar «Reintentar») */
   onOpen: () => void;
 }) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
   const panelId = useId();
+  const pathname = usePathname();
+  const flow = useMoveFlow();
 
   useEffect(() => {
     if (!open) return;
@@ -36,6 +52,17 @@ export function MoveSelector({
     return () => document.removeEventListener("mousedown", onPointerDown);
   }, [open]);
 
+  if (failed) {
+    return (
+      <button
+        type="button"
+        onClick={onOpen}
+        className="min-h-11 rounded border border-slate-600 px-3 py-2 text-sm font-medium text-slate-900 hover:bg-slate-100"
+      >
+        Reintentar mudanzas
+      </button>
+    );
+  }
   if (moves === null) {
     return <span className="min-h-11 px-3 py-2 text-sm text-slate-700">Cargando mudanzas…</span>;
   }
@@ -47,7 +74,12 @@ export function MoveSelector({
     );
   }
 
+  const route = parseRoute(pathname);
+  const states =
+    active && flow.data ? deriveStepStates(flow.data, route.moveId === active.id ? route.step : null) : null;
+  const others = moves.filter((m) => m.id !== active?.id);
   const label = active?.name ?? "Elegir mudanza";
+
   return (
     <div
       ref={root}
@@ -71,7 +103,10 @@ export function MoveSelector({
         aria-label={active ? `Mudanza activa: ${active.name}` : "Elegir mudanza"}
         title={active?.name}
         onClick={() => {
-          if (!open) onOpen();
+          if (!open) {
+            onOpen();
+            flow.ensure(); // fuera de una mudanza: pide el estado de los pasos solo ahora
+          }
           setOpen((v) => !v);
         }}
         className="flex min-h-11 max-w-full items-center gap-1 rounded border border-slate-600 px-3 py-2 text-sm font-medium text-slate-900 hover:bg-slate-100"
@@ -80,35 +115,60 @@ export function MoveSelector({
         <span aria-hidden="true">▾</span>
       </button>
       {open ? (
-        <ul
+        <div
           id={panelId}
-          aria-label="Tus mudanzas"
           onClick={() => setOpen(false)}
-          className="absolute left-0 z-40 mt-1 w-72 max-w-[calc(100vw-2rem)] rounded border border-slate-400 bg-white py-1 text-sm shadow-lg"
+          className="absolute left-0 z-40 mt-1 max-h-[80vh] w-80 max-w-[calc(100vw-2rem)] overflow-y-auto rounded border border-slate-400 bg-white py-1 text-sm shadow-lg"
         >
-          {moves.map((move) => (
-            <li key={move.id}>
-              <Link
-                href={`/moves/${move.id}`}
-                title={move.name}
-                aria-current={move.id === active?.id ? "true" : undefined}
-                className={`${ITEM} aria-[current=true]:font-bold`}
-              >
-                {move.name}
+          {active ? (
+            <section aria-label={`Pasos de ${active.name}`}>
+              <ol aria-label="Pasos de la mudanza activa" aria-busy={flow.status === "loading"}>
+                {STEP_ORDER.map((step) => {
+                  const state = states?.find((s) => s.step === step) ?? null;
+                  const href = stepPath(active.id, step);
+                  const current = route.moveId === active.id && route.step === step;
+                  return (
+                    <li key={step}>
+                      <Link
+                        href={href ?? "/moves"}
+                        aria-current={current ? "page" : undefined}
+                        className={`${ITEM} aria-[current=page]:font-bold`}
+                      >
+                        <span aria-hidden="true">{state ? ICONS[state.status] : "○"}</span>
+                        <span className="min-w-0 flex-1 truncate">{STEP_LABELS[step]}</span>
+                        {state ? <span className="shrink-0 text-xs text-slate-800">{statusText(state)}</span> : null}
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ol>
+            </section>
+          ) : null}
+          {others.length > 0 ? (
+            <ul aria-label="Otras mudanzas" className="border-t border-slate-300">
+              {others.map((move) => (
+                <li key={move.id}>
+                  <Link href={`/moves/${move.id}`} title={move.name} className={ITEM}>
+                    <span className="min-w-0 flex-1 truncate">{move.name}</span>
+                    <span className="shrink-0 text-xs text-slate-700">{formatMoveDate(move.moveDate) ?? "Sin fecha"}</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+          <ul aria-label="Más opciones" className="border-t border-slate-300">
+            <li>
+              <Link href="/moves" className={ITEM}>
+                Todas mis mudanzas
               </Link>
             </li>
-          ))}
-          <li className="border-t border-slate-300">
-            <Link href="/moves" className={ITEM}>
-              Ver todas las mudanzas
-            </Link>
-          </li>
-          <li>
-            <Link href="/moves" className={ITEM}>
-              Nueva mudanza
-            </Link>
-          </li>
-        </ul>
+            <li>
+              <Link href="/moves" className={ITEM}>
+                Nueva mudanza
+              </Link>
+            </li>
+          </ul>
+        </div>
       ) : null}
     </div>
   );

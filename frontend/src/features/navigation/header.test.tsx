@@ -185,8 +185,12 @@ describe("Cabecera: mudanza activa (R5.3, R5.4, R5.5, R5.8)", () => {
   it("AC-06/R5.9/CL9: si la URL apunta a una mudanza ajena o borrada, el selector queda sin activa y no se guarda", async () => {
     listMoves();
     nav.pathname = `/moves/${FOREIGN}/planner`;
+    for (const path of ["", "/budget/inputs", "/planner"]) {
+      server.use(http.get(`${ORIGIN}/api/v1/moves/${FOREIGN}${path}`, () => HttpResponse.json(errorBody("NOT_FOUND"), { status: 404 })));
+    }
     mount();
-    expect(await selector()).toHaveAccessibleName("Mudanza activa: Trastero");
+    // la URL manda: no se sustituye por la mudanza por defecto (se muestra «Mudanza no encontrada» en la pantalla)
+    expect(await selector()).toHaveAccessibleName("Elegir mudanza");
     expect(localStorage.getItem(LAST_MOVE_KEY)).toBeNull();
   });
 

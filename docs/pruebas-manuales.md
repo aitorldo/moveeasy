@@ -774,7 +774,7 @@ jid()  { python3 -c "import sys,json;print(json.load(sys.stdin)['id'])"; }
 #### PM-M02 · Propuesta del análisis en la habitación (UI)
 - **Valida:** spec 06 CA-1, CA-2, §9 (panel de propuesta); RN-1, RN-5.
 - **Precondiciones:** **P-11**, sesión con un usuario nuevo `ana.m02@example.com` (sin mudanzas).
-- **Pasos:** 1. `/moves` → **Nombre** `Mudanza a Valencia` → **Crear mudanza**. 2. Pulsa el enlace de la mudanza → **Añadir habitación** → **Nombre de la habitación** `Salón`, tipo `Salón` → **Añadir**. 3. Pulsa **Salón** (la tarjeta). 4. **Analizar fotos** → **Foto de la habitación**: `docs/ejemplos/habitacion-valida.jpg` → **Analizar foto**. 5. DevTools → Network: `POST /api/v1/rooms/analyze` (y comprueba que **no** hay ninguna petición a `/items/import`).
+- **Pasos:** 1. `/moves` → **Nombre** `Mudanza a Valencia` → **Crear mudanza**. 2. Al crearla aterrizas en **Habitaciones** (`/moves/<id>/rooms`) → **Añadir habitación** → **Nombre de la habitación** `Salón`, tipo `Salón` → **Añadir**. 3. Pulsa **Salón** (la tarjeta). 4. **Analizar fotos** → **Foto de la habitación**: `docs/ejemplos/habitacion-valida.jpg` → **Analizar foto**. 5. DevTools → Network: `POST /api/v1/rooms/analyze` (y comprueba que **no** hay ninguna petición a `/items/import`).
 - **Esperado:** estado «Foto analizada: 11 objetos añadidos a la propuesta (sin guardar).» y la sección **«Propuesta del análisis (sin guardar)»** con el texto «No se guarda en la habitación hasta que pulses «Guardar en la habitación»». Dos tablas: **Objetos detectados (9 objetos)** y **Sin catalogar (2 objetos)** (9 + 2 = 11). En la primera, el campo **Cantidad de Libros de la estantería** vale `90` y **Cantidad de Ropa del armario** vale `20`, ambos con la etiqueta «≈ aproximada»; las copas valen `6`. La cuota de la cabecera pasa a «1 de 20 análisis usados hoy. Quedan 19.». La habitación sigue con «0 objetos» (nada guardado).
 - **Verificado por el autor:** ✔ Playwright (mismos pasos y textos).
 - ☐ OK  ☐ KO  Notas: ______
@@ -849,7 +849,7 @@ jid()  { python3 -c "import sys,json;print(json.load(sys.stdin)['id'])"; }
 #### PM-N04 · Volumen provisional frente a confirmado y pendientes visibles
 - **Valida:** spec 06 CA-2, CA-7, RN-5, RN-20.
 - **Precondiciones:** PM-N03 antes de descartar (2 pendientes) o repítelo.
-- **Pasos:** 1. Vuelve a la mudanza («← Volver a la mudanza»). 2. Pulsa **Estimar cajas**. 3. Resuelve los dos pendientes (PM-N01/PM-N02 desde la habitación guardada) y vuelve a abrir el plan.
+- **Pasos:** 1. Vuelve a la mudanza («← Volver a la mudanza»). 2. Pulsa **Siguiente: Cajas y materiales** (o el paso del stepper). 3. Resuelve los dos pendientes (PM-N01/PM-N02 desde la habitación guardada) y vuelve a abrir el plan.
 - **Esperado:** en la mudanza: «Volumen total: 3.65 m³ · 2 objetos pendientes de revisión» y en la tarjeta del salón «⚠ 2 objetos pendientes de revisión». En el plan: «El plan incluye 2 objetos pendientes de revisión (0.05 m³) como provisionales. Revísalos para afinar el plan.» Con los dos resueltos desaparece el aviso y `provisional` vale `{"count":0,"volume_m3":"0.00"}`.
 - **Verificado por el autor:** ✔ Playwright (textos de mudanza y plan) y curl (`provisional` pasa a 0 tras `assign_catalog`).
 - ☐ OK  ☐ KO  Notas: ______
@@ -888,7 +888,7 @@ jid()  { python3 -c "import sys,json;print(json.load(sys.stdin)['id'])"; }
 #### PM-O01 · [prod] Mudanzas y habitaciones: crear, ver y persistir
 - **Valida:** spec 06 CA-4, CA-6; §9 (`/moves`, `/moves/[id]`).
 - **Precondiciones:** usuario nuevo `ana.o01@example.com`, sesión iniciada. (En dev: **P-11**.)
-- **Pasos:** 1. `/moves`: vacío → «Aún no tienes ninguna mudanza. Crea la primera con el formulario de arriba.» 2. **Nombre** `Mudanza a Valencia` → **Crear mudanza**. 3. Pulsa el enlace de la mudanza. 4. **Añadir habitación** → `Salón`, tipo `Salón` → **Añadir**. 5. Recarga. 6. **Cerrar sesión**, entra de nuevo y abre la mudanza.
+- **Pasos:** 1. `/moves`: vacío → «Aún no tienes ninguna mudanza. Crea la primera con el formulario de arriba.» 2. **Nombre** `Mudanza a Valencia` → **Crear mudanza**. 3. Aterrizas en **Habitaciones** de la nueva mudanza. 4. **Añadir habitación** → `Salón`, tipo `Salón` → **Añadir**. 5. Recarga. 6. **Cerrar sesión**, entra de nuevo y abre la mudanza.
 - **Esperado:** estado «Mudanza «Mudanza a Valencia» creada.» y en la lista «Mudanza a Valencia / Sin fecha» con **Renombrar** y **Borrar**; dentro: «Volumen total: 0.00 m³ · sin objetos pendientes de revisión»; tras añadir, «Habitación «Salón» añadida.» y la tarjeta «Salón / 0 objetos / Volumen: 0.00 m³ / Sin objetos pendientes de revisión». Todo sigue igual tras recargar y tras cerrar sesión y volver a entrar.
 - **Verificado por el autor:** ✔ Playwright.
 - ☐ OK  ☐ KO  Notas: ______
@@ -1016,7 +1016,7 @@ echo $M     # abre http://localhost:3000/moves/$M/packing con ese usuario
 #### PM-P01 · [prod] Resumen, materiales y avisos del plan
 - **Valida:** spec 06 CA-7, RN-18, RN-20; spec 02 §5.4.
 - **Precondiciones:** inventario de referencia; sesión de `ana.p01@example.com`.
-- **Pasos:** en la mudanza pulsa **Estimar cajas** (o abre `/moves/<M>/packing`) y lee el resumen. Vuelve a la mudanza y mira «Estimar cajas».
+- **Pasos:** en la mudanza pulsa **Cajas y materiales** en el stepper (o abre `/moves/<M>/packing`) y lee el resumen. Vuelve a **Habitaciones** y comprueba que el stepper marca el paso.
 - **Esperado:** «Plan de cajas», «Se calcula a partir de tu inventario cada vez que entras: no se guarda. Versión de reglas 1.1.0.»; **Cajas** (Necesarias / A comprar con margen): Pequeñas **10 / 11**, Medianas **1 / 2**, Grandes **0 / 0**; «Cajas delicadas: **1**»; «Volumen total: **3.72 m³** (muebles y objetos fuera de cajas: 3.30 m³ · cajas: 0.42 m³)»; «Objetos fuera de cajas: 2»; **Materiales de embalaje**: Cinta adhesiva 1 rollo(s), Rotuladores 1 unidad(es), Etiquetas 13 unidad(es), Plástico de burbuja 1 rollo(s), Papel de embalar 1 kg, Film estirable 1 rollo(s), Mantas de protección 1 unidad(es) y **sin cantoneras** (los objetos en caja no las piden). Avisos: «El plan incluye 1 objeto pendiente de revisión (0.00 m³) como provisional…» y «Aviso: El plan incluye objetos con volumen estimado.» Al final: «Habitaciones sin objetos (no se incluyen en el plan): Vacía.»
 - **Verificado por el autor:** ✔ Playwright y curl (`GET /moves/$M/packing-plan`).
 - ☐ OK  ☐ KO  Notas: ______
@@ -1578,7 +1578,7 @@ chat() { curl -s -w ' HTTP %{http_code}\n' -X POST localhost:8000/api/v1/assista
 #### PM-W01 · Crear el planificador con una fecha lejana
 - **Valida:** spec 09 CA-1, CA-2, CA-11; §5.1 y §5.2.
 - **Precondiciones:** dev con `make seed-demo`; sesión iniciada como `demo@moveeasy.dev`.
-- **Pasos:** 1. **Mis mudanzas → Mi mudanza de prueba** y pulsa **Planificador**. 2. Pulsa **Crear mi planificador** sin tocar nada. 3. Escribe una fecha **pasada** (o borra la fecha) y repite. 4. Pon una fecha **dentro de 70 días**, elige «Con una empresa de mudanza» y marca «Tengo mascotas». 5. **Crear mi planificador**. 6. Mira las secciones y la barra de progreso. 7. Recarga la página.
+- **Pasos:** 1. **Mis mudanzas → Mi mudanza de prueba** y pulsa **Planificador** en el stepper. 2. Pulsa **Crear mi planificador** sin tocar nada. 3. Escribe una fecha **pasada** (o borra la fecha) y repite. 4. Pon una fecha **dentro de 70 días**, elige «Con una empresa de mudanza» y marca «Tengo mascotas». 5. **Crear mi planificador**. 6. Mira las secciones y la barra de progreso. 7. Recarga la página.
 - **Esperado:** 2 y 3. El foco va al campo de fecha y aparece su error asociado («Indica la fecha de la mudanza.» / «La fecha no puede ser anterior a hoy.»); no se envía nada al servidor. 5. «Planificador creado con N tareas.» (unas 35). 6. Cinco secciones con encabezado (2 meses antes, 1 mes antes, 1 semana antes, Día de la mudanza, Después de la mudanza); cada tarea es una casilla con su título y su «Fecha límite»; ninguna lleva «Ajustada por poco margen»; salen las de mascotas y las de empresa, y **no** las de furgoneta. La barra dice «0 de N tareas completadas (0 %)». 7. Todo sigue igual (persistido).
 - **Verificado por el autor:** **Pendiente de ejecución por el autor.**
 - ☐ OK  ☐ KO  Notas: ______
@@ -2052,6 +2052,38 @@ Después: `REGISTRATION_MODE=open`, reinicia, comprueba el log y `/config/public
 #### PM-AB06 · Móvil y cabeceras
 - **Valida:** spec 11b §10.6, §5. **Pasos:** 1. Repite PM-AB01 en el móvil (túnel de la 03c). 2. En pro: `curl -sI http://localhost:3001/moves/<id>/budget | grep -i content-security` y lo mismo con `/login`.
 - **Esperado:** el mapa ocupa el ancho y se maneja con el dedo; botones cómodos. La CSP del presupuesto incluye `frame-src https://www.google.com`; la de `/login` no.
+- **Verificado por el autor:** **Pendiente de ejecución por el autor.**
+- ☐ OK  ☐ KO  Notas: ______
+
+#### Bloque AC — Flujo guiado de la mudanza (spec 12, fase D)
+
+#### PM-AC01 · Crear una mudanza lleva a Habitaciones
+- **Valida:** spec 12 R5.7, AC-03, CL3. **Pasos:** 1. `/moves` → **Nombre** `Piso nuevo` → **Crear mudanza**.
+- **Esperado:** aterrizas en `/moves/<id>/rooms` con el título **Habitaciones**, el texto «aún no tiene habitaciones» y un único botón **Añadir habitación**. El stepper muestra los 4 pasos y **Habitaciones** «En curso».
+- **Verificado por el autor:** **Pendiente de ejecución por el autor.**
+- ☐ OK  ☐ KO  Notas: ______
+
+#### PM-AC02 · Paso recomendado y avisos que no bloquean
+- **Valida:** spec 12 §6.4, AC-04, AC-09, AC-10, CL4. **Pasos:** 1. Con una habitación sin objetos abre `/moves/<id>` (sin sufijo). 2. Pulsa **Siguiente: Cajas y materiales**. 3. Añade un objeto y vuelve a abrir `/moves/<id>`.
+- **Esperado:** 1. Redirige a **Habitaciones**. 2. Navega igualmente y aparece el aviso «Añade objetos para calcular cajas» con el enlace **Ir a Habitaciones** (sin error). 3. Redirige a **Presupuesto** (el primer paso sin completar); en el stepper Habitaciones y Cajas dicen «Completado».
+- **Verificado por el autor:** **Pendiente de ejecución por el autor.**
+- ☐ OK  ☐ KO  Notas: ______
+
+#### PM-AC03 · Anterior / Siguiente, teclado y foco
+- **Valida:** spec 12 R6.1, R10.5, AC-11, AC-24, AC-25. **Pasos (sin ratón):** 1. En **Habitaciones** `Tab` hasta **Siguiente: Cajas y materiales** y `Intro`. 2. Repite hasta el **Planificador**. 3. `Tab` hasta **← Anterior** y `Intro`.
+- **Esperado:** tras cada cambio el foco está en el título (`h1`) y la pestaña muestra el nombre del paso. Habitaciones no tiene **Anterior** y el Planificador no tiene **Siguiente**. Foco siempre visible.
+- **Verificado por el autor:** **Pendiente de ejecución por el autor.**
+- ☐ OK  ☐ KO  Notas: ______
+
+#### PM-AC04 · Móvil: stepper plegable y barra inferior
+- **Valida:** spec 12 §9, AC-19, AC-22, AC-23. **Pasos:** 1. En el móvil (o DevTools a 360 px) abre un paso. 2. Pulsa **Paso N de 4: …** y elige otro paso. 3. Abre el asistente.
+- **Esperado:** el stepper se pliega en «Paso N de 4: {nombre}» y se despliega con los 4 pasos (`Esc` lo cierra). **Anterior/Siguiente** quedan fijos abajo, a ≥ 44 px, sin scroll horizontal; el botón del asistente y su panel quedan por encima de la barra y nunca la tapan.
+- **Verificado por el autor:** **Pendiente de ejecución por el autor.**
+- ☐ OK  ☐ KO  Notas: ______
+
+#### PM-AC05 · Cambios sin guardar y mudanza ajena
+- **Valida:** spec 12 R6.3, AC-12, AC-06, CL9. **Pasos:** 1. En una habitación analiza una foto (propuesta sin guardar) y pulsa un paso del stepper. 2. Con otra cuenta abre `/moves/<id-de-la-primera>/budget`.
+- **Esperado:** 1. Aparece «Tienes cambios sin guardar» (Cancelar se queda). 2. «Mudanza no encontrada», sin stepper, sin botones y sin datos de la mudanza.
 - **Verificado por el autor:** **Pendiente de ejecución por el autor.**
 - ☐ OK  ☐ KO  Notas: ______
 

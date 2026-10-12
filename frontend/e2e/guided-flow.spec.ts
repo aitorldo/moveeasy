@@ -134,3 +134,106 @@ test.describe("stepper y botones (D2) a 1280 px", () => {
     await other.close();
   });
 });
+
+// --- D3: móvil, tablet y escritorio -----------------------------------------------------------
+
+const VIEWPORTS = [
+  { name: "360", width: 360, height: 740, mobile: true },
+  { name: "768", width: 768, height: 900, mobile: false },
+  { name: "1280", width: 1280, height: 800, mobile: false },
+] as const;
+
+const STEPS = ["rooms", "packing", "budget", "planner"] as const;
+
+for (const vp of VIEWPORTS) {
+  test.describe(`flujo guiado a ${vp.name} px`, () => {
+    test.use({ viewport: { width: vp.width, height: vp.height } });
+
+    test("AC-10, AC-18, AC-23, AC-26: recorre los 4 pasos con Siguiente/Anterior, sin scroll horizontal, con objetivos ≥ 44 px y sin violaciones axe", async ({ page }) => {
+      const { moveId } = await moveWithItem(page, `d3f${vp.name}`);
+      await page.goto(`/moves/${moveId}/rooms`);
+
+      for (const [index, step] of STEPS.entries()) {
+        const steps = page.getByRole("navigation", { name: "Pasos de la mudanza" });
+        await expect(steps).toBeVisible();
+        await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible();
+        await page.waitForLoadState("networkidle");
+
+        // AC-18: sin scroll horizontal de página
+        const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+        expect(overflow, `scroll horizontal en ${step} a ${vp.name}`).toBeLessThanOrEqual(0);
+
+        // AC-23: Anterior/Siguiente y el control del stepper miden ≥ 44×44
+        const bar = page.getByRole("navigation", { name: "Acciones del paso" });
+        for (const link of await bar.getByRole("link").all()) {
+          const box = await link.boundingBox();
+          expect(box!.height, `${step} alto`).toBeGreaterThanOrEqual(44);
+          expect(box!.width, `${step} ancho`).toBeGreaterThanOrEqual(44);
+        }
+        if (vp.mobile) {
+          const toggle = steps.getByRole("button", { name: new RegExp(`^Paso ${index + 1} de 4`) }); // AC-19
+          const box = await toggle.boundingBox();
+          expect(box!.height).toBeGreaterThanOrEqual(44);
+        }
+
+        // AC-26: axe (incluido el contraste real, AC-27)
+        expect(await seriousViolations(page), `${step} a ${vp.name}`).toEqual([]);
+
+        if (index < STEPS.length - 1) {
+          await page.getByRole("link", { name: /^Siguiente:/ }).click();
+          await expect(page).toHaveURL(`/moves/${moveId}/${STEPS[index + 1]}`);
+        }
+      }
+
+      // y de vuelta con Anterior
+      await page.getByRole("link", { name: /^← Anterior/ }).click();
+      await expect(page).toHaveURL(`/moves/${moveId}/budget`);
+    });
+
+    test("AC-22: el asistente flotante no solapa Anterior/Siguiente (cerrado en todos los tamaños; abierto en móvil)", async ({ page }) => {
+      const { moveId } = await moveWithItem(page, `d3asist${vp.name}`);
+      await page.goto(`/moves/${moveId}/budget`);
+      const bar = page.getByRole("navigation", { name: "Acciones del paso" });
+      const links = bar.getByRole("link");
+      await expect(links).toHaveCount(2);
+      await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight)); // el peor caso: final de la página
+      const overlaps = (a: { x: number; y: number; width: number; height: number }, b: typeof a) =>
+        !(a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y);
+
+      const launcher = page.getByRole("button", { name: "Abrir asistente" });
+      await expect(launcher).toBeVisible();
+      const launcherBox = (await launcher.boundingBox())!;
+      for (const link of await links.all()) expect(overlaps(launcherBox, (await link.boundingBox())!), `lanzador a ${vp.name}`).toBe(false);
+
+      if (vp.mobile) {
+        await launcher.click();
+        const panel = page.getByRole("dialog", { name: "Asistente de MoveEasy" });
+        await expect(panel).toBeVisible();
+        const panelBox = (await panel.boundingBox())!;
+        for (const link of await links.all()) expect(overlaps(panelBox, (await link.boundingBox())!), "panel abierto").toBe(false);
+        await page.keyboard.press("Escape");
+        await expect(panel).toHaveCount(0);
+      }
+    });
+
+    if (vp.mobile) {
+      test("AC-19: el stepper móvil muestra «Paso N de 4: {nombre}» y su desplegable permite cambiar de paso con Escape para cerrar", async ({ page }) => {
+        const { moveId } = await moveWithItem(page, "d3toggle");
+        await page.goto(`/moves/${moveId}/packing`);
+        const steps = page.getByRole("navigation", { name: "Pasos de la mudanza" });
+        const toggle = steps.getByRole("button", { name: /^Paso 2 de 4: Cajas y materiales/ });
+        await expect(toggle).toBeVisible();
+        await expect(steps.getByRole("link", { name: /Presupuesto/ })).toBeHidden(); // plegada
+        await toggle.click();
+        await expect(steps.getByRole("link", { name: /Presupuesto/ })).toBeVisible();
+        await page.keyboard.press("Escape");
+        await expect(steps.getByRole("link", { name: /Presupuesto/ })).toBeHidden();
+        await expect(toggle).toBeFocused();
+        await toggle.click();
+        await steps.getByRole("link", { name: /Presupuesto/ }).click();
+        await expect(page).toHaveURL(`/moves/${moveId}/budget`);
+      });
+
+    }
+  });
+}

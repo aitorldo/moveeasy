@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { useUnsavedGuard } from "@/features/navigation/navigation-guard";
 import { seriousViolations } from "@/test/axe";
@@ -128,6 +128,126 @@ describe("Stepper escritorio (§6.1, R10.3; AC-08)", () => {
     view(`/moves/${M}`);
     await waitFor(() => expect(screen.getByRole("heading", { name: "Contenido" })).toBeInTheDocument());
     expect(screen.queryByRole("navigation", { name: "Pasos de la mudanza" })).toBeNull();
+  });
+});
+
+describe("Stepper móvil (§9, R10.6 adaptado; AC-19, AC-23)", () => {
+  const toggle = async (name: RegExp) => screen.findByRole("button", { name });
+
+  it("AC-19: muestra «Paso N de 4: {nombre}» y el acceso a la lista completa de pasos", async () => {
+    view(`/moves/${M}/packing`);
+    const button = await toggle(/Paso 2 de 4: Cajas y materiales/);
+    expect(button).toHaveAttribute("aria-expanded", "false");
+    expect(button).toHaveAttribute("aria-controls");
+    const list = (await steps()).getByRole("list");
+    expect(button.getAttribute("aria-controls")).toBe(list.id);
+    expect(list.className).toMatch(/(^|\s)hidden(\s|$)/); // plegada en móvil...
+    expect(list.className).toContain("md:grid"); // ...y siempre visible en escritorio
+    expect(within(list).getAllByRole("listitem")).toHaveLength(4); // una sola lista para ambas variantes
+  });
+
+  it("el número de paso sigue al paso actual", async () => {
+    view(`/moves/${M}/planner`);
+    expect(await toggle(/Paso 4 de 4: Planificador/)).toBeInTheDocument();
+  });
+
+  it("el desplegable se abre con teclado, Escape lo cierra devolviendo el foco al botón", async () => {
+    view(`/moves/${M}/budget`);
+    const user = userEvent.setup();
+    const button = await toggle(/Paso 3 de 4/);
+    button.focus();
+    await user.keyboard("{Enter}");
+    expect(button).toHaveAttribute("aria-expanded", "true");
+    const list = (await steps()).getByRole("list");
+    expect(list.className).not.toMatch(/(^|\s)hidden(\s|$)/);
+    await user.tab();
+    expect(within(list).getAllByRole("link")[0]).toHaveFocus();
+    await user.keyboard("{Escape}");
+    expect(button).toHaveAttribute("aria-expanded", "false");
+    expect(button).toHaveFocus();
+  });
+
+  it("elegir un paso cierra el desplegable", async () => {
+    view(`/moves/${M}/rooms`);
+    const user = userEvent.setup();
+    const button = await toggle(/Paso 1 de 4/);
+    await user.click(button);
+    await user.click((await steps()).getByRole("link", { name: /Presupuesto/ }));
+    expect(button).toHaveAttribute("aria-expanded", "false");
+  });
+
+  it("cambiar de paso con cambios sin guardar también pide confirmación desde el desplegable (AC-12)", async () => {
+    view(`/moves/${M}/rooms`, <Dirty />);
+    const user = userEvent.setup();
+    await user.click(await toggle(/Paso 1 de 4/));
+    await user.click((await steps()).getByRole("link", { name: /Planificador/ }));
+    expect(await screen.findByRole("dialog", { name: "Tienes cambios sin guardar" })).toBeInTheDocument();
+  });
+
+  it("AC-23/R9.1: pasos y botón del desplegable con objetivo táctil ≥ 44 px (min-h-11)", async () => {
+    view(`/moves/${M}/rooms`);
+    const button = await toggle(/Paso 1 de 4/);
+    expect(button).toHaveClass("min-h-11");
+    for (const link of (await steps()).getAllByRole("link")) expect(link).toHaveClass("min-h-11");
+  });
+
+  it("CL10: nombres siempre truncables (truncate) y con el texto completo disponible", async () => {
+    view(`/moves/${M}/rooms`);
+    const button = await toggle(/Paso 1 de 4/);
+    expect(within(button).getByText(/Paso 1 de 4: Habitaciones/)).toHaveClass("truncate");
+  });
+});
+
+describe("Barra inferior fija en móvil (§9; AC-22, AC-23)", () => {
+  it("Anterior/Siguiente van fijos abajo en móvil y en flujo normal en escritorio, con hueco para no tapar el contenido", async () => {
+    view(`/moves/${M}/budget`, <p>cuerpo</p>);
+    const bar = await screen.findByRole("navigation", { name: "Acciones del paso" });
+    expect(bar.className).toContain("fixed");
+    expect(bar.className).toContain("bottom-0");
+    expect(bar.className).toContain("md:static");
+    // hueco DEBAJO de las acciones en todos los tamaños: la barra fija (móvil) no tapa el contenido y,
+    // en ≥ 768 px, el lanzador del asistente (fijo abajo a la derecha) no tapa «Siguiente»
+    const spacer = document.querySelector("[data-step-actions-spacer]");
+    expect(spacer?.className).toContain("--step-actions-h");
+    expect(spacer?.className).toContain("md:h-16");
+    expect(spacer?.className).not.toContain("md:hidden");
+    expect(bar.compareDocumentPosition(spacer!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("AC-22: la barra publica su altura real en --step-actions-h (la usan el hueco y el asistente) y la retira al salir", async () => {
+    const observed: Element[] = [];
+    class FakeResizeObserver {
+      constructor(public callback: () => void) {}
+      observe(el: Element) {
+        observed.push(el);
+      }
+      disconnect() {}
+    }
+    vi.stubGlobal("ResizeObserver", FakeResizeObserver);
+    try {
+      const { unmount } = view(`/moves/${M}/budget`);
+      const bar = await screen.findByRole("navigation", { name: "Acciones del paso" });
+      expect(observed).toContain(bar);
+      expect(document.documentElement.style.getPropertyValue("--step-actions-h")).toMatch(/^\d+px$/);
+      unmount();
+      expect(document.documentElement.style.getPropertyValue("--step-actions-h")).toBe("");
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("AC-23: los botones miden ≥ 44×44 px (min-h-11 y min-w-11)", async () => {
+    view(`/moves/${M}/budget`);
+    const bar = within(await screen.findByRole("navigation", { name: "Acciones del paso" }));
+    for (const link of bar.getAllByRole("link")) expect(link).toHaveClass("min-h-11", "min-w-11");
+  });
+
+  it("A01: con la mudanza ajena (404) no hay barra ni hueco", async () => {
+    world.notFound = true;
+    view(`/moves/${M}/budget`);
+    await waitFor(() => expect(screen.getByRole("heading", { name: "Contenido" })).toBeInTheDocument());
+    await new Promise((r) => setTimeout(r, 50));
+    expect(document.querySelector("[data-step-actions-spacer]")).toBeNull();
   });
 });
 

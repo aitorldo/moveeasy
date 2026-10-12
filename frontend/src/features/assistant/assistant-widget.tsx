@@ -2,7 +2,10 @@
 
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 
+import { usePathname } from "next/navigation";
+
 import { useSession } from "@/features/auth/session-context";
+import { parseRoute } from "@/lib/navigation/breadcrumbs";
 import { SafeMarkdown } from "@/lib/assistant/markdown";
 import { MAX_MESSAGE_CHARS } from "@/lib/assistant/messages";
 import { useAssistant, type Turn } from "./assistant-context";
@@ -106,6 +109,8 @@ function TurnView({ turn, onRate }: { turn: Turn; onRate: (rating: "up" | "down"
 export function AssistantWidget() {
   const { state } = useSession();
   const chat = useAssistant();
+  // Dentro de un paso de la mudanza hay una barra Anterior/Siguiente fija en móvil (spec 12, §9)
+  const inFlow = parseRoute(usePathname()).step !== null;
   const panelId = useId();
   const titleId = useId();
   const hintId = useId();
@@ -158,7 +163,7 @@ export function AssistantWidget() {
         aria-expanded={chat.open}
         aria-controls={chat.open ? panelId : undefined}
         onClick={() => (chat.open ? chat.closePanel() : chat.openPanel())}
-        className="fixed bottom-4 right-4 z-30 min-h-11 rounded-full bg-blue-800 px-4 py-2 font-medium text-white shadow-lg hover:bg-blue-900"
+        className={`fixed ${inFlow ? "bottom-[calc(var(--step-actions-h,5rem)+1rem)] md:bottom-4" : "bottom-4"} right-4 z-30 min-h-11 rounded-full bg-blue-800 px-4 py-2 font-medium text-white shadow-lg hover:bg-blue-900`}
       >
         {chat.open ? "Cerrar asistente" : "Abrir asistente"}
       </button>
@@ -175,7 +180,7 @@ export function AssistantWidget() {
               chat.closePanel();
             }
           }}
-          className="fixed bottom-20 right-4 z-30 flex h-[min(34rem,calc(100vh-7rem))] w-[min(26rem,calc(100vw-2rem))] flex-col rounded border border-slate-400 bg-slate-50 shadow-xl"
+          className={`fixed ${inFlow ? "bottom-[calc(var(--step-actions-h,5rem)+4.5rem)] h-[min(34rem,calc(100vh-var(--step-actions-h,5rem)-8rem))] md:bottom-20 md:h-[min(34rem,calc(100vh-7rem))]" : "bottom-20 h-[min(34rem,calc(100vh-7rem))]"} right-4 z-30 flex w-[min(26rem,calc(100vw-2rem))] flex-col rounded border border-slate-400 bg-slate-50 shadow-xl`}
         >
           <header className="flex items-center justify-between gap-2 border-b border-slate-300 p-3">
             <h2 id={titleId} className="text-base font-bold">

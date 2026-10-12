@@ -117,7 +117,7 @@ const view = () => renderPrivate(<RoomPage moveId="m1" roomId="r1" />, { profile
 
 async function analyze() {
   const u = userEvent.setup({ applyAccept: false });
-  await u.click(await screen.findByRole("button", { name: "Analizar fotos" }));
+  await u.click(await screen.findByRole("tab", { name: /Analizar con IA/ }));
   await u.upload(await screen.findByLabelText(/foto de la habitación/i), jpeg());
   await u.click(screen.getByRole("button", { name: "Analizar foto" }));
   await screen.findByRole("heading", { name: /Propuesta del análisis/ });
@@ -237,7 +237,7 @@ describe("analizar fotos y propuesta (sin guardar)", () => {
 describe("cuota y topes en «Analizar fotos» (spec 03b)", () => {
   async function open() {
     const u = userEvent.setup({ applyAccept: false });
-    await u.click(await screen.findByRole("button", { name: "Analizar fotos" }));
+    await u.click(await screen.findByRole("tab", { name: /Analizar con IA/ }));
     await u.upload(await screen.findByLabelText(/foto de la habitación/i), jpeg());
     return u;
   }

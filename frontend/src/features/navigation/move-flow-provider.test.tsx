@@ -11,7 +11,7 @@ import { MoveFlowProvider, useMoveFlow } from "./move-flow-provider";
 
 const M = "11111111-1111-4111-8111-111111111111";
 
-const move = (rooms: { item_count: number }[], move_date: string | null = "2026-12-01") => ({
+const move = (rooms: { item_count: number; id?: string; name?: string }[], move_date: string | null = "2026-12-01") => ({
   id: M, name: "Piso", move_date, rooms, total_volume_m3: "1.00", pending_review: 0,
 });
 
@@ -43,6 +43,7 @@ function Probe() {
       <button onClick={flow.ensure}>asegurar</button>
       <p data-testid="status">{flow.status}</p>
       <p data-testid="data">{flow.data ? JSON.stringify(flow.data) : "none"}</p>
+      <p data-testid="rooms">{flow.rooms ? flow.rooms.map((r) => `${r.id}=${r.name}`).join("|") : "none"}</p>
       <button onClick={flow.reload}>recargar</button>
     </div>
   );
@@ -203,5 +204,34 @@ describe("MoveFlowProvider global y perezoso (R5.14)", () => {
     act(() => apps[0]!.session.endSession());
     await waitFor(() => expect(screen.getByTestId("data")).toHaveTextContent("none"));
     view.unmount();
+  });
+});
+
+
+describe("MoveFlowProvider expone las habitaciones de la misma carga (spec 12 R8.1: conmutador sin N+1)", () => {
+  it("rooms = id y nombre de las habitaciones que devuelve GET /moves/{id}; ninguna petición más", async () => {
+    world.move = () => HttpResponse.json(move([{ item_count: 2, id: "r-1", name: "Salón" }, { item_count: 0, id: "r-2", name: "Cocina" }]));
+    mount();
+    await waitFor(() => expect(screen.getByTestId("status")).toHaveTextContent("ready"));
+    expect(screen.getByTestId("rooms")).toHaveTextContent("r-1=Salón|r-2=Cocina");
+    expect([...calls].sort()).toEqual(["inputs", "move", "planner"]);
+  });
+
+  it("A01: al cambiar de mudanza no se enseñan las habitaciones de la anterior", async () => {
+    world.move = () => HttpResponse.json(move([{ item_count: 1, id: "r-1", name: "Salón" }]));
+    server.use(
+      http.get(`${API}/moves/${OTHER}`, () => HttpResponse.json({ id: OTHER, name: "Otra", move_date: null, rooms: [], total_volume_m3: "0", pending_review: 0 })),
+      http.get(`${API}/moves/${OTHER}/budget/inputs`, () => HttpResponse.json(errorBody("BUDGET_INPUTS_NOT_FOUND"), { status: 404 })),
+      http.get(`${API}/moves/${OTHER}/planner`, () => HttpResponse.json(errorBody("PLANNER_NOT_FOUND"), { status: 404 })),
+    );
+    const view = mountWith({ moveId: M });
+    await waitFor(() => expect(screen.getByTestId("rooms")).toHaveTextContent("r-1=Salón"));
+    view.update({ moveId: OTHER });
+    expect(screen.getByTestId("rooms")).toHaveTextContent("none");
+  });
+
+  it("sin carga (idle) no hay habitaciones", async () => {
+    mountWith({ moveId: null });
+    expect(screen.getByTestId("rooms")).toHaveTextContent("none");
   });
 });

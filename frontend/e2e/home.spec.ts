@@ -3,7 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 import { createMoveAndRoom, newUserLoggedIn } from "./helpers";
 
-// Spec 12 §7 (fase E): Inicio con tutorial / resumen / «Elige una mudanza».
+// Spec 12 §7 (fase E) y R5.12 (fase F): Inicio con tutorial / resumen de la mudanza activa o por defecto.
 
 async function seriousViolations(page: Page) {
   const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
@@ -84,16 +84,15 @@ for (const vp of [
 }
 
 test.describe("Inicio: casos y teclado", () => {
-  test("lastMove inválido con mudanzas existentes → «Elige una mudanza» sin error visible", async ({ page }) => {
-    await moveWithItem(page, "e1elige");
+  test("CL2/R5.12: lastMove inválido con mudanzas existentes → se descarta en silencio y se muestra el resumen de la por defecto", async ({ page }) => {
+    const { moveId } = await moveWithItem(page, "e1elige");
     await page.evaluate(() => localStorage.setItem("moveeasy.lastMoveId", "44444444-4444-4444-8444-444444444444"));
     await page.goto("/");
-    await expect(page.getByRole("heading", { level: 2, name: "Elige una mudanza" })).toBeVisible();
+    await expect(page.getByRole("region", { name: "Piso Inicio" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Elige una mudanza" })).toHaveCount(0);
     await expect(page.getByRole("alert").filter({ hasText: /\S/ })).toHaveCount(0);
-    await expect(page.getByText(/^Continuar:/)).toHaveCount(0);
-    expect(await page.evaluate(() => localStorage.getItem("moveeasy.lastMoveId"))).toBeNull();
-    await page.getByRole("list", { name: "Tus mudanzas" }).getByRole("link", { name: /Piso Inicio/ }).click();
-    await expect(page).toHaveURL(/\/moves\/[^/]+\/budget$/); // /moves/{id} redirige al paso recomendado
+    await expect(page.getByRole("link", { name: "Continuar: Presupuesto" })).toHaveAttribute("href", `/moves/${moveId}/budget`);
+    expect(await page.evaluate(() => localStorage.getItem("moveeasy.lastMoveId"))).toBeNull(); // la por defecto no se guarda
   });
 
   test("operable solo con teclado: Tab hasta el CTA y Intro", async ({ page }) => {

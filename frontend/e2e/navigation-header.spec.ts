@@ -98,13 +98,13 @@ test.describe("teclado y selector (AC-24, R5.8)", () => {
     await page.keyboard.press("Enter");
     await expect(selector).toHaveAttribute("aria-expanded", "true");
     await page.keyboard.press("Tab");
-    await expect(page.getByRole("list", { name: "Tus mudanzas" }).getByRole("link", { name: "Primera", exact: true })).toBeFocused();
+    await expect(page.getByRole("list", { name: "Pasos de la mudanza activa" }).getByRole("link").first()).toBeFocused();
     await page.keyboard.press("Escape");
     await expect(selector).toBeFocused();
     await expect(selector).toHaveAttribute("aria-expanded", "false");
 
     await page.keyboard.press("Enter");
-    await page.getByRole("list", { name: "Tus mudanzas" }).getByRole("link", { name: "Segunda" }).click();
+    await page.getByRole("list", { name: "Otras mudanzas" }).getByRole("link", { name: /Segunda/ }).click();
     // /moves/{id} redirige al paso recomendado (spec 12, AC-04)
     await expect(page).toHaveURL(/\/moves\/[^/]+\/rooms$/);
     await expect(page.getByRole("button", { name: "Mudanza activa: Segunda" })).toBeVisible();
@@ -120,7 +120,8 @@ test.describe("teclado y selector (AC-24, R5.8)", () => {
     await createMoveAndRoom(page, "Mía", "Salón");
     await page.evaluate(() => localStorage.setItem("moveeasy.lastMoveId", "44444444-4444-4444-8444-444444444444"));
     await page.goto("/account");
-    await expect(page.getByRole("button", { name: "Elegir mudanza" })).toBeVisible();
+    // sin última abierta válida se aplica la mudanza por defecto (R5.12): no hay selector vacío
+    await expect(page.getByRole("button", { name: "Mudanza activa: Mía" })).toBeVisible();
     await expect(page.getByRole("alert").filter({ hasText: /\S/ })).toHaveCount(0);
     expect(await page.evaluate(() => localStorage.getItem("moveeasy.lastMoveId"))).toBeNull();
   });

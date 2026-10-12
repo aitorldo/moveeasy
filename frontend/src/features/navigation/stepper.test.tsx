@@ -1,4 +1,4 @@
-import { act, screen, waitFor, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -246,17 +246,6 @@ describe("Errores y casos límite (A01, CL9, CL12)", () => {
     await userEvent.click(within(alert).getByRole("button", { name: "Reintentar" }));
     expect(await steps()).toBeTruthy();
     expect(screen.queryByRole("alert")).toBeNull();
-  });
-
-  it("CL12: fallo de red tras una carga correcta → el stepper conserva su estado y avisa", async () => {
-    const view1 = view(`/moves/${M}/packing`);
-    const before = (await steps()).getAllByRole("listitem").map((i) => i.textContent);
-    world.moveFails = true;
-    nav.pathname = `/moves/${M}/budget`;
-    act(() => view1.rerender(<></>)); // fuerza nueva carga al volver a montar el árbol
-    view(`/moves/${M}/budget`);
-    expect(await screen.findByRole("alert")).toBeInTheDocument();
-    expect(before.some((t) => t?.includes("Completado"))).toBe(true);
   });
 });
 

@@ -52,7 +52,9 @@ from moveeasy.domain.exceptions import (
     InvalidImageError,
     InvalidInventoryError,
     InvalidMoveDateError,
+    InvalidMoveProfileError,
     InvalidPlannerTextError,
+    InvalidScenarioError,
     InvalidSearchQueryError,
     ItemNotFoundError,
     LimitReachedError,
@@ -405,6 +407,11 @@ def register_exception_handlers(app: FastAPI) -> None:
         _vision_handler(422, "VALIDATION_ERROR", "Escribe entre 2 y 60 caracteres para buscar."),
     )
     app.add_exception_handler(InvalidBudgetInputsError, _vision_handler(422, *_VALIDATION_ERROR))
+    app.add_exception_handler(InvalidMoveProfileError, _vision_handler(422, *_VALIDATION_ERROR))
+    app.add_exception_handler(
+        InvalidScenarioError,
+        _vision_handler(422, "INVALID_SCENARIO", "El escenario elegido no es válido."),
+    )
     app.add_exception_handler(
         BudgetUnavailableError,
         _vision_handler(

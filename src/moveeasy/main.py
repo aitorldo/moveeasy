@@ -26,6 +26,7 @@ from moveeasy.interfaces.api.routers import (
     moves,
     packing,
     planner,
+    profile,
     rooms,
     users,
 )
@@ -237,6 +238,7 @@ def create_app(
     app.include_router(moves.router)
     app.include_router(planner.router)
     app.include_router(budget.router)
+    app.include_router(profile.router)
     app.include_router(budget.geo_router)
     app.include_router(inventory_rooms.router)
     app.include_router(items.router)

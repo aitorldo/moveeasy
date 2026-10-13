@@ -420,6 +420,33 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/moves/{move_id}/profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Profile
+         * @description Perfil resuelto con las fuentes antiguas como respaldo. Funciona aunque nunca se haya
+         *     guardado nada.
+         */
+        get: operations["get_profile_api_v1_moves__move_id__profile_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Patch Profile
+         * @description Cambio parcial. `move_date` escribe en la mudanza y un `null` borra el campo. Ojo: si el
+         *     campo borrado tiene un valor antiguo en el presupuesto o el planificador, vuelve a salir de
+         *     ahí.
+         */
+        patch: operations["patch_profile_api_v1_moves__move_id__profile_patch"];
+        trace?: never;
+    };
     "/api/v1/geo/municipalities": {
         parameters: {
             query?: never;
@@ -708,30 +735,44 @@ export interface components {
             /** Price Zone */
             price_zone: string;
         };
-        /** BudgetInputsRequest */
+        /**
+         * BudgetInputsRequest
+         * @description Los datos compartidos (municipios, plantas, ascensores) siguen aceptándose pero están
+         *     obsoletos: se reenvían a `PATCH /moves/{id}/profile`, que es donde deben editarse.
+         */
         BudgetInputsRequest: {
-            /** Origin Municipality */
+            /**
+             * Origin Municipality
+             * @deprecated
+             */
             origin_municipality: string;
-            /** Destination Municipality */
+            /**
+             * Destination Municipality
+             * @deprecated
+             */
             destination_municipality: string;
             /**
              * Origin Floor
+             * @deprecated
              * @default 0
              */
             origin_floor: number;
             /**
              * Destination Floor
+             * @deprecated
              * @default 0
              */
             destination_floor: number;
             /**
              * Origin Elevator
+             * @deprecated
              * @default unknown
              * @enum {string}
              */
             origin_elevator: "yes" | "no" | "unknown";
             /**
              * Destination Elevator
+             * @deprecated
              * @default unknown
              * @enum {string}
              */
@@ -1370,6 +1411,23 @@ export interface components {
          * @enum {string}
          */
         Phase: "2_months" | "1_month" | "1_week" | "d_day" | "after";
+        /** PlaceRequest */
+        PlaceRequest: {
+            /** Municipality */
+            municipality?: string | null;
+            /** Floor */
+            floor?: number | null;
+            /** Elevator */
+            elevator?: ("yes" | "no" | "unknown") | null;
+        };
+        /** PlaceResponse */
+        PlaceResponse: {
+            municipality: components["schemas"]["MunicipalityResponse"] | null;
+            /** Floor */
+            floor: number | null;
+            /** Elevator */
+            elevator: ("yes" | "no" | "unknown") | null;
+        };
         /** PlannerItemCreateRequest */
         PlannerItemCreateRequest: {
             /** Title */
@@ -1454,16 +1512,26 @@ export interface components {
          * @description Solo enums y booleanos (D4): ni texto libre, ni nombres ni edades.
          */
         PlannerProfile: {
-            /** @default unknown */
+            /**
+             * @deprecated
+             * @default unknown
+             */
             moving_mode: components["schemas"]["MovingMode"];
             /** @default unknown */
             housing_origin: components["schemas"]["HousingOrigin"];
-            /** @default unknown */
+            /**
+             * @deprecated
+             * @default unknown
+             */
             elevator_origin: components["schemas"]["Tri"];
-            /** @default unknown */
+            /**
+             * @deprecated
+             * @default unknown
+             */
             elevator_destination: components["schemas"]["Tri"];
             /**
              * Change Municipality
+             * @deprecated
              * @default false
              */
             change_municipality: boolean;
@@ -1539,11 +1607,16 @@ export interface components {
             /** Kept */
             kept: number;
         };
-        /** PlannerUpsertRequest */
+        /**
+         * PlannerUpsertRequest
+         * @description `move_date` y, dentro de `profile`, `moving_mode`, `elevator_*` y `change_municipality`
+         *     siguen aceptándose pero están obsoletos (spec 13): viven en `/profile` y se reenvían allí.
+         */
         PlannerUpsertRequest: {
             /**
              * Move Date
              * Format: date
+             * @deprecated
              */
             move_date: string;
             profile?: components["schemas"]["PlannerProfile"];
@@ -1562,6 +1635,42 @@ export interface components {
          * @enum {string}
          */
         Priority: "high" | "normal" | "low";
+        /**
+         * ProfilePatchRequest
+         * @description Cambio parcial: solo lo enviado se toca y un `null` explícito borra el campo.
+         */
+        ProfilePatchRequest: {
+            /** Move Date */
+            move_date?: string | null;
+            origin?: components["schemas"]["PlaceRequest"] | null;
+            destination?: components["schemas"]["PlaceRequest"] | null;
+            /** Chosen Scenario */
+            chosen_scenario?: string | null;
+            /** Moving Mode */
+            moving_mode?: ("company" | "self") | null;
+        };
+        /** ProfileResponse */
+        ProfileResponse: {
+            /**
+             * Move Id
+             * Format: uuid
+             */
+            move_id: string;
+            /** Move Date */
+            move_date: string | null;
+            origin: components["schemas"]["PlaceResponse"];
+            destination: components["schemas"]["PlaceResponse"];
+            /** Chosen Scenario */
+            chosen_scenario: ("company_full" | "company_transport" | "diy") | null;
+            /** Moving Mode */
+            moving_mode: ("company" | "self" | "mixed") | null;
+            /** Effective Moving Mode */
+            effective_moving_mode: ("company" | "self" | "mixed") | null;
+            /** Municipality Changed */
+            municipality_changed: boolean | null;
+            /** Updated At */
+            updated_at: string | null;
+        };
         /**
          * ProposalItemIn
          * @description Un objeto de la propuesta. Sin volúmenes: los calcula el backend (RN-2).
@@ -4056,6 +4165,126 @@ export interface operations {
             };
             /** @description BUDGET_UNAVAILABLE */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_profile_api_v1_moves__move_id__profile_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                move_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfileResponse"];
+                };
+            };
+            /** @description UNAUTHORIZED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description NOT_FOUND (también mudanzas de otro usuario) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VALIDATION_ERROR, INVALID_MOVE_DATE, UNKNOWN_MUNICIPALITY o INVALID_SCENARIO */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description RATE_LIMITED */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    patch_profile_api_v1_moves__move_id__profile_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                move_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProfilePatchRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfileResponse"];
+                };
+            };
+            /** @description UNAUTHORIZED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description NOT_FOUND (también mudanzas de otro usuario) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VALIDATION_ERROR, INVALID_MOVE_DATE, UNKNOWN_MUNICIPALITY o INVALID_SCENARIO */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description RATE_LIMITED */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };

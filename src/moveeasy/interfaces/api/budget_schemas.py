@@ -19,13 +19,19 @@ class _Strict(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
+_OBSOLETE = Field(json_schema_extra={"deprecated": True})  # spec 13: ahora viven en /profile
+
+
 class BudgetInputsRequest(_Strict):
-    origin_municipality: IneCode
-    destination_municipality: IneCode
-    origin_floor: Floor = 0
-    destination_floor: Floor = 0
-    origin_elevator: Literal["yes", "no", "unknown"] = "unknown"
-    destination_elevator: Literal["yes", "no", "unknown"] = "unknown"
+    """Los datos compartidos (municipios, plantas, ascensores) siguen aceptándose pero están
+    obsoletos: se reenvían a `PATCH /moves/{id}/profile`, que es donde deben editarse."""
+
+    origin_municipality: Annotated[IneCode, _OBSOLETE]
+    destination_municipality: Annotated[IneCode, _OBSOLETE]
+    origin_floor: Annotated[Floor, _OBSOLETE] = 0
+    destination_floor: Annotated[Floor, _OBSOLETE] = 0
+    origin_elevator: Annotated[Literal["yes", "no", "unknown"], _OBSOLETE] = "unknown"
+    destination_elevator: Annotated[Literal["yes", "no", "unknown"], _OBSOLETE] = "unknown"
     distance_km_override: Annotated[StrictInt, Field(ge=1, le=3000)] | None = None
     needs_disassembly_assembly: StrictBool = False
     diy_helpers: Annotated[StrictInt, Field(ge=0, le=6)] = 0

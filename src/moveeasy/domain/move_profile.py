@@ -10,7 +10,7 @@ antiguas (entradas del presupuesto y planificador). Los tipos reutilizan los del
 import re
 from collections.abc import Mapping
 from dataclasses import dataclass, replace
-from datetime import date
+from datetime import date, datetime
 from typing import Any
 
 from moveeasy.domain.budget import MAX_FLOOR, BudgetInputs, Elevator, ScenarioId
@@ -75,6 +75,7 @@ class MoveProfile:
     destination: Place = Place()
     chosen_scenario: ScenarioId | None = None
     moving_mode: MovingMode | None = None  # resuelto: puede ser `mixed` si viene de un planificador
+    updated_at: datetime | None = None  # el de `Move`; no cuenta como dato
 
     @property
     def effective_moving_mode(self) -> MovingMode | None:

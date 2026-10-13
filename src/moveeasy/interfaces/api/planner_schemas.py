@@ -29,6 +29,9 @@ from moveeasy.domain.planner_rules import Progress
 RawText = Annotated[str, Field(max_length=2000)]
 
 
+_OBSOLETE = Field(json_schema_extra={"deprecated": True})
+
+
 class _Strict(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -36,11 +39,12 @@ class _Strict(BaseModel):
 class PlannerProfile(_Strict):
     """Solo enums y booleanos (D4): ni texto libre, ni nombres ni edades."""
 
-    moving_mode: MovingMode = MovingMode.UNKNOWN
+    # Obsoletos (spec 13): modo, ascensores y cambio de municipio viven en `/profile`
+    moving_mode: Annotated[MovingMode, _OBSOLETE] = MovingMode.UNKNOWN
     housing_origin: HousingOrigin = HousingOrigin.UNKNOWN
-    elevator_origin: Tri = Tri.UNKNOWN
-    elevator_destination: Tri = Tri.UNKNOWN
-    change_municipality: StrictBool = False
+    elevator_origin: Annotated[Tri, _OBSOLETE] = Tri.UNKNOWN
+    elevator_destination: Annotated[Tri, _OBSOLETE] = Tri.UNKNOWN
+    change_municipality: Annotated[StrictBool, _OBSOLETE] = False
     has_pets: StrictBool = False
     has_school_children: StrictBool = False
     needs_storage: StrictBool = False
@@ -54,7 +58,10 @@ class PlannerProfile(_Strict):
 
 
 class PlannerUpsertRequest(_Strict):
-    move_date: date
+    """`move_date` y, dentro de `profile`, `moving_mode`, `elevator_*` y `change_municipality`
+    siguen aceptándose pero están obsoletos (spec 13): viven en `/profile` y se reenvían allí."""
+
+    move_date: Annotated[date, Field(json_schema_extra={"deprecated": True})]
     profile: PlannerProfile = Field(default_factory=PlannerProfile)
     expected_version: Annotated[int, Field(ge=1, le=2_000_000_000)] | None = None
 

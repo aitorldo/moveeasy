@@ -40,7 +40,7 @@ El análisis `ux-situacion-actual.md` confirma tres incoherencias que esta spec 
 | D3 | Compartidos: fecha, municipio/planta/ascensor de origen y destino, escenario elegido y modo de mudanza. Solo presupuesto: ayudantes y distancia. Solo planificador: vivienda actual, mascotas, niños, trastero. |
 | D4 | «Cambio de municipio» del planificador **se deriva** (origen distinto de destino) cuando ambos municipios existen. Si faltan, el planificador lo sigue preguntando como hoy. |
 | D5 | El modo de mudanza efectivo sale del escenario elegido: `empresa con embalaje` y `empresa solo transporte` dan «con empresa»; `por tu cuenta` da «por tu cuenta». Si no hay escenario elegido, se usa el modo que el usuario indique en el planificador, guardado en el perfil. |
-| D6 | Una pantalla nueva «Datos de la mudanza» en `/moves/[id]/details`. **No** es un quinto paso del stepper: los pasos siguen siendo cuatro y orientativos. |
+| D6 | ~~No es un quinto paso~~ **Revisada (2026-10-13, a petición del autor):** «Datos de la mudanza» (`/moves/[id]/details`) es el **primer paso** del flujo, antes de Habitaciones: **cinco pasos**, igual de orientativos. Crear una mudanza aterriza en él. Completado = fecha, origen y destino indicados. |
 | D7 | Sin relleno masivo de datos: las columnas nuevas de `Move` nacen vacías y el perfil se resuelve leyendo primero esas columnas y, si falta un campo, las fuentes antiguas (§4.2). Las columnas antiguas no se borran. |
 | D8 | Cambiar datos compartidos **no** regenera nada solo. Si ya existe un planificador, se avisa y el usuario decide (reutiliza `dry_run` y regenerar). |
 | D9 | Concurrencia: última escritura gana, documentado. Es una cuenta de un solo usuario. |
@@ -219,6 +219,7 @@ Si algo del diseño no encaja con el código real, **parar y preguntar** antes d
 
 ## Decisiones durante la implementación
 
+- **D6 revisada (cinco pasos).** «Datos de la mudanza» pasa a ser el paso 1 del stepper (antes de Habitaciones). Consecuencias: `STEP_ORDER` tiene 5 pasos y el stepper móvil dice «Paso N de 5»; «Anterior» de Habitaciones lleva a Datos y «Siguiente» de Datos a Habitaciones; el desplegable de la cabecera lo lista como primer paso (ya no hay entrada aparte); `/moves/[id]` redirige a Datos mientras falten fecha, origen o destino y, con el perfil sin cargar, no recomienda ese paso; crear una mudanza aterriza en `/moves/[id]/details`; «Continuar: Datos de la mudanza» en Inicio. `deriveStepStates` y `recommendedStep` sí cambian con esto (regla del paso 1); el resto de reglas, no. El paso nunca bloquea.
 - **`budget_inputs` es `NOT NULL`** en municipios, plantas y ascensores y el cálculo exige esa fila, así que el
   formulario reducido (ayudantes y distancia) no puede crearla sin esos datos. Decisión: **`PUT budget/inputs` hace
   doble escritura**: los datos compartidos van a las columnas nuevas de `Move` (fuente de verdad) y se dejan también
@@ -230,8 +231,7 @@ Si algo del diseño no encaja con el código real, **parar y preguntar** antes d
   lo repite tras guardar algo que el servidor reenvía al perfil.
 - «Revisar y regenerar» usa `PUT /planner` con `dry_run` y luego el `PUT` real con los datos del perfil: el endpoint
   de regenerar reutiliza la copia antigua del planificador y no aplicaría los datos nuevos.
-- `deriveStepStates` y `recommendedStep` **no cambian**: «datos completos» no forma parte de sus reglas y sus pruebas
-  siguen igual. Los avisos de datos faltantes viven en el presupuesto y el planificador.
+- Los avisos de datos faltantes viven en el presupuesto y el planificador (el paso 1 no lleva aviso: es el primero).
 - El `PUT planner` con `unknown` en los ascensores (valor por defecto del cuestionario) no pisa un dato conocido del
   perfil; el modo se deriva del escenario elegido y el cambio de municipio de origen ≠ destino.
 - El perfil admite `mixed` solo al **leer** de un planificador antiguo; no se puede guardar.

@@ -262,7 +262,7 @@ function DetailsFormView({
 }
 
 /** «Datos de la mudanza» (spec 13 §7.1): fecha, origen, destino y cómo te mudas, una sola vez.
- * No es un quinto paso (D6). El perfil sale del `MoveFlowProvider`: esta pantalla no lo pide. */
+ * Es el primer paso del flujo (antes de Habitaciones). El perfil sale del `MoveFlowProvider`: esta pantalla no lo pide. */
 export function DetailsPage({ moveId }: { moveId: string }) {
   const flow = useMoveFlow();
   const searchParams = useSearchParams();
@@ -291,11 +291,13 @@ export function DetailsPage({ moveId }: { moveId: string }) {
 
   return (
     <div className="space-y-6">
-      <p>
-        <Link href={back?.href ?? `/moves/${encodeURIComponent(moveId)}/rooms`} className="text-blue-900 underline">
-          ← {back ? `Volver a ${back.label}` : "Volver a la mudanza"}
-        </Link>
-      </p>
+      {back ? (
+        <p>
+          <Link href={back.href} className="text-blue-900 underline">
+            ← Volver a {back.label}
+          </Link>
+        </p>
+      ) : null}
       <header className="space-y-1">
         <h1 className="text-2xl font-bold">Datos de la mudanza</h1>
         <p className="text-slate-800">

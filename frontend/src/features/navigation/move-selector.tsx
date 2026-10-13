@@ -4,9 +4,9 @@ import { usePathname } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 
 import { GuardedLink as Link } from "@/features/navigation/navigation-guard";
-import { DETAILS_LABEL, parseRoute, STEP_LABELS } from "@/lib/navigation/breadcrumbs";
+import { parseRoute, STEP_LABELS } from "@/lib/navigation/breadcrumbs";
 import type { MoveRef } from "@/lib/navigation/last-move";
-import { deriveStepStates, detailsPath, STEP_ORDER, stepPath } from "@/lib/navigation/steps";
+import { deriveStepStates, STEP_ORDER, stepPath } from "@/lib/navigation/steps";
 import { formatMoveDate } from "@/lib/inventory/text";
 import { useMoveFlow } from "./move-flow-provider";
 import { ICONS, statusText } from "./stepper";
@@ -142,17 +142,6 @@ export function MoveSelector({
                   );
                 })}
               </ol>
-              <ul aria-label="Datos de la mudanza activa" className="border-t border-slate-300">
-                <li>
-                  <Link
-                    href={detailsPath(active.id) ?? "/moves"}
-                    aria-current={route.moveId === active.id && route.details ? "page" : undefined}
-                    className={`${ITEM} aria-[current=page]:font-bold`}
-                  >
-                    {DETAILS_LABEL}
-                  </Link>
-                </li>
-              </ul>
             </section>
           ) : null}
           {others.length > 0 ? (

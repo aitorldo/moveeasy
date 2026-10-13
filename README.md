@@ -544,12 +544,12 @@ ajeno responde `404` (nunca `403`), en cada endpoint.
 
 | Ruta del frontend | Qué hace |
 |---|---|
-| `/` (Inicio) | Sin mudanzas, tutorial de 3 pasos y «Nueva mudanza». Con mudanza activa, resumen (fecha y días restantes, m³, objetos pendientes, cajas estimadas, rango de presupuesto y % del checklist), «Continuar: {paso}», cuota y otras mudanzas (spec 12). Sin última abierta válida se muestra la **modificada más recientemente** (renombrar, fecha, habitaciones u objetos; `moves.updated_at` refleja la actividad). Si falla el listado, error con «Reintentar». El desplegable de la cabecera da acceso directo a los 4 pasos de la mudanza activa, a las otras mudanzas, a «Todas mis mudanzas» y a «Nueva mudanza» |
+| `/` (Inicio) | Sin mudanzas, tutorial de 3 pasos y «Nueva mudanza». Con mudanza activa, resumen (fecha y días restantes, m³, objetos pendientes, cajas estimadas, rango de presupuesto y % del checklist), «Continuar: {paso}», cuota y otras mudanzas (spec 12). Sin última abierta válida se muestra la **modificada más recientemente** (renombrar, fecha, habitaciones u objetos; `moves.updated_at` refleja la actividad). Si falla el listado, error con «Reintentar». El desplegable de la cabecera da acceso directo a los 5 pasos de la mudanza activa, a las otras mudanzas, a «Todas mis mudanzas» y a «Nueva mudanza» |
 | `/moves` | Lista de mudanzas: crear, renombrar y borrar (con confirmación) |
-| `/moves/[id]` | Redirige al primer paso sin completar (spec 12) |
+| `/moves/[id]` | Redirige al primer paso sin completar (spec 12); una mudanza nueva empieza en «Datos de la mudanza» (spec 13) |
 | `/moves/[id]/rooms` | Paso 1 «Habitaciones»: tarjetas (objetos, volumen y **pendientes de revisión**) y «Añadir habitación», con **objetos iniciales** opcionales |
 | `/moves/[id]/rooms/[roomId]` | Pestañas **Objetos** (por categoría, con filtros, alta, edición y borrado; en móvil, tarjetas) y **Analizar con IA** (`?tab=analyze`, con panel de propuesta que se puede **recuperar tras recargar**), conmutador de habitaciones y «Continuar en {habitación}» en `/rooms` |
-| `/moves/[id]/details` | **Datos de la mudanza** (spec 13): fecha, origen y destino (municipio, planta, ascensor) y cómo te mudas, una sola vez para el presupuesto y el planificador. No es un quinto paso del stepper |
+| `/moves/[id]/details` | **Datos de la mudanza** (spec 13): fecha, origen y destino (municipio, planta, ascensor) y cómo te mudas, una sola vez para el presupuesto y el planificador. **Es el primer paso del flujo**, antes de Habitaciones: crear una mudanza aterriza aquí |
 | `/moves/[id]/packing` | **Plan de cajas**: resumen, materiales, filtros, detalle de cada caja, «fuera de cajas» y avisos de provisionales |
 | `/analyze` (spec 04) | **Solo con `NEXT_PUBLIC_ENABLE_DIAGNOSTICS=true`** (calibración); sin el flag redirige a `/moves`. Sin enlace en ningún menú |
 | `/packing` | Retirada (spec 12): redirige a *Cajas y materiales* de la última mudanza válida o a `/moves` |
@@ -789,8 +789,10 @@ vez** (una foto = un análisis = una unidad de cuota) y se puede **quitar** o **
 ## Datos de la mudanza y escenario elegido (spec 13)
 
 Los datos que antes se pedían dos veces (la fecha, el origen y el destino, los ascensores, el cambio de municipio y
-«cómo te mudas») se piden **una sola vez** en la pantalla **Datos de la mudanza** (`/moves/{id}/details`; entrada en
-el desplegable de la cabecera y «Editar datos» en el presupuesto y el planificador).
+«cómo te mudas») se piden **una sola vez** en la pantalla **Datos de la mudanza** (`/moves/{id}/details`), el **primer paso** del
+flujo (antes de Habitaciones; crear una mudanza aterriza ahí). Se puede volver a editar en cualquier momento desde el
+stepper, el desplegable de la cabecera o «Editar datos» en el presupuesto y el planificador. El paso se da por
+completado con fecha, origen y destino indicados; como todos los pasos, es orientativo y no bloquea nada.
 
 - **Una sola fuente de verdad, sin tabla nueva:** la fecha vive en `moves.move_date` y el resto en **columnas
   opcionales de `moves`** (migración `0009`, solo columnas `NULL` con sus `CHECK`; sin relleno de datos y sin tocar

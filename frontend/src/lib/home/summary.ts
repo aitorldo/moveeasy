@@ -8,7 +8,7 @@
 import type { Budget, MoveDetail, MoveProfile, PackingPlan, PlannerProgress } from "@/lib/api/types";
 import { formatRange, SCENARIO_LABELS } from "@/lib/budget/budget";
 import { formatMoveDate, plural, volumeLabel } from "@/lib/inventory/text";
-import { recommendedStep, stepPath, toFlowData, type StepKey } from "@/lib/navigation/steps";
+import { recommendedStep, stepPath, toFlowData, withProfile, type StepKey } from "@/lib/navigation/steps";
 import { STEP_LABELS } from "@/lib/navigation/breadcrumbs";
 import { daysUntil } from "./days-until";
 
@@ -113,7 +113,7 @@ export function buildMoveSummary(raw: SummaryRaw, now: Date): MoveSummary {
 
   const cta: Cta | null = data
     ? (() => {
-        const step = recommendedStep(toFlowData(data, raw.hasBudgetInputs ?? false, raw.hasPlanner ?? false));
+        const step = recommendedStep(withProfile(toFlowData(data, raw.hasBudgetInputs ?? false, raw.hasPlanner ?? false), profile));
         return { step, label: `Continuar: ${STEP_LABELS[step]}`, href: stepPath(data.id, step) };
       })()
     : null;

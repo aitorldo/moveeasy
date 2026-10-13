@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import type { Municipality } from "@/lib/api/types";
 import { API, apps, errorBody, renderMovePage, resetNav } from "@/test/helpers";
-import { server } from "@/test/server";
+import { emptyProfile, server } from "@/test/server";
 import { DetailsPage } from "./details-page";
 
 const MADRID: Municipality = { ine_code: "28079", name: "Madrid", province_name: "Madrid", autonomous_community: "Comunidad de Madrid" };
@@ -23,6 +23,7 @@ beforeEach(() => {
   calls = { puts: [], patches: [], searches: [] };
   server.use(
     http.get(`${API}/moves/m1`, () => HttpResponse.json({ id: "m1", name: "Mi mudanza", move_date: null, rooms: [], total_volume_m3: "0", pending_review: 0 })),
+    http.get(`${API}/moves/m1/profile`, () => HttpResponse.json(emptyProfile("m1"))),
     http.patch(`${API}/moves/m1/profile`, async ({ request }) => {
       calls.patches.push(await request.json());
       return HttpResponse.json({ error: { code: "SERVICE_UNAVAILABLE" } }, { status: 503 });

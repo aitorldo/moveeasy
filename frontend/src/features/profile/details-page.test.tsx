@@ -175,15 +175,11 @@ describe("guardar (AC-1)", () => {
 
   it("aviso de cambios sin guardar: navegar con cambios pide confirmación", async () => {
     use(FILLED);
-    renderMovePage(
-      <>
-        <DetailsPage moveId={M} />
-      </>,
-      M,
-    );
+    nav.search = `?next=${encodeURIComponent(`/moves/${M}/budget`)}`;
+    renderMovePage(<DetailsPage moveId={M} />, M);
     await screenReady();
     await userEvent.type(screen.getByLabelText("Planta de origen"), "1");
-    await userEvent.click(screen.getByRole("link", { name: /Volver a la mudanza/ }));
+    await userEvent.click(screen.getByRole("link", { name: /^← Volver a Presupuesto/ }));
     expect(router.push).not.toHaveBeenCalled(); // el guardián intercepta y pregunta
   });
 });
@@ -244,8 +240,7 @@ describe("?next= seguro (safeNext)", () => {
     nav.search = `?next=${encodeURIComponent(next)}`;
     renderMovePage(<DetailsPage moveId={M} />, M);
     await screenReady();
-    expect(screen.queryByRole("link", { name: /sin guardar/ })).toBeNull();
-    expect(screen.getByRole("link", { name: /Volver a la mudanza/ })).toHaveAttribute("href", `/moves/${M}/rooms`);
+    expect(screen.queryByRole("link", { name: /Volver a/ })).toBeNull(); // sin destino válido no hay «volver»
     await act(async () => undefined);
     expect(router.push).not.toHaveBeenCalled();
   });

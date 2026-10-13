@@ -277,8 +277,9 @@ Supuesto de horas: **lun–jue 1,5 h**, **sáb 3 h**, viernes y domingos libres 
 - [x] Dominio: `MoveProfile`, `Place`, `ProfileFields`, cambio parcial validado y resolución con fuentes antiguas (§4.2)
 - [x] Persistencia: migración `0009` (columnas opcionales en `moves`, sin tabla nueva ni relleno) y `save_profile`
 - [x] Aplicación y API: `GET/PATCH /moves/{id}/profile`, presupuesto y planificador leen y reenvían al perfil, campos antiguos obsoletos en OpenAPI
-- [x] Frontend: pantalla «Datos de la mudanza», perfil en `MoveFlowProvider`, entrada en el selector y `?next=` seguro
+- [x] Frontend: pantalla «Datos de la mudanza», perfil en `MoveFlowProvider` y `?next=` seguro
+- [x] D6 revisada por el autor: «Datos de la mudanza» es el **primer paso** (5 pasos); crear una mudanza aterriza ahí
 - [x] Presupuesto con resumen, estado vacío y elegir/quitar escenario; planificador sin preguntas duplicadas, modo derivado y aviso de datos cambiados; Inicio con «Elegido»
 - [x] Pruebas: unitarias, integración (Postgres), vitest, axe y E2E; regresión de importes
 - [x] Documentación: README, bloque AG de la guía de pruebas, trazabilidad y OWASP
-- [ ] **Pendiente del autor:** ejecutar PM-AG01 a PM-AG07 y revisar la limitación del respaldo antiguo (§4.2)
+- [ ] **Pendiente del autor:** ejecutar PM-AG00 a PM-AG07 y revisar la limitación del respaldo antiguo (§4.2)

@@ -11,7 +11,7 @@ import { createApp } from "@/lib/app";
 import { LAST_MOVE_KEY } from "@/lib/navigation/last-move";
 import { seriousViolations } from "@/test/axe";
 import { API, apps, errorBody, loggedIn, PROFILE, resetNav } from "@/test/helpers";
-import { emptyProfile, server } from "@/test/server";
+import { completeProfile, emptyProfile, server } from "@/test/server";
 import { HomePage } from "./home-page";
 
 // Spec 12 §7 (fase E): Inicio con dos estados + el caso «hay mudanzas pero lastMove no vale».
@@ -86,7 +86,7 @@ beforeEach(() => {
       if (world.moveStatus === 200) return HttpResponse.json({ ...world.move, id: params.id, ...(own ? { name: own.name } : {}) });
       return HttpResponse.json(errorBody(world.moveStatus === 404 ? "NOT_FOUND" : "SERVICE_UNAVAILABLE"), { status: world.moveStatus });
     }),
-    http.get(`${API}/moves/:id/profile`, ({ params }) => (count(`profile:${params.id}`), HttpResponse.json({ ...emptyProfile(String(params.id)), ...world.profile }))),
+    http.get(`${API}/moves/:id/profile`, ({ params }) => (count(`profile:${params.id}`), HttpResponse.json({ ...completeProfile(String(params.id)), ...world.profile }))),
     http.get(`${API}/moves/:id/packing-plan`, ({ params }) => (count(`plan:${params.id}`), world.plan())),
     http.get(`${API}/moves/:id/budget`, ({ params }) => (count(`budget:${params.id}`), world.budget())),
     http.get(`${API}/moves/:id/budget/inputs`, ({ params }) => (count(`inputs:${params.id}`), HttpResponse.json({}))),
@@ -182,6 +182,14 @@ describe("Inicio con mudanza activa (AC-14, R5.4)", () => {
     expect(calls[`profile:${A}`]).toBe(1);
     // el CTA no cambia de lógica
     expect(await screen.findByRole("link", { name: "Continuar: Planificador" })).toBeInTheDocument();
+  });
+
+  it("spec 13: una mudanza sin datos (perfil vacío) recomienda primero «Continuar: Datos de la mudanza»", async () => {
+    world.profile = { ...emptyProfile(A) };
+    mount();
+    const cta = await screen.findByRole("link", { name: "Continuar: Datos de la mudanza" });
+    expect(cta).toHaveAttribute("href", `/moves/${A}/details`);
+    expect(main().querySelectorAll("[data-primary]")).toHaveLength(1);
   });
 
   it("spec 13 §7.5: sin elección no se dice «Elegido»", async () => {
@@ -412,6 +420,7 @@ describe("textos y estados (CL6, CL10, A03, accesibilidad)", () => {
 
   it("CL6: fecha pasada → «Fecha pasada», nunca días negativos", async () => {
     world.move = detail({ move_date: "2020-01-01" });
+    world.profile = { move_date: "2020-01-01" };
     mount();
     const card = await screen.findByRole("region", { name: "Piso Madrid" });
     expect(await within(card).findByText("Fecha pasada")).toBeInTheDocument();
@@ -420,6 +429,7 @@ describe("textos y estados (CL6, CL10, A03, accesibilidad)", () => {
 
   it("sin fecha → «Sin fecha»", async () => {
     world.move = detail({ move_date: null });
+    world.profile = { move_date: null };
     mount();
     const card = await screen.findByRole("region", { name: "Piso Madrid" });
     expect(await within(card).findByText("Sin fecha")).toBeInTheDocument();

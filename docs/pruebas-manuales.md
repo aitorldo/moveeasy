@@ -2068,9 +2068,9 @@ Después: `REGISTRATION_MODE=open`, reinicia, comprueba el log y `/config/public
 
 #### Bloque AC — Flujo guiado de la mudanza (spec 12, fase D)
 
-#### PM-AC01 · Crear una mudanza lleva a Habitaciones
-- **Valida:** spec 12 R5.7, AC-03, CL3. **Pasos:** 1. `/moves` → **Nombre** `Piso nuevo` → **Crear mudanza**.
-- **Esperado:** aterrizas en `/moves/<id>/rooms` con el título **Habitaciones**, el texto «aún no tiene habitaciones» y un único botón **Añadir habitación**. El stepper muestra los 4 pasos y **Habitaciones** «En curso».
+#### PM-AC01 · Crear una mudanza lleva a «Datos de la mudanza» (y desde ahí a Habitaciones)
+- **Valida:** spec 12 R5.7, AC-03, CL3; spec 13 D6. **Pasos:** 1. `/moves` → **Nombre** `Piso nuevo` → **Crear mudanza**. 2. Pulsa **Siguiente: Habitaciones**.
+- **Esperado:** 1. Aterrizas en `/moves/<id>/details` con el título **Datos de la mudanza** y la frase de primera vez; el stepper muestra los **5 pasos** y **Datos de la mudanza** «En curso». 2. `/moves/<id>/rooms` con el título **Habitaciones**, el texto «aún no tiene habitaciones», un único botón **Añadir habitación** y **← Anterior: Datos de la mudanza**.
 - **Verificado por el autor:** **Pendiente de ejecución por el autor.**
 - ☐ OK  ☐ KO  Notas: ______
 
@@ -2087,8 +2087,8 @@ Después: `REGISTRATION_MODE=open`, reinicia, comprueba el log y `/config/public
 - ☐ OK  ☐ KO  Notas: ______
 
 #### PM-AC04 · Móvil: stepper plegable y barra inferior
-- **Valida:** spec 12 §9, AC-19, AC-22, AC-23. **Pasos:** 1. En el móvil (o DevTools a 360 px) abre un paso. 2. Pulsa **Paso N de 4: …** y elige otro paso. 3. Abre el asistente.
-- **Esperado:** el stepper se pliega en «Paso N de 4: {nombre}» y se despliega con los 4 pasos (`Esc` lo cierra). **Anterior/Siguiente** quedan fijos abajo, a ≥ 44 px, sin scroll horizontal; el botón del asistente y su panel quedan por encima de la barra y nunca la tapan.
+- **Valida:** spec 12 §9, AC-19, AC-22, AC-23. **Pasos:** 1. En el móvil (o DevTools a 360 px) abre un paso. 2. Pulsa **Paso N de 5: …** y elige otro paso. 3. Abre el asistente.
+- **Esperado:** el stepper se pliega en «Paso N de 5: {nombre}» y se despliega con los 5 pasos (`Esc` lo cierra). **Anterior/Siguiente** quedan fijos abajo, a ≥ 44 px, sin scroll horizontal; el botón del asistente y su panel quedan por encima de la barra y nunca la tapan.
 - **Verificado por el autor:** **Pendiente de ejecución por el autor.**
 - ☐ OK  ☐ KO  Notas: ______
 
@@ -2140,7 +2140,7 @@ Después: `REGISTRATION_MODE=open`, reinicia, comprueba el log y `/config/public
 
 #### PM-AE01 · Moverse a cualquier paso desde cualquier pantalla
 - **Valida:** spec 12 R5.13, R5.14, AC-29. **Pasos:** 1. Desde Inicio, Cuenta y un paso de la mudanza, pulsa el botón **Mudanza activa: …** de la cabecera. 2. Elige **Planificador**. 3. Repite con otro paso.
-- **Esperado:** el desplegable lista **Habitaciones, Cajas y materiales, Presupuesto, Planificador** con su estado en texto e icono (✔ Completado · ● En curso · ○ Pendiente · ⚠ Falta: …) y ninguno está bloqueado; cada uno lleva directo a `/moves/<id>/<paso>`. Dentro de una mudanza el paso actual va resaltado. Fuera de una mudanza los estados se cargan al abrirlo (solo de la mudanza activa).
+- **Esperado:** el desplegable lista **Datos de la mudanza, Habitaciones, Cajas y materiales, Presupuesto, Planificador** con su estado en texto e icono (✔ Completado · ● En curso · ○ Pendiente · ⚠ Falta: …) y ninguno está bloqueado; cada uno lleva directo a `/moves/<id>/<paso>`. Dentro de una mudanza el paso actual va resaltado. Fuera de una mudanza los estados se cargan al abrirlo (solo de la mudanza activa).
 - **Verificado por el autor:** **Pendiente de ejecución por el autor.**
 - ☐ OK  ☐ KO  Notas: ______
 
@@ -2183,6 +2183,12 @@ Después: `REGISTRATION_MODE=open`, reinicia, comprueba el log y `/config/public
 > (datos solo en el presupuesto y el planificador): crea los datos con el contrato antiguo y vacía las columnas nuevas con
 > `$PSQL -c "UPDATE moveeasy.moves SET origin_municipality=NULL, origin_floor=NULL, origin_elevator=NULL, destination_municipality=NULL, destination_floor=NULL, destination_elevator=NULL, chosen_scenario=NULL, moving_mode=NULL, move_date=NULL WHERE name='<nombre>';"`.
 
+#### PM-AG00 · «Datos de la mudanza» es el primer paso del stepper
+- **Valida:** spec 13 D6 (revisada). **Pasos:** 1. Crea una mudanza nueva. 2. Recorre el stepper con **Siguiente** hasta Planificador y vuelve con **Anterior**. 3. Abre `/moves/<id>` (sin pasar por ningún paso). 4. Rellena fecha, origen y destino, guarda y repite 3. 5. Abre el desplegable de la cabecera. 6. A 360 px abre el stepper.
+- **Esperado:** 1. Aterrizas en **Datos de la mudanza**, paso 1 de 5 «En curso». 2. El orden es Datos → Habitaciones → Cajas → Presupuesto → Planificador; Datos no tiene **Anterior** y Habitaciones tiene **← Anterior: Datos de la mudanza**; ningún paso está bloqueado. 3. Redirige a **Datos de la mudanza** (faltan datos). 4. Datos pasa a «Completado» y `/moves/<id>` redirige al siguiente paso sin completar. 5. Lista los 5 pasos, Datos el primero (sin entrada aparte). 6. «Paso N de 5: …».
+- **Verificado por el autor:** **Pendiente de ejecución por el autor.**
+- ☐ OK  ☐ KO  Notas: ______
+
 #### PM-AG01 · Mudanza con datos antiguos: la pantalla de datos muestra lo resuelto y no se pierde nada
 - **Valida:** spec 13 §4.2, D7; AC «contratos antiguos». **Pasos:** 1. Con una mudanza que ya tenga presupuesto (municipios, plantas, ascensores) y planificador (fecha y ascensores) y las columnas nuevas vacías (nota anterior), abre **Datos de la mudanza** desde el desplegable de la cabecera. 2. Abre **Presupuesto** y **Planificador**. 3. Sin guardar nada, comprueba `GET /api/v1/moves/<id>/profile`.
 - **Esperado:** 1. Fecha (la del planificador), origen y destino con municipio, planta y ascensor, tal como estaban; el presupuesto manda sobre el planificador en los ascensores. 2. Ambas pantallas muestran los mismos datos en su tarjeta, el presupuesto sigue calculando los mismos importes y el planificador no avisa de cambios. 3. Devuelve lo mismo que la pantalla. Nada se ha borrado ni rellenado en la base de datos hasta que guardes.
@@ -2203,7 +2209,7 @@ Después: `REGISTRATION_MODE=open`, reinicia, comprueba el log y `/config/public
 
 #### PM-AG04 · Sin origen o destino: estado vacío del presupuesto
 - **Valida:** spec 13 §7.2, §7.3. **Pasos:** 1. En una mudanza nueva (sin datos) abre **Presupuesto**. 2. Pulsa **Ir a Datos de la mudanza**, indica solo el origen y guarda. 3. Vuelve al presupuesto. 4. Completa el destino y vuelve. 5. Abre el **Planificador** de una mudanza sin fecha.
-- **Esperado:** 1. «Faltan datos para calcular» con el enlace, sin formulario ni resultado; el stepper sigue con sus 4 pasos accesibles. 2. Vuelve al presupuesto (`?next=`). 3. Sigue el estado vacío (falta el destino). 4. Aparece el formulario de ayudantes y distancia. 5. «Falta la fecha de la mudanza» con enlace y sin botón de crear.
+- **Esperado:** 1. «Faltan datos para calcular» con el enlace, sin formulario ni resultado; el stepper sigue con sus 5 pasos accesibles. 2. Vuelve al presupuesto (`?next=`). 3. Sigue el estado vacío (falta el destino). 4. Aparece el formulario de ayudantes y distancia. 5. «Falta la fecha de la mudanza» con enlace y sin botón de crear.
 - **Verificado por el autor:** **Pendiente de ejecución por el autor.**
 - ☐ OK  ☐ KO  Notas: ______
 

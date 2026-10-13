@@ -12,6 +12,7 @@ import {
   type FlowData,
   type StepKey,
   type StepState,
+  withProfile,
 } from "./steps";
 
 const M = "11111111-1111-4111-8111-111111111111";
@@ -19,17 +20,48 @@ const M = "11111111-1111-4111-8111-111111111111";
 const EMPTY: FlowData = { moveDate: null, rooms: [], hasBudgetInputs: false, hasPlanner: false };
 const WITH_ROOMS: FlowData = { ...EMPTY, rooms: [{ itemCount: 0 }, { itemCount: 0 }] };
 const WITH_ITEMS: FlowData = { ...EMPTY, rooms: [{ itemCount: 0 }, { itemCount: 4 }], moveDate: "2026-12-01" };
-const ALL_DONE: FlowData = { ...WITH_ITEMS, hasBudgetInputs: true, hasPlanner: true };
+const ALL_DONE: FlowData = { ...WITH_ITEMS, hasBudgetInputs: true, hasPlanner: true, hasDetails: true };
 
 const by = (data: FlowData, current: StepKey | null = null) =>
   Object.fromEntries(deriveStepStates(data, current).map((s) => [s.step, s])) as Record<StepKey, StepState>;
 
 describe("deriveStepStates: orden y etiquetas (D4, AC-08)", () => {
-  it("AC-08: siempre los 4 pasos en el orden Habitaciones → Cajas → Presupuesto → Planificador", () => {
+  it("AC-08 (spec 13): siempre los 5 pasos en el orden Datos de la mudanza → Habitaciones → Cajas → Presupuesto → Planificador", () => {
     const states = deriveStepStates(EMPTY, null);
-    expect(states.map((s) => s.step)).toEqual(["rooms", "packing", "budget", "planner"]);
-    expect(states.map((s) => s.label)).toEqual(["Habitaciones", "Cajas y materiales", "Presupuesto", "Planificador"]);
-    expect(STEP_ORDER).toEqual(["rooms", "packing", "budget", "planner"]);
+    expect(states.map((s) => s.step)).toEqual(["details", "rooms", "packing", "budget", "planner"]);
+    expect(states.map((s) => s.label)).toEqual(["Datos de la mudanza", "Habitaciones", "Cajas y materiales", "Presupuesto", "Planificador"]);
+    expect(STEP_ORDER).toEqual(["details", "rooms", "packing", "budget", "planner"]);
+  });
+});
+
+describe("Datos de la mudanza como primer paso (spec 13)", () => {
+  const profile = (over: Partial<{ move_date: string | null; o: string | null; d: string | null }> = {}) => {
+    const v = { move_date: "2026-12-01", o: "28079", d: "08019", ...over };
+    return { move_date: v.move_date, origin: { municipality: v.o }, destination: { municipality: v.d } };
+  };
+
+  it("completado = fecha, origen y destino indicados; sin aviso (es el primero)", () => {
+    expect(by(withProfile(EMPTY, profile())).details).toMatchObject({ completed: true, warning: null, status: "completed" });
+    for (const missing of [{ move_date: null }, { o: null }, { d: null }]) {
+      expect(by(withProfile(EMPTY, profile(missing))).details).toMatchObject({ completed: false, warning: null, status: "pending" });
+    }
+  });
+
+  it("con el perfil sin cargar no está completado ni se recomienda", () => {
+    expect(by(EMPTY).details.completed).toBe(false);
+    expect(withProfile(EMPTY, null)).toBe(EMPTY);
+    expect(recommendedStep(EMPTY)).toBe("rooms");
+  });
+
+  it("la fecha del perfil (incluye la de un planificador antiguo) sustituye a la de la mudanza", () => {
+    expect(withProfile({ ...EMPTY, moveDate: null }, profile()).moveDate).toBe("2026-12-01");
+    expect(withProfile({ ...EMPTY, moveDate: "2026-11-01" }, profile({ move_date: null })).moveDate).toBe("2026-11-01");
+  });
+
+  it("recomendado: mudanza nueva con perfil cargado e incompleto → Datos de la mudanza; completo → el siguiente", () => {
+    expect(recommendedStep(withProfile(EMPTY, profile({ move_date: null })))).toBe("details");
+    expect(recommendedStep(withProfile(EMPTY, profile()))).toBe("rooms");
+    expect(recommendedStep(withProfile(WITH_ITEMS, profile({ d: null })))).toBe("details");
   });
 });
 
@@ -138,8 +170,10 @@ describe("recommendedStep: §6.4 (AC-04)", () => {
 });
 
 describe("previousStep / nextStep: R6.1, AC-11", () => {
-  it("el primero no tiene Anterior y el último no tiene Siguiente", () => {
-    expect(previousStep("rooms")).toBeNull();
+  it("el primero (Datos de la mudanza) no tiene Anterior y el último no tiene Siguiente", () => {
+    expect(previousStep("details")).toBeNull();
+    expect(nextStep("details")).toEqual({ step: "rooms", label: "Habitaciones" });
+    expect(previousStep("rooms")).toEqual({ step: "details", label: "Datos de la mudanza" });
     expect(nextStep("planner")).toBeNull();
   });
 
@@ -164,7 +198,7 @@ describe("stepPath: solo rutas internas", () => {
   });
 });
 
-describe("detailsPath: «Datos de la mudanza» no es un paso (spec 13 D6)", () => {
+describe("detailsPath: ruta del primer paso (spec 13)", () => {
   const id = "11111111-1111-4111-8111-111111111111";
   it("ruta de la mudanza, con el paso al que volver en `next`", () => {
     expect(detailsPath(id)).toBe(`/moves/${id}/details`);
@@ -173,7 +207,7 @@ describe("detailsPath: «Datos de la mudanza» no es un paso (spec 13 D6)", () =
   it("sin UUID no construye ninguna ruta", () => {
     expect(detailsPath("../x")).toBeNull();
   });
-  it("los pasos siguen siendo cuatro y sus reglas no cambian", () => {
-    expect(STEP_ORDER).toEqual(["rooms", "packing", "budget", "planner"]);
+  it("es la ruta del paso `details`", () => {
+    expect(detailsPath(id)).toBe(stepPath(id, "details"));
   });
 });

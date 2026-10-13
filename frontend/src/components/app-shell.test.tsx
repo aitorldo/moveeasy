@@ -1,7 +1,7 @@
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { StrictMode } from "react";
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 
 import { AppProvider } from "@/features/auth/session-context";
 import { NavigationGuardProvider, useUnsavedGuard } from "@/features/navigation/navigation-guard";
@@ -10,6 +10,11 @@ import { anonymous, nav } from "@/test/helpers";
 import { http, HttpResponse } from "msw";
 import { server, ORIGIN } from "@/test/server";
 import { AppShell } from "./app-shell";
+
+// La cabecera lista las mudanzas del usuario autenticado: sin mudanzas en estas pruebas
+beforeEach(() => {
+  server.use(http.get(`${ORIGIN}/api/v1/moves`, () => HttpResponse.json([])));
+});
 
 describe("AppShell (RN-13)", () => {
   it("tiene un enlace para saltar al contenido y un <main> enfocable", async () => {

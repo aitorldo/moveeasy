@@ -99,9 +99,9 @@ describe("buildBreadcrumbs: R5.6 / R10.4", () => {
   });
 });
 
-describe("Datos de la mudanza (spec 13 D6): una pantalla de la mudanza, no un quinto paso", () => {
-  it("parseRoute la reconoce sin inventar un paso", () => {
-    expect(parseRoute(`/moves/${M}/details`)).toEqual({ moveId: M, step: null, roomId: null, details: true });
+describe("Datos de la mudanza (spec 13): primer paso del flujo", () => {
+  it("parseRoute lo reconoce como paso", () => {
+    expect(parseRoute(`/moves/${M}/details`)).toEqual({ moveId: M, step: "details", roomId: null });
   });
 
   it("migas «Mudanzas › {mudanza} › Datos de la mudanza» y, en móvil, «‹ {mudanza}»", () => {

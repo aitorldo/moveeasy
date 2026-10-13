@@ -7,7 +7,7 @@ import { useApp, useSession } from "@/features/auth/session-context";
 import { ApiError } from "@/lib/api/errors";
 import { notifyMovesChanged } from "@/lib/navigation/moves-changed";
 import type { MoveProfile } from "@/lib/api/types";
-import { toFlowData, type FlowData } from "@/lib/navigation/steps";
+import { toFlowData, withProfile, type FlowData } from "@/lib/navigation/steps";
 import type { RoomRef } from "@/lib/rooms/last-room";
 
 export type FlowStatus = "idle" | "loading" | "ready" | "notFound" | "error";
@@ -186,7 +186,7 @@ export function MoveFlowProvider({
     const profile = own?.status === "notFound" ? null : (mine?.profile ?? null);
     const profileStatus: FlowValue["profileStatus"] = mine?.status ?? "loading";
     const shared = { profile, profileStatus, reloadProfile, setProfile };
-    if (own) return { status: own.status, data: own.data, rooms: own.rooms, loadedFor: own.loadedFor, reload, ensure, ...shared };
+    if (own) return { status: own.status, data: own.data && withProfile(own.data, profile), rooms: own.rooms, loadedFor: own.loadedFor, reload, ensure, ...shared };
     return { status: active ? "loading" : "idle", data: null, rooms: null, loadedFor: null, reload, ensure, ...shared };
   }, [authenticated, moveId, loaded, profileSlot, active, reload, ensure, reloadProfile, setProfile]);
 

@@ -167,7 +167,7 @@ test.describe("inventario por habitación (spec 06, CA-4 a CA-8)", () => {
       await page.goto("/moves"); // crear una mudanza lleva a sus habitaciones (AC-03)
       await page.getByLabel("Nombre", { exact: true }).fill(`M${n}`);
       await page.getByRole("button", { name: "Crear mudanza" }).click();
-      await expect(page).toHaveURL(/\/moves\/[^/]+\/rooms$/);
+      await expect(page).toHaveURL(/\/moves\/[^/]+\/details$/);
     }
     await page.goto("/moves");
     for (let n = 1; n <= 5; n++) await expect(page.getByRole("link", { name: `M${n}`, exact: true })).toBeVisible();

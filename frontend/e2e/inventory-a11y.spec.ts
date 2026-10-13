@@ -58,7 +58,7 @@ test.describe("accesibilidad de las pantallas nuevas (spec 06, CA-16)", () => {
     await name.focus();
     await page.keyboard.type("Mudanza por teclado");
     await page.keyboard.press("Enter"); // envía el formulario
-    await expect(page).toHaveURL(/\/moves\/[^/]+\/rooms$/); // AC-03: aterriza en las habitaciones
+    await expect(page).toHaveURL(/\/moves\/[^/]+\/details$/); // AC-03 (spec 13): aterriza en el primer paso
     await page.goto("/moves");
     await expect(page.getByRole("link", { name: "Mudanza por teclado" })).toBeVisible();
 

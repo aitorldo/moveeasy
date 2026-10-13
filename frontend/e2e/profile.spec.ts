@@ -46,13 +46,15 @@ test.describe("Datos de la mudanza (spec 13)", () => {
     // 1. Presupuesto sin datos: estado vacío con enlace; los pasos no se bloquean
     await page.goto(`/moves/${moveId}/budget`);
     await expect(page.getByRole("heading", { name: "Faltan datos para calcular" })).toBeVisible();
-    await expect(page.getByRole("navigation", { name: "Pasos de la mudanza" }).getByRole("listitem")).toHaveCount(4);
+    await expect(page.getByRole("navigation", { name: "Pasos de la mudanza" }).getByRole("listitem")).toHaveCount(5);
 
     // 2. «Datos de la mudanza»: fecha, origen y destino, una sola vez
     await page.getByRole("link", { name: "Ir a Datos de la mudanza" }).click();
     await expect(page).toHaveURL(new RegExp(`/moves/${moveId}/details\\?next=`));
     await expect(page.getByRole("heading", { level: 1, name: "Datos de la mudanza" })).toBeVisible();
-    await expect(page.getByRole("navigation", { name: "Pasos de la mudanza" })).toHaveCount(0); // no es un quinto paso
+    const steps = page.getByRole("navigation", { name: "Pasos de la mudanza" });
+    await expect(steps.getByRole("listitem")).toHaveCount(5); // es el primer paso, antes de Habitaciones
+    await expect(steps.getByRole("link", { name: /Datos de la mudanza/ })).toHaveAttribute("aria-current", "step");
     await expect(page.getByText(/Indica una sola vez los datos de tu mudanza/)).toBeVisible();
     await page.getByLabel("Fecha de la mudanza").fill(iso(60));
     await pickMunicipality(page, /Municipio de origen/, "madrid", /Madrid/);

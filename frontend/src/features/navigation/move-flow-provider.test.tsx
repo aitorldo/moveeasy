@@ -69,7 +69,8 @@ describe("MoveFlowProvider: un único punto de carga (CL8)", () => {
     world.planner = () => HttpResponse.json({ move_id: M, move_date: "2026-12-01" });
     mount();
     await waitFor(() => expect(screen.getByTestId("status")).toHaveTextContent("ready"));
-    expect(data()).toEqual({ moveDate: "2026-12-01", rooms: [{ itemCount: 2 }], hasBudgetInputs: true, hasPlanner: true });
+    // El perfil resuelto (spec 13) aporta la fecha y si los datos están completos
+    expect(data()).toEqual({ moveDate: "2099-12-01", rooms: [{ itemCount: 2 }], hasBudgetInputs: true, hasPlanner: true, hasDetails: true });
     expect(calls.sort()).toEqual(["inputs", "move", "planner"]);
   });
 

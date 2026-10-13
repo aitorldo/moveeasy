@@ -8,8 +8,8 @@ import { STEP_LABELS, type StepKey } from "./breadcrumbs";
 
 export type { StepKey };
 
-/** Orden definitivo del negocio (D4) */
-export const STEP_ORDER: readonly StepKey[] = ["rooms", "packing", "budget", "planner"];
+/** Orden del negocio (D4). Spec 13: «Datos de la mudanza» es el primer paso, antes de Habitaciones. */
+export const STEP_ORDER: readonly StepKey[] = ["details", "rooms", "packing", "budget", "planner"];
 
 /** Lo mínimo que hace falta saber de una mudanza para calcular el estado de sus pasos */
 export interface FlowData {
@@ -17,6 +17,11 @@ export interface FlowData {
   rooms: readonly { itemCount: number }[];
   hasBudgetInputs: boolean;
   hasPlanner: boolean;
+  /**
+   * Spec 13: ¿fecha, origen y destino indicados? `undefined` = el perfil aún no se ha cargado: ni se
+   * da el paso por completado ni se recomienda (no se redirige a ciegas).
+   */
+  hasDetails?: boolean;
 }
 
 export type StepStatus = "completed" | "current" | "pending" | "warning";
@@ -54,6 +59,16 @@ export function toFlowData(
   };
 }
 
+/** Une el estado de los pasos con el perfil resuelto (spec 13): datos completos = fecha, origen y destino. */
+export function withProfile(
+  data: FlowData,
+  profile: { move_date: string | null; origin: { municipality: unknown }; destination: { municipality: unknown } } | null,
+): FlowData {
+  if (profile === null) return data;
+  const places = profile.origin.municipality !== null && profile.destination.municipality !== null;
+  return { ...data, moveDate: profile.move_date ?? data.moveDate, hasDetails: profile.move_date !== null && places };
+}
+
 const hasObjects = (data: FlowData) => data.rooms.some((room) => room.itemCount > 0);
 
 /**
@@ -66,6 +81,7 @@ export function isBudgetComplete(data: FlowData): boolean {
 }
 
 const COMPLETED: Record<StepKey, (data: FlowData) => boolean> = {
+  details: (data) => data.hasDetails === true,
   rooms: hasObjects,
   packing: hasObjects,
   budget: isBudgetComplete,
@@ -73,6 +89,7 @@ const COMPLETED: Record<StepKey, (data: FlowData) => boolean> = {
 };
 
 const WARNINGS: Record<StepKey, (data: FlowData) => StepWarning | null> = {
+  details: () => null, // primer paso: nada que lo preceda
   rooms: () => null,
   packing: (data) =>
     hasObjects(data)
@@ -100,7 +117,9 @@ export function deriveStepStates(data: FlowData, currentStep: StepKey | null): S
 
 /** Primer paso no completado en el orden 1→4; con todos completados, el 4 (§6.4). */
 export function recommendedStep(data: FlowData): StepKey {
-  return STEP_ORDER.find((step) => !COMPLETED[step](data)) ?? "planner";
+  // Con el perfil sin cargar no se recomienda «Datos de la mudanza»: se sigue con el primer paso conocido
+  const known = STEP_ORDER.filter((step) => step !== "details" || data.hasDetails !== undefined);
+  return known.find((step) => !COMPLETED[step](data)) ?? "planner";
 }
 
 export interface StepLink {
@@ -115,11 +134,11 @@ function neighbour(step: StepKey, offset: -1 | 1): StepLink | null {
 export const previousStep = (step: StepKey) => neighbour(step, -1);
 export const nextStep = (step: StepKey) => neighbour(step, 1);
 
-/** Ruta de «Datos de la mudanza» (spec 13 D6): una pantalla de la mudanza, no un quinto paso. */
+/** Ruta de «Datos de la mudanza» (primer paso), con el paso al que volver tras editar (`?next=`). */
 export function detailsPath(moveId: string, next?: StepKey): string | null {
-  if (!isUuid(moveId)) return null;
+  const base = stepPath(moveId, "details");
   const nextPath = next ? stepPath(moveId, next) : null;
-  return `/moves/${moveId}/details${nextPath ? `?next=${encodeURIComponent(nextPath)}` : ""}`;
+  return base && nextPath ? `${base}?next=${encodeURIComponent(nextPath)}` : base;
 }
 
 /** Ruta de un paso. Solo con un UUID: nada construido con input sin validar (open redirect). */

@@ -32,6 +32,7 @@ from moveeasy.application.ports import (
     UsageQuotaRepository,
     UserRepository,
 )
+from moveeasy.domain.budget import Elevator, ScenarioId
 from moveeasy.domain.enums import (
     ImportMode,
     ItemCategory,
@@ -41,6 +42,8 @@ from moveeasy.domain.enums import (
     VolumeSource,
 )
 from moveeasy.domain.inventory import Dimensions, Move, Quantity, Room, RoomItem
+from moveeasy.domain.move_profile import Place, ProfileFields
+from moveeasy.domain.planner import MovingMode
 from moveeasy.domain.session import RefreshToken
 from moveeasy.domain.user import Email, User
 from moveeasy.infrastructure.persistence.models import (
@@ -431,7 +434,37 @@ def _to_move(row: MoveModel) -> Move:
         move_date=row.move_date,
         created_at=row.created_at,
         updated_at=row.updated_at,
+        profile=_to_profile_fields(row),
     )
+
+
+def _to_profile_fields(row: MoveModel) -> ProfileFields:
+    def place(prefix: str) -> Place:
+        elevator = getattr(row, f"{prefix}_elevator")
+        return Place(
+            municipality=getattr(row, f"{prefix}_municipality"),
+            floor=getattr(row, f"{prefix}_floor"),
+            elevator=None if elevator is None else Elevator(elevator),
+        )
+
+    return ProfileFields(
+        origin=place("origin"),
+        destination=place("destination"),
+        chosen_scenario=None if row.chosen_scenario is None else ScenarioId(row.chosen_scenario),
+        moving_mode=None if row.moving_mode is None else MovingMode(row.moving_mode),
+    )
+
+
+def _profile_values(fields: ProfileFields) -> dict[str, Any]:
+    values: dict[str, Any] = {
+        "chosen_scenario": fields.chosen_scenario.value if fields.chosen_scenario else None,
+        "moving_mode": fields.moving_mode.value if fields.moving_mode else None,
+    }
+    for prefix, place in (("origin", fields.origin), ("destination", fields.destination)):
+        values[f"{prefix}_municipality"] = place.municipality
+        values[f"{prefix}_floor"] = place.floor
+        values[f"{prefix}_elevator"] = place.elevator.value if place.elevator else None
+    return values
 
 
 def _to_room(row: RoomModel) -> Room:
@@ -541,6 +574,7 @@ class SqlMoveRepository(MoveRepository):
                         move_date=move.move_date,
                         created_at=move.created_at,
                         updated_at=move.updated_at,
+                        **_profile_values(move.profile),
                     )
                 )
         except IntegrityError as exc:
@@ -573,6 +607,20 @@ class SqlMoveRepository(MoveRepository):
                 update(MoveModel)
                 .where(MoveModel.id == move.id, MoveModel.owner_id == move.owner_id)
                 .values(name=move.name, move_date=move.move_date, updated_at=move.updated_at)
+                .returning(MoveModel.id)
+            )
+            return result.first() is not None
+
+    async def save_profile(self, move: Move) -> bool:
+        async with self._sessions() as session, session.begin():
+            result = await session.execute(
+                update(MoveModel)
+                .where(MoveModel.id == move.id, MoveModel.owner_id == move.owner_id)
+                .values(
+                    move_date=move.move_date,
+                    updated_at=move.updated_at,
+                    **_profile_values(move.profile),
+                )
                 .returning(MoveModel.id)
             )
             return result.first() is not None

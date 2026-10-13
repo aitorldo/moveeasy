@@ -43,6 +43,15 @@ class MemoryMoveRepository(MoveRepository):
         self._db.moves[move.id] = move
         return True
 
+    async def save_profile(self, move: Move) -> bool:
+        current = await self.get(move.owner_id, move.id)
+        if current is None:
+            return False
+        self._db.moves[move.id] = replace(
+            current, move_date=move.move_date, profile=move.profile, updated_at=move.updated_at
+        )
+        return True
+
     async def delete(self, owner_id: UUID, move_id: UUID) -> bool:
         if await self.get(owner_id, move_id) is None:
             return False

@@ -147,3 +147,14 @@ class NoInventoryError(DomainError):
 
 class BudgetUnavailableError(DomainError):
     """No hay tarifario o catálogo de municipios cargado: el presupuesto no está disponible."""
+
+
+# --- Spec 13 (datos de la mudanza) ---
+
+
+class InvalidMoveProfileError(DomainError, ValueError):
+    """Un dato compartido de la mudanza no es válido (municipio, planta, ascensor o modo)."""
+
+
+class InvalidScenarioError(DomainError, ValueError):
+    """El escenario elegido no es uno de los tres del presupuesto."""

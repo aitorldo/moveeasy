@@ -22,6 +22,7 @@ from moveeasy.domain.enums import (
     VolumeSource,
 )
 from moveeasy.domain.exceptions import InvalidInventoryError
+from moveeasy.domain.move_profile import ProfileFields
 
 
 def _set(obj: object, name: str, value: object) -> None:
@@ -91,6 +92,7 @@ class Move:
     move_date: date | None
     created_at: datetime
     updated_at: datetime
+    profile: ProfileFields = ProfileFields()  # spec 13: columnas opcionales, nacen vacías
 
     def __post_init__(self) -> None:
         _set(self, "name", _clean_name(self.name, "nombre de la mudanza"))

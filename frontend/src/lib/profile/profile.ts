@@ -145,21 +145,24 @@ export function changedSharedFields(profile: MoveProfile, planner: Pick<Planner,
   return changed;
 }
 
-/** Cuerpo del `PUT /planner` con los datos compartidos resueltos y las preguntas propias del planificador. */
+/**
+ * Cuerpo del `PUT /planner` con los datos compartidos del perfil y las preguntas propias del
+ * planificador. `fallback` es lo que respondió el usuario (o ya tenía el planificador) para lo que el
+ * perfil no sabe: el modo, los ascensores y el cambio de municipio solo se preguntan si faltan.
+ */
 export function plannerBody(
   profile: MoveProfile,
   own: Pick<Planner["profile"], "housing_origin" | "has_pets" | "has_school_children" | "needs_storage">,
-  fallback: Pick<Planner["profile"], "moving_mode" | "change_municipality">,
+  fallback: Pick<Planner["profile"], "moving_mode" | "change_municipality" | "elevator_origin" | "elevator_destination">,
   expectedVersion?: number,
 ) {
-  const mode = profile.effective_moving_mode;
   return {
     move_date: profile.move_date ?? "",
     profile: {
       ...own,
-      moving_mode: mode ?? fallback.moving_mode,
-      elevator_origin: profile.origin.elevator ?? "unknown",
-      elevator_destination: profile.destination.elevator ?? "unknown",
+      moving_mode: profile.effective_moving_mode ?? fallback.moving_mode,
+      elevator_origin: profile.origin.elevator ?? fallback.elevator_origin,
+      elevator_destination: profile.destination.elevator ?? fallback.elevator_destination,
       change_municipality: profile.municipality_changed ?? fallback.change_municipality,
     },
     ...(expectedVersion === undefined ? {} : { expected_version: expectedVersion }),

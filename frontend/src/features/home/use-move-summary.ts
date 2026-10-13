@@ -3,7 +3,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { useApp } from "@/features/auth/session-context";
+import { useOptionalMoveFlow } from "@/features/navigation/move-flow-provider";
 import { ApiError } from "@/lib/api/errors";
+import type { MoveProfile } from "@/lib/api/types";
 import type { SummaryRaw, Block } from "@/lib/home/summary";
 
 /**
@@ -58,12 +60,18 @@ export interface MoveSummaryState {
 
 export function useMoveSummary(moveId: string): MoveSummaryState {
   const { api } = useApp();
+  const flow = useOptionalMoveFlow();
 
   // `NOT_FOUND` de la mudanza se trata como «missing» para distinguirlo de un fallo transitorio
   const move = useBlock((signal) => api.getMove(moveId, signal), "NOT_FOUND");
   const plan = useBlock((signal) => api.packingPlan(moveId, "normal", signal), null);
   const budget = useBlock((signal) => api.budget(moveId, signal), "BUDGET_INPUTS_NOT_FOUND");
   const progress = useBlock((signal) => api.plannerProgress(moveId, signal), "PLANNER_NOT_FOUND");
+
+  // Perfil (spec 13 §7.5): si el flujo ya lo cargó para ESTA mudanza se usa; si no, se pide en paralelo
+  const fromFlow = flow?.profile?.move_id === moveId ? flow.profile : null;
+  const ownProfile = useBlock(fromFlow ? null : (signal) => api.moveProfile(moveId, signal), null);
+  const profileBlock: Block<MoveProfile> = fromFlow ? { status: "ok", data: fromFlow } : ownProfile.block;
 
   // 5.ª y 6.ª petición, solo si el bloque cayó por un error real: ¿hay datos guardados?
   const inputs = useBlock(budget.block.status === "error" ? (signal) => api.budgetInputs(moveId, signal) : null, "BUDGET_INPUTS_NOT_FOUND");
@@ -84,6 +92,7 @@ export function useMoveSummary(moveId: string): MoveSummaryState {
     plan: plan.block,
     budget: budget.block,
     progress: progress.block,
+    profile: profileBlock,
     hasBudgetInputs: known(budget.block, inputs.block),
     hasPlanner: known(progress.block, planner.block),
   };

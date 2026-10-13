@@ -3,14 +3,15 @@ import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import type { Planner, PlannerItem } from "@/lib/api/types";
+import type { MoveProfile, Planner, PlannerItem } from "@/lib/api/types";
 import { seriousViolations } from "@/test/axe";
-import { API, apps, errorBody, renderPrivate, resetNav, router } from "@/test/helpers";
-import { server } from "@/test/server";
+import { API, apps, errorBody, renderMovePage, resetNav, router } from "@/test/helpers";
+import { emptyProfile, server } from "@/test/server";
 import { AssistantProvider } from "@/features/assistant/assistant-context";
 import { AssistantWidget } from "@/features/assistant/assistant-widget";
 import { PlannerPage } from "./planner-page";
 
+const MOVE = "11111111-1111-4111-8111-111111111111";
 const pad = (n: number) => String(n).padStart(2, "0");
 const iso = (days: number) => {
   const d = new Date();
@@ -27,7 +28,22 @@ const item = (over: Partial<PlannerItem> = {}): PlannerItem => ({
   urgency: "upcoming", ...over,
 });
 
+const MADRID = { ine_code: "28079", name: "Madrid", province_name: "Madrid", autonomous_community: "Comunidad de Madrid" };
+const BCN = { ine_code: "08019", name: "Barcelona", province_name: "Barcelona", autonomous_community: "Cataluña" };
+
+/** Datos compartidos (spec 13): solo la fecha por defecto; cada prueba añade lo que necesita */
+const sharedProfile = (over: Partial<MoveProfile> = {}): MoveProfile => ({ ...emptyProfile(MOVE), move_date: iso(14), ...over });
+/** Perfil completo: lo que el planificador ya NO debe volver a preguntar */
+const fullProfile = (over: Partial<MoveProfile> = {}): MoveProfile =>
+  sharedProfile({
+    origin: { municipality: MADRID, floor: 3, elevator: "yes" },
+    destination: { municipality: BCN, floor: 0, elevator: "no" },
+    municipality_changed: true,
+    ...over,
+  });
+
 interface Backend {
+  profile: MoveProfile;
   planner: Planner | null;
   items: PlannerItem[];
   calls: { method: string; path: string; body?: unknown; query?: string }[];
@@ -44,7 +60,7 @@ function seed() {
   ];
 }
 const planner = (over: Partial<Planner> = {}): Planner => ({
-  move_id: "m1", move_date: iso(14), version: 1, catalog_version: 1, created_at: "2026-10-01T10:00:00Z",
+  move_id: "11111111-1111-4111-8111-111111111111", move_date: iso(14), version: 1, catalog_version: 1, created_at: "2026-10-01T10:00:00Z",
   updated_at: "2026-10-01T10:00:00Z",
   profile: { moving_mode: "unknown", housing_origin: "unknown", elevator_origin: "unknown", elevator_destination: "unknown", change_municipality: false, has_pets: false, has_school_children: false, needs_storage: false },
   ...over,
@@ -53,11 +69,15 @@ const planner = (over: Partial<Planner> = {}): Planner => ({
 beforeEach(() => {
   resetNav();
   n = 0;
-  db = { planner: null, items: [], calls: [] };
+  db = { profile: sharedProfile(), planner: null, items: [], calls: [] };
   const log = (method: string, path: string, body?: unknown, query?: string) => db.calls.push({ method, path, body, query });
-  const base = `${API}/moves/m1`;
+  const base = `${API}/moves/11111111-1111-4111-8111-111111111111`;
   server.use(
-    http.get(base, () => HttpResponse.json({ id: "m1", name: "Mi mudanza", move_date: iso(14), created_at: "x", updated_at: "x", rooms: [], total_volume_m3: "0", pending_review: 0 })),
+    http.get(`${base}/profile`, () => {
+      log("GET", "profile");
+      return HttpResponse.json(db.profile);
+    }),
+    http.get(base, () => HttpResponse.json({ id: "11111111-1111-4111-8111-111111111111", name: "Mi mudanza", move_date: iso(14), created_at: "x", updated_at: "x", rooms: [], total_volume_m3: "0", pending_review: 0 })),
     http.get(`${base}/planner`, () => {
       log("GET", "planner");
       return db.planner ? HttpResponse.json(db.planner) : HttpResponse.json(errorBody("PLANNER_NOT_FOUND"), { status: 404 });
@@ -126,14 +146,14 @@ afterEach(() => {
   apps.splice(0).forEach((a) => a.session.dispose());
 });
 
-const view = () => renderPrivate(<PlannerPage moveId="m1" />);
+const view = () => renderMovePage(<PlannerPage moveId="11111111-1111-4111-8111-111111111111" />, MOVE);
 /** Tareas con enlaces nuevos (spec 11): se añaden solo donde se prueban, sin alterar los recuentos. */
 const budgetItems = (): PlannerItem[] => [
   item({ title: "Pide presupuestos", phase: "2_months", due_date: iso(-1), urgency: "overdue", app_link: "budget" }),
   item({ title: "Tarea de un servidor más nuevo", phase: "1_month", due_date: iso(21), app_link: "enlace_futuro" as PlannerItem["app_link"] }),
 ];
 const ready = async (extra: PlannerItem[] = []) => {
-  db.planner = planner();
+  db.planner = db.planner ?? planner();
   seed();
   db.items.push(...extra);
   const utils = view();
@@ -145,11 +165,13 @@ const live = () => document.querySelector('p[role="status"].text-green-900, p[ro
 const callsTo = (method: string, path: string) => db.calls.filter((c) => c.method === method && c.path.startsWith(path));
 
 describe("alta del planificador", () => {
-  it("test_ca1_setup_form_is_prefilled_labelled_and_creates_the_planner", async () => {
+  it("test_ca1_setup_form_is_labelled_and_creates_the_planner_with_the_date_of_the_move", async () => {
     view();
     const u = userEvent.setup();
-    const date = await screen.findByLabelText("Fecha de la mudanza");
-    expect(date).toHaveValue(iso(14)); // propone la fecha de la mudanza
+    await screen.findByRole("button", { name: "Crear mi planificador" });
+    // La fecha ya no se pregunta (spec 13 §7.3): se enseña en la tarjeta de datos de la mudanza
+    expect(screen.queryByLabelText("Fecha de la mudanza")).toBeNull();
+    expect(screen.getByRole("region", { name: "Datos de la mudanza" })).toHaveTextContent(String(new Date(iso(14) + "T00:00:00Z").getUTCFullYear()));
     for (const legend of ["¿Cómo te vas a mudar?", "La vivienda actual es…", "¿Hay ascensor en la vivienda actual?", "¿Hay ascensor en la vivienda nueva?", "Otros datos"]) {
       expect(screen.getByRole("group", { name: legend })).toBeInTheDocument();
     }
@@ -163,28 +185,192 @@ describe("alta del planificador", () => {
     expect(await screen.findByText("Planificador creado con 3 tareas.")).toBeInTheDocument();
   });
 
-  it("test_ca11_a_missing_or_out_of_range_date_shows_an_associated_error_and_focuses_the_field", async () => {
-    server.use(http.get(`${API}/moves/m1`, () => HttpResponse.json({ id: "m1", name: "M", move_date: null, created_at: "x", updated_at: "x", rooms: [], total_volume_m3: "0", pending_review: 0 })));
+  it("sin fecha en la mudanza no deja crear el planificador y enlaza a «Datos de la mudanza»", async () => {
+    db.profile = sharedProfile({ move_date: null });
     view();
-    const u = userEvent.setup();
-    const date = await screen.findByLabelText("Fecha de la mudanza");
-    expect(date).toHaveValue("");
-    await u.click(screen.getByRole("button", { name: "Crear mi planificador" }));
-    expect(date).toHaveFocus();
-    expect(date).toHaveAttribute("aria-invalid", "true");
-    expect(date.getAttribute("aria-describedby")).toContain(screen.getByText("Indica la fecha de la mudanza.").id);
-    await u.type(date, iso(-3));
-    await u.click(screen.getByRole("button", { name: "Crear mi planificador" }));
-    expect(screen.getByText("La fecha no puede ser anterior a hoy.")).toBeInTheDocument();
-    expect(callsTo("PUT", "planner")).toHaveLength(0); // nada viaja al servidor
+    expect(await screen.findByRole("heading", { name: "Falta la fecha de la mudanza" })).toBeInTheDocument();
+    expect(screen.getByText("Indica la fecha de la mudanza para crear el planificador.")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Ir a Datos de la mudanza" })).toHaveAttribute("href", `/moves/${MOVE}/details?next=%2Fmoves%2F${MOVE}%2Fplanner`);
+    expect(screen.queryByRole("button", { name: "Crear mi planificador" })).toBeNull();
+    expect(callsTo("PUT", "planner")).toHaveLength(0);
   });
 
   it("un error del servidor al crear se muestra sin texto crudo y se puede reintentar", async () => {
-    server.use(http.put(`${API}/moves/m1/planner`, () => HttpResponse.json(errorBody("INVALID_MOVE_DATE"), { status: 422 })));
+    server.use(http.put(`${API}/moves/11111111-1111-4111-8111-111111111111/planner`, () => HttpResponse.json(errorBody("INVALID_MOVE_DATE"), { status: 422 })));
     view();
     await userEvent.click(await screen.findByRole("button", { name: "Crear mi planificador" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("La fecha de mudanza debe estar entre hoy y los próximos dos años.");
     expect(screen.queryByText("texto crudo del servidor")).toBeNull();
+  });
+});
+
+describe("sin preguntas duplicadas (spec 13 §7.3; AC §12-1)", () => {
+  const legends = () => screen.queryAllByRole("group").map((g) => g.querySelector("legend")?.textContent);
+
+  it("con el perfil completo y un escenario elegido solo pregunta lo propio y deriva el modo", async () => {
+    db.profile = fullProfile({ chosen_scenario: "diy", effective_moving_mode: "self" });
+    view();
+    const u = userEvent.setup();
+    await screen.findByRole("button", { name: "Crear mi planificador" });
+    expect(legends()).toEqual(["La vivienda actual es…", "Otros datos"]);
+    expect(screen.queryByRole("checkbox", { name: "Me cambio de municipio" })).toBeNull();
+    const card = screen.getByRole("region", { name: "Datos de la mudanza" });
+    expect(card).toHaveTextContent("Cómo te mudasPor tu cuenta");
+    expect(card).toHaveTextContent("Cambio de municipioSí, cambias de municipio");
+    expect(card).toHaveTextContent("Madrid (Madrid) · planta 3 · con ascensor");
+    expect(within(card).getByRole("link", { name: "Editar datos" })).toHaveAttribute("href", `/moves/${MOVE}/details?next=%2Fmoves%2F${MOVE}%2Fplanner`);
+    await u.click(screen.getByRole("checkbox", { name: "Hay niños en edad escolar" }));
+    await u.click(screen.getByRole("button", { name: "Crear mi planificador" }));
+    await screen.findByText("Planificador creado con 3 tareas.");
+    expect(callsTo("PUT", "planner")[0]?.body).toEqual({
+      move_date: iso(14),
+      profile: {
+        moving_mode: "self", housing_origin: "unknown", elevator_origin: "yes", elevator_destination: "no",
+        change_municipality: true, has_pets: false, has_school_children: true, needs_storage: false,
+      },
+    });
+  });
+
+  it("un modo indicado en «Datos de la mudanza» sin escenario tampoco se vuelve a preguntar", async () => {
+    db.profile = sharedProfile({ moving_mode: "company", effective_moving_mode: "company" });
+    view();
+    await screen.findByRole("button", { name: "Crear mi planificador" });
+    expect(screen.queryByRole("group", { name: "¿Cómo te vas a mudar?" })).toBeNull();
+    expect(screen.getByRole("region", { name: "Datos de la mudanza" })).toHaveTextContent("Cómo te mudasCon empresa");
+  });
+
+  it("si el perfil no tiene el dato, lo sigue preguntando (y mismo origen/destino sin cambio de municipio)", async () => {
+    db.profile = fullProfile({
+      destination: { municipality: MADRID, floor: 0, elevator: null },
+      municipality_changed: false,
+    });
+    view();
+    await screen.findByRole("button", { name: "Crear mi planificador" });
+    expect(screen.queryByRole("group", { name: "¿Hay ascensor en la vivienda actual?" })).toBeNull();
+    expect(screen.getByRole("group", { name: "¿Hay ascensor en la vivienda nueva?" })).toBeInTheDocument();
+    expect(screen.getByRole("group", { name: "¿Cómo te vas a mudar?" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Crear mi planificador" }));
+    await screen.findByText("Planificador creado con 3 tareas.");
+    expect(callsTo("PUT", "planner")[0]?.body).toMatchObject({ profile: { elevator_origin: "yes", change_municipality: false } });
+  });
+
+  it("el perfil se pide una sola vez al cargar la pantalla", async () => {
+    view();
+    await screen.findByRole("button", { name: "Crear mi planificador" });
+    expect(callsTo("GET", "profile")).toHaveLength(1);
+  });
+
+  it("fallo al cargar el perfil: reintentar", async () => {
+    server.use(http.get(`${API}/moves/11111111-1111-4111-8111-111111111111/profile`, () => HttpResponse.json(errorBody("SERVICE_UNAVAILABLE"), { status: 503 })));
+    view();
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("No se han podido cargar los datos de la mudanza");
+    server.use(http.get(`${API}/moves/11111111-1111-4111-8111-111111111111/profile`, () => HttpResponse.json(db.profile)));
+    await userEvent.click(within(alert).getByRole("button", { name: "Reintentar" }));
+    expect(await screen.findByRole("button", { name: "Crear mi planificador" })).toBeInTheDocument();
+  });
+});
+
+describe("avisos de datos cambiados (spec 13 §7.4; AC §12-3)", () => {
+  /** Planificador creado con estos datos; después cambia el perfil */
+  const created = (over: Partial<Planner["profile"]> = {}) =>
+    planner({
+      profile: {
+        moving_mode: "company", housing_origin: "rented", elevator_origin: "yes", elevator_destination: "no",
+        change_municipality: true, has_pets: true, has_school_children: false, needs_storage: false, ...over,
+      },
+    });
+  const notice = () => screen.queryByRole("status", { name: "Aviso de datos cambiados" });
+
+  it("sin cambios no hay aviso, y un dato que el perfil no tiene no cuenta como cambio", async () => {
+    db.profile = fullProfile({ chosen_scenario: "company_full", effective_moving_mode: "company" });
+    db.planner = created();
+    await ready();
+    expect(notice()).toBeNull();
+  });
+
+  it("al cambiar la fecha avisa SIN regenerar nada; «Revisar y regenerar» enseña el efecto y solo aplica al confirmar", async () => {
+    db.profile = fullProfile({ chosen_scenario: "company_full", effective_moving_mode: "company", move_date: iso(30) });
+    db.planner = created();
+    const u = userEvent.setup();
+    await ready();
+    const warning = await screen.findByRole("status", { name: "Aviso de datos cambiados" });
+    expect(warning).toHaveTextContent("Los datos de la mudanza han cambiado desde que creaste el planificador");
+    expect(warning).toHaveTextContent("Ha cambiado: la fecha.");
+    // la cabecera no llama «fecha de la mudanza» a la antigua mientras el perfil tenga otra
+    expect(screen.getByText(/Fecha con la que se calcularon las tareas/)).toHaveTextContent(String(new Date(iso(14) + "T00:00:00Z").getUTCDate()));
+    expect(callsTo("PUT", "planner")).toHaveLength(0); // nunca se regenera solo
+    expect(callsTo("POST", "regenerate")).toHaveLength(0);
+
+    await u.click(within(warning).getByRole("button", { name: "Revisar y regenerar" }));
+    const dialog = await screen.findByRole("dialog", { name: "Confirmar los cambios" });
+    expect(dialog).toHaveTextContent("Se añadirán 3 tareas");
+    const dry = callsTo("PUT", "planner");
+    expect(dry).toHaveLength(1);
+    expect(dry[0]?.query).toBe("dry_run");
+    expect(dry[0]?.body).toEqual({
+      move_date: iso(30),
+      profile: {
+        moving_mode: "company", housing_origin: "rented", elevator_origin: "yes", elevator_destination: "no",
+        change_municipality: true, has_pets: true, has_school_children: false, needs_storage: false,
+      },
+      expected_version: 1,
+    });
+    expect(db.planner?.move_date).toBe(iso(14)); // todavía sin tocar
+
+    await u.click(within(dialog).getByRole("button", { name: "Aplicar cambios" }));
+    await waitFor(() => expect(db.planner?.move_date).toBe(iso(30)));
+    expect(callsTo("PUT", "planner")[1]?.query).toBe("");
+    await waitFor(() => expect(notice()).toBeNull()); // ya coincide: el aviso desaparece
+  });
+
+  it("cancelar la revisión no cambia nada y el aviso sigue ahí", async () => {
+    db.profile = fullProfile({ chosen_scenario: "diy", effective_moving_mode: "self" });
+    db.planner = created();
+    const u = userEvent.setup();
+    await ready();
+    const warning = await screen.findByRole("status", { name: "Aviso de datos cambiados" });
+    expect(warning).toHaveTextContent("cómo te mudas");
+    await u.click(within(warning).getByRole("button", { name: "Revisar y regenerar" }));
+    await u.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Cancelar" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(callsTo("PUT", "planner")).toHaveLength(1); // solo la vista previa
+    expect(db.planner?.version).toBe(1);
+    expect(notice()).not.toBeNull();
+  });
+
+  it("detecta ascensores y cambio de municipio, y la tarjeta enseña los datos nuevos", async () => {
+    db.profile = fullProfile({
+      origin: { municipality: MADRID, floor: 3, elevator: "no" },
+      destination: { municipality: MADRID, floor: 0, elevator: "no" },
+      municipality_changed: false,
+      effective_moving_mode: "company",
+      moving_mode: "company",
+    });
+    db.planner = created();
+    await ready();
+    const warning = await screen.findByRole("status", { name: "Aviso de datos cambiados" });
+    expect(warning).toHaveTextContent("los ascensores, el cambio de municipio");
+    expect(screen.getByRole("region", { name: "Datos de la mudanza" })).toHaveTextContent("No, es el mismo municipio");
+  });
+
+  it("un conflicto de versión al revisar recarga y avisa (otra pestaña se adelantó)", async () => {
+    db.profile = fullProfile({ move_date: iso(30), chosen_scenario: "company_full", effective_moving_mode: "company" });
+    db.planner = created();
+    const u = userEvent.setup();
+    await ready();
+    db.planner = { ...(db.planner as Planner), version: 9 };
+    await u.click(within(await screen.findByRole("status", { name: "Aviso de datos cambiados" })).getByRole("button", { name: "Revisar y regenerar" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("ha cambiado en otra pestaña o dispositivo");
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("sin violaciones graves de accesibilidad (axe) con la tarjeta y el aviso", async () => {
+    db.profile = fullProfile({ chosen_scenario: "diy", effective_moving_mode: "self" });
+    db.planner = created();
+    const { container } = await ready();
+    await screen.findByRole("status", { name: "Aviso de datos cambiados" });
+    expect(await seriousViolations(container)).toEqual([]);
   });
 });
 
@@ -275,7 +461,7 @@ describe("lista por fases, progreso y accesibilidad", () => {
 
   it("test_ca11_no_serious_axe_violations_in_setup_and_checklist", async () => {
     const setup = view();
-    await screen.findByLabelText("Fecha de la mudanza");
+    await screen.findByRole("button", { name: "Crear mi planificador" });
     expect(await seriousViolations(setup.container)).toEqual([]);
     setup.unmount();
     const { container } = await ready();
@@ -343,13 +529,13 @@ describe("editar una tarea", () => {
   it("tarea con enlace a la app y con pregunta para el asistente", async () => {
     await ready();
     const links = screen.getAllByRole("link", { name: "Estimar cajas" });
-    expect(links[0]).toHaveAttribute("href", "/moves/m1/packing");
-    expect(screen.getByRole("link", { name: "Abrir etiquetas de cajas" })).toHaveAttribute("href", "/moves/m1/packing");
+    expect(links[0]).toHaveAttribute("href", "/moves/11111111-1111-4111-8111-111111111111/packing");
+    expect(screen.getByRole("link", { name: "Abrir etiquetas de cajas" })).toHaveAttribute("href", "/moves/11111111-1111-4111-8111-111111111111/packing");
   });
 
   it("AC-15: las tareas con app_link «budget» llevan a la pantalla del presupuesto", async () => {
     await ready(budgetItems());
-    expect(screen.getByRole("link", { name: "Ver presupuesto" })).toHaveAttribute("href", "/moves/m1/budget");
+    expect(screen.getByRole("link", { name: "Ver presupuesto" })).toHaveAttribute("href", "/moves/11111111-1111-4111-8111-111111111111/budget");
   });
 
   it("AC-15: un app_link desconocido no da enlace y no rompe la lista", async () => {
@@ -382,7 +568,7 @@ describe("tareas propias", () => {
 
   it("un límite del servidor (409) se explica en el formulario", async () => {
     await ready();
-    server.use(http.post(`${API}/moves/m1/planner/items`, () => HttpResponse.json(errorBody("LIMIT_REACHED"), { status: 409 })));
+    server.use(http.post(`${API}/moves/11111111-1111-4111-8111-111111111111/planner/items`, () => HttpResponse.json(errorBody("LIMIT_REACHED"), { status: 409 })));
     const u = userEvent.setup();
     await u.type(screen.getByLabelText("Título de la tarea"), "Otra");
     await u.click(screen.getByRole("button", { name: "Añadir tarea" }));
@@ -390,11 +576,11 @@ describe("tareas propias", () => {
   });
 });
 
-describe("cambiar fecha o perfil", () => {
+describe("cambiar los datos del planificador", () => {
   it("test_ca4_review_shows_a_dry_run_summary_in_a_dialog_and_only_then_applies", async () => {
     await ready();
     const u = userEvent.setup();
-    await u.click(screen.getByRole("button", { name: "Cambiar fecha o datos" }));
+    await u.click(screen.getByRole("button", { name: "Cambiar datos del planificador" }));
     await u.click(screen.getByRole("checkbox", { name: "Tengo mascotas" }));
     await u.click(screen.getByRole("button", { name: "Revisar cambios" }));
     const dialog = await screen.findByRole("dialog", { name: "Confirmar los cambios" });
@@ -415,7 +601,7 @@ describe("cambiar fecha o perfil", () => {
   it("cancelar el diálogo no guarda nada y devuelve el foco", async () => {
     await ready();
     const u = userEvent.setup();
-    await u.click(screen.getByRole("button", { name: "Cambiar fecha o datos" }));
+    await u.click(screen.getByRole("button", { name: "Cambiar datos del planificador" }));
     await u.click(screen.getByRole("checkbox", { name: "Tengo mascotas" }));
     await u.click(screen.getByRole("button", { name: "Revisar cambios" }));
     const dialog = await screen.findByRole("dialog");
@@ -428,7 +614,7 @@ describe("cambiar fecha o perfil", () => {
   it("test_ca9_a_version_conflict_closes_the_dialog_reloads_and_warns", async () => {
     await ready();
     const u = userEvent.setup();
-    await u.click(screen.getByRole("button", { name: "Cambiar fecha o datos" }));
+    await u.click(screen.getByRole("button", { name: "Cambiar datos del planificador" }));
     await u.click(screen.getByRole("checkbox", { name: "Tengo mascotas" }));
     await u.click(screen.getByRole("button", { name: "Revisar cambios" }));
     const dialog = await screen.findByRole("dialog");
@@ -451,7 +637,7 @@ describe("regenerar, borrar y límites", () => {
 
   it("un 429 explica cuánto esperar", async () => {
     await ready();
-    server.use(http.post(`${API}/moves/m1/planner/regenerate`, () => HttpResponse.json(errorBody("RATE_LIMITED"), { status: 429, headers: { "retry-after": "12" } })));
+    server.use(http.post(`${API}/moves/11111111-1111-4111-8111-111111111111/planner/regenerate`, () => HttpResponse.json(errorBody("RATE_LIMITED"), { status: 429, headers: { "retry-after": "12" } })));
     await userEvent.click(screen.getByRole("button", { name: "Actualizar con mi plan de cajas" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Espera 12 segundos");
   });
@@ -472,8 +658,8 @@ describe("regenerar, borrar y límites", () => {
 
 describe("estados", () => {
   it("una mudanza que no existe o es ajena: «Mudanza no encontrada» con enlace a la lista (AC-06)", async () => {
-    server.use(http.get(`${API}/moves/m1`, () => HttpResponse.json(errorBody("NOT_FOUND"), { status: 404 })));
-    server.use(http.get(`${API}/moves/m1/planner`, () => HttpResponse.json(errorBody("NOT_FOUND"), { status: 404 })));
+    server.use(http.get(`${API}/moves/11111111-1111-4111-8111-111111111111`, () => HttpResponse.json(errorBody("NOT_FOUND"), { status: 404 })));
+    server.use(http.get(`${API}/moves/11111111-1111-4111-8111-111111111111/planner`, () => HttpResponse.json(errorBody("NOT_FOUND"), { status: 404 })));
     view();
     // AC-06 / R5.9 / CL9: se queda en la ruta con «Mudanza no encontrada» y un enlace a elegir otra
     expect(await screen.findByRole("heading", { level: 1, name: "Mudanza no encontrada" })).toBeInTheDocument();
@@ -482,11 +668,11 @@ describe("estados", () => {
   });
 
   it("un fallo de carga ofrece reintentar", async () => {
-    server.use(http.get(`${API}/moves/m1/planner`, () => HttpResponse.json(errorBody("SERVICE_UNAVAILABLE"), { status: 503 })));
+    server.use(http.get(`${API}/moves/11111111-1111-4111-8111-111111111111/planner`, () => HttpResponse.json(errorBody("SERVICE_UNAVAILABLE"), { status: 503 })));
     view();
     expect(await screen.findByRole("alert")).toHaveTextContent("El servicio no está disponible");
-    server.use(http.get(`${API}/moves/m1/planner`, () => HttpResponse.json(planner())));
-    server.use(http.get(`${API}/moves/m1/planner/items`, () => HttpResponse.json([item({ title: "Única tarea" })])));
+    server.use(http.get(`${API}/moves/11111111-1111-4111-8111-111111111111/planner`, () => HttpResponse.json(planner())));
+    server.use(http.get(`${API}/moves/11111111-1111-4111-8111-111111111111/planner/items`, () => HttpResponse.json([item({ title: "Única tarea" })])));
     await userEvent.click(screen.getByRole("button", { name: "Reintentar" }));
     expect(await screen.findByRole("checkbox", { name: "Única tarea" })).toBeInTheDocument();
   });
@@ -497,7 +683,7 @@ describe("estados", () => {
     let release: () => void = () => undefined;
     const gate = new Promise<void>((resolve) => (release = resolve));
     server.use(
-      http.get(`${API}/moves/m1/planner`, async () => {
+      http.get(`${API}/moves/11111111-1111-4111-8111-111111111111/planner`, async () => {
         await gate;
         return HttpResponse.json(db.planner);
       }),
@@ -511,11 +697,12 @@ describe("estados", () => {
 
 describe("integración con el chat (spec 09 §8)", () => {
   const withChat = () =>
-    renderPrivate(
+    renderMovePage(
       <AssistantProvider>
-        <PlannerPage moveId="m1" />
+        <PlannerPage moveId="11111111-1111-4111-8111-111111111111" />
         <AssistantWidget />
       </AssistantProvider>,
+      MOVE,
     );
 
   it("test_ca11_ask_the_assistant_opens_the_chat_with_the_question_written_but_not_sent", async () => {
@@ -553,7 +740,7 @@ describe("integración con el chat (spec 09 §8)", () => {
   it("al enfocar una pregunta del cuestionario el chat sabe de qué campo se habla (por su leyenda)", async () => {
     withChat();
     const u = userEvent.setup();
-    await screen.findByLabelText("Fecha de la mudanza");
+    await screen.findByRole("button", { name: "Crear mi planificador" });
     await u.click(screen.getByRole("button", { name: "Abrir asistente" }));
     await u.click(screen.getByRole("radio", { name: "Con una empresa de mudanza" }));
     expect(await screen.findByText("¿Cómo te vas a mudar?", { selector: "strong" })).toBeInTheDocument();

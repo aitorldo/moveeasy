@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter, useSearchParams } from "next/navigation";
-import { useRef, useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent, type ReactNode } from "react";
 
 import { Alert, Field, SubmitButton } from "@/components/form";
 import { LiveStatus } from "@/components/live-status";
@@ -29,14 +29,8 @@ import {
   validateDetails,
   type DetailsErrors,
   type DetailsForm,
-  type PlaceForm,
 } from "@/lib/profile/profile";
 import { ElevatorGroup } from "./elevator-group";
-
-const HELP = {
-  origin: { municipality: "budget_origin_municipality", floor: "budget_origin_floor", elevator: "budget_origin_elevator" },
-  destination: { municipality: "budget_destination_municipality", floor: "budget_destination_floor", elevator: "budget_destination_elevator" },
-} as const;
 
 /** Destino de «volver»: solo páginas de ESTA mudanza (`safeNext` descarta lo demás, A01). */
 function returnStep(moveId: string, raw: string | null): { href: string; label: string } | null {
@@ -47,56 +41,35 @@ function returnStep(moveId: string, raw: string | null): { href: string; label: 
   return step ? { href: path, label: STEP_LABELS[step] } : null;
 }
 
+/** Sección de un lugar (origen o destino): el marco es común y los campos llegan ya montados, cada
+ * uno con su `helpId` literal (un test los cruza con el catálogo de ayuda del asistente). */
 function PlaceSection({
-  side,
   legend,
   hint,
-  value,
-  onChange,
-  floorError,
+  municipality,
+  floor,
+  elevator,
 }: {
-  side: "origin" | "destination";
   legend: string;
   hint: string;
-  value: PlaceForm;
-  onChange: (value: PlaceForm) => void;
-  floorError?: string;
+  municipality: ReactNode;
+  floor: ReactNode;
+  elevator: ReactNode;
 }) {
-  const word = side === "origin" ? "origen" : "destino";
   return (
     <fieldset className="space-y-3">
       <legend className="text-lg font-bold">{legend}</legend>
       <p className="text-sm text-slate-700">{hint}</p>
-      <MunicipalityCombobox
-        label={`Municipio de ${word}`}
-        hint={side === "origin" ? "Escribe al menos 2 letras y elige una sugerencia." : undefined}
-        selected={value.municipality}
-        onSelect={(municipality) => onChange({ ...value, municipality })}
-        helpId={HELP[side].municipality}
-      />
+      {municipality}
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field
-          label={`Planta de ${word}`}
-          name={`${side}_floor`}
-          inputMode="numeric"
-          value={value.floor}
-          onChange={(e) => onChange({ ...value, floor: e.target.value })}
-          hint={`0 = planta baja. Máximo ${MAX_FLOOR}. Opcional.`}
-          error={floorError}
-          data-help-id={HELP[side].floor}
-        />
-        <ElevatorGroup
-          legend={`¿Hay ascensor en el ${word}?`}
-          name={`${side}_elevator`}
-          value={value.elevator}
-          onChange={(elevator) => onChange({ ...value, elevator })}
-          helpId={HELP[side].elevator}
-          allowUnset
-        />
+        {floor}
+        {elevator}
       </div>
     </fieldset>
   );
 }
+
+const floorHint = `0 = planta baja. Máximo ${MAX_FLOOR}. Opcional.`;
 
 function DetailsFormView({
   moveId,
@@ -177,20 +150,73 @@ function DetailsFormView({
       </fieldset>
 
       <PlaceSection
-        side="origin"
         legend="Origen"
         hint="Calcula el presupuesto y las tareas de acceso del planificador."
-        value={form.origin}
-        onChange={(origin) => setForm({ ...form, origin })}
-        floorError={errors.originFloor}
+        municipality={
+          <MunicipalityCombobox
+            label="Municipio de origen"
+            hint="Escribe al menos 2 letras y elige una sugerencia."
+            selected={form.origin.municipality}
+            onSelect={(municipality) => setForm({ ...form, origin: { ...form.origin, municipality } })}
+            helpId="budget_origin_municipality"
+          />
+        }
+        floor={
+          <Field
+            label="Planta de origen"
+            name="origin_floor"
+            inputMode="numeric"
+            value={form.origin.floor}
+            onChange={(e) => setForm({ ...form, origin: { ...form.origin, floor: e.target.value } })}
+            hint={floorHint}
+            error={errors.originFloor}
+            data-help-id="budget_origin_floor"
+          />
+        }
+        elevator={
+          <ElevatorGroup
+            legend="¿Hay ascensor en el origen?"
+            name="origin_elevator"
+            value={form.origin.elevator}
+            onChange={(elevator) => setForm({ ...form, origin: { ...form.origin, elevator } })}
+            helpId="budget_origin_elevator"
+            allowUnset
+          />
+        }
       />
       <PlaceSection
-        side="destination"
         legend="Destino"
         hint="Con el origen decide si cambias de municipio, sin que tengas que indicarlo."
-        value={form.destination}
-        onChange={(destination) => setForm({ ...form, destination })}
-        floorError={errors.destinationFloor}
+        municipality={
+          <MunicipalityCombobox
+            label="Municipio de destino"
+            selected={form.destination.municipality}
+            onSelect={(municipality) => setForm({ ...form, destination: { ...form.destination, municipality } })}
+            helpId="budget_destination_municipality"
+          />
+        }
+        floor={
+          <Field
+            label="Planta de destino"
+            name="destination_floor"
+            inputMode="numeric"
+            value={form.destination.floor}
+            onChange={(e) => setForm({ ...form, destination: { ...form.destination, floor: e.target.value } })}
+            hint={floorHint}
+            error={errors.destinationFloor}
+            data-help-id="budget_destination_floor"
+          />
+        }
+        elevator={
+          <ElevatorGroup
+            legend="¿Hay ascensor en el destino?"
+            name="destination_elevator"
+            value={form.destination.elevator}
+            onChange={(elevator) => setForm({ ...form, destination: { ...form.destination, elevator } })}
+            helpId="budget_destination_elevator"
+            allowUnset
+          />
+        }
       />
       <p className="text-sm text-slate-700">{PROFILE_MESSAGES.privacy}</p>
 

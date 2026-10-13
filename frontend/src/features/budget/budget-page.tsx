@@ -7,12 +7,16 @@ import { ConfirmDialog } from "@/components/confirm-dialog";
 import { useApp } from "@/features/auth/session-context";
 import { useCountdown } from "@/features/auth/use-countdown";
 import { useResource } from "@/features/common/use-resource";
+import { useMoveFlow } from "@/features/navigation/move-flow-provider";
 import { MoveNotFound } from "@/features/navigation/move-not-found";
 import { GuardedLink as Link } from "@/features/navigation/navigation-guard";
+import { ProfileSummaryCard } from "@/features/profile/profile-summary";
 import { ApiError, GENERIC_MESSAGE } from "@/lib/api/errors";
-import type { Budget } from "@/lib/api/types";
-import { BUDGET_MESSAGES, fromStored, toBody, DEFAULT_FORM } from "@/lib/budget/budget";
-import { BudgetForm, type BudgetFormValue } from "./budget-form";
+import type { Budget, ScenarioId } from "@/lib/api/types";
+import { BUDGET_MESSAGES, fromStored, toBodyFromProfile, DEFAULT_FORM, type FormState } from "@/lib/budget/budget";
+import { detailsPath } from "@/lib/navigation/steps";
+import { hasPlaces, scenarioName } from "@/lib/profile/profile";
+import { BudgetForm } from "./budget-form";
 import { BudgetResults } from "./budget-results";
 import { ProvidersMapCard } from "./providers-map-card";
 
@@ -28,6 +32,9 @@ export function BudgetPage({ moveId }: { moveId: string }) {
   const { api } = useApp();
   const move = useResource((signal) => api.getMove(moveId, signal), `move:${moveId}`);
   const inputs = useResource((signal) => api.budgetInputs(moveId, signal), `budget-inputs:${moveId}`);
+  const flow = useMoveFlow();
+  const profile = flow.profile;
+  const [choosing, setChoosing] = useState(false);
   const [budget, setBudget] = useState<Budget | null>(null);
   const [problem, setProblem] = useState<Problem>(null);
   const [pending, setPending] = useState(false);
@@ -63,7 +70,7 @@ export function BudgetPage({ moveId }: { moveId: string }) {
   const stored = missingInputs ? null : inputs.data;
 
   // Con datos ya guardados se calcula al entrar (siempre desde el plan actual)
-  const hasStored = stored !== null;
+  const hasStored = stored !== null && profile !== null && hasPlaces(profile);
   useEffect(() => {
     if (hasStored && !autoDone.current) {
       autoDone.current = true;
@@ -71,14 +78,15 @@ export function BudgetPage({ moveId }: { moveId: string }) {
     }
   }, [hasStored, calculate]);
 
-  async function onSubmit(value: BudgetFormValue) {
-    if (busy.current || !value.origin || !value.destination) return;
+  async function onSubmit(form: FormState) {
+    const body = profile ? toBodyFromProfile(form, profile) : null;
+    if (busy.current || body === null) return;
     busy.current = true;
     setPending(true);
     setProblem(null);
     setStatus(BUDGET_MESSAGES.calculating);
     try {
-      await api.saveBudgetInputs(moveId, toBody(value.form, value.origin.ine_code, value.destination.ine_code));
+      await api.saveBudgetInputs(moveId, body);
       inputs.reload();
       autoDone.current = true; // calculamos aquí mismo: que no se repita al recargar las entradas
       await calculate();
@@ -90,6 +98,21 @@ export function BudgetPage({ moveId }: { moveId: string }) {
       setPending(false);
     } finally {
       busy.current = false;
+    }
+  }
+
+  /** Elegir o quitar el escenario (spec 13 §7.2): solo guarda la elección; no recalcula ni cambia importes. */
+  async function onChoose(scenario: ScenarioId | null) {
+    setChoosing(true);
+    setProblem(null);
+    try {
+      flow.setProfile(await api.patchMoveProfile(moveId, { chosen_scenario: scenario }));
+      setStatus(scenario ? `${BUDGET_MESSAGES.scenarioChosen} ${scenarioName(scenario)}.` : BUDGET_MESSAGES.scenarioRemoved);
+    } catch (e) {
+      setStatus("");
+      setProblem(problemOf(e));
+    } finally {
+      setChoosing(false);
     }
   }
 
@@ -113,30 +136,27 @@ export function BudgetPage({ moveId }: { moveId: string }) {
 
   const moveHref = `/moves/${encodeURIComponent(moveId)}/rooms`;
   if (gone) return <MoveNotFound />;
-  if ((move.loading && !move.data) || (inputs.loading && !inputs.data && !missingInputs)) {
+  if ((move.loading && !move.data) || (inputs.loading && !inputs.data && !missingInputs) || (profile === null && flow.profileStatus === "loading")) {
     return (
       <p role="status" className="text-slate-700">
         {BUDGET_MESSAGES.loading}
       </p>
     );
   }
-  if (move.error || (inputs.error && !missingInputs)) {
+  if (move.error || (inputs.error && !missingInputs) || profile === null) {
     const error = move.error ?? inputs.error;
     return (
       <div role="alert" className="space-y-3">
-        <p className="font-medium text-red-800">{error?.userMessage}</p>
-        <button type="button" onClick={() => { move.reload(); inputs.reload(); }} className="min-h-11 rounded bg-blue-800 px-4 py-2 font-medium text-white">
+        <p className="font-medium text-red-800">{error?.userMessage ?? "No se han podido cargar los datos de la mudanza. Comprueba tu conexión."}</p>
+        <button type="button" onClick={() => { move.reload(); inputs.reload(); flow.reloadProfile(); }} className="min-h-11 rounded bg-blue-800 px-4 py-2 font-medium text-white">
           Reintentar
         </button>
       </div>
     );
   }
 
-  const initial: BudgetFormValue = {
-    origin: stored?.origin ?? null,
-    destination: stored?.destination ?? null,
-    form: stored ? fromStored(stored) : DEFAULT_FORM,
-  };
+  const initial: FormState = stored ? fromStored(stored) : DEFAULT_FORM;
+  const placesReady = hasPlaces(profile);
   const roomCount = move.data?.rooms.length ?? 0;
   return (
     <div className="space-y-6">
@@ -152,7 +172,23 @@ export function BudgetPage({ moveId }: { moveId: string }) {
         </p>
       </header>
 
-      <BudgetForm key={stored?.updated_at ?? "nuevo"} initial={initial} pending={pending} waitSeconds={remaining} onSubmit={onSubmit} />
+      <ProfileSummaryCard moveId={moveId} profile={profile} step="budget" show="budget" />
+
+      {placesReady ? (
+        <BudgetForm key={stored?.updated_at ?? "nuevo"} initial={initial} pending={pending} waitSeconds={remaining} onSubmit={onSubmit} />
+      ) : (
+        <section aria-labelledby="sin-datos-titulo" className="space-y-2 rounded border-2 border-amber-800 bg-amber-50 p-4">
+          <h2 id="sin-datos-titulo" className="text-xl font-bold">
+            Faltan datos para calcular
+          </h2>
+          <p>{BUDGET_MESSAGES.needPlaces}</p>
+          <p>
+            <Link href={detailsPath(moveId, "budget") ?? moveHref} className="inline-flex min-h-11 items-center font-medium text-blue-900 underline">
+              Ir a Datos de la mudanza
+            </Link>
+          </p>
+        </section>
+      )}
 
       <p aria-live="polite" className="min-h-6 text-sm text-slate-800">
         {status}
@@ -172,9 +208,11 @@ export function BudgetPage({ moveId }: { moveId: string }) {
         <Alert />
       )}
 
-      {budget ? <BudgetResults budget={budget} moveHref={moveHref} roomCount={roomCount} /> : null}
+      {budget && placesReady ? (
+        <BudgetResults budget={budget} moveHref={moveHref} roomCount={roomCount} chosen={profile.chosen_scenario} choosing={choosing} onChoose={onChoose} />
+      ) : null}
 
-      <ProvidersMapCard municipality={stored?.origin?.name} province={stored?.origin?.province_name} />
+      <ProvidersMapCard municipality={profile.origin.municipality?.name} province={profile.origin.municipality?.province_name} />
 
       {stored ? (
         <p>
@@ -192,7 +230,10 @@ export function BudgetPage({ moveId }: { moveId: string }) {
           onConfirm={() => void onDelete()}
           onCancel={() => setConfirmDelete(false)}
         >
-          <p>Se borrarán los municipios, plantas y demás datos que indicaste. Tu inventario no cambia.</p>
+          <p>
+            Se borrarán los ayudantes, la distancia y demás datos del presupuesto. Los datos de la mudanza (fecha, origen y destino)
+            y tu inventario no cambian.
+          </p>
         </ConfirmDialog>
       ) : null}
     </div>

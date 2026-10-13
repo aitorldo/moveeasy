@@ -139,7 +139,7 @@ describe("changedSharedFields: datos cambiados sin estado nuevo (AC-3)", () => {
 describe("plannerBody (AC-2)", () => {
   const own = { housing_origin: "rented", has_pets: true, has_school_children: false, needs_storage: false } as const;
   it("el modo y el cambio de municipio salen del perfil; las preguntas propias se conservan", () => {
-    const body = plannerBody(profile({ ...full, effective_moving_mode: "self", chosen_scenario: "diy" }), own, { moving_mode: "company", change_municipality: false }, 3);
+    const body = plannerBody(profile({ ...full, effective_moving_mode: "self", chosen_scenario: "diy" }), own, { moving_mode: "company", change_municipality: false, elevator_origin: "unknown", elevator_destination: "unknown" }, 3);
     expect(body).toEqual({
       move_date: "2027-01-10",
       profile: {
@@ -149,8 +149,12 @@ describe("plannerBody (AC-2)", () => {
     });
   });
   it("sin dato en el perfil vale lo que respondió el usuario", () => {
-    const body = plannerBody(profile({ move_date: "2027-01-10" }), own, { moving_mode: "mixed", change_municipality: true });
-    expect(body.profile).toMatchObject({ moving_mode: "mixed", change_municipality: true, elevator_origin: "unknown" });
+    const body = plannerBody(profile({ move_date: "2027-01-10" }), own, {
+      moving_mode: "mixed", change_municipality: true, elevator_origin: "no", elevator_destination: "yes",
+    });
+    expect(body.profile).toMatchObject({
+      moving_mode: "mixed", change_municipality: true, elevator_origin: "no", elevator_destination: "yes",
+    });
     expect("expected_version" in body).toBe(false);
   });
 });

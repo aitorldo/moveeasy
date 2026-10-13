@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from "react";
 
-import type { Budget, BudgetScenario } from "@/lib/api/types";
+import type { Budget, BudgetScenario, ScenarioId } from "@/lib/api/types";
 import {
   BUDGET_MESSAGES,
   formatDataDate,
@@ -64,10 +64,18 @@ export function BudgetResults({
   budget,
   moveHref,
   roomCount,
+  chosen = null,
+  choosing = false,
+  onChoose,
 }: {
   budget: Budget;
   moveHref: string;
   roomCount: number;
+  /** Escenario elegido (spec 13): solo se marca; no cambia ningún importe ni aviso */
+  chosen?: ScenarioId | null;
+  choosing?: boolean;
+  /** Elegir un escenario, o `null` para quitar la elección */
+  onChoose?: (scenario: ScenarioId | null) => void;
 }) {
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
@@ -125,7 +133,23 @@ export function BudgetResults({
                 <tr key={s.id} className="border-b border-slate-200 align-top">
                   <th scope="row" className="py-2 pr-3 font-medium">
                     {label?.name ?? s.id}
+                    {chosen === s.id ? (
+                      <span className="ml-2 inline-block rounded border border-green-800 bg-green-50 px-2 text-sm font-medium text-green-900">
+                        <span aria-hidden="true">✔ </span>Elegido
+                      </span>
+                    ) : null}
                     <span className="block text-sm font-normal text-slate-700">{label?.summary}</span>
+                    {onChoose && s.available ? (
+                      <button
+                        type="button"
+                        disabled={choosing}
+                        aria-label={chosen === s.id ? `Quitar elección: ${label?.name ?? s.id}` : `Elegir este escenario: ${label?.name ?? s.id}`}
+                        onClick={() => onChoose(chosen === s.id ? null : (s.id as ScenarioId))}
+                        className="mt-1 inline-flex min-h-11 items-center rounded border border-blue-800 px-3 py-1 text-sm font-medium text-blue-900 hover:bg-blue-50 disabled:cursor-not-allowed disabled:opacity-60"
+                      >
+                        {chosen === s.id ? "Quitar elección" : "Elegir este escenario"}
+                      </button>
+                    ) : null}
                   </th>
                   {s.available && s.total ? (
                     <>

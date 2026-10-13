@@ -1,13 +1,13 @@
 /** Pantalla del presupuesto (spec 11 §11; AC-02, AC-12, AC-13, AC-14; caso 17). */
-import { act, screen, waitFor, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse, delay } from "msw";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { Budget, BudgetInputs, Municipality } from "@/lib/api/types";
+import type { Budget, BudgetInputs, Municipality, MoveProfile } from "@/lib/api/types";
 import { seriousViolations } from "@/test/axe";
-import { API, apps, errorBody, renderPrivate, resetNav, router } from "@/test/helpers";
-import { server } from "@/test/server";
+import { API, apps, errorBody, renderMovePage, resetNav, router } from "@/test/helpers";
+import { emptyProfile, server } from "@/test/server";
 import { BudgetPage } from "./budget-page";
 
 const MADRID: Municipality = { ine_code: "28079", name: "Madrid", province_name: "Madrid", autonomous_community: "Comunidad de Madrid" };
@@ -59,24 +59,45 @@ const budget = (over: Partial<Budget> = {}): Budget => ({
   ...over,
 });
 
-interface Calls { puts: unknown[]; budgets: number; deletes: number; searches: string[] }
+/** Perfil de la mudanza (spec 13) con origen y destino: lo que lee la pantalla del presupuesto */
+const profile = (over: Partial<MoveProfile> = {}): MoveProfile => ({
+  ...emptyProfile("11111111-1111-4111-8111-111111111111"),
+  origin: { municipality: MADRID, floor: 3, elevator: "no" },
+  destination: { municipality: BCN, floor: 0, elevator: "yes" },
+  municipality_changed: true,
+  updated_at: "2026-10-12T10:00:00Z",
+  ...over,
+});
+
+interface Calls { puts: unknown[]; patches: unknown[]; budgets: number; deletes: number; searches: string[] }
 let calls: Calls;
-let state: { inputs: BudgetInputs | null; budgetResponse: () => Response | Promise<Response>; rooms: number };
+let state: { inputs: BudgetInputs | null; budgetResponse: () => Response | Promise<Response>; rooms: number; profile: MoveProfile };
 
 const goodBudget = () => HttpResponse.json(budget());
 
 beforeEach(() => {
   resetNav();
-  calls = { puts: [], budgets: 0, deletes: 0, searches: [] };
-  state = { inputs: null, budgetResponse: goodBudget, rooms: 2 };
-  const base = `${API}/moves/m1`;
+  calls = { puts: [], patches: [], budgets: 0, deletes: 0, searches: [] };
+  state = { inputs: null, budgetResponse: goodBudget, rooms: 2, profile: profile() };
+  const base = `${API}/moves/11111111-1111-4111-8111-111111111111`;
   server.use(
     http.get(base, () =>
       HttpResponse.json({
-        id: "m1", name: "Mi mudanza", move_date: null, created_at: "x", updated_at: "x", total_volume_m3: "20", pending_review: 0,
+        id: "11111111-1111-4111-8111-111111111111", name: "Mi mudanza", move_date: null, created_at: "x", updated_at: "x", total_volume_m3: "20", pending_review: 0,
         rooms: Array.from({ length: state.rooms }, (_, i) => ({ id: `r${i}`, name: `Hab ${i}` })),
       }),
     ),
+    http.get(`${base}/profile`, () => HttpResponse.json(state.profile)),
+    http.patch(`${base}/profile`, async ({ request }) => {
+      const body = (await request.json()) as Record<string, unknown>;
+      calls.patches.push(body);
+      if ("chosen_scenario" in body) {
+        const id = body.chosen_scenario as MoveProfile["chosen_scenario"];
+        const mode = id === "diy" ? "self" : id ? "company" : null;
+        state.profile = { ...state.profile, chosen_scenario: id, effective_moving_mode: mode };
+      }
+      return HttpResponse.json(state.profile);
+    }),
     http.get(`${base}/budget/inputs`, () =>
       state.inputs ? HttpResponse.json(state.inputs) : HttpResponse.json(errorBody("BUDGET_INPUTS_NOT_FOUND"), { status: 404 }),
     ),
@@ -113,19 +134,11 @@ afterEach(() => {
 });
 
 const user = () => userEvent.setup();
-const view = () => renderPrivate(<BudgetPage moveId="m1" />);
-
-async function pick(u: ReturnType<typeof user>, label: RegExp, typed: string, option: RegExp) {
-  const input = await screen.findByRole("combobox", { name: label });
-  await u.clear(input);
-  await u.type(input, typed);
-  await u.click(await screen.findByRole("option", { name: option }));
-  return input;
-}
+const view = () => renderMovePage(<BudgetPage moveId="11111111-1111-4111-8111-111111111111" />, "11111111-1111-4111-8111-111111111111");
 
 describe("mudanza inexistente o ajena (AC-06, R5.9)", () => {
   it("404 de la mudanza: «Mudanza no encontrada» con enlace a la lista, sin redirigir", async () => {
-    server.use(http.get(`${API}/moves/m1`, () => HttpResponse.json(errorBody("NOT_FOUND"), { status: 404 })));
+    server.use(http.get(`${API}/moves/11111111-1111-4111-8111-111111111111`, () => HttpResponse.json(errorBody("NOT_FOUND"), { status: 404 })));
     view();
     expect(await screen.findByRole("heading", { level: 1, name: "Mudanza no encontrada" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Ver mis mudanzas" })).toHaveAttribute("href", "/moves");
@@ -133,177 +146,68 @@ describe("mudanza inexistente o ajena (AC-06, R5.9)", () => {
   });
 });
 
-describe("combobox de municipios (AC-02, WCAG)", () => {
-  it("sigue el patrón ARIA: combobox, listbox, aria-expanded y aria-activedescendant", async () => {
-    const u = user();
-    view();
-    const input = await screen.findByRole("combobox", { name: /municipio de origen/i });
-    expect(input).toHaveAttribute("aria-autocomplete", "list");
-    expect(input).toHaveAttribute("aria-expanded", "false");
-    await u.type(input, "dem");
-    const list = await screen.findByRole("listbox", { name: /sugerencias/i });
-    expect(input).toHaveAttribute("aria-expanded", "true");
-    expect(input).toHaveAttribute("aria-controls", list.id);
-    expect(within(list).getAllByRole("option")).toHaveLength(3);
-    await u.keyboard("{ArrowDown}");
-    const first = within(list).getAllByRole("option")[0] as HTMLElement;
-    expect(input).toHaveAttribute("aria-activedescendant", first.id);
-    expect(first).toHaveAttribute("aria-selected", "true");
-  });
-
-  it("se maneja solo con teclado: flechas, Intro elige y Esc cierra", async () => {
-    const u = user();
-    view();
-    const input = await screen.findByRole("combobox", { name: /municipio de origen/i });
-    await u.type(input, "dem");
-    await screen.findByRole("option", { name: /Madrid/ });
-    await u.keyboard("{ArrowDown}{ArrowDown}{Enter}");
-    expect(input).toHaveValue("A Coruña (A Coruña)");
-    expect(input).toHaveAttribute("aria-expanded", "false");
-    await u.clear(input);
-    await u.type(input, "dem");
-    await screen.findByRole("listbox");
-    await u.keyboard("{Escape}");
-    expect(input).toHaveAttribute("aria-expanded", "false");
-    expect(input).toHaveValue("dem"); // el primer Esc solo cierra; no borra lo escrito
-  });
-
-  it("Intro con una opción activa elige y NO envía el formulario", async () => {
-    const u = user();
-    view();
-    const input = await screen.findByRole("combobox", { name: /municipio de origen/i });
-    await u.type(input, "madrid");
-    await screen.findByRole("option", { name: /Madrid/ });
-    await u.keyboard("{ArrowDown}{Enter}");
-    expect(calls.puts).toHaveLength(0);
-  });
-
-  it("busca sin acentos ni mayúsculas, con retardo y anuncia el número de resultados", async () => {
-    const u = user();
-    view();
-    const input = await screen.findByRole("combobox", { name: /municipio de origen/i });
-    await u.type(input, "CORUNA");
-    expect(await screen.findByText(/1 municipio disponible/i)).toBeInTheDocument();
-    // La lista se pide al entrar en el campo ("") y UNA sola búsqueda pese a teclear 6 letras (debounce)
-    expect(calls.searches).toEqual(["", "CORUNA"]);
-  });
-
-  it("al entrar en el campo se despliega la lista de municipios catalogados, sin escribir nada", async () => {
-    const u = user();
-    view();
-    const input = await screen.findByRole("combobox", { name: /municipio de origen/i });
-    await u.click(input);
-    const list = await screen.findByRole("listbox", { name: /sugerencias/i });
-    expect(within(list).getAllByRole("option")).toHaveLength(3);
-    expect(input).toHaveAttribute("aria-expanded", "true");
-    expect(await screen.findByText(/3 municipios en la lista/i)).toBeInTheDocument();
-    expect(calls.searches).toEqual([""]);
-  });
-
-  it("con una sola letra sigue mostrando la lista; con dos filtra; sin coincidencias lo anuncia", async () => {
-    const u = user();
-    view();
-    const input = await screen.findByRole("combobox", { name: /municipio de origen/i });
-    await u.type(input, "d");
-    await act(() => new Promise((r) => setTimeout(r, 400)));
-    expect(calls.searches.every((q) => q === "")).toBe(true);
-    await u.type(input, "zzz");
-    expect(await screen.findByText(/No hay municipios que coincidan/i)).toBeInTheDocument();
-  });
-
-  it("la flecha abajo abre la lista cuando está cerrada, y una elección hecha no se reabre al volver a entrar", async () => {
-    const u = user();
-    view();
-    const input = await pick(u, /municipio de origen/i, "madrid", /Madrid/);
-    const before = calls.searches.length;
-    input.blur();
-    input.focus();
-    await act(() => new Promise((r) => setTimeout(r, 50)));
-    expect(calls.searches.length).toBe(before); // ya hay un municipio elegido: no se abre sola
-    expect(input).toHaveAttribute("aria-expanded", "false");
-    await u.keyboard("{ArrowDown}");
-    expect(await screen.findByRole("option", { name: /Barcelona/ })).toBeInTheDocument();
-  });
-
-  it("escribir de nuevo anula la elección y obliga a elegir otra vez", async () => {
-    const u = user();
-    view();
-    await pick(u, /municipio de origen/i, "madrid", /Madrid/);
-    await pick(u, /municipio de destino/i, "barcelona", /Barcelona/);
-    const origin = screen.getByRole("combobox", { name: /municipio de origen/i });
-    await u.type(origin, "x");
-    await u.click(screen.getByRole("button", { name: /guardar y calcular/i }));
-    expect(await screen.findByRole("alert")).toHaveTextContent(/falta el municipio de origen/i);
-    expect(calls.puts).toHaveLength(0);
-  });
-
-  it("un error de búsqueda se anuncia con texto y se puede reintentar escribiendo", async () => {
-    server.use(http.get(`${API}/geo/municipalities`, () => HttpResponse.json(errorBody("SERVICE_UNAVAILABLE"), { status: 503 })));
-    const u = user();
-    view();
-    await u.type(await screen.findByRole("combobox", { name: /municipio de origen/i }), "mad");
-    expect(await screen.findByText(/no se pudo buscar municipios/i)).toBeInTheDocument();
-  });
-
-  it("las opciones miden al menos 44 px (táctil)", async () => {
-    const u = user();
-    view();
-    await u.type(await screen.findByRole("combobox", { name: /municipio de origen/i }), "dem");
-    const option = await screen.findByRole("option", { name: /Madrid/ });
-    expect(option.className).toMatch(/min-h-11/);
-  });
-});
-
 describe("formulario y flujo", () => {
-  it("sin datos guardados muestra el formulario vacío, sin resultado y sin pedir el presupuesto", async () => {
+  it("sin datos guardados muestra el formulario (solo servicios y distancia), sin resultado y sin pedir el presupuesto", async () => {
     view();
     expect(await screen.findByRole("form", { name: /datos del presupuesto/i })).toBeInTheDocument();
     expect(screen.queryByRole("table")).not.toBeInTheDocument();
     expect(calls.budgets).toBe(0);
-    expect(screen.getByText(/nunca direcciones/i)).toBeInTheDocument();
+    // Origen y destino ya no se preguntan aquí (spec 13 §7.2): solo se resumen, con «Editar datos»
+    expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/planta de origen/i)).not.toBeInTheDocument();
+    const card = screen.getByRole("region", { name: "Datos de la mudanza" });
+    expect(card).toHaveTextContent("Madrid (Madrid) · planta 3 · sin ascensor");
+    expect(card).toHaveTextContent("Barcelona (Barcelona) · planta baja · con ascensor");
+    expect(within(card).getByRole("link", { name: "Editar datos" })).toHaveAttribute(
+      "href",
+      "/moves/11111111-1111-4111-8111-111111111111/details?next=%2Fmoves%2F11111111-1111-4111-8111-111111111111%2Fbudget",
+    );
   });
 
-  it("valida plantas, km y ayudantes con mensajes accionables y no envía nada", async () => {
+  it("sin origen o destino no se calcula: estado vacío con enlace a «Datos de la mudanza»; los pasos no se bloquean", async () => {
+    state.profile = profile({ destination: { municipality: null, floor: null, elevator: null } });
+    state.inputs = stored(); // aunque hubiera entradas antiguas, falta el destino del perfil
+    view();
+    expect(await screen.findByRole("heading", { name: "Faltan datos para calcular" })).toBeInTheDocument();
+    expect(screen.getByText(/Indica el origen y el destino de la mudanza/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Ir a Datos de la mudanza" })).toHaveAttribute("href", "/moves/11111111-1111-4111-8111-111111111111/details?next=%2Fmoves%2F11111111-1111-4111-8111-111111111111%2Fbudget");
+    expect(screen.queryByRole("form", { name: /datos del presupuesto/i })).not.toBeInTheDocument();
+    expect(calls.budgets).toBe(0);
+  });
+
+  it("valida km y ayudantes con mensajes accionables y no envía nada", async () => {
     const u = user();
     view();
-    await pick(u, /municipio de origen/i, "madrid", /Madrid/);
-    await pick(u, /municipio de destino/i, "barcelona", /Barcelona/);
-    await u.clear(screen.getByLabelText(/planta de origen/i));
-    await u.type(screen.getByLabelText(/planta de origen/i), "31");
-    await u.type(screen.getByLabelText(/corregir la distancia/i), "0");
+    await u.type(await screen.findByLabelText(/corregir la distancia/i), "0");
     await u.clear(screen.getByLabelText(/^ayudantes \(por tu cuenta\)/i));
     await u.type(screen.getByLabelText(/^ayudantes \(por tu cuenta\)/i), "7");
     await u.click(screen.getByRole("button", { name: /guardar y calcular/i }));
     expect(await screen.findByRole("alert")).toHaveTextContent(/revisa el formulario/i);
-    expect(screen.getByLabelText(/planta de origen/i)).toHaveAttribute("aria-invalid", "true");
-    expect(screen.getByLabelText(/planta de origen/i)).toHaveAccessibleDescription(/entre 0 y 30/i);
     expect(screen.getByLabelText(/corregir la distancia/i)).toHaveAccessibleDescription(/entre 1 y 3000/i);
     expect(calls.puts).toHaveLength(0);
   });
 
-  it("guarda las entradas, calcula y muestra el resultado anunciado", async () => {
+  it("guarda las entradas con los datos compartidos del perfil, calcula y muestra el resultado anunciado", async () => {
     const u = user();
     view();
-    await pick(u, /municipio de origen/i, "madrid", /Madrid/);
-    await pick(u, /municipio de destino/i, "barcelona", /Barcelona/);
-    await u.clear(screen.getByLabelText(/planta de origen/i));
-    await u.type(screen.getByLabelText(/planta de origen/i), "3");
-    await u.click(screen.getByLabelText("No", { selector: "input[name=origin_elevator]" }));
+    await u.type(await screen.findByLabelText(/corregir la distancia/i), "620");
     await u.click(screen.getByRole("button", { name: /guardar y calcular/i }));
     expect(await screen.findByRole("table", { name: /comparación de los tres escenarios/i })).toBeInTheDocument();
     expect(calls.puts).toEqual([
-      expect.objectContaining({ origin_municipality: "28079", destination_municipality: "08019", origin_floor: 3, origin_elevator: "no", distance_km_override: null }),
+      expect.objectContaining({
+        origin_municipality: "28079", destination_municipality: "08019", origin_floor: 3, destination_floor: 0,
+        origin_elevator: "no", destination_elevator: "yes", distance_km_override: 620,
+      }),
     ]);
     expect(calls.budgets).toBe(1);
     expect(screen.getAllByText(/presupuesto calculado/i).length).toBeGreaterThan(0);
   });
 
   it("con datos guardados rellena el formulario y calcula al entrar (siempre desde el plan actual)", async () => {
-    state.inputs = stored({ origin_floor: 5 });
+    state.inputs = stored({ diy_helpers: 2 });
     view();
     expect(await screen.findByRole("table", { name: /comparación/i })).toBeInTheDocument();
-    expect(screen.getByRole("combobox", { name: /municipio de origen/i })).toHaveValue("Madrid (Madrid)");
-    expect(screen.getByLabelText(/planta de origen/i)).toHaveValue("5");
+    expect(screen.getByLabelText(/^ayudantes \(por tu cuenta\)/i)).toHaveValue("2");
     expect(calls.budgets).toBe(1);
   });
 
@@ -320,16 +224,89 @@ describe("formulario y flujo", () => {
     expect(calls.budgets).toBe(1);
   });
 
-  it("borrar los datos pide confirmación y deja el formulario vacío", async () => {
+  it("borrar los datos pide confirmación, deja el formulario por defecto y NO borra los datos de la mudanza", async () => {
+    const u = user();
+    state.inputs = stored({ diy_helpers: 2 });
+    view();
+    await screen.findByRole("table", { name: /comparación/i });
+    await u.click(screen.getByRole("button", { name: /borrar los datos del presupuesto/i }));
+    expect(await screen.findByText(/los datos de la mudanza \(fecha, origen y destino\)/i)).toBeInTheDocument();
+    await u.click(await screen.findByRole("button", { name: /^borrar$/i }));
+    await waitFor(() => expect(calls.deletes).toBe(1));
+    await waitFor(() => expect(screen.queryByRole("table")).not.toBeInTheDocument());
+    expect(await screen.findByLabelText(/^ayudantes \(por tu cuenta\)/i)).toHaveValue("0");
+    expect(screen.getByRole("region", { name: "Datos de la mudanza" })).toHaveTextContent("Madrid (Madrid)");
+  });
+});
+
+describe("elegir un escenario (spec 13 §7.2; AC §12-2 y §12-4)", () => {
+  const rowOf = (name: RegExp) => screen.getByRole("rowheader", { name });
+
+  it("«Elegir este escenario» guarda la elección con PATCH, la marca como «Elegido» y no recalcula ni cambia importes", async () => {
+    const u = user();
+    state.inputs = stored();
+    view();
+    const table = await screen.findByRole("table", { name: /comparación/i });
+    const amounts = () => within(table).getAllByRole("cell").map((c) => c.textContent);
+    const before = amounts();
+    expect(calls.budgets).toBe(1);
+    await u.click(screen.getByRole("button", { name: /Elegir este escenario: Por tu cuenta/ }));
+    await waitFor(() => expect(calls.patches).toEqual([{ chosen_scenario: "diy" }]));
+    expect(await screen.findByText(/Escenario elegido\. Los importes no cambian\. Por tu cuenta\./)).toBeInTheDocument();
+    expect(rowOf(/Por tu cuenta/)).toHaveTextContent("Elegido");
+    expect(screen.getByRole("button", { name: /Quitar elección: Por tu cuenta/ })).toBeInTheDocument();
+    expect(amounts()).toEqual(before); // ni un importe cambia
+    expect(calls.budgets).toBe(1); // elegir no vuelve a calcular
+    expect(calls.puts).toHaveLength(0);
+  });
+
+  it("cambiar de escenario y «Quitar elección»", async () => {
+    const u = user();
+    state.inputs = stored();
+    state.profile = profile({ chosen_scenario: "diy", effective_moving_mode: "self" });
+    view();
+    await screen.findByRole("table", { name: /comparación/i });
+    expect(rowOf(/Por tu cuenta/)).toHaveTextContent("Elegido");
+    await u.click(screen.getByRole("button", { name: /Elegir este escenario: Empresa con embalaje/ }));
+    await waitFor(() => expect(rowOf(/Empresa con embalaje/)).toHaveTextContent("Elegido"));
+    expect(rowOf(/Por tu cuenta/)).not.toHaveTextContent("Elegido");
+    await u.click(screen.getByRole("button", { name: /Quitar elección: Empresa con embalaje/ }));
+    expect(await screen.findByText(/Elección quitada\. Los importes no cambian\./)).toBeInTheDocument();
+    expect(calls.patches).toEqual([{ chosen_scenario: "company_full" }, { chosen_scenario: null }]);
+    expect(screen.queryByText("Elegido")).not.toBeInTheDocument();
+  });
+
+  it("un escenario no disponible no se puede elegir", async () => {
+    const base = budget();
+    base.scenarios[2] = { id: "diy", available: false, reason: "DIY_NOT_REASONABLE", total: null, breakdown: [], assumptions: [], main_driver: null, rounding_note: false };
+    state.budgetResponse = () => HttpResponse.json(base);
+    state.inputs = stored();
+    view();
+    await screen.findByRole("table", { name: /comparación/i });
+    expect(screen.queryByRole("button", { name: /Elegir este escenario: Por tu cuenta/ })).not.toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: /Elegir este escenario/ })).toHaveLength(2);
+  });
+
+  it.each([
+    ["INVALID_SCENARIO", /escenario elegido no es válido/i],
+    ["RATE_LIMITED", /demasiados intentos/i],
+  ])("error %s al guardar la elección: mensaje en español y nada marcado", async (code, text) => {
     const u = user();
     state.inputs = stored();
     view();
     await screen.findByRole("table", { name: /comparación/i });
-    await u.click(screen.getByRole("button", { name: /borrar los datos del presupuesto/i }));
-    await u.click(await screen.findByRole("button", { name: /^borrar$/i }));
-    await waitFor(() => expect(calls.deletes).toBe(1));
-    await waitFor(() => expect(screen.queryByRole("table")).not.toBeInTheDocument());
-    expect(await screen.findByRole("combobox", { name: /municipio de origen/i })).toHaveValue("");
+    server.use(http.patch(`${API}/moves/11111111-1111-4111-8111-111111111111/profile`, () => HttpResponse.json(errorBody(code), { status: 422 })));
+    await u.click(screen.getByRole("button", { name: /Elegir este escenario: Por tu cuenta/ }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(text);
+    expect(screen.queryByText("Elegido")).not.toBeInTheDocument();
+  });
+
+  it("sin violaciones graves de accesibilidad (axe) con un escenario elegido", async () => {
+    state.inputs = stored();
+    state.profile = profile({ chosen_scenario: "company_transport", effective_moving_mode: "company" });
+    const { container } = view();
+    await screen.findByRole("table", { name: /comparación/i });
+    expect(await seriousViolations(container)).toEqual([]);
   });
 });
 
@@ -340,7 +317,7 @@ describe("estados (caso 17)", () => {
     view();
     const alert = await screen.findByRole("alert");
     expect(alert).toHaveTextContent(/aún no hay inventario/i);
-    expect(within(alert).getByRole("link", { name: /añadir o analizar habitaciones/i })).toHaveAttribute("href", "/moves/m1/rooms");
+    expect(within(alert).getByRole("link", { name: /añadir o analizar habitaciones/i })).toHaveAttribute("href", "/moves/11111111-1111-4111-8111-111111111111/rooms");
     expect(screen.queryByRole("table")).not.toBeInTheDocument();
   });
 
@@ -367,7 +344,7 @@ describe("estados (caso 17)", () => {
   });
 
   it("error de carga de las entradas: reintentar", async () => {
-    server.use(http.get(`${API}/moves/m1/budget/inputs`, () => HttpResponse.json(errorBody("SERVICE_UNAVAILABLE"), { status: 503 })));
+    server.use(http.get(`${API}/moves/11111111-1111-4111-8111-111111111111/budget/inputs`, () => HttpResponse.json(errorBody("SERVICE_UNAVAILABLE"), { status: 503 })));
     view();
     expect(await screen.findByRole("alert")).toHaveTextContent(/no está disponible/i);
     expect(screen.getByRole("button", { name: /reintentar/i })).toBeInTheDocument();
@@ -399,7 +376,7 @@ describe("resultado (AC-04, AC-10, AC-12, AC-13)", () => {
     expect(screen.getByText(/datos de prueba: los importes no son reales/i)).toBeInTheDocument();
     expect(screen.getByText(/20 m³/)).toBeInTheDocument();
     expect(screen.getByText(/a partir de tus 2 habitaciones/i)).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /revisar el inventario/i })).toHaveAttribute("href", "/moves/m1/rooms");
+    expect(screen.getByRole("link", { name: /revisar el inventario/i })).toHaveAttribute("href", "/moves/11111111-1111-4111-8111-111111111111/rooms");
     expect(screen.getByText(/\(aproximada\)/)).toBeInTheDocument();
   });
 
@@ -467,6 +444,13 @@ describe("resultado (AC-04, AC-10, AC-12, AC-13)", () => {
     await screen.findByRole("form", { name: /datos del presupuesto/i });
     expect(await seriousViolations(container)).toEqual([]);
   });
+
+  it("el estado vacío (sin origen ni destino) tampoco tiene violaciones graves (axe)", async () => {
+    state.profile = profile({ origin: { municipality: null, floor: null, elevator: null }, destination: { municipality: null, floor: null, elevator: null } });
+    const { container } = view();
+    await screen.findByRole("heading", { name: "Faltan datos para calcular" });
+    expect(await seriousViolations(container)).toEqual([]);
+  });
 });
 
 describe("mapa de empresas cercanas en el presupuesto (spec 11b)", () => {
@@ -483,6 +467,7 @@ describe("mapa de empresas cercanas en el presupuesto (spec 11b)", () => {
 
   it("sin datos guardados (sin municipio de origen) muestra el mensaje y no hay mapa", async () => {
     vi.stubEnv("NEXT_PUBLIC_GOOGLE_MAPS_EMBED_KEY", "K");
+    state.profile = profile({ origin: { municipality: null, floor: null, elevator: null } });
     const { container } = view();
     expect(await screen.findByText("Indica el municipio de origen para ver empresas cercanas")).toBeInTheDocument();
     expect(container.querySelector("iframe")).toBeNull();

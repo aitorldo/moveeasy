@@ -1,7 +1,7 @@
 /** Presupuesto orientativo de mudanza (spec 11, frontend). Lógica pura, sin React. El servidor es la
  * autoridad: aquí solo se formatea, se valida lo evidente y se traducen códigos a español. */
 
-import type { BudgetInputsBody } from "@/lib/api/types";
+import type { BudgetInputsBody, MoveProfile } from "@/lib/api/types";
 
 export type Elevator = BudgetInputsBody["origin_elevator"];
 
@@ -66,6 +66,9 @@ export const BUDGET_MESSAGES = {
   saved: "Datos guardados.",
   saveFirst: "Guarda los datos para calcular el presupuesto.",
   needMunicipalities: "Elige un municipio de origen y otro de destino de las sugerencias.",
+  needPlaces: "Indica el origen y el destino de la mudanza para calcular el presupuesto.",
+  scenarioChosen: "Escenario elegido. Los importes no cambian.",
+  scenarioRemoved: "Elección quitada. Los importes no cambian.",
   noInventory: "Aún no hay inventario del que calcular el presupuesto.",
   searchFailed: "No se pudo buscar municipios. Inténtalo de nuevo.",
   privacy: "Solo guardamos el municipio de origen y destino, nunca direcciones. Si usas el mapa de empresas cercanas, se envía a Google solo el municipio y la provincia de origen.",
@@ -164,6 +167,22 @@ export function toBody(form: FormState, origin: string, destination: string): Bu
     needs_disassembly_assembly: form.disassembly,
     diy_helpers: parseWhole(form.helpers, 0, MAX_HELPERS) ?? 0,
     diy_helpers_paid: form.helpersPaid,
+  };
+}
+
+/**
+ * Cuerpo del `PUT /budget/inputs` (spec 13): los datos del presupuesto salen del formulario y los
+ * compartidos (municipios, plantas, ascensores) del perfil. `null` si faltan origen o destino.
+ */
+export function toBodyFromProfile(form: FormState, profile: Pick<MoveProfile, "origin" | "destination">): BudgetInputsBody | null {
+  const { origin, destination } = profile;
+  if (!origin.municipality || !destination.municipality) return null;
+  return {
+    ...toBody(form, origin.municipality.ine_code, destination.municipality.ine_code),
+    origin_floor: origin.floor ?? 0,
+    destination_floor: destination.floor ?? 0,
+    origin_elevator: origin.elevator ?? "unknown",
+    destination_elevator: destination.elevator ?? "unknown",
   };
 }
 

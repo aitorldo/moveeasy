@@ -11,7 +11,7 @@ import { createApp } from "@/lib/app";
 import { LAST_MOVE_KEY } from "@/lib/navigation/last-move";
 import { seriousViolations } from "@/test/axe";
 import { API, apps, errorBody, loggedIn, PROFILE, resetNav } from "@/test/helpers";
-import { server } from "@/test/server";
+import { emptyProfile, server } from "@/test/server";
 import { HomePage } from "./home-page";
 
 // Spec 12 §7 (fase E): Inicio con dos estados + el caso «hay mudanzas pero lastMove no vale».
@@ -29,6 +29,8 @@ interface World {
   budget: () => Response;
   progress: () => Response;
   moveStatus: number;
+  /** Cambios sobre el perfil vacío (spec 13) */
+  profile: Record<string, unknown>;
 }
 let world: World;
 let calls: Record<string, number>;
@@ -72,6 +74,7 @@ beforeEach(() => {
     budget: budgetOk,
     progress: progressOk,
     moveStatus: 200,
+    profile: {},
   };
   server.use(
     http.get(`${API}/users/me`, () => HttpResponse.json(PROFILE)),
@@ -83,6 +86,7 @@ beforeEach(() => {
       if (world.moveStatus === 200) return HttpResponse.json({ ...world.move, id: params.id, ...(own ? { name: own.name } : {}) });
       return HttpResponse.json(errorBody(world.moveStatus === 404 ? "NOT_FOUND" : "SERVICE_UNAVAILABLE"), { status: world.moveStatus });
     }),
+    http.get(`${API}/moves/:id/profile`, ({ params }) => (count(`profile:${params.id}`), HttpResponse.json({ ...emptyProfile(String(params.id)), ...world.profile }))),
     http.get(`${API}/moves/:id/packing-plan`, ({ params }) => (count(`plan:${params.id}`), world.plan())),
     http.get(`${API}/moves/:id/budget`, ({ params }) => (count(`budget:${params.id}`), world.budget())),
     http.get(`${API}/moves/:id/budget/inputs`, ({ params }) => (count(`inputs:${params.id}`), HttpResponse.json({}))),
@@ -170,6 +174,23 @@ describe("Inicio con mudanza activa (AC-14, R5.4)", () => {
     expect(within(card).getByText(/^de 600 € a 1\.?400 €$/)).toBeInTheDocument();
   });
 
+  it("spec 13 §7.5: con un escenario elegido el bloque del presupuesto dice «Elegido: {escenario} · {rango}»; el perfil se pide una vez", async () => {
+    world.profile = { chosen_scenario: "b" };
+    mount();
+    const card = await screen.findByRole("region", { name: "Piso Madrid" });
+    await waitFor(() => expect(within(card).getByText(/^Elegido: b · de 600 € a 1\.?000 €$/)).toBeInTheDocument());
+    expect(calls[`profile:${A}`]).toBe(1);
+    // el CTA no cambia de lógica
+    expect(await screen.findByRole("link", { name: "Continuar: Planificador" })).toBeInTheDocument();
+  });
+
+  it("spec 13 §7.5: sin elección no se dice «Elegido»", async () => {
+    mount();
+    const card = await screen.findByRole("region", { name: "Piso Madrid" });
+    await waitFor(() => expect(within(card).getByText(/^de 600 € a 1\.?400 €$/)).toBeInTheDocument());
+    expect(within(card).queryByText(/Elegido/)).toBeNull();
+  });
+
   it("AC-14: un único CTA primario «Continuar: {paso}» = recommendedStep (aquí, Planificador)", async () => {
     mount();
     const cta = await screen.findByRole("link", { name: "Continuar: Planificador" });
@@ -211,11 +232,12 @@ describe("Inicio con mudanza activa (AC-14, R5.4)", () => {
 describe("Peticiones: solo la mudanza activa, sin N+1 (decisión abierta nº 1)", () => {
   beforeEach(() => localStorage.setItem(LAST_MOVE_KEY, A));
 
-  it("4 peticiones paralelas para la activa y NINGUNA para las demás", async () => {
+  it("5 peticiones paralelas (mudanza, cajas, presupuesto, checklist y perfil) para la activa y NINGUNA para las demás", async () => {
     mount();
     await screen.findByText("5 de 20 tareas");
-    expect(calls).toEqual({ [`move:${A}`]: 1, [`plan:${A}`]: 1, [`budget:${A}`]: 1, [`progress:${A}`]: 1 });
-    expect(total("")).toBe(4);
+    // spec 13 §7.5: el perfil es la 5.ª petición en paralelo (el flujo, perezoso, aún no lo ha cargado)
+    expect(calls).toEqual({ [`move:${A}`]: 1, [`plan:${A}`]: 1, [`budget:${A}`]: 1, [`progress:${A}`]: 1, [`profile:${A}`]: 1 });
+    expect(total("")).toBe(5);
     expect(total(`move:${B}`)).toBe(0);
   });
 
@@ -310,11 +332,11 @@ describe("mudanza por defecto: hay mudanzas pero no hay última abierta válida 
     expect(await screen.findByRole("region", { name: "Piso Madrid" })).toBeInTheDocument();
   });
 
-  it("solo 4 peticiones para la mudanza por defecto y ninguna para las demás", async () => {
+  it("solo 5 peticiones para la mudanza por defecto y ninguna para las demás", async () => {
     mount();
     await summaryOfDefault();
     await screen.findByText("5 de 20 tareas");
-    expect(calls).toEqual({ [`move:${B}`]: 1, [`plan:${B}`]: 1, [`budget:${B}`]: 1, [`progress:${B}`]: 1 });
+    expect(calls).toEqual({ [`move:${B}`]: 1, [`plan:${B}`]: 1, [`budget:${B}`]: 1, [`progress:${B}`]: 1, [`profile:${B}`]: 1 });
   });
 });
 

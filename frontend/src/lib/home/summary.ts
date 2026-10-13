@@ -5,8 +5,8 @@
  * el presupuesto los calcula el servidor; aquí solo se suman/resumen sus números.
  */
 
-import type { Budget, MoveDetail, PackingPlan, PlannerProgress } from "@/lib/api/types";
-import { formatRange } from "@/lib/budget/budget";
+import type { Budget, MoveDetail, MoveProfile, PackingPlan, PlannerProgress } from "@/lib/api/types";
+import { formatRange, SCENARIO_LABELS } from "@/lib/budget/budget";
 import { formatMoveDate, plural, volumeLabel } from "@/lib/inventory/text";
 import { recommendedStep, stepPath, toFlowData, type StepKey } from "@/lib/navigation/steps";
 import { STEP_LABELS } from "@/lib/navigation/breadcrumbs";
@@ -20,6 +20,8 @@ export interface SummaryRaw {
   plan: Block<PackingPlan>;
   budget: Block<Budget>;
   progress: Block<PlannerProgress>;
+  /** Datos compartidos (spec 13): sin ellos Inicio funciona igual, solo sin «Elegido» */
+  profile?: Block<MoveProfile>;
   /** ¿Hay datos de presupuesto guardados? `null` = no se pudo saber (se trata como «no») */
   hasBudgetInputs: boolean | null;
   /** ¿Hay planificador? `null` = no se pudo saber (se trata como «no») */
@@ -94,9 +96,18 @@ function simple<T>(block: Block<T>, show: (data: T) => Field): Field {
   }
 }
 
+/** «Elegido: Por tu cuenta · de 300 € a 550 €» (spec 13 §7.5); `null` si no hay elección calculable. */
+function chosenBudgetText(profile: MoveProfile | null, budget: Budget): string | null {
+  const id = profile?.chosen_scenario;
+  const total = budget.scenarios.find((s) => s.id === id)?.total;
+  if (!id || !total) return null;
+  return `Elegido: ${SCENARIO_LABELS[id]?.name ?? id} · ${formatRange(total.min, total.max)}`;
+}
+
 export function buildMoveSummary(raw: SummaryRaw, now: Date): MoveSummary {
   const { move } = raw;
   const data = move.status === "ok" ? move.data : null;
+  const profile = raw.profile?.status === "ok" ? raw.profile.data : null;
 
   const moveField = (show: (m: MoveDetail) => Field): Field => (data ? show(data) : move.status === "loading" ? LOADING : UNAVAILABLE);
 
@@ -115,7 +126,7 @@ export function buildMoveSummary(raw: SummaryRaw, now: Date): MoveSummary {
 
   return {
     name: data?.name ?? null,
-    date: data ? dateField(data.move_date, now) : { text: move.status === "loading" ? "Cargando…" : "No disponible", daysText: null, state: "none" },
+    date: data ? dateField(profile?.move_date ?? data.move_date, now) : { text: move.status === "loading" ? "Cargando…" : "No disponible", daysText: null, state: "none" },
     volume: moveField((m) => ({ state: "ok", text: volumeLabel(m.total_volume_m3) })),
     pending: moveField((m) => ({
       state: "ok",
@@ -130,6 +141,8 @@ export function buildMoveSummary(raw: SummaryRaw, now: Date): MoveSummary {
     }),
     budget: simple(raw.budget, (b) => {
       const range = budgetRange(b);
+      const chosen = chosenBudgetText(profile, b);
+      if (chosen) return { state: "ok", text: chosen };
       return range ? { state: "ok", text: formatRange(range.min, range.max) } : UNAVAILABLE;
     }),
     checklist: { ...checklist, percent },

@@ -10,6 +10,18 @@ function setup() {
 }
 
 describe("endpoints tipados", () => {
+  it("perfil de la mudanza (spec 13): lee y cambia parcialmente", async () => {
+    const { api, request } = setup();
+    const signal = new AbortController().signal;
+    await api.moveProfile("m/1", signal);
+    expect(request).toHaveBeenCalledWith("/api/v1/moves/m%2F1/profile", { signal });
+    await api.patchMoveProfile("m1", { chosen_scenario: null, origin: { floor: 2 } });
+    expect(request).toHaveBeenLastCalledWith("/api/v1/moves/m1/profile", {
+      method: "PATCH",
+      json: { chosen_scenario: null, origin: { floor: 2 } },
+    });
+  });
+
   it("me / cuota", async () => {
     const { api, request } = setup();
     await api.me();

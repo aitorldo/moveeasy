@@ -6,6 +6,7 @@ import { createApp, type App } from "@/lib/app";
 import { AppProvider } from "@/features/auth/session-context";
 import { ProfileProvider } from "@/features/account/profile-context";
 import { RequireAuth } from "@/features/auth/require-auth";
+import { MoveFlowProvider } from "@/features/navigation/move-flow-provider";
 import { NavigationGuardProvider } from "@/features/navigation/navigation-guard";
 import { ProposalProvider } from "@/features/proposals/proposal-context";
 import { ORIGIN, server } from "./server";
@@ -77,3 +78,27 @@ export function renderPrivate(ui: ReactElement, options: { app?: App; profile?: 
 }
 
 export const API = `${ORIGIN}/api/v1`;
+
+/**
+ * Pantalla de una mudanza con el `MoveFlowProvider` real (spec 13): el perfil se carga una vez ahí y
+ * las pantallas lo leen. Igual que `renderPrivate`, con sesión viva y la guardia de cambios sin guardar.
+ */
+export function renderMovePage(ui: ReactElement, moveId: string, options: { app?: App } = {}) {
+  const app = options.app ?? createApp();
+  loggedIn();
+  apps.push(app);
+  return {
+    app,
+    ...render(
+      <AppProvider app={app}>
+        <NavigationGuardProvider>
+          <ProposalProvider>
+            <RequireAuth>
+              <MoveFlowProvider moveId={moveId}>{ui}</MoveFlowProvider>
+            </RequireAuth>
+          </ProposalProvider>
+        </NavigationGuardProvider>
+      </AppProvider>,
+    ),
+  };
+}

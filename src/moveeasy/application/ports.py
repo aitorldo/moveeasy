@@ -220,6 +220,11 @@ class MoveRepository(MoveReader, ABC):
         """Actualiza nombre y fecha de la mudanza de `move.owner_id`. False si no existe."""
 
     @abstractmethod
+    async def save_profile(self, move: Move) -> bool:
+        """Actualiza fecha y datos compartidos (spec 13) de la mudanza de `move.owner_id`, sin
+        tocar el nombre. False si no existe."""
+
+    @abstractmethod
     async def delete(self, owner_id: UUID, move_id: UUID) -> bool:
         """Borra la mudanza y, en cascada, sus habitaciones y objetos."""
 

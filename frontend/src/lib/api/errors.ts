@@ -43,6 +43,7 @@ const MESSAGES: Record<string, string> = {
   VERSION_CONFLICT: "El planificador ha cambiado en otra pestaña o dispositivo. Hemos recargado los datos: revísalos y vuelve a intentarlo.",
   LIMIT_REACHED: "Has alcanzado el máximo de tareas del planificador. Borra alguna tarea propia para añadir más.",
   INVALID_MOVE_DATE: "La fecha de mudanza debe estar entre hoy y los próximos dos años.",
+  INVALID_SCENARIO: "El escenario elegido no es válido. Elige uno de los tres del presupuesto.",
   INVALID_DUE_DATE: "La fecha límite debe estar entre hoy y 60 días después de la mudanza.",
   TEMPLATE_ITEM_NOT_DELETABLE: "Esta tarea no se puede borrar. Puedes omitirla.",
   NO_BOXES_MATCH: "No hay cajas que etiquetar con ese filtro.",

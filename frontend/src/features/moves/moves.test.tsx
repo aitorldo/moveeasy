@@ -134,13 +134,13 @@ describe("crear", () => {
     off();
   });
 
-  it("AC-03/R5.7: tras crear la mudanza se aterriza en /moves/{nuevo-id}/rooms", async () => {
+  it("AC-03/R5.7: tras crear la mudanza se aterriza en /moves/{nuevo-id}/details (primer paso: Datos de la mudanza, spec 13)", async () => {
     renderPrivate(<MovesPage />);
     await screen.findByRole("link", { name: "Trastero" });
     await userEvent.type(screen.getByLabelText("Nombre"), "Barcelona");
     await userEvent.click(screen.getByRole("button", { name: "Crear mudanza" }));
     await waitFor(() => expect(router.push).toHaveBeenCalledTimes(1));
-    expect(router.push).toHaveBeenCalledWith(expect.stringMatching(/^\/moves\/[^/]+\/rooms$/));
+    expect(router.push).toHaveBeenCalledWith(expect.stringMatching(/^\/moves\/[^/]+\/details$/));
   });
 
   it("sin fecha envía move_date null", async () => {

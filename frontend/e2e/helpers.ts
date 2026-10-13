@@ -51,10 +51,14 @@ export async function createMoveAndRoom(page: Page, moveName = "Mudanza e2e", ro
   await page.goto("/moves");
   await page.getByLabel("Nombre", { exact: true }).fill(moveName);
   await page.getByRole("button", { name: "Crear mudanza" }).click();
-  // Spec 12, R5.7 / AC-03: crear una mudanza lleva a /moves/{id}/rooms
+  // Spec 13: crear una mudanza lleva al primer paso, /moves/{id}/details (Datos de la mudanza)
+  await page.waitForURL(/\/moves\/[^/]+\/details$/);
+  await expect(page.getByRole("heading", { level: 1, name: "Datos de la mudanza" })).toBeVisible();
+  const moveId = /\/moves\/([^/]+)/.exec(new URL(page.url()).pathname)?.[1] ?? "";
+  // Estos tests no prueban los datos: pasan al segundo paso con «Siguiente» (el flujo real del usuario)
+  await page.getByRole("link", { name: /^Siguiente: Habitaciones/ }).click();
   await page.waitForURL(/\/moves\/[^/]+\/rooms$/);
   await expect(page.getByRole("heading", { level: 1, name: "Habitaciones" })).toBeVisible();
-  const moveId = /\/moves\/([^/]+)/.exec(new URL(page.url()).pathname)?.[1] ?? "";
   await page.getByRole("button", { name: "Añadir habitación" }).click();
   const dialog = page.getByRole("dialog", { name: "Añadir habitación" });
   await dialog.getByLabel("Nombre de la habitación").fill(roomName);

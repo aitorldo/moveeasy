@@ -6,23 +6,27 @@ import { createMoveAndRoom, newUserLoggedIn } from "./helpers";
 // Spec 12, fase D: flujo guiado. D1: ruta /rooms y redirección de /moves/[id].
 
 test.describe("rutas del flujo (D1)", () => {
-  test("AC-03: crear una mudanza aterriza en /moves/{id}/rooms con el estado vacío (CL3)", async ({ page }) => {
+  test("AC-03 (spec 13): crear una mudanza aterriza en /moves/{id}/details (primer paso) y «Siguiente» lleva a Habitaciones con el estado vacío (CL3)", async ({ page }) => {
     await newUserLoggedIn(page, "d1crear");
     await page.goto("/moves");
     await page.getByLabel("Nombre", { exact: true }).fill("Nueva");
     await page.getByRole("button", { name: "Crear mudanza" }).click();
+    await expect(page).toHaveURL(/\/moves\/[^/]+\/details$/);
+    await expect(page.getByRole("heading", { level: 1, name: "Datos de la mudanza" })).toBeVisible();
+    await expect(page.getByRole("navigation", { name: "Pasos de la mudanza" }).getByRole("link", { name: /Datos de la mudanza/ })).toHaveAttribute("aria-current", "step");
+    await page.getByRole("link", { name: /^Siguiente: Habitaciones/ }).click();
     await expect(page).toHaveURL(/\/moves\/[^/]+\/rooms$/);
     await expect(page.getByRole("heading", { level: 1, name: "Habitaciones" })).toBeVisible();
     await expect(page.getByText(/aún no tiene habitaciones/i)).toBeVisible();
     await expect(page.getByRole("button", { name: "Añadir habitación" })).toBeVisible();
   });
 
-  test("AC-04: /moves/{id} redirige al paso recomendado (Habitaciones mientras no haya objetos)", async ({ page }) => {
+  test("AC-04 (spec 13): /moves/{id} redirige al paso recomendado (Datos de la mudanza mientras falten fecha, origen o destino)", async ({ page }) => {
     await newUserLoggedIn(page, "d1redir");
     const { moveId } = await createMoveAndRoom(page, "Redirige", "Salón");
     await page.goto(`/moves/${moveId}`);
-    await expect(page).toHaveURL(`/moves/${moveId}/rooms`);
-    await expect(page.getByRole("heading", { level: 1, name: "Habitaciones" })).toBeVisible();
+    await expect(page).toHaveURL(`/moves/${moveId}/details`);
+    await expect(page.getByRole("heading", { level: 1, name: "Datos de la mudanza" })).toBeVisible();
   });
 });
 
@@ -50,18 +54,19 @@ async function moveWithItem(page: Page, tag: string) {
 test.describe("stepper y botones (D2) a 1280 px", () => {
   test.use({ viewport: { width: 1280, height: 800 } });
 
-  test("AC-10, AC-11, AC-25: Siguiente y Anterior recorren los 4 pasos, el foco va al h1 y el título refleja el paso", async ({ page }) => {
+  test("AC-10, AC-11, AC-25: Siguiente y Anterior recorren los 5 pasos, el foco va al h1 y el título refleja el paso", async ({ page }) => {
     const { moveId } = await moveWithItem(page, "d2flujo");
     await page.goto(`/moves/${moveId}`);
-    await expect(page).toHaveURL(`/moves/${moveId}/budget`); // AC-04: con objetos, el primero sin completar es el 3
-    await page.goto(`/moves/${moveId}/rooms`);
+    await expect(page).toHaveURL(`/moves/${moveId}/details`); // AC-04: sin datos de la mudanza, el primero sin completar es el 1
+    await page.goto(`/moves/${moveId}/details`);
 
     const steps = page.getByRole("navigation", { name: "Pasos de la mudanza" });
-    await expect(steps.getByRole("listitem")).toHaveCount(4);
-    await expect(steps.getByRole("link", { name: /Habitaciones/ })).toHaveAttribute("aria-current", "step");
+    await expect(steps.getByRole("listitem")).toHaveCount(5);
+    await expect(steps.getByRole("link", { name: /Datos de la mudanza/ })).toHaveAttribute("aria-current", "step");
     await expect(page.getByRole("navigation", { name: "Acciones del paso" }).getByRole("link", { name: /Anterior/ })).toHaveCount(0);
 
     for (const [next, title] of [
+      ["Habitaciones", /Habitaciones/],
       ["Cajas y materiales", /Cajas y materiales/],
       ["Presupuesto", /Presupuesto/],
       ["Planificador", /Planificador/],
@@ -100,12 +105,12 @@ test.describe("stepper y botones (D2) a 1280 px", () => {
     await page.reload();
     const steps = page.getByRole("navigation", { name: "Pasos de la mudanza" });
     await expect(steps.getByRole("link", { name: /Presupuesto/ })).toHaveAttribute("aria-current", "step");
-    await expect(steps.getByRole("listitem").first()).toContainText("Completado");
+    await expect(steps.getByRole("listitem").nth(1)).toContainText("Completado"); // Habitaciones (Datos de la mudanza es el primero y aquí está pendiente)
   });
 
   test("AC-24, AC-26: operable solo con teclado y sin violaciones axe en cada paso", async ({ page }) => {
     const { moveId } = await moveWithItem(page, "d2teclado");
-    for (const step of ["rooms", "packing", "budget", "planner"]) {
+    for (const step of ["details", "rooms", "packing", "budget", "planner"]) {
       await page.goto(`/moves/${moveId}/${step}`);
       await expect(page.getByRole("navigation", { name: "Pasos de la mudanza" })).toBeVisible();
       await page.waitForLoadState("networkidle");
@@ -143,15 +148,15 @@ const VIEWPORTS = [
   { name: "1280", width: 1280, height: 800, mobile: false },
 ] as const;
 
-const STEPS = ["rooms", "packing", "budget", "planner"] as const;
+const STEPS = ["details", "rooms", "packing", "budget", "planner"] as const;
 
 for (const vp of VIEWPORTS) {
   test.describe(`flujo guiado a ${vp.name} px`, () => {
     test.use({ viewport: { width: vp.width, height: vp.height } });
 
-    test("AC-10, AC-18, AC-23, AC-26: recorre los 4 pasos con Siguiente/Anterior, sin scroll horizontal, con objetivos ≥ 44 px y sin violaciones axe", async ({ page }) => {
+    test("AC-10, AC-18, AC-23, AC-26: recorre los 5 pasos con Siguiente/Anterior, sin scroll horizontal, con objetivos ≥ 44 px y sin violaciones axe", async ({ page }) => {
       const { moveId } = await moveWithItem(page, `d3f${vp.name}`);
-      await page.goto(`/moves/${moveId}/rooms`);
+      await page.goto(`/moves/${moveId}/details`);
 
       for (const [index, step] of STEPS.entries()) {
         const steps = page.getByRole("navigation", { name: "Pasos de la mudanza" });
@@ -171,7 +176,7 @@ for (const vp of VIEWPORTS) {
           expect(box!.width, `${step} ancho`).toBeGreaterThanOrEqual(44);
         }
         if (vp.mobile) {
-          const toggle = steps.getByRole("button", { name: new RegExp(`^Paso ${index + 1} de 4`) }); // AC-19
+          const toggle = steps.getByRole("button", { name: new RegExp(`^Paso ${index + 1} de 5`) }); // AC-19
           const box = await toggle.boundingBox();
           expect(box!.height).toBeGreaterThanOrEqual(44);
         }
@@ -217,11 +222,11 @@ for (const vp of VIEWPORTS) {
     });
 
     if (vp.mobile) {
-      test("AC-19: el stepper móvil muestra «Paso N de 4: {nombre}» y su desplegable permite cambiar de paso con Escape para cerrar", async ({ page }) => {
+      test("AC-19: el stepper móvil muestra «Paso N de 5: {nombre}» y su desplegable permite cambiar de paso con Escape para cerrar", async ({ page }) => {
         const { moveId } = await moveWithItem(page, "d3toggle");
         await page.goto(`/moves/${moveId}/packing`);
         const steps = page.getByRole("navigation", { name: "Pasos de la mudanza" });
-        const toggle = steps.getByRole("button", { name: /^Paso 2 de 4: Cajas y materiales/ });
+        const toggle = steps.getByRole("button", { name: /^Paso 3 de 5: Cajas y materiales/ });
         await expect(toggle).toBeVisible();
         await expect(steps.getByRole("link", { name: /Presupuesto/ })).toBeHidden(); // plegada
         await toggle.click();

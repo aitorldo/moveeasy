@@ -66,6 +66,7 @@ from moveeasy.application.ports import (
     TokenService,
     VisionAnalyzer,
 )
+from moveeasy.application.profile.use_cases import GetMoveProfile, ResolveProfile, UpdateMoveProfile
 from moveeasy.application.quota import GetAnalysisQuota, QuotaMeteredVisionAnalyzer
 from moveeasy.application.refresh_session import RefreshSession
 from moveeasy.application.register_user import RegisterUser
@@ -438,7 +439,11 @@ def _planner_args(request: Request, settings: Settings) -> tuple[Any, ...]:
 
 
 def get_upsert_planner(request: Request, settings: SettingsDep) -> UpsertPlanner:
-    return UpsertPlanner(*_planner_args(request, settings))
+    return UpsertPlanner(
+        *_planner_args(request, settings),
+        profiles=_profile_reader(request),
+        profile_writer=_profile_writer(request, settings),
+    )
 
 
 def get_regenerate_checklist(request: Request, settings: SettingsDep) -> RegenerateChecklist:
@@ -507,16 +512,44 @@ def enforce_municipalities_limit(user_id: CurrentUserId, request: Request) -> No
     request.app.state.municipalities_limiter.check(str(user_id))
 
 
-def get_upsert_budget_inputs(request: Request) -> UpsertBudgetInputs:
+def _profile_reader(request: Request) -> ResolveProfile:
+    s = request.app.state
+    return ResolveProfile(s.move_repository, s.budget_inputs_repository, s.planner_repository)
+
+
+def _profile_writer(request: Request, settings: Settings) -> UpdateMoveProfile:
+    s = request.app.state
+    return UpdateMoveProfile(
+        s.move_repository,
+        _profile_reader(request),
+        s.municipality_catalog,
+        _calendar(request, settings),
+        s.clock,
+    )
+
+
+def get_get_move_profile(request: Request) -> GetMoveProfile:
+    return GetMoveProfile(_profile_reader(request))
+
+
+def get_update_move_profile(request: Request, settings: SettingsDep) -> UpdateMoveProfile:
+    return _profile_writer(request, settings)
+
+
+def get_upsert_budget_inputs(request: Request, settings: SettingsDep) -> UpsertBudgetInputs:
     s = request.app.state
     return UpsertBudgetInputs(
-        s.move_repository, s.budget_inputs_repository, s.municipality_catalog, s.clock
+        s.move_repository,
+        s.budget_inputs_repository,
+        s.municipality_catalog,
+        s.clock,
+        _profile_writer(request, settings),
     )
 
 
 def get_get_budget_inputs(request: Request) -> GetBudgetInputs:
     s = request.app.state
-    return GetBudgetInputs(s.move_repository, s.budget_inputs_repository)
+    return GetBudgetInputs(s.move_repository, s.budget_inputs_repository, _profile_reader(request))
 
 
 def get_delete_budget_inputs(request: Request) -> DeleteBudgetInputs:
@@ -534,6 +567,7 @@ def get_compute_budget(request: Request, settings: SettingsDep) -> ComputeBudget
         s.municipality_catalog,
         s.clock,
         tariff_max_age_days=settings.tariff_max_age_days,
+        profiles=_profile_reader(request),
     )
 
 

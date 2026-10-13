@@ -4,6 +4,7 @@ import logging
 import time
 from dataclasses import dataclass, replace
 from datetime import date
+from typing import Any
 from uuid import UUID
 
 from moveeasy.application.errors import ResourceNotFoundError
@@ -15,6 +16,9 @@ from moveeasy.application.planner.ports import (
     PlannerRepository,
 )
 from moveeasy.application.ports import Clock, IdGenerator, MoveReader, TaskCatalogRepository
+from moveeasy.application.profile.ports import ProfileReader
+from moveeasy.application.profile.use_cases import UpdateMoveProfile
+from moveeasy.domain.budget import Elevator
 from moveeasy.domain.exceptions import (
     ExpectedVersionRequiredError,
     LimitReachedError,
@@ -22,7 +26,8 @@ from moveeasy.domain.exceptions import (
     VersionConflictError,
 )
 from moveeasy.domain.inventory import Move
-from moveeasy.domain.planner import ChecklistItem, ItemStatus, MovePlanner, Profile
+from moveeasy.domain.move_profile import EXPLICIT_MODES, SCENARIO_MODE
+from moveeasy.domain.planner import ChecklistItem, ItemStatus, MovePlanner, Profile, Tri
 from moveeasy.domain.planner_rules import ItemDraft, ReconcileResult, reconcile, validate_move_date
 
 MAX_ITEMS_PER_PLANNER = 300  # §5.7
@@ -147,6 +152,47 @@ class _PlannerBase:
 
 
 class UpsertPlanner(_PlannerBase):
+    def __init__(
+        self,
+        *args: Any,
+        profiles: ProfileReader | None = None,
+        profile_writer: UpdateMoveProfile | None = None,
+        **kwargs: Any,
+    ) -> None:
+        super().__init__(*args, **kwargs)
+        self._profiles, self._profile_writer = profiles, profile_writer
+
+    async def _derived(self, owner_id: UUID, move_id: UUID, profile: Profile) -> Profile:
+        """Modo de mudanza y cambio de municipio salen del perfil cuando se pueden derivar
+        (spec 13 D4, D5); si no, vale lo que indique el cuestionario."""
+        shared = await self._profiles.get(owner_id, move_id) if self._profiles else None
+        if shared is None:
+            return profile
+        if shared.chosen_scenario is not None:
+            profile = replace(profile, moving_mode=SCENARIO_MODE[shared.chosen_scenario])
+        if shared.municipality_changed is not None:
+            profile = replace(profile, change_municipality=shared.municipality_changed)
+        return profile
+
+    async def _forward(
+        self, owner_id: UUID, move_id: UUID, move_date: date, profile: Profile
+    ) -> None:
+        """Reenvía al perfil los datos compartidos (spec 13 §5). `unknown` es el valor por defecto
+        del cuestionario, no una respuesta: nunca pisa un dato conocido."""
+        if self._profile_writer is None:
+            return
+        shared = await self._profiles.get(owner_id, move_id) if self._profiles else None
+        changes: dict[str, Any] = {"move_date": move_date}
+        for side, value in (
+            ("origin", profile.elevator_origin),
+            ("destination", profile.elevator_destination),
+        ):
+            if value is not Tri.UNKNOWN:
+                changes[f"{side}_elevator"] = Elevator(value.value)
+        if profile.moving_mode in EXPLICIT_MODES and (shared is None or not shared.chosen_scenario):
+            changes["moving_mode"] = profile.moving_mode
+        await self._profile_writer.execute(owner_id, move_id, changes)
+
     async def execute(
         self,
         owner_id: UUID,
@@ -166,14 +212,19 @@ class UpsertPlanner(_PlannerBase):
         if existing is None:
             if expected_version is not None:  # el cliente creía que existía: está desfasado
                 raise VersionConflictError
-            return self._logged(await self._create(move, move_date, profile, dry_run), started)
-        if expected_version is None:
+        elif expected_version is None:
             raise ExpectedVersionRequiredError("falta expected_version")
-        if expected_version != existing.version:
+        elif expected_version != existing.version:
             raise VersionConflictError
-        return self._logged(
-            await self._update(move, existing, move_date, profile, dry_run), started
-        )
+        asked = profile
+        profile = await self._derived(owner_id, move_id, profile)
+        if existing is None:
+            outcome = await self._create(move, move_date, profile, dry_run)
+        else:
+            outcome = await self._update(move, existing, move_date, profile, dry_run)
+        if outcome.applied:
+            await self._forward(owner_id, move_id, move_date, asked)
+        return self._logged(outcome, started)
 
     @staticmethod
     def _logged(outcome: PlannerOutcome, started: float) -> PlannerOutcome:

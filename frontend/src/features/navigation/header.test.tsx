@@ -11,7 +11,7 @@ import { LAST_MOVE_KEY } from "@/lib/navigation/last-move";
 import { notifyMovesChanged } from "@/lib/navigation/moves-changed";
 import { seriousViolations } from "@/test/axe";
 import { apps, errorBody, loggedIn, nav, resetNav } from "@/test/helpers";
-import { ORIGIN, server } from "@/test/server";
+import { completeProfile, ORIGIN, server } from "@/test/server";
 
 const A = "11111111-1111-4111-8111-111111111111";
 const B = "22222222-2222-4222-8222-222222222222";
@@ -28,6 +28,7 @@ let flowCalls: string[];
 function flowEndpoints(id: string, rooms: { item_count: number }[] = [{ item_count: 3 }]) {
   server.use(
     http.get(`${ORIGIN}/api/v1/moves/${id}`, () => (flowCalls.push(`move:${id}`), HttpResponse.json({ id, name: "x", move_date: null, rooms, total_volume_m3: "1", pending_review: 0 }))),
+    http.get(`${ORIGIN}/api/v1/moves/${id}/profile`, () => HttpResponse.json({ ...completeProfile(id), move_date: null })),
     http.get(`${ORIGIN}/api/v1/moves/${id}/budget/inputs`, () => (flowCalls.push(`inputs:${id}`), HttpResponse.json(errorBody("BUDGET_INPUTS_NOT_FOUND"), { status: 404 }))),
     http.get(`${ORIGIN}/api/v1/moves/${id}/planner`, () => (flowCalls.push(`planner:${id}`), HttpResponse.json(errorBody("PLANNER_NOT_FOUND"), { status: 404 }))),
   );
@@ -242,25 +243,39 @@ describe("Cabecera: mudanza activa (R5.3, R5.4, R5.5, R5.8)", () => {
 describe("Desplegable de la cabecera con acceso directo a los pasos (R5.13, R5.14; AC-29, AC-30, AC-31)", () => {
   const stepLinks = () => within(screen.getByRole("list", { name: "Pasos de la mudanza activa" })).getAllByRole("link");
 
-  it("AC-29: desde Inicio/Cuenta lista los 4 pasos de la mudanza activa (por defecto) con enlace directo y estado en texto e icono", async () => {
+  it("AC-29: desde Inicio/Cuenta lista los 5 pasos de la mudanza activa (por defecto) con enlace directo y estado en texto e icono", async () => {
     listMoves();
     nav.pathname = "/account";
     mount();
     const user = userEvent.setup();
     await user.click(await selector());
-    await waitFor(() => expect(stepLinks()[0]).toHaveTextContent("Completado")); // estado cargado al abrir
+    await waitFor(() => expect(stepLinks()[1]).toHaveTextContent("Completado")); // estado cargado al abrir
     expect(stepLinks().map((l) => l.getAttribute("href"))).toEqual([
+      `/moves/${B}/details`,
       `/moves/${B}/rooms`,
       `/moves/${B}/packing`,
       `/moves/${B}/budget`,
       `/moves/${B}/planner`,
     ]);
     const labels = stepLinks().map((l) => l.textContent ?? "");
-    expect(labels[0]).toMatch(/Habitaciones.*Completado/);
-    expect(labels[1]).toMatch(/Cajas y materiales.*Completado/);
-    expect(labels[2]).toMatch(/Presupuesto.*Pendiente/);
-    expect(labels[3]).toMatch(/Planificador.*Falta: fecha de mudanza/);
+    expect(labels[0]).toMatch(/Datos de la mudanza.*Pendiente/); // sin fecha, aún no están completos
+    expect(labels[1]).toMatch(/Habitaciones.*Completado/);
+    expect(labels[2]).toMatch(/Cajas y materiales.*Completado/);
+    expect(labels[3]).toMatch(/Presupuesto.*Pendiente/);
+    expect(labels[4]).toMatch(/Planificador.*Falta: fecha de mudanza/);
     for (const link of stepLinks()) expect(link.querySelector("[aria-hidden='true']")).not.toBeNull(); // icono decorativo
+  });
+
+  it("spec 13: «Datos de la mudanza» es el primer paso de la lista, antes de Habitaciones (5 pasos)", async () => {
+    listMoves();
+    nav.pathname = "/account";
+    mount();
+    await userEvent.click(await selector());
+    await waitFor(() => expect(stepLinks()[1]).toHaveTextContent("Completado"));
+    expect(stepLinks()).toHaveLength(5);
+    expect(stepLinks()[0]).toHaveTextContent("Datos de la mudanza");
+    expect(stepLinks()[0]).toHaveAttribute("href", `/moves/${B}/details`);
+    expect(stepLinks()[1]).toHaveTextContent("Habitaciones");
   });
 
   it("D3: ningún paso está bloqueado aunque falten datos (todos son enlaces)", async () => {
@@ -269,8 +284,8 @@ describe("Desplegable de la cabecera con acceso directo a los pasos (R5.13, R5.1
     nav.pathname = "/account";
     mount();
     await userEvent.click(await selector());
-    await waitFor(() => expect(stepLinks()[1]).toHaveTextContent(/Falta/));
-    expect(stepLinks()).toHaveLength(4);
+    await waitFor(() => expect(stepLinks()[2]).toHaveTextContent(/Falta/));
+    expect(stepLinks()).toHaveLength(5);
     for (const link of stepLinks()) expect(link).not.toHaveAttribute("aria-disabled");
   });
 
@@ -279,7 +294,7 @@ describe("Desplegable de la cabecera con acceso directo a los pasos (R5.13, R5.1
     nav.pathname = `/moves/${A}/budget`;
     mount();
     await userEvent.click(await selector());
-    await waitFor(() => expect(stepLinks()[0]).toHaveTextContent("Completado"));
+    await waitFor(() => expect(stepLinks()[1]).toHaveTextContent("Completado"));
     expect(flowCalls.filter((c) => c.endsWith(A)).sort()).toEqual([`inputs:${A}`, `move:${A}`, `planner:${A}`]);
     expect(flowCalls.filter((c) => c.endsWith(B))).toEqual([]); // nunca las de otras mudanzas
   });

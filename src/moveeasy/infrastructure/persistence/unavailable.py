@@ -113,6 +113,10 @@ class UnavailableMoveRepository(MoveRepository):
         await _down()
         return False
 
+    async def save_profile(self, move: Any) -> bool:
+        await _down()
+        return False
+
     async def delete(self, owner_id: UUID, move_id: UUID) -> bool:
         await _down()
         return False

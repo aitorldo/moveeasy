@@ -50,10 +50,10 @@ for (const vp of [
       await expect(page).toHaveURL("/moves");
       await page.getByLabel("Nombre", { exact: true }).fill("Desde el tutorial");
       await page.getByRole("button", { name: "Crear mudanza" }).click();
-      await expect(page).toHaveURL(/\/moves\/[^/]+\/rooms$/);
+      await expect(page).toHaveURL(/\/moves\/[^/]+\/details$/);
     });
 
-    test("AC-14: con mudanza → tarjeta de resumen → «Continuar: Presupuesto» lleva al paso correcto; sin scroll, asistente sin solapar y axe", async ({ page }) => {
+    test("AC-14: con mudanza → tarjeta de resumen → «Continuar: Datos de la mudanza» (mudanza sin datos) lleva al paso correcto; sin scroll, asistente sin solapar y axe", async ({ page }) => {
       const { moveId } = await moveWithItem(page, `e1resumen${vp.name}`);
       await page.goto("/");
       const card = page.getByRole("region", { name: "Piso Inicio" });
@@ -61,9 +61,9 @@ for (const vp of [
       await expect(card.getByText(/^\d+ cajas?$/)).toBeVisible();
       await expect(card.getByText("Sin fecha")).toBeVisible();
       await expect(card.getByText("Pendiente", { exact: true })).toHaveCount(2); // presupuesto y checklist aún sin crear
-      const cta = page.getByRole("link", { name: "Continuar: Presupuesto" });
+      const cta = page.getByRole("link", { name: "Continuar: Datos de la mudanza" });
       await expect(cta).toBeVisible();
-      await expect(cta).toHaveAttribute("href", `/moves/${moveId}/budget`);
+      await expect(cta).toHaveAttribute("href", `/moves/${moveId}/details`);
       await expect(page.locator("main [data-primary]")).toHaveCount(1);
       await expect(page.getByRole("region", { name: "Cuota diaria de análisis" })).toBeVisible();
 
@@ -78,7 +78,7 @@ for (const vp of [
       if (ctaBox) expect(overlaps(launcher, ctaBox), "asistente sobre el CTA").toBe(false);
 
       await cta.click();
-      await expect(page).toHaveURL(`/moves/${moveId}/budget`);
+      await expect(page).toHaveURL(`/moves/${moveId}/details`);
     });
   });
 }
@@ -91,19 +91,19 @@ test.describe("Inicio: casos y teclado", () => {
     await expect(page.getByRole("region", { name: "Piso Inicio" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Elige una mudanza" })).toHaveCount(0);
     await expect(page.getByRole("alert").filter({ hasText: /\S/ })).toHaveCount(0);
-    await expect(page.getByRole("link", { name: "Continuar: Presupuesto" })).toHaveAttribute("href", `/moves/${moveId}/budget`);
+    await expect(page.getByRole("link", { name: "Continuar: Datos de la mudanza" })).toHaveAttribute("href", `/moves/${moveId}/details`);
     expect(await page.evaluate(() => localStorage.getItem("moveeasy.lastMoveId"))).toBeNull(); // la por defecto no se guarda
   });
 
   test("operable solo con teclado: Tab hasta el CTA y Intro", async ({ page }) => {
     const { moveId } = await moveWithItem(page, "e1teclado");
     await page.goto("/");
-    const cta = page.getByRole("link", { name: "Continuar: Presupuesto" });
+    const cta = page.getByRole("link", { name: "Continuar: Datos de la mudanza" });
     await expect(cta).toBeVisible();
     await cta.focus();
     await expect(cta).toBeFocused();
     await page.keyboard.press("Enter");
-    await expect(page).toHaveURL(`/moves/${moveId}/budget`);
+    await expect(page).toHaveURL(`/moves/${moveId}/details`);
   });
 
   test("otras mudanzas: se listan con nombre y fecha", async ({ page }) => {

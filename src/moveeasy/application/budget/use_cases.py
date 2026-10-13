@@ -18,6 +18,8 @@ from moveeasy.application.budget.ports import (
 )
 from moveeasy.application.errors import BudgetInputsNotFoundError, ResourceNotFoundError
 from moveeasy.application.ports import Clock, MoveReader
+from moveeasy.application.profile.ports import ProfileReader
+from moveeasy.application.profile.use_cases import UpdateMoveProfile
 from moveeasy.domain.budget import (
     BudgetInputs,
     BudgetResult,
@@ -26,6 +28,7 @@ from moveeasy.domain.budget import (
     present,
 )
 from moveeasy.domain.geo import Municipality
+from moveeasy.domain.move_profile import apply_to_budget_inputs
 
 logger = logging.getLogger("moveeasy.budget")
 
@@ -45,6 +48,18 @@ class _OwnedMove:
             raise ResourceNotFoundError
 
 
+def shared_changes(entries: BudgetInputs) -> dict[str, object]:
+    """Los datos que el presupuesto comparte con el resto de la mudanza (spec 13 D3)."""
+    return {
+        "origin_municipality": entries.origin_municipality,
+        "destination_municipality": entries.destination_municipality,
+        "origin_floor": entries.origin_floor,
+        "destination_floor": entries.destination_floor,
+        "origin_elevator": entries.origin_elevator,
+        "destination_elevator": entries.destination_elevator,
+    }
+
+
 class UpsertBudgetInputs(_OwnedMove):
     def __init__(
         self,
@@ -52,9 +67,11 @@ class UpsertBudgetInputs(_OwnedMove):
         inputs: BudgetInputsRepository,
         municipalities: MunicipalityCatalog,
         clock: Clock,
+        profile: UpdateMoveProfile | None = None,
     ) -> None:
         super().__init__(moves)
         self._inputs, self._municipalities, self._clock = inputs, municipalities, clock
+        self._profile = profile
 
     async def execute(self, owner_id: UUID, move_id: UUID, entries: BudgetInputs) -> UpsertOutcome:
         """`ResourceNotFoundError` (mudanza ajena o inexistente) y `UnknownMunicipalityError`."""
@@ -64,23 +81,40 @@ class UpsertBudgetInputs(_OwnedMove):
         now = self._clock.now()
         stored = StoredBudgetInputs(move_id, owner_id, entries, now, now)
         saved, created = await self._inputs.upsert(stored)
+        if self._profile is not None:  # spec 13 §5: los datos compartidos se reenvían al perfil
+            await self._profile.execute(owner_id, move_id, shared_changes(entries))
         logger.info(
             "budget_inputs_saved move_id=%s owner_id=%s created=%s", move_id, owner_id, created
         )
         return UpsertOutcome(saved, created)
 
 
+async def overlay(profiles: ProfileReader | None, stored: StoredBudgetInputs) -> StoredBudgetInputs:
+    """Entradas guardadas con los datos compartidos del perfil resuelto (spec 13 §5)."""
+    if profiles is None:
+        return stored
+    profile = await profiles.get(stored.owner_id, stored.move_id)
+    if profile is None:
+        return stored
+    return replace(stored, inputs=apply_to_budget_inputs(stored.inputs, profile))
+
+
 class GetBudgetInputs(_OwnedMove):
-    def __init__(self, moves: MoveReader, inputs: BudgetInputsRepository) -> None:
+    def __init__(
+        self,
+        moves: MoveReader,
+        inputs: BudgetInputsRepository,
+        profiles: ProfileReader | None = None,
+    ) -> None:
         super().__init__(moves)
-        self._inputs = inputs
+        self._inputs, self._profiles = inputs, profiles
 
     async def execute(self, owner_id: UUID, move_id: UUID) -> StoredBudgetInputs:
         await self.check(owner_id, move_id)
         stored = await self._inputs.get(owner_id, move_id)
         if stored is None:
             raise BudgetInputsNotFoundError
-        return stored
+        return await overlay(self._profiles, stored)
 
 
 class DeleteBudgetInputs(_OwnedMove):
@@ -108,8 +142,10 @@ class ComputeBudget(_OwnedMove):
         clock: Clock,
         *,
         tariff_max_age_days: int,
+        profiles: ProfileReader | None = None,
     ) -> None:
         super().__init__(moves)
+        self._profiles = profiles
         self._inputs, self._plan, self._tariffs = inputs, plan, tariffs
         self._municipalities, self._clock, self._max_age = (
             municipalities,
@@ -125,6 +161,7 @@ class ComputeBudget(_OwnedMove):
         stored = await self._inputs.get(owner_id, move_id)
         if stored is None:
             raise BudgetInputsNotFoundError
+        stored = await overlay(self._profiles, stored)
         tariff = self._tariffs.get_tariff()
         origin: Municipality = self._municipalities.get(stored.inputs.origin_municipality)
         destination = self._municipalities.get(stored.inputs.destination_municipality)

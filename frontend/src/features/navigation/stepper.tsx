@@ -29,11 +29,11 @@ const TONES: Record<StepState["status"], string> = {
 };
 
 /**
- * Stepper orientativo (spec 12, §6, D3): los 4 pasos siempre accesibles. `<nav>` con lista
+ * Stepper orientativo (spec 12, §6, D3): los 5 pasos siempre accesibles. `<nav>` con lista
  * ordenada y `aria-current="step"` en el actual (R10.3). Solo pinta lo que calcula `deriveStepStates`.
  *
  * Una sola lista para ambas variantes (§9): en escritorio siempre visible; en móvil plegada tras
- * «Paso N de 4: {nombre}», un desplegable (no hoja inferior) que se abre con teclado, se cierra con
+ * «Paso N de 5: {nombre}», un desplegable (no hoja inferior) que se abre con teclado, se cierra con
  * Escape devolviendo el foco, al elegir un paso y al sacar el foco de él.
  */
 export function Stepper({ moveId, states }: { moveId: string; states: StepState[] }) {
@@ -77,7 +77,7 @@ export function Stepper({ moveId, states }: { moveId: string; states: StepState[
       <ol
         id={listId}
         onClick={() => setOpen(false)}
-        className={`${open ? "grid" : "hidden"} gap-2 md:grid md:grid-cols-4`}
+        className={`${open ? "grid" : "hidden"} gap-2 md:grid md:grid-cols-5`}
       >
         {states.map((state) => {
           const href = stepPath(moveId, state.step);

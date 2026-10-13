@@ -102,6 +102,31 @@ class MoveModel(Base):
     __table_args__ = (
         UniqueConstraint("id", "owner_id", name="moves_id_owner_id_key"),
         CheckConstraint("char_length(name) BETWEEN 1 AND 80", name="moves_name_length"),
+        # Spec 13: datos compartidos opcionales (NULL = sin indicar)
+        CheckConstraint(
+            "(origin_municipality IS NULL OR origin_municipality ~ '^[0-9]{5}$') "
+            "AND (destination_municipality IS NULL OR destination_municipality ~ '^[0-9]{5}$')",
+            name="moves_ine_codes",
+        ),
+        CheckConstraint(
+            "(origin_floor IS NULL OR origin_floor BETWEEN 0 AND 30) "
+            "AND (destination_floor IS NULL OR destination_floor BETWEEN 0 AND 30)",
+            name="moves_floors",
+        ),
+        CheckConstraint(
+            "(origin_elevator IS NULL OR origin_elevator IN ('yes', 'no', 'unknown')) "
+            "AND (destination_elevator IS NULL "
+            "OR destination_elevator IN ('yes', 'no', 'unknown'))",
+            name="moves_elevator_values",
+        ),
+        CheckConstraint(
+            "chosen_scenario IS NULL "
+            "OR chosen_scenario IN ('company_full', 'company_transport', 'diy')",
+            name="moves_chosen_scenario",
+        ),
+        CheckConstraint(
+            "moving_mode IS NULL OR moving_mode IN ('company', 'self')", name="moves_moving_mode"
+        ),
         Index("ix_moves_owner_id", "owner_id"),
     )
 
@@ -109,6 +134,14 @@ class MoveModel(Base):
     owner_id: Mapped[UUID] = mapped_column(ForeignKey(f"{SCHEMA}.users.id", ondelete="CASCADE"))
     name: Mapped[str] = mapped_column(String(80))
     move_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    origin_municipality: Mapped[str | None] = mapped_column(String(5), nullable=True)
+    origin_floor: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    origin_elevator: Mapped[str | None] = mapped_column(String(8), nullable=True)
+    destination_municipality: Mapped[str | None] = mapped_column(String(5), nullable=True)
+    destination_floor: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    destination_elevator: Mapped[str | None] = mapped_column(String(8), nullable=True)
+    chosen_scenario: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    moving_mode: Mapped[str | None] = mapped_column(String(8), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 

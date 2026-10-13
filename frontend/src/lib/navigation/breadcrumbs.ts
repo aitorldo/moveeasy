@@ -5,7 +5,7 @@
 
 import { isUuid } from "./last-move";
 
-export type StepKey = "rooms" | "packing" | "budget" | "planner";
+export type StepKey = "details" | "rooms" | "packing" | "budget" | "planner";
 
 export interface RouteInfo {
   moveId: string | null;
@@ -26,6 +26,7 @@ export interface Breadcrumbs {
 }
 
 export const STEP_LABELS: Record<StepKey, string> = {
+  details: "Datos de la mudanza",
   rooms: "Habitaciones",
   packing: "Cajas y materiales",
   budget: "Presupuesto",

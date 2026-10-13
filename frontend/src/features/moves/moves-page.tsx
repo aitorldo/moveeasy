@@ -53,7 +53,7 @@ export function MovesPage() {
       if (dateInput.current) dateInput.current.value = "";
       moves.reload();
       notifyMovesChanged();
-      router.push(`/moves/${encodeURIComponent(created.id)}/rooms`); // R5.7: a añadir habitaciones
+      router.push(`/moves/${encodeURIComponent(created.id)}/details`); // R5.7 (spec 13): primero los datos de la mudanza
     } catch (e) {
       setCreateError(errorText(e));
     } finally {

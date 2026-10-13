@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useUnsavedGuard } from "@/features/navigation/navigation-guard";
 import { seriousViolations } from "@/test/axe";
 import { API, apps, errorBody, nav, renderPrivate, resetNav, router } from "@/test/helpers";
-import { server } from "@/test/server";
+import { completeProfile, server } from "@/test/server";
 import { MoveFlowFrame } from "./move-flow-frame";
 import { MoveFlowProvider } from "./move-flow-provider";
 
@@ -26,6 +26,7 @@ beforeEach(() => {
   resetNav();
   world = { rooms: [{ item_count: 3 }], moveDate: "2026-12-01", inputs: false, planner: false, moveFails: false, notFound: false };
   server.use(
+    http.get(`${API}/moves/${M}/profile`, () => HttpResponse.json({ ...completeProfile(M), move_date: world.moveDate })),
     http.get(`${API}/moves/${M}`, () =>
       world.notFound
         ? HttpResponse.json(errorBody("NOT_FOUND"), { status: 404 })
@@ -67,23 +68,25 @@ function view(path: string, content = <h1>Contenido</h1>) {
 const steps = async () => within(await screen.findByRole("navigation", { name: "Pasos de la mudanza" }));
 
 describe("Stepper escritorio (§6.1, R10.3; AC-08)", () => {
-  it("AC-08: <nav aria-label='Pasos de la mudanza'> con lista ordenada de 4 pasos en el orden definido", async () => {
+  it("AC-08: <nav aria-label='Pasos de la mudanza'> con lista ordenada de 5 pasos en el orden definido", async () => {
     view(`/moves/${M}/packing`);
     const nav = await steps();
     const list = nav.getByRole("list");
     expect(list.tagName).toBe("OL");
     const items = nav.getAllByRole("listitem");
-    expect(items).toHaveLength(4);
+    expect(items).toHaveLength(5);
     expect(items.map((i) => within(i).getByRole("link").getAttribute("href"))).toEqual([
+      `/moves/${M}/details`,
       `/moves/${M}/rooms`,
       `/moves/${M}/packing`,
       `/moves/${M}/budget`,
       `/moves/${M}/planner`,
     ]);
-    expect(items[0]).toHaveTextContent("Habitaciones");
-    expect(items[1]).toHaveTextContent("Cajas y materiales");
-    expect(items[2]).toHaveTextContent("Presupuesto");
-    expect(items[3]).toHaveTextContent("Planificador");
+    expect(items[0]).toHaveTextContent("Datos de la mudanza");
+    expect(items[1]).toHaveTextContent("Habitaciones");
+    expect(items[2]).toHaveTextContent("Cajas y materiales");
+    expect(items[3]).toHaveTextContent("Presupuesto");
+    expect(items[4]).toHaveTextContent("Planificador");
   });
 
   it("R10.3: aria-current='step' solo en el paso actual", async () => {
@@ -99,7 +102,8 @@ describe("Stepper escritorio (§6.1, R10.3; AC-08)", () => {
     world.moveDate = null; // CL5: el planificador avisa
     view(`/moves/${M}/packing`);
     const nav = await steps();
-    const [rooms, packing, budget, planner] = nav.getAllByRole("listitem");
+    const [details, rooms, packing, budget, planner] = nav.getAllByRole("listitem");
+    expect(details).toHaveTextContent("Pendiente"); // sin fecha, los datos de la mudanza no están completos
     expect(rooms).toHaveTextContent("Completado");
     expect(rooms!.querySelector("[aria-hidden='true']")).toHaveTextContent("✔");
     expect(packing).toHaveTextContent("En curso");
@@ -114,7 +118,7 @@ describe("Stepper escritorio (§6.1, R10.3; AC-08)", () => {
     world.rooms = [];
     view(`/moves/${M}/rooms`);
     const nav = await steps();
-    expect(nav.getAllByRole("link")).toHaveLength(4);
+    expect(nav.getAllByRole("link")).toHaveLength(5);
     for (const link of nav.getAllByRole("link")) expect(link).not.toHaveAttribute("aria-disabled");
   });
 
@@ -134,27 +138,27 @@ describe("Stepper escritorio (§6.1, R10.3; AC-08)", () => {
 describe("Stepper móvil (§9, R10.6 adaptado; AC-19, AC-23)", () => {
   const toggle = async (name: RegExp) => screen.findByRole("button", { name });
 
-  it("AC-19: muestra «Paso N de 4: {nombre}» y el acceso a la lista completa de pasos", async () => {
+  it("AC-19: muestra «Paso N de 5: {nombre}» y el acceso a la lista completa de pasos", async () => {
     view(`/moves/${M}/packing`);
-    const button = await toggle(/Paso 2 de 4: Cajas y materiales/);
+    const button = await toggle(/Paso 3 de 5: Cajas y materiales/);
     expect(button).toHaveAttribute("aria-expanded", "false");
     expect(button).toHaveAttribute("aria-controls");
     const list = (await steps()).getByRole("list");
     expect(button.getAttribute("aria-controls")).toBe(list.id);
     expect(list.className).toMatch(/(^|\s)hidden(\s|$)/); // plegada en móvil...
     expect(list.className).toContain("md:grid"); // ...y siempre visible en escritorio
-    expect(within(list).getAllByRole("listitem")).toHaveLength(4); // una sola lista para ambas variantes
+    expect(within(list).getAllByRole("listitem")).toHaveLength(5); // una sola lista para ambas variantes
   });
 
   it("el número de paso sigue al paso actual", async () => {
     view(`/moves/${M}/planner`);
-    expect(await toggle(/Paso 4 de 4: Planificador/)).toBeInTheDocument();
+    expect(await toggle(/Paso 5 de 5: Planificador/)).toBeInTheDocument();
   });
 
   it("el desplegable se abre con teclado, Escape lo cierra devolviendo el foco al botón", async () => {
     view(`/moves/${M}/budget`);
     const user = userEvent.setup();
-    const button = await toggle(/Paso 3 de 4/);
+    const button = await toggle(/Paso 4 de 5/);
     button.focus();
     await user.keyboard("{Enter}");
     expect(button).toHaveAttribute("aria-expanded", "true");
@@ -170,7 +174,7 @@ describe("Stepper móvil (§9, R10.6 adaptado; AC-19, AC-23)", () => {
   it("elegir un paso cierra el desplegable", async () => {
     view(`/moves/${M}/rooms`);
     const user = userEvent.setup();
-    const button = await toggle(/Paso 1 de 4/);
+    const button = await toggle(/Paso 2 de 5/);
     await user.click(button);
     await user.click((await steps()).getByRole("link", { name: /Presupuesto/ }));
     expect(button).toHaveAttribute("aria-expanded", "false");
@@ -179,22 +183,22 @@ describe("Stepper móvil (§9, R10.6 adaptado; AC-19, AC-23)", () => {
   it("cambiar de paso con cambios sin guardar también pide confirmación desde el desplegable (AC-12)", async () => {
     view(`/moves/${M}/rooms`, <Dirty />);
     const user = userEvent.setup();
-    await user.click(await toggle(/Paso 1 de 4/));
+    await user.click(await toggle(/Paso 2 de 5/));
     await user.click((await steps()).getByRole("link", { name: /Planificador/ }));
     expect(await screen.findByRole("dialog", { name: "Tienes cambios sin guardar" })).toBeInTheDocument();
   });
 
   it("AC-23/R9.1: pasos y botón del desplegable con objetivo táctil ≥ 44 px (min-h-11)", async () => {
     view(`/moves/${M}/rooms`);
-    const button = await toggle(/Paso 1 de 4/);
+    const button = await toggle(/Paso 2 de 5/);
     expect(button).toHaveClass("min-h-11");
     for (const link of (await steps()).getAllByRole("link")) expect(link).toHaveClass("min-h-11");
   });
 
   it("CL10: nombres siempre truncables (truncate) y con el texto completo disponible", async () => {
     view(`/moves/${M}/rooms`);
-    const button = await toggle(/Paso 1 de 4/);
-    expect(within(button).getByText(/Paso 1 de 4: Habitaciones/)).toHaveClass("truncate");
+    const button = await toggle(/Paso 2 de 5/);
+    expect(within(button).getByText(/Paso 2 de 5: Habitaciones/)).toHaveClass("truncate");
   });
 });
 
@@ -281,10 +285,17 @@ describe("Aviso del paso (R10.7, AC-09, CL4)", () => {
 describe("Botones Anterior / Siguiente (R6.1, R6.2; AC-10, AC-11)", () => {
   const actions = async () => within(await screen.findByRole("navigation", { name: "Acciones del paso" }));
 
-  it("AC-11: el primer paso no tiene «Anterior»", async () => {
-    view(`/moves/${M}/rooms`);
+  it("AC-11: el primer paso (Datos de la mudanza) no tiene «Anterior»", async () => {
+    view(`/moves/${M}/details`);
     const bar = await actions();
     expect(bar.queryByRole("link", { name: /Anterior/ })).toBeNull();
+    expect(bar.getByRole("link", { name: "Siguiente: Habitaciones →" })).toHaveAttribute("href", `/moves/${M}/rooms`);
+  });
+
+  it("Habitaciones ya no es el primero: «Anterior» lleva a Datos de la mudanza", async () => {
+    view(`/moves/${M}/rooms`);
+    const bar = await actions();
+    expect(bar.getByRole("link", { name: "← Anterior: Datos de la mudanza" })).toHaveAttribute("href", `/moves/${M}/details`);
     expect(bar.getByRole("link", { name: "Siguiente: Cajas y materiales →" })).toHaveAttribute("href", `/moves/${M}/packing`);
   });
 

@@ -2,11 +2,12 @@ import { act, render, screen, waitFor } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import type { MoveProfile } from "@/lib/api/types";
 import { AppProvider } from "@/features/auth/session-context";
 import { createApp } from "@/lib/app";
 import { onMovesChanged } from "@/lib/navigation/moves-changed";
 import { API, apps, errorBody, loggedIn, nav, resetNav } from "@/test/helpers";
-import { server } from "@/test/server";
+import { emptyProfile, server } from "@/test/server";
 import { MoveFlowProvider, useMoveFlow } from "./move-flow-provider";
 
 const M = "11111111-1111-4111-8111-111111111111";
@@ -68,7 +69,8 @@ describe("MoveFlowProvider: un único punto de carga (CL8)", () => {
     world.planner = () => HttpResponse.json({ move_id: M, move_date: "2026-12-01" });
     mount();
     await waitFor(() => expect(screen.getByTestId("status")).toHaveTextContent("ready"));
-    expect(data()).toEqual({ moveDate: "2026-12-01", rooms: [{ itemCount: 2 }], hasBudgetInputs: true, hasPlanner: true });
+    // El perfil resuelto (spec 13) aporta la fecha y si los datos están completos
+    expect(data()).toEqual({ moveDate: "2099-12-01", rooms: [{ itemCount: 2 }], hasBudgetInputs: true, hasPlanner: true, hasDetails: true });
     expect(calls.sort()).toEqual(["inputs", "move", "planner"]);
   });
 
@@ -233,5 +235,85 @@ describe("MoveFlowProvider expone las habitaciones de la misma carga (spec 12 R8
   it("sin carga (idle) no hay habitaciones", async () => {
     mountWith({ moveId: null });
     expect(screen.getByTestId("rooms")).toHaveTextContent("none");
+  });
+});
+
+describe("MoveFlowProvider: perfil de la mudanza (spec 13 §7.5, una sola petición)", () => {
+  const PROFILE: MoveProfile = { ...emptyProfile(M), move_date: "2027-01-10", chosen_scenario: "diy", effective_moving_mode: "self" };
+  let profileCalls: number;
+
+  beforeEach(() => {
+    profileCalls = 0;
+    server.use(http.get(`${API}/moves/${M}/profile`, () => (profileCalls++, HttpResponse.json(PROFILE))));
+  });
+
+  function ProfileProbe() {
+    const flow = useMoveFlow();
+    return (
+      <div>
+        <p data-testid="profile">{flow.profile ? `${flow.profile.chosen_scenario}|${flow.profile.move_date}` : "none"}</p>
+        <p data-testid="profile-status">{flow.profileStatus}</p>
+        <button onClick={flow.reloadProfile}>recargar perfil</button>
+        <button onClick={() => flow.setProfile({ ...PROFILE, chosen_scenario: null })}>quitar</button>
+      </div>
+    );
+  }
+  const tree = () => (
+    <AppProvider app={apps[0]!}>
+      <MoveFlowProvider moveId={M}>
+        <ProfileProbe />
+      </MoveFlowProvider>
+    </AppProvider>
+  );
+  function mountProfile(path = `/moves/${M}/budget`) {
+    nav.pathname = path;
+    apps.push(createApp());
+    return render(tree());
+  }
+
+  it("lo carga con una petición y lo ofrece a las pantallas", async () => {
+    mountProfile();
+    await waitFor(() => expect(screen.getByTestId("profile")).toHaveTextContent("diy|2027-01-10"));
+    expect(screen.getByTestId("profile-status")).toHaveTextContent("ready");
+    expect(profileCalls).toBe(1);
+  });
+
+  it("navegar entre pasos NO repite la petición del perfil (la mudanza, el presupuesto y el planificador sí se revalidan)", async () => {
+    const view = mountProfile(`/moves/${M}/rooms`);
+    await waitFor(() => expect(screen.getByTestId("profile")).toHaveTextContent("diy"));
+    const before = calls.length;
+    for (const step of ["packing", "budget", "planner", "details"]) {
+      nav.pathname = `/moves/${M}/${step}`;
+      view.rerender(tree());
+    }
+    await waitFor(() => expect(calls.length).toBeGreaterThan(before));
+    expect(profileCalls).toBe(1);
+  });
+
+  it("guardar sustituye el perfil sin otra petición; reloadProfile sí la repite", async () => {
+    mountProfile();
+    await waitFor(() => expect(screen.getByTestId("profile")).toHaveTextContent("diy"));
+    await act(async () => screen.getByText("quitar").click());
+    expect(screen.getByTestId("profile")).toHaveTextContent("null|2027-01-10");
+    expect(profileCalls).toBe(1);
+    await act(async () => screen.getByText("recargar perfil").click());
+    await waitFor(() => expect(profileCalls).toBe(2));
+  });
+
+  it("un fallo del perfil no tumba el flujo y conserva el último perfil (CL12)", async () => {
+    mountProfile();
+    await waitFor(() => expect(screen.getByTestId("profile")).toHaveTextContent("diy"));
+    server.use(http.get(`${API}/moves/${M}/profile`, () => HttpResponse.json(errorBody("INTERNAL_ERROR"), { status: 500 })));
+    await act(async () => screen.getByText("recargar perfil").click());
+    await waitFor(() => expect(screen.getByTestId("profile-status")).toHaveTextContent("error"));
+    expect(screen.getByTestId("profile")).toHaveTextContent("diy|2027-01-10");
+  });
+
+  it("A01: con la mudanza inexistente o ajena (404) no hay perfil que enseñar", async () => {
+    world.move = () => HttpResponse.json(errorBody("NOT_FOUND"), { status: 404 });
+    server.use(http.get(`${API}/moves/${M}/profile`, () => HttpResponse.json(errorBody("NOT_FOUND"), { status: 404 })));
+    mountProfile();
+    await waitFor(() => expect(screen.getByTestId("profile-status")).toHaveTextContent("error"));
+    expect(screen.getByTestId("profile")).toHaveTextContent("none");
   });
 });

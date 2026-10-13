@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import type { Budget, MoveDetail, PackingPlan, PlannerProgress } from "@/lib/api/types";
+import type { Budget, MoveDetail, MoveProfile, PackingPlan, PlannerProgress } from "@/lib/api/types";
 import { budgetRange, buildMoveSummary, totalBoxes, type Block, type SummaryRaw } from "./summary";
 
 // Spec 12 §7, AC-14, CL3-CL6, CL10, CL12: view-model de la tarjeta de resumen de Inicio.
@@ -210,5 +210,49 @@ describe("CTA = recommendedStep de la fase D (AC-14)", () => {
   it("el enlace solo se construye con un UUID válido (open redirect)", () => {
     const s = buildMoveSummary({ ...full, move: ok(move({ id: "../../evil" })) }, NOW);
     expect(s.cta?.href).toBeNull();
+  });
+});
+
+describe("Inicio y el escenario elegido (spec 13 §7.5)", () => {
+  const plain = (text: string) => text.replace(/\u00a0/g, " ");
+  const profile = (over: Partial<MoveProfile> = {}): MoveProfile =>
+    ({
+      move_id: M, move_date: "2026-12-01", origin: { municipality: {} }, destination: { municipality: {} }, chosen_scenario: null, moving_mode: null,
+      effective_moving_mode: null, municipality_changed: null, updated_at: null, ...over,
+    }) as unknown as MoveProfile;
+  const raw = (p: MoveProfile | null, b = full.budget): SummaryRaw => ({ ...full, budget: b, ...(p ? { profile: ok(p) } : {}) });
+
+  it("con elección: «Elegido: {escenario} · {rango de ESE escenario}»", () => {
+    const withBudget = ok(budget(scenario("diy", 30_000, 55_000), scenario("company_full", 90_000, 120_000)));
+    const summary = buildMoveSummary(raw(profile({ chosen_scenario: "diy" }), withBudget), NOW);
+    expect(summary.budget.state).toBe("ok");
+    expect(plain(summary.budget.text)).toBe("Elegido: Por tu cuenta · de 300 € a 550 €");
+  });
+
+  it("sin elección, o sin perfil, o con el escenario no disponible: el rango global de siempre", () => {
+    const text = "de 600 € a 1400 €";
+    expect(plain(buildMoveSummary(raw(profile()), NOW).budget.text)).toBe(text);
+    expect(plain(buildMoveSummary(raw(null), NOW).budget.text)).toBe(text);
+    expect(plain(buildMoveSummary({ ...full, profile: failed }, NOW).budget.text)).toBe(text);
+    const gone = ok(budget(scenario("diy", 1, 2, false), scenario("company_full", 90_000, 140_000)));
+    expect(plain(buildMoveSummary(raw(profile({ chosen_scenario: "diy" }), gone), NOW).budget.text)).toBe("de 900 € a 1400 €");
+  });
+
+  it("el CTA no cambia de lógica con un perfil completo (elegir escenario no lo mueve)", () => {
+    const base = buildMoveSummary(full, NOW).cta;
+    expect(buildMoveSummary(raw(profile({ chosen_scenario: "diy" })), NOW).cta).toEqual(base);
+  });
+
+  it("spec 13: con el perfil incompleto el primer paso sin completar es «Datos de la mudanza»", () => {
+    const incomplete = profile({ move_date: null });
+    expect(buildMoveSummary(raw(incomplete), NOW).cta).toMatchObject({ step: "details", label: "Continuar: Datos de la mudanza" });
+    const noDestination = profile({ destination: { municipality: null } as MoveProfile["destination"] });
+    expect(buildMoveSummary(raw(noDestination), NOW).cta?.step).toBe("details");
+  });
+
+  it("la fecha del perfil (incluye la de un planificador antiguo) manda sobre la de la mudanza", () => {
+    const summary = buildMoveSummary({ ...raw(profile({ move_date: "2026-12-24" })), move: ok(move({ move_date: null })) }, NOW);
+    expect(summary.date.state).toBe("ok");
+    expect(summary.date.text).toContain("24");
   });
 });

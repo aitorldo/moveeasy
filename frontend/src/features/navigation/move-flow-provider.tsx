@@ -6,7 +6,8 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import { useApp, useSession } from "@/features/auth/session-context";
 import { ApiError } from "@/lib/api/errors";
 import { notifyMovesChanged } from "@/lib/navigation/moves-changed";
-import { toFlowData, type FlowData } from "@/lib/navigation/steps";
+import type { MoveProfile } from "@/lib/api/types";
+import { toFlowData, withProfile, type FlowData } from "@/lib/navigation/steps";
 import type { RoomRef } from "@/lib/rooms/last-room";
 
 export type FlowStatus = "idle" | "loading" | "ready" | "notFound" | "error";
@@ -20,6 +21,16 @@ interface FlowValue {
   /** Habitaciones de la mudanza (id y nombre), de la MISMA carga: alimentan el conmutador sin N+1 */
   rooms: RoomRef[] | null;
   reload: () => void;
+  /**
+   * Datos compartidos de la mudanza (spec 13): se piden UNA vez por mudanza (no en cada cambio de
+   * ruta) y las pantallas los leen de aquí. Un fallo no tumba el flujo: conserva el último valor.
+   */
+  profile: MoveProfile | null;
+  profileStatus: "loading" | "ready" | "error";
+  /** Vuelve a pedir el perfil (tras guardar algo que el servidor reenvía al perfil) */
+  reloadProfile: () => void;
+  /** Sustituye el perfil con la respuesta de un `PATCH` (sin otra petición) */
+  setProfile: (profile: MoveProfile) => void;
   /** Pide la carga si aún no se ha hecho (modo perezoso: p. ej. al abrir el desplegable) */
   ensure: () => void;
 }
@@ -37,6 +48,12 @@ async function exists(load: () => Promise<unknown>, missingCode: string): Promis
     if (isCode(error, missingCode)) return false;
     throw error;
   }
+}
+
+interface ProfileSlot {
+  forMove: string;
+  profile: MoveProfile | null;
+  status: "ready" | "error";
 }
 
 interface Loaded {
@@ -75,6 +92,8 @@ export function MoveFlowProvider({
   const [reloads, setReloads] = useState(0);
   const [wantedFor, setWantedFor] = useState<string | null>(null);
   const [loaded, setLoaded] = useState<Loaded | null>(null);
+  const [profileReloads, setProfileReloads] = useState(0);
+  const [profileSlot, setProfileSlot] = useState<ProfileSlot | null>(null);
 
   // Al perder la sesión se descarta lo cargado (se ajusta durante el render, no en un efecto)
   const [wasAuthenticated, setWasAuthenticated] = useState(authenticated);
@@ -82,6 +101,7 @@ export function MoveFlowProvider({
     setWasAuthenticated(authenticated);
     if (!authenticated) {
       setLoaded(null);
+      setProfileSlot(null);
       setWantedFor(null);
     }
   }
@@ -126,14 +146,49 @@ export function MoveFlowProvider({
     return () => controller.abort();
   }, [api, active, moveId, pathname, reloads]);
 
-  const reload = useCallback(() => setReloads((n) => n + 1), []);
+  // El perfil no depende de la ruta: una petición por mudanza (más las recargas explícitas)
+  useEffect(() => {
+    if (!active || moveId === null) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    api
+      .moveProfile(moveId, signal)
+      .then((profile) => {
+        if (!signal.aborted) setProfileSlot({ forMove: moveId, profile, status: "ready" });
+      })
+      .catch(() => {
+        // Un 404 lo trata la carga principal (mudanza ajena): aquí solo se conserva lo que había
+        if (signal.aborted) return;
+        setProfileSlot((current) => ({
+          forMove: moveId,
+          profile: current?.forMove === moveId ? current.profile : null,
+          status: "error",
+        }));
+      });
+    return () => controller.abort();
+  }, [api, active, moveId, profileReloads]);
+
+  const reload = useCallback(() => {
+    setReloads((n) => n + 1);
+    setProfileReloads((n) => n + 1);
+  }, []);
+  const reloadProfile = useCallback(() => setProfileReloads((n) => n + 1), []);
+  const setProfile = useCallback(
+    (profile: MoveProfile) => setProfileSlot({ forMove: profile.move_id, profile, status: "ready" }),
+    [],
+  );
   const ensure = useCallback(() => setWantedFor(moveId), [moveId]);
 
   const value = useMemo<FlowValue>(() => {
     const own = authenticated && moveId !== null && loaded?.forMove === moveId ? loaded : null;
-    if (own) return { status: own.status, data: own.data, rooms: own.rooms, loadedFor: own.loadedFor, reload, ensure };
-    return { status: active ? "loading" : "idle", data: null, rooms: null, loadedFor: null, reload, ensure };
-  }, [authenticated, moveId, loaded, active, reload, ensure]);
+    // El perfil de otra mudanza nunca se enseña con esta (A01); sin mudanza (404) tampoco hay perfil
+    const mine = authenticated && moveId !== null && profileSlot?.forMove === moveId ? profileSlot : null;
+    const profile = own?.status === "notFound" ? null : (mine?.profile ?? null);
+    const profileStatus: FlowValue["profileStatus"] = mine?.status ?? "loading";
+    const shared = { profile, profileStatus, reloadProfile, setProfile };
+    if (own) return { status: own.status, data: own.data && withProfile(own.data, profile), rooms: own.rooms, loadedFor: own.loadedFor, reload, ensure, ...shared };
+    return { status: active ? "loading" : "idle", data: null, rooms: null, loadedFor: null, reload, ensure, ...shared };
+  }, [authenticated, moveId, loaded, profileSlot, active, reload, ensure, reloadProfile, setProfile]);
 
   return <FlowContext value={value}>{children}</FlowContext>;
 }

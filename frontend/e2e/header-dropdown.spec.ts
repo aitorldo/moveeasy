@@ -63,7 +63,7 @@ for (const vp of [
         await page.goto(from);
         await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
         await page.getByRole("button", { name: /^Mudanza activa:/ }).click();
-        await expect(steps(page).getByRole("listitem")).toHaveCount(4);
+        await expect(steps(page).getByRole("listitem")).toHaveCount(5);
         const planner = steps(page).getByRole("link", { name: /Planificador/ });
         await expect(planner).toBeVisible();
         await planner.click();

@@ -8,7 +8,7 @@ import { LiveStatus } from "@/components/live-status";
 import { useApp } from "@/features/auth/session-context";
 import { GuardedLink as Link } from "@/features/navigation/navigation-guard";
 import { ApiError } from "@/lib/api/errors";
-import type { Planner, PlannerItem, PlannerItemPatch, PlannerPhase, PlannerStatus, PlannerSummary, PlannerUrgency } from "@/lib/api/types";
+import type { MoveProfile, Planner, PlannerItem, PlannerItemPatch, PlannerPhase, PlannerStatus, PlannerSummary, PlannerUrgency } from "@/lib/api/types";
 import { PLANNER_PHASES } from "@/lib/api/types";
 import {
   applyFilters,
@@ -27,13 +27,18 @@ import {
   type Filters,
 } from "@/lib/planner/planner";
 import { CustomItemForm } from "./custom-item-form";
+import { ProfileSummaryCard } from "@/features/profile/profile-summary";
+import { changedSharedFields, plannerBody } from "@/lib/profile/profile";
 import { PlannerItemRow, type RowActions } from "./planner-item-row";
 import { PlannerProgress } from "./planner-progress";
 import { PlannerSettingsForm, type SettingsValue } from "./planner-settings-form";
+import { SharedChangedNotice } from "./shared-changed-notice";
 
 interface Props {
   moveId: string;
   planner: Planner;
+  /** Datos compartidos de la mudanza (spec 13), del `MoveFlowProvider` */
+  profile: MoveProfile;
   initialItems: PlannerItem[];
   initialStatus: string | null;
   /** Recarga planificador y tareas (cambió la versión o hubo un conflicto). */
@@ -46,7 +51,7 @@ interface Props {
 const select = "block w-full rounded border border-slate-500 bg-white px-3 py-2";
 
 /** El planificador ya creado: progreso, filtros, tareas por fase y edición (spec 09 §8). */
-export function PlannerView({ moveId, planner, initialItems, initialStatus, onChanged, onDeleted, onAsk }: Props) {
+export function PlannerView({ moveId, planner, profile, initialItems, initialStatus, onChanged, onDeleted, onAsk }: Props) {
   const { api } = useApp();
   const uid = useId();
   const [items, setItems] = useState<PlannerItem[]>(initialItems);
@@ -64,6 +69,10 @@ export function PlannerView({ moveId, planner, initialItems, initialStatus, onCh
 
   useEffect(() => setItems(initialItems), [initialItems]);
   useEffect(() => setStatus(initialStatus), [initialStatus]);
+
+  const changed = changedSharedFields(profile, planner);
+  // Lo que pasaría al aplicar los datos actuales; nada se envía hasta que el usuario lo confirma (D8)
+  const reviewShared = () => review(plannerBody(profile, planner.profile, planner.profile));
 
   const visible = applyFilters(items, filters);
   const { overdue, phases } = splitItems(visible);
@@ -230,13 +239,14 @@ export function PlannerView({ moveId, planner, initialItems, initialStatus, onCh
       <header className="space-y-1">
         <h1 className="text-2xl font-bold">Planificador de la mudanza</h1>
         <p>
-          Fecha de la mudanza: <strong>{formatDate(planner.move_date)}</strong>
+          {changed.includes("date") ? "Fecha con la que se calcularon las tareas" : "Fecha de la mudanza"}:{" "}
+          <strong>{formatDate(planner.move_date)}</strong>
         </p>
       </header>
 
       <div className="flex flex-wrap gap-2">
         <button type="button" onClick={() => setEditing((v) => !v)} aria-expanded={editing} className="rounded border border-blue-800 px-4 py-2 font-medium text-blue-900 hover:bg-blue-50">
-          Cambiar fecha o datos
+          Cambiar datos del planificador
         </button>
         <button type="button" onClick={regenerate} disabled={pending} className="rounded border border-slate-600 px-4 py-2 hover:bg-slate-100 disabled:cursor-not-allowed">
           Actualizar con mi plan de cajas
@@ -252,13 +262,17 @@ export function PlannerView({ moveId, planner, initialItems, initialStatus, onCh
       <LiveStatus message={status} />
       {!editing && !confirm ? <Alert>{problem}</Alert> : null}
 
+      <ProfileSummaryCard moveId={moveId} profile={profile} step="planner" show="planner" />
+      <SharedChangedNotice changed={changed} pending={pending} onReview={() => void reviewShared()} />
+
       {editing ? (
         <section aria-labelledby={`${uid}-editar`} className="space-y-3 rounded border border-slate-300 bg-white p-4">
           <h2 id={`${uid}-editar`} className="text-xl font-bold">
-            Cambiar fecha o datos
+            Cambiar datos del planificador
           </h2>
           <PlannerSettingsForm
-            initial={{ move_date: planner.move_date, profile: planner.profile }}
+            shared={profile}
+            initial={planner.profile}
             submitLabel="Revisar cambios"
             pending={pending}
             error={confirm ? null : problem}

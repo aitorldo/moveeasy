@@ -115,6 +115,13 @@ function neighbour(step: StepKey, offset: -1 | 1): StepLink | null {
 export const previousStep = (step: StepKey) => neighbour(step, -1);
 export const nextStep = (step: StepKey) => neighbour(step, 1);
 
+/** Ruta de «Datos de la mudanza» (spec 13 D6): una pantalla de la mudanza, no un quinto paso. */
+export function detailsPath(moveId: string, next?: StepKey): string | null {
+  if (!isUuid(moveId)) return null;
+  const nextPath = next ? stepPath(moveId, next) : null;
+  return `/moves/${moveId}/details${nextPath ? `?next=${encodeURIComponent(nextPath)}` : ""}`;
+}
+
 /** Ruta de un paso. Solo con un UUID: nada construido con input sin validar (open redirect). */
 export function stepPath(moveId: string, step: StepKey): string | null {
   return isUuid(moveId) ? `/moves/${moveId}/${step}` : null;

@@ -98,3 +98,19 @@ describe("buildBreadcrumbs: R5.6 / R10.4", () => {
     expect(items[1]?.label).toBe(evil);
   });
 });
+
+describe("Datos de la mudanza (spec 13 D6): una pantalla de la mudanza, no un quinto paso", () => {
+  it("parseRoute la reconoce sin inventar un paso", () => {
+    expect(parseRoute(`/moves/${M}/details`)).toEqual({ moveId: M, step: null, roomId: null, details: true });
+  });
+
+  it("migas «Mudanzas › {mudanza} › Datos de la mudanza» y, en móvil, «‹ {mudanza}»", () => {
+    const crumbs = buildBreadcrumbs(parseRoute(`/moves/${M}/details`), { moveName: "Piso", roomName: null });
+    expect(crumbs.items).toEqual([
+      { label: "Mudanzas", href: "/moves" },
+      { label: "Piso", href: `/moves/${M}` },
+      { label: "Datos de la mudanza", href: null },
+    ]);
+    expect(crumbs.short).toEqual({ label: "Piso", href: `/moves/${M}` });
+  });
+});

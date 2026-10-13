@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  detailsPath,
   deriveStepStates,
   isBudgetComplete,
   nextStep,
@@ -160,5 +161,19 @@ describe("stepPath: solo rutas internas", () => {
   it("A01/open redirect: un id que no es UUID no genera ruta", () => {
     expect(stepPath("../../evil", "rooms")).toBeNull();
     expect(stepPath("//evil.com", "budget")).toBeNull();
+  });
+});
+
+describe("detailsPath: «Datos de la mudanza» no es un paso (spec 13 D6)", () => {
+  const id = "11111111-1111-4111-8111-111111111111";
+  it("ruta de la mudanza, con el paso al que volver en `next`", () => {
+    expect(detailsPath(id)).toBe(`/moves/${id}/details`);
+    expect(detailsPath(id, "budget")).toBe(`/moves/${id}/details?next=%2Fmoves%2F${id}%2Fbudget`);
+  });
+  it("sin UUID no construye ninguna ruta", () => {
+    expect(detailsPath("../x")).toBeNull();
+  });
+  it("los pasos siguen siendo cuatro y sus reglas no cambian", () => {
+    expect(STEP_ORDER).toEqual(["rooms", "packing", "budget", "planner"]);
   });
 });

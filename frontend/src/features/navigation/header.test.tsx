@@ -263,6 +263,17 @@ describe("Desplegable de la cabecera con acceso directo a los pasos (R5.13, R5.1
     for (const link of stepLinks()) expect(link.querySelector("[aria-hidden='true']")).not.toBeNull(); // icono decorativo
   });
 
+  it("spec 13 D6: «Datos de la mudanza» es una entrada aparte; los pasos siguen siendo cuatro", async () => {
+    listMoves();
+    nav.pathname = "/account";
+    mount();
+    await userEvent.click(await selector());
+    await waitFor(() => expect(stepLinks()[0]).toHaveTextContent("Completado"));
+    expect(stepLinks()).toHaveLength(4);
+    const details = within(screen.getByRole("list", { name: "Datos de la mudanza activa" })).getByRole("link", { name: "Datos de la mudanza" });
+    expect(details).toHaveAttribute("href", `/moves/${B}/details`);
+  });
+
   it("D3: ningún paso está bloqueado aunque falten datos (todos son enlaces)", async () => {
     flowEndpoints(B, []);
     listMoves();

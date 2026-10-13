@@ -53,6 +53,11 @@ export type BudgetScenario = S["ScenarioResponse"];
 export type BudgetBreakdownLine = S["BreakdownLineResponse"];
 export type Municipality = S["MunicipalityResponse"];
 export type PlannerUrgency = S["Urgency"];
+
+// Datos compartidos de la mudanza (spec 13)
+export type MoveProfile = S["ProfileResponse"];
+export type MoveProfilePatch = S["ProfilePatchRequest"];
+export type ScenarioId = NonNullable<MoveProfile["chosen_scenario"]>;
 export type HealthLive = S["HealthResponse"];
 export type HealthReady = S["ReadyResponse"];
 

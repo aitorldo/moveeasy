@@ -63,6 +63,12 @@ describe("messageFor", () => {
     );
   });
 
+  it("spec 13: escenario no válido y fecha no válida tienen mensaje en español", () => {
+    expect(messageFor("INVALID_SCENARIO")).toMatch(/escenario/);
+    expect(messageFor("INVALID_MOVE_DATE")).toMatch(/fecha/);
+    expect(messageFor("INVALID_SCENARIO")).not.toBe(GENERIC_MESSAGE);
+  });
+
   it("test_unknown_error_code_shows_generic_message", () => {
     expect(messageFor("ALGO_NUEVO")).toBe(GENERIC_MESSAGE);
     expect(messageFor("")).toBe(GENERIC_MESSAGE);

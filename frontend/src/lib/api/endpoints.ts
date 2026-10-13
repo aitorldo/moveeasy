@@ -7,6 +7,8 @@ import type {
   BudgetInputs,
   BudgetInputsBody,
   Municipality,
+  MoveProfile,
+  MoveProfilePatch,
   Planner,
   PlannerItem,
   PlannerItemCreate,
@@ -122,6 +124,13 @@ export function createEndpoints(client: Pick<ApiClient, "request" | "stream" | "
       if (query !== "") params.set("q", query);
       return client.request<Municipality[]>(`/api/v1/geo/municipalities?${params.toString()}`, { signal });
     },
+
+    // --- Datos compartidos de la mudanza (spec 13): una sola lectura por mudanza, en el MoveFlowProvider ---
+    moveProfile: (moveId: string, signal?: AbortSignal) =>
+      client.request<MoveProfile>(`/api/v1/moves/${id(moveId)}/profile`, { signal }),
+    /** Cambio parcial: solo lo enviado se toca y `null` borra el campo. */
+    patchMoveProfile: (moveId: string, body: MoveProfilePatch) =>
+      client.request<MoveProfile>(`/api/v1/moves/${id(moveId)}/profile`, { method: "PATCH", json: body }),
 
     // --- Planificador de mudanza (spec 09). Un planificador por mudanza; la fecha y el perfil se
     // envían con `expected_version` en las actualizaciones (409 si otra pestaña se adelantó) ---

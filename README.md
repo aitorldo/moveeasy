@@ -549,6 +549,7 @@ ajeno responde `404` (nunca `403`), en cada endpoint.
 | `/moves/[id]` | Redirige al primer paso sin completar (spec 12) |
 | `/moves/[id]/rooms` | Paso 1 «Habitaciones»: tarjetas (objetos, volumen y **pendientes de revisión**) y «Añadir habitación», con **objetos iniciales** opcionales |
 | `/moves/[id]/rooms/[roomId]` | Pestañas **Objetos** (por categoría, con filtros, alta, edición y borrado; en móvil, tarjetas) y **Analizar con IA** (`?tab=analyze`, con panel de propuesta que se puede **recuperar tras recargar**), conmutador de habitaciones y «Continuar en {habitación}» en `/rooms` |
+| `/moves/[id]/details` | **Datos de la mudanza** (spec 13): fecha, origen y destino (municipio, planta, ascensor) y cómo te mudas, una sola vez para el presupuesto y el planificador. No es un quinto paso del stepper |
 | `/moves/[id]/packing` | **Plan de cajas**: resumen, materiales, filtros, detalle de cada caja, «fuera de cajas» y avisos de provisionales |
 | `/analyze` (spec 04) | **Solo con `NEXT_PUBLIC_ENABLE_DIAGNOSTICS=true`** (calibración); sin el flag redirige a `/moves`. Sin enlace en ningún menú |
 | `/packing` | Retirada (spec 12): redirige a *Cajas y materiales* de la última mudanza válida o a `/moves` |
@@ -564,6 +565,7 @@ puede asignar `owner_id`, `source` ni `status`):
 | `POST /api/v1/rooms/{id}/items/import` | Guarda una propuesta de forma **atómica**: `mode` `add` o `replace_ai` (devuelve `item_ids` en el orden de la propuesta) |
 | `GET /api/v1/moves/{id}/packing-plan?content_level=` | Plan de cajas, calculado en cada petición a partir del inventario (no se guarda) |
 | `GET /api/v1/moves/{id}/box-labels.pdf` | PDF de etiquetas de las cajas (spec 08, sección siguiente) |
+| `GET/PATCH /api/v1/moves/{id}/profile` | Datos compartidos de la mudanza (spec 13, sección «Datos de la mudanza»): lectura resuelta y cambio parcial |
 | `/api/v1/moves/{id}/planner…` | Planificador de mudanza: checklist por fases (spec 09, más abajo) |
 | `GET /api/v1/catalog?q=` | Catálogo con búsqueda; `ETag` = hash del contenido, `304` con `If-None-Match` |
 
@@ -784,6 +786,33 @@ vez** (una foto = un análisis = una unidad de cuota) y se puede **quitar** o **
 - **Calibración:** `scripts/photo_variants.py`, `PHOTO_TARGET_LONG_SIDE_PX` y `PHOTO_JPEG_QUALITY` (solo dev) y
   `docs/calibracion-fotos.md`. La multi-foto por habitación queda fuera de alcance.
 
+## Datos de la mudanza y escenario elegido (spec 13)
+
+Los datos que antes se pedían dos veces (la fecha, el origen y el destino, los ascensores, el cambio de municipio y
+«cómo te mudas») se piden **una sola vez** en la pantalla **Datos de la mudanza** (`/moves/{id}/details`; entrada en
+el desplegable de la cabecera y «Editar datos» en el presupuesto y el planificador).
+
+- **Una sola fuente de verdad, sin tabla nueva:** la fecha vive en `moves.move_date` y el resto en **columnas
+  opcionales de `moves`** (migración `0009`, solo columnas `NULL` con sus `CHECK`; sin relleno de datos y sin tocar
+  las columnas antiguas). `MoveProfile` es un objeto de valor del dominio y el recurso de la API, no una tabla.
+- **API:** `GET /api/v1/moves/{id}/profile` devuelve el perfil **resuelto**: primero lo guardado en la mudanza y, si
+  falta un campo, las fuentes antiguas (entradas del presupuesto y planificador). `PATCH` es parcial (`null` borra el
+  campo), valida con las reglas de siempre (fecha de hoy a 730 días, municipio del catálogo, planta 0–30) y devuelve
+  `422 INVALID_SCENARIO` si el escenario no es uno de los tres del presupuesto. Una mudanza ajena es `404`.
+- **Compatibilidad:** `PUT …/budget/inputs` y `PUT …/planner` siguen aceptando los campos compartidos (marcados como
+  obsoletos en OpenAPI) y los **reenvían al perfil**; `GET …/budget` no cambia de contrato ni de importes. Límite
+  conocido: un campo borrado con `null` puede volver a salir del respaldo antiguo si el presupuesto o el planificador
+  aún lo guardan.
+- **Escenario elegido:** el presupuesto permite «Elegir este escenario» y «Quitar elección». **No cambia ningún
+  importe.** El modo de mudanza del planificador se deriva de él (empresa con embalaje o solo transporte = con
+  empresa; por tu cuenta = por tu cuenta); sin escenario vale el modo indicado en «Datos de la mudanza» o la pregunta
+  del planificador. El cambio de municipio se deriva de origen ≠ destino cuando ambos existen.
+- **Datos cambiados:** si hay planificador y los datos compartidos difieren de los que usó al generarse (el
+  planificador guarda su copia), aparece un aviso con **«Revisar y regenerar»** (`dry_run` + confirmación). **Nunca se
+  regenera nada sin confirmación.**
+- **Peticiones:** el perfil se pide **una vez por mudanza** en el `MoveFlowProvider`; las pantallas lo leen de ahí.
+  Inicio lo pide en su carga solo si el flujo aún no lo tiene.
+
 ## Presupuesto orientativo de mudanza (spec 11)
 
 Pantalla «Presupuesto» dentro de cada mudanza (`/moves/{id}/budget`): compara tres escenarios con **rangos**
@@ -792,7 +821,8 @@ transporte y **C** por tu cuenta (furgoneta de alquiler, combustible y materiale
 y no vinculante**, con IVA, basada en datos recogidos en una fecha. Sin LLM: cálculo determinista en dominio.
 
 - **Entradas** (por mudanza, `PUT/GET/DELETE /api/v1/moves/{id}/budget/inputs`): municipio de origen y destino,
-  plantas, ascensor, desmontaje/montaje, ayudantes y corrección opcional de la distancia. **Solo se guarda el
+  plantas, ascensor, desmontaje/montaje, ayudantes y corrección opcional de la distancia. **Desde la spec 13 el
+  formulario solo pide ayudantes, montaje y distancia:** origen y destino se editan en «Datos de la mudanza». **Solo se guarda el
   municipio, nunca direcciones.** El resultado (`GET /api/v1/moves/{id}/budget`) **no se guarda**: se calcula desde el
   plan de cajas actual en cada petición. Errores: `404 BUDGET_INPUTS_NOT_FOUND`, `409 NO_INVENTORY`,
   `422 ESTIMATE_NOT_SUPPORTED` (islas, Ceuta, Melilla), `422 UNKNOWN_MUNICIPALITY`, `503 BUDGET_UNAVAILABLE`.

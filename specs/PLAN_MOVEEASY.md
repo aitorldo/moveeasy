@@ -270,3 +270,15 @@ Supuesto de horas: **lun–jue 1,5 h**, **sáb 3 h**, viernes y domingos libres 
 - [x] `NEXT_PUBLIC_GOOGLE_MAPS_EMBED_KEY` opcional (Dockerfile, compose, `.env.example`) y `frame-src` de Google solo en el presupuesto
 - [x] Documentación: README, bloque AB de la guía de pruebas y trazabilidad
 - [ ] **Pendiente del autor:** crear la clave (Maps Embed API, restringida por referrer) y ejecutar PM-AB01 a PM-AB06
+
+## Spec 13 — Datos de la mudanza unificados y decisión de escenario
+
+- [x] Spec v0.1 copiada a `specs/13-datos-mudanza-decision.md` y análisis previo (§0) en la descripción de la rama
+- [x] Dominio: `MoveProfile`, `Place`, `ProfileFields`, cambio parcial validado y resolución con fuentes antiguas (§4.2)
+- [x] Persistencia: migración `0009` (columnas opcionales en `moves`, sin tabla nueva ni relleno) y `save_profile`
+- [x] Aplicación y API: `GET/PATCH /moves/{id}/profile`, presupuesto y planificador leen y reenvían al perfil, campos antiguos obsoletos en OpenAPI
+- [x] Frontend: pantalla «Datos de la mudanza», perfil en `MoveFlowProvider`, entrada en el selector y `?next=` seguro
+- [x] Presupuesto con resumen, estado vacío y elegir/quitar escenario; planificador sin preguntas duplicadas, modo derivado y aviso de datos cambiados; Inicio con «Elegido»
+- [x] Pruebas: unitarias, integración (Postgres), vitest, axe y E2E; regresión de importes
+- [x] Documentación: README, bloque AG de la guía de pruebas, trazabilidad y OWASP
+- [ ] **Pendiente del autor:** ejecutar PM-AG01 a PM-AG07 y revisar la limitación del respaldo antiguo (§4.2)

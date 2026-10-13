@@ -1560,6 +1560,11 @@ chat() { curl -s -w ' HTTP %{http_code}\n' -X POST localhost:8000/api/v1/assista
 
 ### Bloque W — Planificador de mudanza (spec 09)
 
+> **Desde la spec 13** el cuestionario del planificador ya no pregunta la fecha, los ascensores, el cambio de municipio
+> ni cómo te mudas cuando «Datos de la mudanza» los tiene (se ven en una tarjeta, con «Editar datos»); el botón de editar
+> pasó a llamarse **Cambiar datos del planificador** y la fecha se cambia en «Datos de la mudanza». Donde un caso diga
+> «escribe la fecha» o «Cambiar fecha o datos», usa esa pantalla (ver PM-AG02).
+
 > Cada mudanza tiene su planificador (`/moves/<id>/planner`, enlazado desde el detalle de la mudanza). Los casos con `curl`
 > usan los usuarios de `make seed-demo` (`demo@moveeasy.dev` y `demo2@moveeasy.dev`, contraseña `Demo-Mudanza-2026`).
 > Todo el bloque se ejecuta en dev. Para ver tareas «vencidas» sin esperar días puedes poner una fecha de mudanza muy
@@ -1956,6 +1961,10 @@ Después: `REGISTRATION_MODE=open`, reinicia, comprueba el log y `/config/public
 > sustituye `data/budget/tariff.v1.json` (mismo formato, `synthetic: false`) y quita esa variable. Crea o usa una mudanza
 > con habitaciones y objetos (`make seed-demo` crea una).
 
+> **Desde la spec 13** el formulario del presupuesto solo pide ayudantes, montaje y distancia: el **origen y el destino**
+> (municipio, planta y ascensor) se indican en **Datos de la mudanza** (`Editar datos` en la tarjeta de la pantalla). Donde
+> un caso diga «elige dos municipios» o «Municipio de origen», hazlo en esa pantalla (el autocompletado es el mismo, ver PM-AA02).
+
 #### PM-AA01 · Presupuesto no disponible sin tarifario
 - **Valida:** AC-09, caso 29. **Pasos:** con `BUDGET_TARIFF_PATH=/no/existe.json` en `.env.dev`, abre una mudanza → «Presupuesto», elige dos municipios y pulsa «Guardar y calcular presupuesto».
 - **Esperado:** el resto de la app funciona; el cálculo responde con un aviso claro («El presupuesto no está disponible ahora mismo»). Las entradas sí se guardan.
@@ -2167,6 +2176,56 @@ Después: `REGISTRATION_MODE=open`, reinicia, comprueba el log y `/config/public
 - **Verificado por el autor:** **Pendiente de ejecución por el autor.**
 - ☐ OK  ☐ KO  Notas: ______
 
+#### Bloque AG — Datos de la mudanza y decisión de escenario (spec 13)
+
+> **Antes de empezar:** estos casos usan la migración `0009` (`make dev` la aplica). Cada caso parte de una mudanza con
+> habitaciones y objetos (`make seed-demo` crea una). Para el caso AG01 necesitas dejar una mudanza «a la antigua»
+> (datos solo en el presupuesto y el planificador): crea los datos con el contrato antiguo y vacía las columnas nuevas con
+> `$PSQL -c "UPDATE moveeasy.moves SET origin_municipality=NULL, origin_floor=NULL, origin_elevator=NULL, destination_municipality=NULL, destination_floor=NULL, destination_elevator=NULL, chosen_scenario=NULL, moving_mode=NULL, move_date=NULL WHERE name='<nombre>';"`.
+
+#### PM-AG01 · Mudanza con datos antiguos: la pantalla de datos muestra lo resuelto y no se pierde nada
+- **Valida:** spec 13 §4.2, D7; AC «contratos antiguos». **Pasos:** 1. Con una mudanza que ya tenga presupuesto (municipios, plantas, ascensores) y planificador (fecha y ascensores) y las columnas nuevas vacías (nota anterior), abre **Datos de la mudanza** desde el desplegable de la cabecera. 2. Abre **Presupuesto** y **Planificador**. 3. Sin guardar nada, comprueba `GET /api/v1/moves/<id>/profile`.
+- **Esperado:** 1. Fecha (la del planificador), origen y destino con municipio, planta y ascensor, tal como estaban; el presupuesto manda sobre el planificador en los ascensores. 2. Ambas pantallas muestran los mismos datos en su tarjeta, el presupuesto sigue calculando los mismos importes y el planificador no avisa de cambios. 3. Devuelve lo mismo que la pantalla. Nada se ha borrado ni rellenado en la base de datos hasta que guardes.
+- **Verificado por el autor:** **Pendiente de ejecución por el autor.**
+- ☐ OK  ☐ KO  Notas: ______
+
+#### PM-AG02 · Cambiar la fecha y ver Inicio, la lista de mudanzas y el aviso del planificador
+- **Valida:** spec 13 D1, D8, §7.4. **Pasos:** 1. En **Datos de la mudanza** cambia la fecha a otra válida y pulsa **Guardar**. 2. Mira Inicio, **Mis mudanzas** y el desplegable de la cabecera. 3. Abre el **Planificador** (con uno ya creado). 4. Sin pulsar nada más, recarga y vuelve a mirar las tareas. 5. Pulsa **Revisar y regenerar**, lee el diálogo y **Cancelar**; repite y **Aplicar cambios**.
+- **Esperado:** 1. «Datos de la mudanza guardados.» anunciado. 2. La fecha nueva aparece en las tres. 3. Un aviso «Los datos de la mudanza han cambiado desde que creaste el planificador. Ha cambiado: la fecha» y la cabecera dice «Fecha con la que se calcularon las tareas». 4. Las tareas siguen igual: **nunca se regenera solo**. 5. El diálogo cuenta cuántas tareas se añaden, cambian o quitan; cancelar no cambia nada y el aviso sigue; aplicar actualiza el checklist y el aviso desaparece.
+- **Verificado por el autor:** **Pendiente de ejecución por el autor.**
+- ☐ OK  ☐ KO  Notas: ______
+
+#### PM-AG03 · Elegir «por tu cuenta», ver el modo derivado y quitar la elección
+- **Valida:** spec 13 D5, §7.2, §7.3; AC «importes». **Pasos:** 1. En **Presupuesto** calcula y apunta los importes. 2. Pulsa **Elegir este escenario** en «Por tu cuenta». 3. Compara los importes y abre el **Planificador** (si no existe, mira el formulario de alta). 4. Pulsa **Quitar elección** y vuelve al planificador. 5. En **Inicio** mira el bloque del presupuesto con y sin elección.
+- **Esperado:** 2. La fila se marca **Elegido** con texto (no solo color), el botón pasa a **Quitar elección** y se anuncia «Escenario elegido. Los importes no cambian.». 3. **Ningún importe ni aviso cambia**. El planificador no pregunta «¿Cómo te vas a mudar?» y su tarjeta dice «Cómo te mudas: Por tu cuenta»; un planificador ya creado avisa de datos cambiados si antes tenía otro modo. 4. El planificador vuelve a preguntar el modo (o usa el indicado en Datos de la mudanza). 5. «Elegido: Por tu cuenta · de X € a Y €» con elección; el rango global sin ella. En **Datos de la mudanza**, con escenario elegido, «Cómo te mudas» es solo lectura con el enlace **Cambiar en Presupuesto**.
+- **Verificado por el autor:** **Pendiente de ejecución por el autor.**
+- ☐ OK  ☐ KO  Notas: ______
+
+#### PM-AG04 · Sin origen o destino: estado vacío del presupuesto
+- **Valida:** spec 13 §7.2, §7.3. **Pasos:** 1. En una mudanza nueva (sin datos) abre **Presupuesto**. 2. Pulsa **Ir a Datos de la mudanza**, indica solo el origen y guarda. 3. Vuelve al presupuesto. 4. Completa el destino y vuelve. 5. Abre el **Planificador** de una mudanza sin fecha.
+- **Esperado:** 1. «Faltan datos para calcular» con el enlace, sin formulario ni resultado; el stepper sigue con sus 4 pasos accesibles. 2. Vuelve al presupuesto (`?next=`). 3. Sigue el estado vacío (falta el destino). 4. Aparece el formulario de ayudantes y distancia. 5. «Falta la fecha de la mudanza» con enlace y sin botón de crear.
+- **Verificado por el autor:** **Pendiente de ejecución por el autor.**
+- ☐ OK  ☐ KO  Notas: ______
+
+#### PM-AG05 · Móvil: «Editar datos» y los enlaces sin scroll horizontal
+- **Valida:** spec 13 §8, AC accesibilidad. **Pasos:** 1. A 360 px abre **Presupuesto** y **Planificador** de una mudanza con datos. 2. Pulsa **Editar datos**, cambia la fecha y guarda. 3. Elige un escenario en el presupuesto y abre el planificador.
+- **Esperado:** nada desborda horizontalmente; el botón y los enlaces miden al menos 44 px; las migas muestran «‹ {mudanza}» en Datos de la mudanza; al guardar vuelves al paso de origen; todo se maneja con teclado y el foco es visible.
+- **Verificado por el autor:** **Pendiente de ejecución por el autor.**
+- ☐ OK  ☐ KO  Notas: ______
+
+#### PM-AG06 · Cerrar sesión: no queda nada del perfil en el navegador
+- **Valida:** spec 13 §8, A07. **Pasos:** 1. Con una mudanza con datos, abre **Datos de la mudanza**. 2. En la consola: `JSON.stringify({...localStorage, ...sessionStorage})`. 3. Cierra sesión y repite 2. 4. Vuelve a entrar y abre otra mudanza.
+- **Esperado:** 2. No hay municipios, plantas, fechas ni escenarios (solo la clave `moveeasy.lastMoveId`). 3. Ninguna clave `moveeasy.*`. 4. No se ve nada de la mudanza anterior mientras carga.
+- **Verificado por el autor:** **Pendiente de ejecución por el autor.**
+- ☐ OK  ☐ KO  Notas: ______
+
+#### PM-AG07 · Contratos antiguos, errores por código y mudanza ajena
+- **Valida:** spec 13 §5, AC «contratos», A01. **Pasos:** 1. Con `curl` y el token de la persona A, `PUT /moves/<A>/budget/inputs` con el cuerpo antiguo y luego `GET /moves/<A>/profile`. 2. `PATCH /moves/<A>/profile` con `{"chosen_scenario":"premium"}`, con `{"move_date":"2020-01-01"}`, con `{"origin":{"municipality":"99999"}}` y con `{"origin":{"floor":31}}`. 3. Con el token de la persona B, `GET` y `PATCH` sobre `/moves/<A>/profile`. 4. Sin token. 5. Mira `/docs` (OpenAPI).
+- **Esperado:** 1. 201 y el perfil refleja municipios, plantas y ascensores. 2. 422 con `INVALID_SCENARIO`, `INVALID_MOVE_DATE`, `UNKNOWN_MUNICIPALITY` y `VALIDATION_ERROR` (mensajes en español en la pantalla). 3. 404 `NOT_FOUND` y la mudanza de A no cambia. 4. 401. 5. Los campos compartidos de `budget/inputs` y de `planner` figuran como obsoletos.
+- **Ejecutado el 2026-10-13 por Claude Code (curl contra dev, dos cuentas nuevas):** OK en los pasos 1 a 5 (perfil con Madrid planta 3 sin ascensor y destino Barcelona tras el `PUT` antiguo; `INVALID_SCENARIO`, `INVALID_MOVE_DATE`, `UNKNOWN_MUNICIPALITY` y `VALIDATION_ERROR`, todos 422; `GET` y `PATCH` de B → 404 con la planta de A intacta; sin token → 401; obsoletos en OpenAPI).
+- **Verificado por el autor:** **Pendiente de ejecución por el autor.**
+- ☐ OK  ☐ KO  Notas: ______
+
 ## 5. Registro de resultados y hallazgos
 
 ### 5.1 Plantilla de registro (copia esta tabla en tu informe)
@@ -2230,7 +2289,7 @@ alguien lo haya ejecutado: las casillas son para quien repita la guía.
 
 ## 6. Trazabilidad
 
-Leyenda: **PM-xx** = caso manual de esta guía (los bloques M a R son de la spec 06; la L es de la 03b; la T, de la 07a; la U, de la 07b; la V, de la 08; la W, de la 09; la X, de la 07c; la Y, de la 03c; la Z, de la 10; la AA, de la 11; la AB, de la 11b); **Auto** = lo cubren los tests automáticos del repo (`pytest`,
+Leyenda: **PM-xx** = caso manual de esta guía (los bloques M a R son de la spec 06; la L es de la 03b; la T, de la 07a; la U, de la 07b; la V, de la 08; la W, de la 09; la X, de la 07c; la Y, de la 03c; la Z, de la 10; la AA, de la 11; la AB, de la 11b; la AG, de la 13); **Auto** = lo cubren los tests automáticos del repo (`pytest`,
 `vitest`, `e2e`), sin paso manual útil; **NVL** = no verificable en local (queda para la Fase B).
 
 ### Spec 06 — Inventario por habitación, análisis ampliado y plan de cajas
@@ -2434,6 +2493,18 @@ la entrada del CA-15.
 | AC-17 logs sin municipios, plantas ni importes | Auto (pytest) |
 | AC-18 calibración con presupuestos reales (≥ 70 %) | PM-AA10 (**pendiente del autor**) |
 | AC-19 cobertura y CI sin llamadas externas | Auto (`make lint`, `make test`, `make web-test`) |
+
+### Spec 13 — Datos de la mudanza y decisión de escenario
+
+| Criterio | Casos / cobertura |
+|---|---|
+| La fecha, el origen y el destino se piden una sola vez y se pueden editar | PM-AG01, PM-AG02, PM-AG04; Auto (vitest, pytest, e2e `profile.spec`) |
+| Elegir y quitar un escenario; el planificador deriva el modo | PM-AG03; Auto (vitest, pytest, e2e) |
+| Datos cambiados con planificador: aviso y nunca regeneración automática | PM-AG02; Auto (vitest, pytest, e2e) |
+| Ningún importe del presupuesto cambia | PM-AG01, PM-AG03; Auto (pytest de regresión, vitest, e2e) |
+| Contratos antiguos de presupuesto y planificador | PM-AG07; Auto (pytest) |
+| Sin peticiones duplicadas nuevas; seguridad, privacidad y accesibilidad | PM-AG05, PM-AG06; Auto (vitest con contador, axe, e2e) |
+| Tests, lint y CI en verde; documentación, OpenAPI y esta guía | Auto (`make lint`, `make test`, `make web-test`, `make e2e`) |
 
 ### Spec 11b — Mapa de empresas cercanas
 

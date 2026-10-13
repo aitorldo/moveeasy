@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Versión** | v0.1 (borrador para implementar con Claude Code) |
+| **Versión** | v1.0 (implementada; ver «Decisiones durante la implementación») |
 | **Estado base** | `main` con la spec 12 (navegación) fusionada hasta la fase F2 |
 | **Depende de** | spec 09 (planificador), spec 11 y 11b (presupuesto y mapa), spec 12 (navegación; esta spec es su «iteración 2» de `MoveProfile`), `docs/ux-situacion-actual.md` |
 | **Rama** | `feat/spec-13-datos-mudanza-decision` |
@@ -196,13 +196,13 @@ Un commit por bloque, para poder probar cada parte. Si Claude Code necesita part
 
 ## 12. Criterios de aceptación
 
-- [ ] La fecha, el origen y el destino se piden una sola vez y se pueden editar.
-- [ ] El usuario puede elegir y quitar un escenario, y el planificador deriva el modo de mudanza de esa elección.
-- [ ] Si los datos cambian con un planificador ya creado, hay aviso y nunca regeneración automática.
-- [ ] Ningún importe del presupuesto cambia.
-- [ ] Los contratos antiguos de presupuesto y planificador siguen funcionando.
-- [ ] Sin peticiones duplicadas nuevas; seguridad, privacidad y accesibilidad intactas.
-- [ ] Tests, lint y CI en verde; documentación, OpenAPI y `docs/pruebas-manuales.md` actualizados.
+- [x] La fecha, el origen y el destino se piden una sola vez y se pueden editar.
+- [x] El usuario puede elegir y quitar un escenario, y el planificador deriva el modo de mudanza de esa elección.
+- [x] Si los datos cambian con un planificador ya creado, hay aviso y nunca regeneración automática.
+- [x] Ningún importe del presupuesto cambia.
+- [x] Los contratos antiguos de presupuesto y planificador siguen funcionando.
+- [x] Sin peticiones duplicadas nuevas; seguridad, privacidad y accesibilidad intactas.
+- [x] Tests, lint y CI en verde; documentación, OpenAPI y `docs/pruebas-manuales.md` actualizados.
 
 ## 0. Análisis previo obligatorio (hacerlo antes de escribir código)
 
@@ -216,3 +216,35 @@ Claude Code debe analizar el repositorio y entregar un resumen breve con:
 6. **Frontend:** cómo cargan hoy `MoveFlowProvider` y `useMoveSummary`, y qué componentes reutilizar (`Field`, `Alert`, `LiveStatus`, `MunicipalityCombobox`, `StepNotice`, `useUnsavedGuard`).
 
 Si algo del diseño no encaja con el código real, **parar y preguntar** antes de implementar, proponiendo la alternativa más pequeña.
+
+## Decisiones durante la implementación
+
+- **`budget_inputs` es `NOT NULL`** en municipios, plantas y ascensores y el cálculo exige esa fila, así que el
+  formulario reducido (ayudantes y distancia) no puede crearla sin esos datos. Decisión: **`PUT budget/inputs` hace
+  doble escritura**: los datos compartidos van a las columnas nuevas de `Move` (fuente de verdad) y se dejan también
+  en `budget_inputs` como respaldo; el formulario nuevo reenvía origen y destino leídos del perfil. No se toca el
+  esquema de `budget_inputs`. Consecuencia (límite conocido): un campo borrado con `null` en el perfil puede volver a
+  salir del respaldo antiguo; la limpieza llega con la spec que elimine las columnas antiguas.
+- `PATCH /moves/{id}` ya aceptaba `move_date` en la API (no solo el nombre); lo que faltaba era la pantalla.
+- El perfil se carga **una vez por mudanza** (no por cambio de ruta como el resto de datos del flujo); `reloadProfile`
+  lo repite tras guardar algo que el servidor reenvía al perfil.
+- «Revisar y regenerar» usa `PUT /planner` con `dry_run` y luego el `PUT` real con los datos del perfil: el endpoint
+  de regenerar reutiliza la copia antigua del planificador y no aplicaría los datos nuevos.
+- `deriveStepStates` y `recommendedStep` **no cambian**: «datos completos» no forma parte de sus reglas y sus pruebas
+  siguen igual. Los avisos de datos faltantes viven en el presupuesto y el planificador.
+- El `PUT planner` con `unknown` en los ascensores (valor por defecto del cuestionario) no pisa un dato conocido del
+  perfil; el modo se deriva del escenario elegido y el cambio de municipio de origen ≠ destino.
+- El perfil admite `mixed` solo al **leer** de un planificador antiguo; no se puede guardar.
+
+## Riesgos OWASP
+
+| Riesgo | Cómo se mitiga |
+|---|---|
+| A01 Control de acceso rota | `GET/PATCH …/profile` exigen sesión y filtran por propietario en la consulta; una mudanza ajena o inexistente es el mismo `404` (probado con dos usuarios, también en `PATCH`, que no modifica nada). Los esquemas son `extra="forbid"` y no tienen `owner_id` ni `move_id`. El frontend nunca muestra el perfil de otra mudanza ni con un 404. El `?next=` de «Datos de la mudanza» pasa por `safeNext` y solo vale dentro de la misma mudanza (sin *open redirect*) |
+| A03 Inyección | Municipio con patrón `^[0-9]{5}$` y comprobado contra el catálogo; planta 0–30 estricta; ascensor, escenario y modo son enums; SQL solo con parámetros (SQLAlchemy). `CHECK` en la base de datos como segunda barrera. Todo texto se pinta como texto |
+| A04 Diseño inseguro | Cambiar datos compartidos nunca regenera el planificador sin confirmación (D8); la copia del planificador permite detectar el cambio sin estado nuevo. Elegir un escenario no modifica importes (prueba de regresión) |
+| A05 Configuración | Migración solo aditiva (columnas `NULL`); sin tabla nueva, así que la RLS de `moves` y el borrado en cascada no cambian |
+| A07 Fallos de autenticación | Token solo en memoria; al perder la sesión el `MoveFlowProvider` descarta el perfil. No se guarda nada del perfil en el navegador |
+| A08 Integridad | Cambio parcial validado en el dominio (claves desconocidas rechazadas); última escritura gana (D9) |
+| A09 Registro | Los logs llevan ids y los **nombres** de los campos cambiados; nunca municipios, plantas ni fechas |
+| Privacidad | Solo municipio, planta y ascensor (nunca direcciones); el perfil no sale del servidor salvo al propio usuario |

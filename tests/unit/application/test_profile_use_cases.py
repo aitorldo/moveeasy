@@ -184,7 +184,9 @@ async def test_a09_the_log_carries_ids_and_field_names_never_the_data(world, cap
         )
     text = caplog.text
     assert "profile_saved" in text and "origin_floor" in text and "origin_municipality" in text
-    assert "28079" not in text.replace(str(move.id), "") and "=7" not in text
+    # Los ids son UUID aleatorios (pueden contener cualquier cifra): se quitan antes de buscar
+    without_ids = text.replace(str(move.id), "").replace(str(world.owner), "")
+    assert "28079" not in without_ids and "=7" not in without_ids
 
 
 async def test_the_updated_at_of_the_move_reflects_the_change(world):

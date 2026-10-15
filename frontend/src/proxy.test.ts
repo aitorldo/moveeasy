@@ -42,9 +42,9 @@ describe("proxy (CSP por petición)", () => {
     vi.unstubAllEnvs();
   });
 
-  it("no se aplica a la API, los estáticos ni el icono", () => {
+  it("no se aplica a la API, los estáticos, las imágenes ni el icono", () => {
     const pattern = new RegExp(`^${(config.matcher[0] as { source: string }).source}$`);
-    for (const path of ["/api/v1/auth/login", "/health/ready", "/_next/static/x.js", "/icon.svg"]) {
+    for (const path of ["/api/v1/auth/login", "/health/ready", "/_next/static/x.js", "/icon.svg", "/images/login-hero-full.webp"]) {
       expect(pattern.test(path), path).toBe(false);
     }
     for (const path of ["/", "/login", "/analyze"]) expect(pattern.test(path), path).toBe(true);

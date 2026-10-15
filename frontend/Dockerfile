@@ -55,6 +55,8 @@ RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack 
 WORKDIR /app
 COPY --from=build --chown=node:node /app/.next/standalone ./
 COPY --from=build --chown=node:node /app/.next/static ./.next/static
+# El standalone no incluye public/ (imágenes del login, spec 14a)
+COPY --from=build --chown=node:node /app/public ./public
 COPY --chown=node:node server-hooks/client-ip.cjs ./server-hooks/client-ip.cjs
 USER node
 EXPOSE 3001

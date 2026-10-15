@@ -3,6 +3,7 @@
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
+import { LoginBackdrop } from "@/features/auth/login-backdrop";
 import { useSession } from "@/features/auth/session-context";
 import { MoveFlowProvider } from "@/features/navigation/move-flow-provider";
 import { NavigationDataProvider } from "@/features/navigation/navigation-data-context";
@@ -22,6 +23,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const menuButton = useRef<HTMLButtonElement>(null);
   const authenticated = state.status === "authenticated";
+  // Variante inmersiva (spec 14a §5.1): solo /login, con la foto de fondo a pantalla completa
+  const immersive = pathname === "/login";
   // Estado de los pasos: el de la mudanza de la URL (carga siempre) o, fuera de una mudanza, el de la activa (perezoso)
   const urlMoveId = parseRoute(pathname).moveId;
 
@@ -43,8 +46,15 @@ export function AppShell({ children }: { children: ReactNode }) {
       >
         Saltar al contenido
       </a>
+      <div className={immersive ? "relative isolate flex min-h-dvh flex-col" : undefined}>
+      {immersive ? <LoginBackdrop /> : null}
       <header
-        className="border-b border-slate-300 bg-white"
+        data-surface={immersive ? "dark" : undefined}
+        className={
+          immersive
+            ? "border-b border-transparent bg-transparent text-white [&_a]:text-white [&_button]:border-white [&_button]:text-white [&_button]:hover:bg-white/10"
+            : "border-b border-slate-300 bg-white"
+        }
         onKeyDown={(event) => {
           if (event.key === "Escape" && menuOpen) {
             setMenuOpen(false);
@@ -52,7 +62,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           }
         }}
       >
-        <div className="relative mx-auto flex max-w-4xl flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2">
+        <div className={`relative mx-auto flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2 ${immersive ? "max-w-none lg:px-[6vw]" : "max-w-4xl"}`}>
           <Link href="/" className="inline-flex min-h-11 items-center text-lg font-bold text-slate-900">
             MoveEasy
           </Link>
@@ -107,9 +117,15 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
       </header>
       {authenticated ? <BreadcrumbNav crumbs={nav.breadcrumbs} /> : null}
-      <main id="contenido" ref={main} tabIndex={-1} className="mx-auto max-w-4xl px-4 py-6 outline-none">
+      <main
+        id="contenido"
+        ref={main}
+        tabIndex={-1}
+        className={immersive ? "relative flex w-full flex-1 flex-col justify-center px-4 py-6 outline-none lg:px-[6vw]" : "mx-auto max-w-4xl px-4 py-6 outline-none"}
+      >
         {children}
       </main>
+      </div>
       </MoveFlowProvider>
     </NavigationDataProvider>
   );

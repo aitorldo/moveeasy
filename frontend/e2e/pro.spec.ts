@@ -59,6 +59,25 @@ test.describe("producción (CA-13)", () => {
     expect(violations).toEqual([]);
   });
 
+  test("login: la foto responde 200 del mismo origen y la fuente se sirve de 'self' (spec 14a)", async ({ page, baseURL }) => {
+    const external: string[] = [];
+    const violations: string[] = [];
+    const origin = new URL(baseURL ?? "http://localhost:3001").origin;
+    page.on("request", (r) => {
+      if (!r.url().startsWith(origin) && !r.url().startsWith("blob:")) external.push(r.url());
+    });
+    page.on("console", (m) => {
+      if (/Content Security Policy|Refused to/i.test(m.text())) violations.push(m.text());
+    });
+    const hero = page.waitForResponse((r) => r.url().endsWith("/images/login-hero-full.webp"));
+    await page.goto("/login");
+    expect((await hero).status()).toBe(200);
+    await page.evaluate(() => document.fonts.ready);
+    expect(await page.evaluate(() => [...document.fonts].some((f) => f.family.includes("Plus Jakarta Sans") && f.status === "loaded"))).toBe(true);
+    expect(external).toEqual([]);
+    expect(violations).toEqual([]);
+  });
+
   test("login y cookie de refresh en pro (Secure, HttpOnly, Lax, Path)", async ({ page, context, request }) => {
     const email = `pro-${Date.now().toString(36)}@example.com`;
     const password = "una-contraseña-larga-123";

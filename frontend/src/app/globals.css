@@ -49,6 +49,11 @@
   --color-ink-muted: var(--color-slate-600);
 }
 
+/* `inline`: --font-jakarta lo define next/font en <html>, no en :root */
+@theme inline {
+  --font-sans: var(--font-jakarta), system-ui, sans-serif;
+}
+
 body {
   background-color: var(--color-canvas);
   color: var(--color-ink);

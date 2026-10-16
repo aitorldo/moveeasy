@@ -2250,6 +2250,24 @@ Después: `REGISTRATION_MODE=open`, reinicia, comprueba el log y `/config/public
 - **Verificado por el autor:** **Pendiente de ejecución por el autor.**
 - ☐ OK  ☐ KO  Notas: ______
 
+#### PM-AI01 · Iconos en lugar de glifos Unicode: aspecto y alineación en 360 y 1280 px
+- **Valida:** spec 14b §7, AC «ningún glifo funcional restante» y «sin saltos de maquetación». **Pasos:** 1. A 360 y a 1280 px recorre Inicio, el desplegable de mudanzas, el botón de menú (360 px), los cinco pasos (el selector de pasos en móvil y los avisos), Presupuesto con un escenario elegido y un escenario no disponible, Habitaciones con un objeto pendiente de revisión, el panel del asistente y el aviso de datos cambiados del planificador. 2. Mira que cada icono esté alineado con su texto y no mueva la maquetación al cargar.
+- **Esperado:** el menú, el chevron del selector y del paso (que gira al abrir), los avisos con triángulo, el «Elegido» con marca y el «No disponible» con aspa son iconos de línea del color del texto. **Excepciones conscientes que siguen siendo texto:** ✔●○⚠ del indicador de pasos, ⚠ de «Vencidas», ‹ › de las migas, flechas ← → dentro de enlaces, ● de «propuesta sin guardar» y 👍 👎 del asistente.
+- **Verificado por el autor:** **Pendiente de ejecución por el autor.**
+- ☐ OK  ☐ KO  Notas: ______
+
+#### PM-AI02 · Iconos y teclado, lector de pantalla y alto contraste
+- **Valida:** spec 14b §3, §7, AC «control solo-icono con el mismo nombre accesible». **Pasos:** 1. Con solo teclado, llega a «Menú», «Mudanza activa…», «Quitar el campo seleccionado» del asistente y a los botones con icono. 2. Con un lector de pantalla, escucha esos controles y los avisos. 3. Activa los colores forzados de Windows (alto contraste) y repite el recorrido.
+- **Esperado:** foco visible en todos; el lector anuncia los mismos nombres que antes («Menú», «Quitar el campo seleccionado»…) y no anuncia los iconos; en alto contraste los iconos siguen visibles.
+- **Verificado por el autor:** **Pendiente de ejecución por el autor.**
+- ☐ OK  ☐ KO  Notas: ______
+
+#### PM-AI03 · Assets visuales: red lenta y CSP en `make pro`
+- **Valida:** spec 14b §4.1, §7, AC «CSP limpia». **Pasos:** 1. Con `make pro`, abre en el navegador, con la consola abierta, `/images/renders/robot.webp`, `/images/illustrations/route.svg` y `/images/patterns/pattern-boxes.svg`. 2. Con «3G lenta», abre `/login` y Inicio.
+- **Esperado:** 1. Cada fichero responde 200 desde `localhost:3001` y no hay avisos de CSP. 2. Las pantallas actuales no cambian ni esperan por imágenes: en 14b todavía no se colocan ilustraciones.
+- **Verificado por el autor:** **Pendiente de ejecución por el autor.**
+- ☐ OK  ☐ KO  Notas: ______
+
 ## 5. Registro de resultados y hallazgos
 
 ### 5.1 Plantilla de registro (copia esta tabla en tu informe)
@@ -2517,6 +2535,16 @@ la entrada del CA-15.
 | AC-17 logs sin municipios, plantas ni importes | Auto (pytest) |
 | AC-18 calibración con presupuestos reales (≥ 70 %) | PM-AA10 (**pendiente del autor**) |
 | AC-19 cobertura y CI sin llamadas externas | Auto (`make lint`, `make test`, `make web-test`) |
+
+### Spec 14b — Biblioteca visual: iconos e imágenes decorativas
+
+| Criterio | Casos / cobertura |
+|---|---|
+| `Icon` con 47 iconos SVG, sin librerías nuevas | Auto (vitest `icons.test`) |
+| Glifos funcionales sustituidos (excepciones justificadas) sin cambiar nombres accesibles | PM-AI01, PM-AI02; Auto (vitest, suite existente sin modificar) |
+| `DecorativeImage` y presupuesto de peso (≤ 400 KB; ninguna > 150 KB) | Auto (vitest `decorative-image.test`) |
+| Todos los ficheros de `public/images/**` responden 200 del mismo origen | PM-AI03; Auto (e2e `image-assets.spec`, `pro.spec`) |
+| Sin `style=""`, sin `data:`, CSP limpia en `make pro` | PM-AI03; Auto (vitest, e2e `pro.spec`) |
 
 ### Spec 14a — Colores globales, tipografía, foco y login
 

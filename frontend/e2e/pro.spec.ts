@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 import { alertOf } from "./helpers";
+import { publicImageUrls } from "./image-assets";
 
 // Contra `make pro` (puerto 3001): npx playwright test --project=pro
 test.describe("producción (CA-13)", () => {
@@ -76,6 +77,17 @@ test.describe("producción (CA-13)", () => {
     expect(await page.evaluate(() => [...document.fonts].some((f) => f.family.includes("Plus Jakarta Sans") && f.status === "loaded"))).toBe(true);
     expect(external).toEqual([]);
     expect(violations).toEqual([]);
+  });
+
+  test("assets visuales: todos los ficheros de public/images responden 200 del mismo origen (spec 14b)", async ({ request, baseURL }) => {
+    const urls = publicImageUrls();
+    expect(urls.length).toBeGreaterThan(40);
+    for (const url of urls) {
+      const response = await request.get(url);
+      expect(response.status(), url).toBe(200);
+      expect(new URL(response.url()).origin).toBe(new URL(baseURL ?? "http://localhost:3001").origin);
+      expect(response.headers()["content-type"], url).toMatch(/^image\/(webp|svg\+xml)/);
+    }
   });
 
   test("login y cookie de refresh en pro (Secure, HttpOnly, Lax, Path)", async ({ page, context, request }) => {

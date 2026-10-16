@@ -2232,6 +2232,24 @@ Después: `REGISTRATION_MODE=open`, reinicia, comprueba el log y `/config/public
 - **Verificado por el autor:** **Pendiente de ejecución por el autor.**
 - ☐ OK  ☐ KO  Notas: ______
 
+#### PM-AH01 · Recoloreo global: recorrer todas las rutas en 360 y 1280 px
+- **Valida:** spec 14a §2, §8, AC «paleta global». **Pasos:** 1. Con sesión iniciada, recorre `/`, `/moves`, `/account`, los cinco pasos de una mudanza (`/moves/<id>/details`, `rooms`, `rooms/<roomId>` con sus dos pestañas, `packing`, `budget`, `planner`), `/analyze`, `/register` y el asistente, a 360 y a 1280 px. 2. Abre un diálogo de confirmación (p. ej. «Borrar mi cuenta») y provoca un error de formulario. 3. Anota cualquier pantalla con texto ilegible, botón con el azul antiguo, `amber/green/red` que desentone o fondo blanco puro inesperado fuera de las tarjetas.
+- **Esperado:** botones primarios en el azul de marca (#1D5FD6, hover más oscuro), fondo azulado claro, texto navy, tipografía Plus Jakarta Sans; nada ilegible. Los avisos en ámbar, verde y rojo siguen siendo legibles (se remapearán por pantalla en 14c–14k).
+- **Verificado por el autor:** **Pendiente de ejecución por el autor.**
+- ☐ OK  ☐ KO  Notas: ______
+
+#### PM-AH02 · Login con fondo a pantalla completa: legibilidad, tamaños y alturas
+- **Valida:** spec 14a §5.1–5.3, §8, AC «login rediseñado». **Pasos:** 1. Abre `/login` a 360, 768, 1280 y 1920 px de ancho. 2. A 1280 px prueba alturas de ventana ≈ 600 px y ≈ 1400 px (cambia el recorte de la foto). 3. Mira el titular «Tu mudanza, más fácil que nunca», el subtítulo y la cabecera «MoveEasy» sobre la foto. 4. Con solo teclado: Tab recorre «Saltar al contenido», «MoveEasy», Email, Contraseña, Entrar y «Crear cuenta». 5. Envía vacío y con una contraseña incorrecta. 6. Zoom del navegador al 200 % y texto ampliado. 7. Con un lector de pantalla recorre la página.
+- **Esperado:** 1. La foto cubre toda la pantalla; en escritorio el texto queda a la izquierda (sin pasar del 55 % del ancho) y la tarjeta a la derecha, centrada en vertical; en móvil, titular compacto y tarjeta debajo (el subtítulo se oculta por debajo de 640 px). Sin scroll horizontal a 360 px. 2. Texto y cabecera legibles con ventana baja y alta; la tarjeta no se corta. 3. Texto blanco y azul claro nítido sobre el scrim; la foto se aprecia en el lado derecho. 4. Contorno blanco visible en la cabecera y azul oscuro en la tarjeta; Email, Contraseña y Entrar miden al menos 48 px. 5. El error aparece sobre fondo rosa claro con texto rojo oscuro y se anuncia como alerta. 6. Sigue usable. 7. Un único «Iniciar sesión» de nivel 1; la foto no se anuncia y el titular se lee como párrafo.
+- **Verificado por el autor:** **Pendiente de ejecución por el autor.**
+- ☐ OK  ☐ KO  Notas: ______
+
+#### PM-AH03 · Login con red lenta y CSP en `make pro`
+- **Valida:** spec 14a §3, §5.2, §8, AC «sin violaciones CSP». **Pasos:** 1. En DevTools → Red, limita a «3G lenta» y abre `/login` (o bloquea la URL `/images/login-hero-full.webp`). 2. Con `make pro` abre `http://localhost:3001/login` con la consola abierta y mira la pestaña Red.
+- **Esperado:** 1. El formulario y el texto son usables y legibles sobre el fondo navy mientras la foto carga o si no carga. 2. Sin avisos de CSP (estilo, imagen, fuente); `/images/login-hero-full.webp` y los `.woff2` responden 200 desde `localhost:3001`; ninguna petición a `fonts.googleapis.com` ni `fonts.gstatic.com`.
+- **Verificado por el autor:** **Pendiente de ejecución por el autor.**
+- ☐ OK  ☐ KO  Notas: ______
+
 ## 5. Registro de resultados y hallazgos
 
 ### 5.1 Plantilla de registro (copia esta tabla en tu informe)
@@ -2499,6 +2517,17 @@ la entrada del CA-15.
 | AC-17 logs sin municipios, plantas ni importes | Auto (pytest) |
 | AC-18 calibración con presupuestos reales (≥ 70 %) | PM-AA10 (**pendiente del autor**) |
 | AC-19 cobertura y CI sin llamadas externas | Auto (`make lint`, `make test`, `make web-test`) |
+
+### Spec 14a — Colores globales, tipografía, foco y login
+
+| Criterio | Casos / cobertura |
+|---|---|
+| Toda la web usa la nueva paleta sin editar componentes | PM-AH01; Auto (vitest `tokens.test`, e2e `a11y.spec`) |
+| Contraste de tokens en CI | Auto (vitest `src/lib/theme/tokens.test.ts`) |
+| Plus Jakarta Sans desde el propio dominio, sin violaciones CSP | PM-AH03; Auto (e2e `pro.spec`) |
+| Foco visible `blue-900` (blanco sobre oscuro) | PM-AH02; Auto (vitest `tokens.test`, e2e `a11y.spec`) |
+| Login rediseñado en 360/768/1280 sin cambios funcionales ni de textos | PM-AH02; Auto (vitest `login-page.test`, `login-backdrop.test` (scrim), `app-shell-immersive.test`, e2e `login-visual.spec`) |
+| Sin dependencias nuevas, sin estilos en línea, sin `data:` | Auto (vitest `login-page.test`, e2e `pro.spec`) |
 
 ### Spec 13 — Datos de la mudanza y decisión de escenario
 

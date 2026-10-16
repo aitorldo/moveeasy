@@ -1,9 +1,74 @@
 @import "tailwindcss";
 
-/* Foco siempre visible (WCAG 2.4.7) */
+/* Paleta por roles (spec 14a §2). Se redefinen las escalas blue y slate de Tailwind: las utilidades
+   existentes (bg-blue-800, text-slate-600…) pasan a la paleta nueva sin editar componentes. Los
+   valores de este bloque los lee tokens.test.ts para comprobar el contraste AA. */
+@theme {
+  --color-blue-50: #eef4ff;
+  --color-blue-100: #e1ecff;
+  --color-blue-200: #c7dbff;
+  --color-blue-300: #9dbcf5;
+  --color-blue-400: #6a97ea;
+  --color-blue-500: #4b80e3;
+  --color-blue-600: #3a72dd;
+  --color-blue-700: #2d68d9;
+  --color-blue-800: #1d5fd6; /* marca */
+  --color-blue-900: #1648a8; /* hover / foco en claro */
+  --color-blue-950: #0f2554; /* navy */
+
+  --color-slate-50: #f5f8fd;
+  --color-slate-100: #ebf1fa;
+  --color-slate-200: #dce6f6;
+  --color-slate-300: #c3d1e8;
+  --color-slate-400: #8896b3;
+  --color-slate-500: #5a6a88;
+  --color-slate-600: #475673;
+  --color-slate-700: #354260;
+  --color-slate-800: #25314d;
+  --color-slate-900: #1b2b4b;
+  --color-slate-950: #0f1a33;
+
+  /* Estados */
+  --color-ok: #177a4d;
+  --color-ok-soft: #ddf4e8;
+  --color-warn: #8a5a00;
+  --color-warn-soft: #fff1cf;
+  --color-danger: #a8281f;
+  --color-danger-soft: #fde4e1;
+  --color-control-border: #7a89a6;
+
+  /* Semánticos */
+  --color-brand: var(--color-blue-800);
+  --color-brand-strong: var(--color-blue-900);
+  --color-navy: var(--color-blue-950);
+  --color-brand-soft: var(--color-blue-100);
+  --color-canvas: var(--color-slate-50);
+  --color-surface: #ffffff;
+  --color-line: var(--color-slate-200);
+  --color-ink: var(--color-slate-900);
+  --color-ink-muted: var(--color-slate-600);
+}
+
+/* `inline`: --font-jakarta lo define next/font en <html>, no en :root */
+@theme inline {
+  --font-sans: var(--font-jakarta), system-ui, sans-serif;
+}
+
+body {
+  background-color: var(--color-canvas);
+  color: var(--color-ink);
+}
+
+/* Foco siempre visible (WCAG 2.4.7): 3:1 sobre blanco y lienzo */
 :focus-visible {
-  outline: 3px solid #1d4ed8;
+  outline: 3px solid var(--color-blue-900);
   outline-offset: 2px;
+}
+
+/* Sobre superficies oscuras el foco es blanco */
+[data-surface="dark"] :focus-visible,
+[data-surface="dark"]:focus-visible {
+  outline-color: #ffffff;
 }
 
 @media (prefers-reduced-motion: reduce) {

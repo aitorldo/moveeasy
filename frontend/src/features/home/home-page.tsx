@@ -11,6 +11,7 @@ import { formatMoveDate } from "@/lib/inventory/text";
 import { createLastMove, pickDefaultMove, type MoveRef } from "@/lib/navigation/last-move";
 import { notifyMovesChanged } from "@/lib/navigation/moves-changed";
 import { useMoveSummary } from "./use-move-summary";
+import { Icon } from "@/components/ui/icons";
 
 const PRIMARY =
   "inline-flex min-h-11 w-full items-center justify-center rounded bg-blue-800 px-5 py-2 font-medium text-white hover:bg-blue-900 sm:w-auto";
@@ -91,10 +92,9 @@ function ListError({ onRetry }: { onRetry: () => void }) {
 
 function Value({ field }: { field: Field }) {
   // El estado va SIEMPRE en texto; el icono es decorativo
-  const icon = field.state === "unavailable" ? "⚠ " : "";
   return (
     <dd className={field.state === "ok" ? "" : "text-slate-800"}>
-      {icon ? <span aria-hidden="true">{icon}</span> : null}
+      {field.state === "unavailable" ? <Icon name="alert" className="mr-1 inline-block h-4 w-4 align-text-bottom" /> : null}
       {field.text}
     </dd>
   );

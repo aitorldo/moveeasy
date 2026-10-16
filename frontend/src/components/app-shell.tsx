@@ -12,6 +12,7 @@ import { MoveSelector } from "@/features/navigation/move-selector";
 import { GuardedLink as Link, useNavigationGuard } from "@/features/navigation/navigation-guard";
 import { parseRoute } from "@/lib/navigation/breadcrumbs";
 import { useNavigationData } from "@/features/navigation/use-navigation-data";
+import { Icon } from "@/components/ui/icons";
 
 export function AppShell({ children }: { children: ReactNode }) {
   const { state, session } = useSession();
@@ -80,7 +81,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 onClick={() => setMenuOpen((v) => !v)}
                 className="inline-flex min-h-11 min-w-11 items-center justify-center rounded border border-slate-600 px-3 text-slate-900 hover:bg-slate-100 md:hidden"
               >
-                <span aria-hidden="true">☰</span>
+                <Icon name="menu" />
               </button>
               <nav
                 id="menu-principal"

@@ -15,6 +15,7 @@ import {
   unavailableMaterialsText,
   WARNING_MESSAGES,
 } from "@/lib/budget/budget";
+import { Icon } from "@/components/ui/icons";
 
 function ScenarioBreakdown({ scenario }: { scenario: BudgetScenario }) {
   const name = SCENARIO_LABELS[scenario.id]?.name ?? scenario.id;
@@ -107,7 +108,7 @@ export function BudgetResults({
         {budget.warnings.map((code) =>
           WARNING_MESSAGES[code] ? (
             <li key={code} className="text-sm font-medium text-amber-900">
-              <span aria-hidden="true">⚠ </span>
+              <Icon name="alert" className="mr-1 inline-block h-4 w-4 align-text-bottom" />
               {WARNING_MESSAGES[code]}
             </li>
           ) : null,
@@ -135,7 +136,7 @@ export function BudgetResults({
                     {label?.name ?? s.id}
                     {chosen === s.id ? (
                       <span className="ml-2 inline-block rounded border border-green-800 bg-green-50 px-2 text-sm font-medium text-green-900">
-                        <span aria-hidden="true">✔ </span>Elegido
+                        <Icon name="check" className="mr-1 inline-block h-4 w-4 align-text-bottom" />Elegido
                       </span>
                     ) : null}
                     <span className="block text-sm font-normal text-slate-700">{label?.summary}</span>
@@ -158,7 +159,7 @@ export function BudgetResults({
                     </>
                   ) : (
                     <td colSpan={2} className="py-2">
-                      <span aria-hidden="true">✖ </span>
+                      <Icon name="x" className="mr-1 inline-block h-4 w-4 align-text-bottom" />
                       No disponible: {REASON_MESSAGES[s.reason ?? ""] ?? "no se puede calcular con estos datos."}
                     </td>
                   )}

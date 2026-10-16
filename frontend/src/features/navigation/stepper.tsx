@@ -4,6 +4,7 @@ import { useId, useRef, useState } from "react";
 
 import { GuardedLink as Link } from "@/features/navigation/navigation-guard";
 import { stepPath, type StepState } from "@/lib/navigation/steps";
+import { Icon } from "@/components/ui/icons";
 
 export const ICONS = { completed: "✔", current: "●", pending: "○", warning: "⚠" } as const;
 
@@ -71,7 +72,7 @@ export function Stepper({ moveId, states }: { moveId: string; states: StepState[
           <span className="min-w-0 truncate">
             Paso {index + 1} de {states.length}: {current.label}
           </span>
-          <span aria-hidden="true">{open ? "▴" : "▾"}</span>
+          <Icon name="chevron-down" className={`h-5 w-5 shrink-0 ${open ? "rotate-180" : ""}`} />
         </button>
       ) : null}
       <ol

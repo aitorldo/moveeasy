@@ -16,6 +16,7 @@ import { saveProposal } from "@/lib/inventory/save";
 import { formatMoveDate, plural, ROOM_LABELS, volumeLabel } from "@/lib/inventory/text";
 import { InitialItemsFields } from "./initial-items-fields";
 import { NameDialog } from "./name-dialog";
+import { Icon } from "@/components/ui/icons";
 
 /** Tarjeta de habitación: nº de objetos, volumen y pendientes de revisión (con texto, no solo color). */
 function RoomCardView({ room, moveId }: { room: RoomCard; moveId: string }) {
@@ -35,7 +36,7 @@ function RoomCardView({ room, moveId }: { room: RoomCard; moveId: string }) {
       <p>Volumen: {volumeLabel(room.total_volume_m3)}</p>
       {room.pending_review > 0 ? (
         <p className="text-sm font-medium text-amber-900">
-          <span aria-hidden="true">⚠ </span>
+          <Icon name="alert" className="mr-1 inline-block h-4 w-4 align-text-bottom" />
           {plural(room.pending_review, "objeto pendiente de revisión", "objetos pendientes de revisión")}
         </p>
       ) : (

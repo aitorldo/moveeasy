@@ -10,6 +10,7 @@ import { deriveStepStates, STEP_ORDER, stepPath } from "@/lib/navigation/steps";
 import { formatMoveDate } from "@/lib/inventory/text";
 import { useMoveFlow } from "./move-flow-provider";
 import { ICONS, statusText } from "./stepper";
+import { Icon } from "@/components/ui/icons";
 
 const ITEM = "flex min-h-11 items-center gap-2 px-3 py-2 text-blue-900 hover:bg-slate-100";
 
@@ -112,7 +113,7 @@ export function MoveSelector({
         className="flex min-h-11 max-w-full items-center gap-1 rounded border border-slate-600 px-3 py-2 text-sm font-medium text-slate-900 hover:bg-slate-100"
       >
         <span className="truncate md:max-w-xs">{label}</span>
-        <span aria-hidden="true">▾</span>
+        <Icon name="chevron-down" className="h-5 w-5 shrink-0" />
       </button>
       {open ? (
         <div

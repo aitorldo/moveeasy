@@ -2234,7 +2234,7 @@ Después: `REGISTRATION_MODE=open`, reinicia, comprueba el log y `/config/public
 
 #### PM-AH01 · Recoloreo global: recorrer todas las rutas en 360 y 1280 px
 - **Valida:** spec 14a §2, §8, AC «paleta global». **Pasos:** 1. Con sesión iniciada, recorre `/`, `/moves`, `/account`, los cinco pasos de una mudanza (`/moves/<id>/details`, `rooms`, `rooms/<roomId>` con sus dos pestañas, `packing`, `budget`, `planner`), `/analyze`, `/register` y el asistente, a 360 y a 1280 px. 2. Abre un diálogo de confirmación (p. ej. «Borrar mi cuenta») y provoca un error de formulario. 3. Anota cualquier pantalla con texto ilegible, botón con el azul antiguo, `amber/green/red` que desentone o fondo blanco puro inesperado fuera de las tarjetas.
-- **Esperado:** botones primarios en el azul de marca (#1D5FD6, hover más oscuro), fondo azulado claro, texto navy, tipografía Plus Jakarta Sans; nada ilegible. Los avisos en ámbar, verde y rojo siguen siendo legibles (se remapearán por pantalla en 14c–14k).
+- **Esperado:** botones primarios en el azul de acción de la marca (#2863EB, hover más oscuro), fondo azulado claro, texto navy, tipografía Plus Jakarta Sans; nada ilegible. Los avisos en ámbar, verde y rojo siguen siendo legibles (se remapearán por pantalla en 14c–14k).
 - **Verificado por el autor:** **Pendiente de ejecución por el autor.**
 - ☐ OK  ☐ KO  Notas: ______
 

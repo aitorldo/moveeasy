@@ -1,14 +1,14 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 250 230" width="250" height="230" fill="none" role="img" aria-hidden="true">
 <defs></defs>
 
-<ellipse cx="124" cy="214" rx="84" ry="9" fill="#0F2554" opacity=".10"/>
+<ellipse cx="124" cy="214" rx="84" ry="9" fill="#0F2D5B" opacity=".10"/>
 <rect x="38" y="46" width="170" height="158" rx="16" fill="#fff" stroke="#C7DBFF" stroke-width="3"/>
-<path d="M38 62a16 16 0 0116-16h138a16 16 0 0116 16v26H38z" fill="#1D5FD6"/>
-<rect x="72" y="30" width="10" height="28" rx="5" fill="#0F2554"/><rect x="164" y="30" width="10" height="28" rx="5" fill="#0F2554"/>
+<path d="M38 62a16 16 0 0116-16h138a16 16 0 0116 16v26H38z" fill="#2863EB"/>
+<rect x="72" y="30" width="10" height="28" rx="5" fill="#0F2D5B"/><rect x="164" y="30" width="10" height="28" rx="5" fill="#0F2D5B"/>
 <g fill="#C7DBFF"><rect x="58" y="104" width="22" height="16" rx="4"/><rect x="92" y="104" width="22" height="16" rx="4"/><rect x="126" y="104" width="22" height="16" rx="4"/><rect x="160" y="104" width="22" height="16" rx="4"/>
 <rect x="58" y="132" width="22" height="16" rx="4"/><rect x="126" y="132" width="22" height="16" rx="4"/><rect x="160" y="132" width="22" height="16" rx="4"/>
 <rect x="58" y="160" width="22" height="16" rx="4"/><rect x="92" y="160" width="22" height="16" rx="4"/></g>
-<rect x="92" y="132" width="22" height="16" rx="4" fill="#1D5FD6"/>
+<rect x="92" y="132" width="22" height="16" rx="4" fill="#2863EB"/>
 <circle cx="190" cy="176" r="32" fill="#2FA26B" stroke="#fff" stroke-width="6"/>
 <path d="M175 177l10 10 18-20" stroke="#fff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
 

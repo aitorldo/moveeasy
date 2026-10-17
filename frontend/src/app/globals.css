@@ -1,20 +1,20 @@
 @import "tailwindcss";
 
-/* Paleta por roles (spec 14a §2). Se redefinen las escalas blue y slate de Tailwind: las utilidades
+/* Paleta por roles (spec 14a §2), con los valores de la hoja de marca (spec 14b-bis §2). Se redefinen las escalas blue y slate de Tailwind: las utilidades
    existentes (bg-blue-800, text-slate-600…) pasan a la paleta nueva sin editar componentes. Los
    valores de este bloque los lee tokens.test.ts para comprobar el contraste AA. */
 @theme {
-  --color-blue-50: #eef4ff;
-  --color-blue-100: #e1ecff;
+  --color-blue-50: #f7faff;
+  --color-blue-100: #eef4ff; /* brand-soft */
   --color-blue-200: #c7dbff;
-  --color-blue-300: #9dbcf5;
+  --color-blue-300: #89cbfd; /* azul claro de marca: decorativo y sobre navy, no como texto sobre claro */
   --color-blue-400: #6a97ea;
   --color-blue-500: #4b80e3;
   --color-blue-600: #3a72dd;
   --color-blue-700: #2d68d9;
-  --color-blue-800: #1d5fd6; /* marca */
-  --color-blue-900: #1648a8; /* hover / foco en claro */
-  --color-blue-950: #0f2554; /* navy */
+  --color-blue-800: #2863eb; /* acción */
+  --color-blue-900: #1d4ed8; /* hover / foco en claro (derivado) */
+  --color-blue-950: #0f2d5b; /* navy de marca */
 
   --color-slate-50: #f5f8fd;
   --color-slate-100: #ebf1fa;

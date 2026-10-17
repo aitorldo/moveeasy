@@ -32,6 +32,7 @@ import {
   type DetailsForm,
 } from "@/lib/profile/profile";
 import { ElevatorGroup } from "./elevator-group";
+import { SegmentedRadios } from "./segmented-radios";
 
 /** Destino de «volver»: solo páginas de ESTA mudanza (`safeNext` descarta lo demás, A01). */
 function returnStep(moveId: string, raw: string | null): { href: string; label: string } | null {
@@ -64,27 +65,31 @@ function Card({ icon, title, children }: { icon: IconName; title: string; childr
  * uno con su `helpId` literal (un test los cruza con el catálogo de ayuda del asistente). */
 function PlaceSection({
   legend,
+  icon,
   hint,
   municipality,
   floor,
   elevator,
 }: {
   legend: string;
+  icon: IconName;
   hint: string;
   municipality: ReactNode;
   floor: ReactNode;
   elevator: ReactNode;
 }) {
   return (
-    <fieldset className="space-y-3">
-      <legend className="text-lg font-bold">{legend}</legend>
+    <Card icon={icon} title={legend}>
       <p className="text-sm text-slate-700">{hint}</p>
       {municipality}
-      <div className="grid gap-4 sm:grid-cols-2">
-        {floor}
-        {elevator}
+      {/* Planta y Ascensor en fila solo si la tarjeta lo permite (container query); si no, apilados */}
+      <div className="@container">
+        <div className="grid items-start gap-4 @min-[34rem]:grid-cols-[minmax(0,1fr)_auto] [&_input[type=text]]:min-h-12 [&_input[type=text]]:rounded-xl">
+          {floor}
+          {elevator}
+        </div>
       </div>
-    </fieldset>
+    </Card>
   );
 }
 
@@ -170,8 +175,12 @@ function DetailsFormView({
         </div>
       </Card>
 
+      {/* Origen y Destino en dos columnas solo si la columna principal mide ≥ 720 px (container query) */}
+      <div className="@container">
+        <div className="grid gap-5 @min-[45rem]:grid-cols-2">
       <PlaceSection
         legend="Origen"
+        icon="pin"
         hint="Calcula el presupuesto y las tareas de acceso del planificador."
         municipality={
           <MunicipalityCombobox
@@ -207,6 +216,7 @@ function DetailsFormView({
       />
       <PlaceSection
         legend="Destino"
+        icon="house-pin"
         hint="Con el origen decide si cambias de municipio, sin que tengas que indicarlo."
         municipality={
           <MunicipalityCombobox
@@ -239,35 +249,37 @@ function DetailsFormView({
           />
         }
       />
-      <p className="text-sm text-slate-700">{PROFILE_MESSAGES.privacy}</p>
+        </div>
+      </div>
+      <p className="text-sm text-slate-600">{PROFILE_MESSAGES.privacy}</p>
 
-      <fieldset className="space-y-2">
-        <legend className="text-lg font-bold">Cómo te mudas</legend>
+      <Card icon="truck" title="Cómo te mudas">
         {locked ? (
-          <div className="space-y-1">
-            <p>
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-2xl border border-blue-200 bg-blue-100 p-4">
+            <p className="min-w-0">
               Escenario elegido en el presupuesto: <strong>{scenarioName(profile.chosen_scenario)}</strong>
               {profile.effective_moving_mode ? ` (${MODE_LABELS[profile.effective_moving_mode]?.toLowerCase()})` : ""}.
             </p>
-            <Link href={stepPath(moveId, "budget") ?? "/moves"} className="inline-flex min-h-11 items-center font-medium text-blue-900 underline">
+            <Link href={stepPath(moveId, "budget") ?? "/moves"} className="inline-flex min-h-11 items-center gap-1.5 font-bold text-blue-900 hover:underline">
               Cambiar en Presupuesto
+              <Icon name="arrow-right" className="h-4 w-4" />
             </Link>
           </div>
         ) : (
           <>
             <p className="text-sm text-slate-700">Si eliges un escenario en el presupuesto, esta respuesta se deriva de él.</p>
-            {[...MODE_OPTIONS, { value: "" as const, label: "Sin indicar" }].map((o) => (
-              <label key={o.value || "unset"} className="flex min-h-11 items-center gap-2">
-                <input type="radio" name="moving_mode" value={o.value} checked={form.mode === o.value} onChange={() => setForm({ ...form, mode: o.value })} />
-                {o.label}
-              </label>
-            ))}
+            <SegmentedRadios
+              name="moving_mode"
+              options={[...MODE_OPTIONS, { value: "" as const, label: "Sin indicar" }]}
+              value={form.mode}
+              onChange={(mode) => setForm({ ...form, mode })}
+            />
             {profile.moving_mode === "mixed" ? (
               <p className="text-sm text-slate-700">Tu planificador indica que combinas empresa y ayuda propia. Si eliges una opción, la sustituirá.</p>
             ) : null}
           </>
         )}
-      </fieldset>
+      </Card>
 
       <Alert>{summary}</Alert>
       <div className="flex flex-wrap items-center gap-3">

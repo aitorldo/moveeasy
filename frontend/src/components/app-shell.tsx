@@ -198,7 +198,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           ) : null}
         </div>
       </header>
-      <div className={sidebar ? "lg:pl-[248px]" : undefined}>
+      <div className={sidebar ? "relative lg:pl-[248px]" : undefined} data-has-crumbs={sidebar && nav.breadcrumbs.items.length > 0 ? "" : undefined}>
         {authenticated ? <BreadcrumbNav crumbs={nav.breadcrumbs} fluid={sidebar && fluid} /> : null}
         <main
           id="contenido"
@@ -210,7 +210,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               : sidebar
                 ? // Contenedor fluido (spec 14e, ajuste web): todo el ancho a la derecha de la barra lateral, con 32–40 px de
                   // margen; el tope de 2560 px es solo de seguridad. Cada página fija su propio ancho interior.
-                  "relative mx-auto w-full max-w-[2560px] px-4 pb-[calc(var(--bottom-nav-h)+1.5rem)] pt-6 outline-none lg:px-8 lg:pb-8 xl:px-10"
+                  "mx-auto w-full max-w-[2560px] px-4 pb-[calc(var(--bottom-nav-h)+1.5rem)] pt-6 outline-none lg:px-8 lg:pb-8 xl:px-10"
                 : "relative mx-auto max-w-4xl px-4 py-6 outline-none"
           }
         >

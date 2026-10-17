@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 
+import { Icon } from "@/components/ui/icons";
 import { useApp } from "@/features/auth/session-context";
 import { ApiError } from "@/lib/api/errors";
 import type { Municipality } from "@/lib/api/types";
@@ -191,8 +192,10 @@ export function MunicipalityCombobox({
           if (!open && !selected) search(text, true);
         }}
         onBlur={() => window.setTimeout(close, 120)} // deja terminar el clic en una opción
-        className="block min-h-11 w-full rounded border border-slate-500 bg-white px-3 py-2 text-slate-900"
+        className="block min-h-12 w-full rounded-xl border border-control-border bg-white py-2 pl-10 pr-10 text-slate-900"
       />
+      <Icon name="search" className="pointer-events-none absolute left-3 top-[2.375rem] h-5 w-5 text-slate-600" />
+      <Icon name="chevron-down" className="pointer-events-none absolute right-3 top-[2.375rem] h-5 w-5 text-slate-600" />
       {hint ? (
         <p id={hintId} className="text-sm text-slate-700">
           {hint}

@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 
 import { ELEVATOR_OPTIONS, type Elevator } from "@/lib/budget/budget";
+import { SegmentedRadios } from "./segmented-radios";
 
 /** ¿Hay ascensor? Tres respuestas (Sí / No / No lo sé) y, si hace falta, «Sin indicar». */
 export function ElevatorGroup({
@@ -25,16 +26,9 @@ export function ElevatorGroup({
     ? [...ELEVATOR_OPTIONS, { value: "", label: "Sin indicar" }]
     : ELEVATOR_OPTIONS;
   return (
-    <fieldset className="space-y-1" data-help-id={helpId}>
+    <fieldset className="space-y-1.5" data-help-id={helpId}>
       <legend className="text-sm font-medium text-slate-900">{legend}</legend>
-      <div className="flex flex-wrap gap-x-5">
-        {options.map((o) => (
-          <label key={o.value || "unset"} className="flex min-h-11 items-center gap-2">
-            <input type="radio" name={name} value={o.value} checked={value === o.value} onChange={() => onChange(o.value)} />
-            {o.label}
-          </label>
-        ))}
-      </div>
+      <SegmentedRadios name={name} options={options} value={value} onChange={onChange} />
     </fieldset>
   );
 }

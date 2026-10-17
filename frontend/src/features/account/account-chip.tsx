@@ -12,8 +12,9 @@ import { GuardedLink as Link } from "@/features/navigation/navigation-guard";
 export function AccountChip() {
   const { profile } = useProfile();
   if (!profile) return null;
+  // Se ancla al contenedor del shell (no al <main>): con migas va en su misma fila y sin ellas, a la altura del título
   return (
-    <div className="pointer-events-none absolute right-9 top-6 hidden lg:block">
+    <div className="pointer-events-none absolute right-9 top-6 z-10 hidden in-data-[has-crumbs]:top-0 lg:block">
       <Link
         href="/account"
         aria-label={`Cuenta: ${profile.email}`}

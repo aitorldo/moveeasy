@@ -118,7 +118,7 @@ describe("navegación del shell: un solo nav por ancho y accesos (spec 14d §2.1
     const bottom = screen.getByRole("navigation", { name: "Secciones" });
     expect(bottom).toHaveClass("lg:hidden");
     expect(screen.getByRole("navigation", { name: "Pasos en la barra lateral" })).toHaveClass("hidden", "lg:block");
-    expect(screen.getByRole("navigation", { name: "Secciones de la aplicación" })).toHaveClass("hidden", "lg:block");
+    expect(screen.getByRole("navigation", { name: "Atajos de la aplicación" })).toHaveClass("hidden", "lg:block");
     const names = screen.getAllByRole("navigation").map((n) => n.getAttribute("aria-label"));
     expect(new Set(names).size).toBe(names.length);
   });

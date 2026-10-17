@@ -69,7 +69,7 @@ export function MoveSelector({
   }
   if (moves.length === 0) {
     return (
-      <Link href="/moves" className="inline-flex min-h-11 items-center px-3 text-sm font-medium text-blue-900 underline">
+      <Link href="/moves" className="inline-flex min-h-11 items-center px-3 text-sm font-medium text-blue-900 underline lg:text-white">
         Crear mi primera mudanza
       </Link>
     );

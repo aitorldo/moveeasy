@@ -39,9 +39,17 @@ export function AppShell({ children }: { children: ReactNode }) {
   const immersive = pathname === "/login";
   // Shell autenticado (spec 14d): en ≥ 1024 px la cabecera es una barra lateral
   const sidebar = authenticated && !immersive;
+  const urlMoveId = parseRoute(pathname).moveId;
+  // Mudanza activa «pegajosa»: al cambiar de ruta la lista se revalida y `nav.active` queda un instante en null. Sin
+  // esto la barra lateral parpadearía y el flujo se descartaría y volvería a pedir al volver a Inicio (spec 14d §2.3).
+  const [lastActive, setLastActive] = useState<string | null>(null);
+  if (!authenticated && lastActive !== null) setLastActive(null);
+  if (authenticated && nav.active && lastActive !== nav.active.id) setLastActive(nav.active.id);
+  const remembered = lastActive !== null && nav.moves?.some((m) => m.id === lastActive) ? lastActive : null;
+  const flowMoveId = urlMoveId ?? nav.active?.id ?? remembered;
+  const shellMoveId = nav.notFound ? null : flowMoveId;
   // Estado de los pasos (spec 14d §2.3): el de la mudanza de la URL o, fuera de una mudanza, el de la activa; carga siempre
   // (la barra lateral lo muestra en todas las pantallas) y solo se repite en cada ruta dentro de una mudanza
-  const urlMoveId = parseRoute(pathname).moveId;
 
   // Tras NAVEGAR el foco pasa al contenido (RN-13): un lector de pantalla no se queda en el enlace.
   // Se compara con la ruta anterior (no con "es la primera vez"): StrictMode ejecuta el efecto dos
@@ -54,7 +62,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   return (
     <NavigationDataProvider data={nav}>
-      <MoveFlowProvider moveId={urlMoveId ?? nav.active?.id ?? null} eager refreshOnRoute={urlMoveId !== null}>
+      <MoveFlowProvider moveId={flowMoveId} eager refreshOnRoute={urlMoveId !== null}>
       <a
         href="#contenido"
         className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-50 focus:rounded focus:bg-white focus:px-3 focus:py-2 focus:text-blue-900"
@@ -105,7 +113,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           {authenticated ? (
             <>
               {sidebar ? (
-                <nav aria-label="Secciones de la aplicación" className="hidden lg:block">
+                <nav aria-label="Atajos de la aplicación" className="hidden lg:block">
                   <ul className="space-y-0.5">
                     {SIDEBAR_LINKS.map(({ href, label, icon }) => (
                       <li key={href}>
@@ -126,9 +134,9 @@ export function AppShell({ children }: { children: ReactNode }) {
                 {sidebar ? <p className="mb-1.5 hidden px-3 text-xs font-bold uppercase tracking-wider text-blue-300 lg:block">Mudanza activa</p> : null}
                 <MoveSelector moves={nav.moves} active={nav.active} failed={nav.listFailed} onOpen={nav.refresh} />
               </div>
-              {sidebar && nav.active ? (
+              {sidebar && shellMoveId ? (
                 <div className="hidden lg:mt-2 lg:block">
-                  <SidebarSteps moveId={nav.active.id} />
+                  <SidebarSteps moveId={shellMoveId} />
                 </div>
               ) : null}
               <button
@@ -204,7 +212,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           {children}
         </main>
       </div>
-      {sidebar && nav.active ? <BottomNav moveId={nav.active.id} /> : sidebar ? <BottomNav moveId={null} /> : null}
+      {sidebar ? <BottomNav moveId={shellMoveId} /> : null}
       </div>
       </MoveFlowProvider>
     </NavigationDataProvider>

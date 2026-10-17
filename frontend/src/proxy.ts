@@ -31,5 +31,5 @@ export function proxy(request: NextRequest) {
 
 export const config = {
   // Ni la API (proxy a la API), ni los estáticos, las imágenes de public/ ni el icono necesitan nonce
-  matcher: [{ source: "/((?!api/|health|_next/static|_next/image|images/|icon.svg).*)" }],
+  matcher: [{ source: "/((?!api/|health|_next/static|_next/image|images/|favicon.ico|icon.png|apple-icon.png).*)" }],
 };

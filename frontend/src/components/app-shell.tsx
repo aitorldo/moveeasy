@@ -3,6 +3,7 @@
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
+import { BrandMark } from "@/components/ui/brand-logo";
 import { LoginBackdrop } from "@/features/auth/login-backdrop";
 import { useSession } from "@/features/auth/session-context";
 import { MoveFlowProvider } from "@/features/navigation/move-flow-provider";
@@ -64,7 +65,8 @@ export function AppShell({ children }: { children: ReactNode }) {
         }}
       >
         <div className={`relative mx-auto flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2 ${immersive ? "max-w-none lg:px-[6vw]" : "max-w-4xl"}`}>
-          <Link href="/" className="inline-flex min-h-11 items-center text-lg font-bold text-slate-900">
+          <Link href="/" className="inline-flex min-h-11 items-center gap-2 text-lg font-bold text-slate-900">
+            <BrandMark className="h-6 w-7" />
             MoveEasy
           </Link>
           {authenticated ? (

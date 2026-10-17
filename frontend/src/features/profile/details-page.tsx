@@ -5,6 +5,7 @@ import { useRef, useState, type FormEvent, type ReactNode } from "react";
 
 import { Alert, Field, SubmitButton } from "@/components/form";
 import { LiveStatus } from "@/components/live-status";
+import { Icon, type IconName } from "@/components/ui/icons";
 import { useApp } from "@/features/auth/session-context";
 import { safeNext } from "@/features/auth/safe-next";
 import { MunicipalityCombobox } from "@/features/budget/municipality-combobox";
@@ -39,6 +40,24 @@ function returnStep(moveId: string, raw: string | null): { href: string; label: 
   const path = next.split(/[?#]/)[0] ?? next;
   const step = (["rooms", "packing", "budget", "planner"] as StepKey[]).find((s) => path === stepPath(moveId, s));
   return step ? { href: path, label: STEP_LABELS[step] } : null;
+}
+
+/** Tarjeta de una sección (spec 14g §3): el grupo accesible (fieldset + legend) es el mismo de antes; la cabecera lleva un
+ * círculo `brand-soft` con el icono decorativo y el título como h2 dentro de la leyenda. */
+function Card({ icon, title, children }: { icon: IconName; title: string; children: ReactNode }) {
+  return (
+    <fieldset className="min-w-0 space-y-4 rounded-[18px] border border-slate-200 bg-white p-5 shadow-sm lg:p-6">
+      <legend className="float-left mb-4 w-full p-0">
+        <span className="flex items-center gap-3">
+          <span aria-hidden="true" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-blue-100 text-blue-800">
+            <Icon name={icon} />
+          </span>
+          <h2 className="text-lg font-extrabold text-blue-950">{title}</h2>
+        </span>
+      </legend>
+      <div className="clear-both space-y-4">{children}</div>
+    </fieldset>
+  );
 }
 
 /** Sección de un lugar (origen o destino): el marco es común y los campos llegan ya montados, cada
@@ -130,24 +149,26 @@ function DetailsFormView({
   }
 
   return (
-    <form onSubmit={submit} noValidate aria-label="Datos de la mudanza" className="space-y-6">
-      <fieldset className="space-y-3">
-        <legend className="text-lg font-bold">Fecha</legend>
+    <form onSubmit={submit} noValidate aria-label="Datos de la mudanza" className="space-y-5">
+      <Card icon="calendar" title="Fecha">
         <p className="text-sm text-slate-700">Ordena el checklist del planificador y aparece en tus mudanzas.</p>
-        <Field
-          label="Fecha de la mudanza"
-          type="date"
-          name="move_date"
-          inputRef={dateRef}
-          value={form.moveDate}
-          min={today}
-          max={addDays(today, MAX_DAYS_AHEAD)}
-          onChange={(e) => setForm({ ...form, moveDate: e.target.value })}
-          hint="Desde hoy hasta dentro de dos años. Puedes dejarla vacía y ponerla más adelante."
-          error={errors.moveDate}
-          data-help-id="planner_move_date"
-        />
-      </fieldset>
+        <div className="relative max-w-[340px] [&_input]:min-h-12 [&_input]:rounded-xl [&_input]:pl-10">
+          <Field
+            label="Fecha de la mudanza"
+            type="date"
+            name="move_date"
+            inputRef={dateRef}
+            value={form.moveDate}
+            min={today}
+            max={addDays(today, MAX_DAYS_AHEAD)}
+            onChange={(e) => setForm({ ...form, moveDate: e.target.value })}
+            hint="Desde hoy hasta dentro de dos años. Puedes dejarla vacía y ponerla más adelante."
+            error={errors.moveDate}
+            data-help-id="planner_move_date"
+          />
+          <Icon name="calendar" className="pointer-events-none absolute left-3 top-[2.375rem] h-5 w-5 text-slate-600" />
+        </div>
+      </Card>
 
       <PlaceSection
         legend="Origen"
@@ -290,7 +311,7 @@ export function DetailsPage({ moveId }: { moveId: string }) {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       {back ? (
         <p>
           <Link href={back.href} className="text-blue-900 underline">
@@ -298,12 +319,15 @@ export function DetailsPage({ moveId }: { moveId: string }) {
           </Link>
         </p>
       ) : null}
-      <header className="space-y-1">
-        <h1 className="text-2xl font-bold">Datos de la mudanza</h1>
+      <header>
+        <h1 className="text-[1.75rem] font-extrabold leading-tight text-blue-950 lg:text-3xl">Datos de la mudanza</h1>
+      </header>
+      <div className="flex items-center gap-4 rounded-[18px] border border-blue-200 bg-blue-100 p-4 lg:px-6">
+        <div aria-hidden="true" className="house-art hidden h-[81px] w-[100px] shrink-0 sm:block" />
         <p className="text-slate-800">
           {isProfileEmpty(profile) ? PROFILE_MESSAGES.firstTime : "Estos datos los comparten el presupuesto y el planificador: cámbialos aquí y valen para los dos."}
         </p>
-      </header>
+      </div>
       <LiveStatus message={status} />
       <DetailsFormView
         key={profile.updated_at ?? "nuevo"}

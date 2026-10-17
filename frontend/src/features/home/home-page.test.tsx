@@ -240,12 +240,22 @@ describe("Inicio con mudanza activa (AC-14, R5.4)", () => {
 describe("Peticiones: solo la mudanza activa, sin N+1 (decisión abierta nº 1)", () => {
   beforeEach(() => localStorage.setItem(LAST_MOVE_KEY, A));
 
-  it("5 peticiones paralelas (mudanza, cajas, presupuesto, checklist y perfil) para la activa y NINGUNA para las demás", async () => {
+  it("peticiones de la activa (cada una una vez) y NINGUNA para las demás: el flujo del shell comparte mudanza y perfil", async () => {
     mount();
     await screen.findByText("5 de 20 tareas");
-    // spec 13 §7.5: el perfil es la 5.ª petición en paralelo (el flujo, perezoso, aún no lo ha cargado)
-    expect(calls).toEqual({ [`move:${A}`]: 1, [`plan:${A}`]: 1, [`budget:${A}`]: 1, [`progress:${A}`]: 1, [`profile:${A}`]: 1 });
-    expect(total("")).toBe(5);
+    // Spec 14d §2.3: la barra lateral muestra el estado de los pasos en todas las pantallas, así que el flujo
+    // carga la mudanza activa. El resumen reutiliza su mudanza y su perfil (sin duplicarlos): 5 del resumen
+    // (mudanza, cajas, presupuesto, checklist, perfil) + 2 de estado (presupuesto guardado, planificador) = 7
+    expect(calls).toEqual({
+      [`move:${A}`]: 1,
+      [`plan:${A}`]: 1,
+      [`budget:${A}`]: 1,
+      [`progress:${A}`]: 1,
+      [`profile:${A}`]: 1,
+      [`inputs:${A}`]: 1,
+      [`planner:${A}`]: 1,
+    });
+    expect(total("")).toBe(7); // + users/me y moves: 9 en total al cargar Inicio (≤ 10)
     expect(total(`move:${B}`)).toBe(0);
   });
 
@@ -340,11 +350,19 @@ describe("mudanza por defecto: hay mudanzas pero no hay última abierta válida 
     expect(await screen.findByRole("region", { name: "Piso Madrid" })).toBeInTheDocument();
   });
 
-  it("solo 5 peticiones para la mudanza por defecto y ninguna para las demás", async () => {
+  it("solo las peticiones de la mudanza por defecto (7, compartiendo mudanza y perfil con el flujo) y ninguna para las demás", async () => {
     mount();
     await summaryOfDefault();
     await screen.findByText("5 de 20 tareas");
-    expect(calls).toEqual({ [`move:${B}`]: 1, [`plan:${B}`]: 1, [`budget:${B}`]: 1, [`progress:${B}`]: 1, [`profile:${B}`]: 1 });
+    expect(calls).toEqual({
+      [`move:${B}`]: 1,
+      [`plan:${B}`]: 1,
+      [`budget:${B}`]: 1,
+      [`progress:${B}`]: 1,
+      [`profile:${B}`]: 1,
+      [`inputs:${B}`]: 1,
+      [`planner:${B}`]: 1,
+    });
   });
 });
 
@@ -519,7 +537,8 @@ describe("Inicio: perfil y enlaces retirados (RN-14, AC-02 fase B)", () => {
     mount();
     await screen.findByRole("region", { name: "Piso Madrid" });
     expect(screen.queryByRole("link", { name: /analizar habitación/i })).toBeNull();
-    expect(screen.queryByRole("link", { name: /cajas y materiales/i })).toBeNull();
+    // Spec 14d: la barra lateral lista los 5 pasos de la mudanza (/moves/{id}/packing); lo retirado sigue siendo el
+    // enlace global a /packing, que el bucle siguiente sigue vigilando
     for (const link of screen.getAllByRole("link")) {
       expect(link.getAttribute("href")).not.toMatch(/^\/(analyze|packing)/);
     }

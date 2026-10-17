@@ -64,6 +64,28 @@ body {
   background: url("/images/brand/moveeasy-mark.svg") center / contain no-repeat;
 }
 
+/* Alto de la navegación inferior de móvil (spec 14d): solo existe < 1024 px y con el shell autenticado.
+   Las barras fijas (acciones del paso, lanzador del asistente) se elevan con `mb-[var(--bottom-nav-h)]` */
+:root {
+  --bottom-nav-h: 0px;
+}
+@media (max-width: 1023.98px) {
+  :root:has([data-bottom-nav]) {
+    --bottom-nav-h: calc(4.25rem + env(safe-area-inset-bottom));
+  }
+}
+
+/* Logotipo completo sobre navy (barra lateral): fondo CSS y no <img>, porque los tests de cabecera exigen
+   que un nombre de mudanza con HTML no pueda crear ningún <img> (spec 14d §2.1, 14b-bis §3) */
+.brand-logo-dark {
+  background: url("/images/brand/moveeasy-logo-on-dark.svg") left center / contain no-repeat;
+}
+
+/* Avatar del lanzador del asistente (render decorativo robot.webp, 120 px) como fondo CSS, sin <img> */
+.assistant-avatar {
+  background: url("/images/renders/robot.webp") center / contain no-repeat;
+}
+
 /* Foco siempre visible (WCAG 2.4.7): 3:1 sobre blanco y lienzo */
 :focus-visible {
   outline: 3px solid var(--color-blue-900);

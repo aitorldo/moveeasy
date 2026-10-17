@@ -2268,6 +2268,24 @@ Después: `REGISTRATION_MODE=open`, reinicia, comprueba el log y `/config/public
 - **Verificado por el autor:** **Pendiente de ejecución por el autor.**
 - ☐ OK  ☐ KO  Notas: ______
 
+#### PM-AK01 · Shell en escritorio: barra lateral, pasos, cambio de mudanza, cuenta y cierre de sesión
+- **Valida:** spec 14d §2.1, §2.3, AC «shell sin dejar nada inalcanzable». **Pasos:** 1. A 1280 y a 1920 px, con una mudanza con datos, abre Inicio y recorre en la barra lateral Inicio, Mis mudanzas y los 5 pasos. 2. Abre el selector de «Mudanza activa», elige otra mudanza y vuelve a la primera. 3. Mira el chip de cuenta (arriba a la derecha) y entra en Cuenta desde él y desde la barra. 4. Cierra sesión. 5. Repite 1 con una mudanza nueva (todo pendiente), a medias, completada y sin mudanzas.
+- **Esperado:** barra navy fija de 248 px con el logotipo completo; cada paso muestra círculo con número, punto azul («En curso»), marca verde («Completado») o borde («Pendiente»), y el estado se anuncia con texto aunque no se vea; el paso de la ruta abierta está resaltado. Sin mudanzas no aparece el bloque de pasos. Cerrar sesión lleva a `/login` y no deja nada guardado.
+- **Verificado por el autor:** **Pendiente de ejecución por el autor.**
+- ☐ OK  ☐ KO  Notas: ______
+
+#### PM-AK02 · Shell en móvil y tablet: cabecera, navegación inferior y paso 1
+- **Valida:** spec 14d §2.2, AC «navegación inferior sin tapar contenido». **Pasos:** 1. A 360, 390 y 768 px, recorre Inicio, Habitaciones, Cajas, Presupuesto y Planificador con la navegación inferior. 2. Alcanza «Datos de la mudanza» desde el selector de la cabecera. 3. Abre el botón «Menú» (avatar) y entra en Cuenta y cierra sesión. 4. En un paso con barra «Anterior / Siguiente» comprueba que la navegación inferior y el lanzador del asistente no tapan el final del contenido. 5. En un iPhone con barra inferior, mira que se respeta el margen seguro.
+- **Esperado:** cabecera de 64 px con símbolo, selector y avatar; cinco pestañas con etiqueta, la activa con píldora y `aria-current`; ningún acceso queda sin alcanzar; sin scroll horizontal a 360 px; con zoom 200 % sigue usable.
+- **Verificado por el autor:** **Pendiente de ejecución por el autor.**
+- ☐ OK  ☐ KO  Notas: ______
+
+#### PM-AK03 · Accesibilidad del shell: teclado, lector, alto contraste y límite de peticiones
+- **Valida:** spec 14d §2.3, §4, §7. **Pasos:** 1. Solo con teclado: skip link, orden de tabulación y foco visible (blanco sobre la barra navy). 2. Con lector de pantalla: estados de los pasos y que solo hay un `nav` de navegación a cada ancho. 3. Colores forzados de Windows. 4. En DevTools → Red, bloquea con 429 las URL `…/budget/inputs` y `…/planner` y recarga Inicio. 5. Observa la pestaña Red al cargar Inicio y al ir de Inicio a un paso y volver.
+- **Esperado:** el foco se ve en todos los controles; el lector anuncia «: Completado / En curso / Pendiente» tras cada paso; con 429 la navegación y Inicio siguen funcionando, sin insignias de estado y con el aviso «No se ha podido cargar el estado de los pasos»; al cargar Inicio hay 9 peticiones de datos (≤ 10) y al volver a él desde un paso no se repiten las de la mudanza, el perfil, el presupuesto guardado ni el planificador.
+- **Verificado por el autor:** **Pendiente de ejecución por el autor.**
+- ☐ OK  ☐ KO  Notas: ______
+
 ## 5. Registro de resultados y hallazgos
 
 ### 5.1 Plantilla de registro (copia esta tabla en tu informe)

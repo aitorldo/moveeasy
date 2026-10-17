@@ -71,7 +71,7 @@ const crumbText = (item: HTMLElement) => (item.textContent ?? "").replace(/^›/
 const selector = () => screen.findByRole("button", { name: /Mudanza activa|Elegir mudanza/ });
 
 describe("Cabecera: contenido (R5.1, R5.2)", () => {
-  it("R5.1: logo, selector, Cuenta y Cerrar sesión; sin enlaces Inicio/Mudanzas/Analizar/Cajas", async () => {
+  it("R5.1: logo, selector, Cuenta y Cerrar sesión; Inicio y Mis mudanzas en la barra lateral (spec 14d); sin «Analizar habitación»", async () => {
     listMoves();
     nav.pathname = `/moves/${A}`;
     mount();
@@ -80,9 +80,11 @@ describe("Cabecera: contenido (R5.1, R5.2)", () => {
     expect(within(header).getByRole("link", { name: "MoveEasy" })).toHaveAttribute("href", "/");
     expect(within(header).getByRole("link", { name: "Cuenta" })).toHaveAttribute("href", "/account");
     expect(within(header).getByRole("button", { name: "Cerrar sesión" })).toBeInTheDocument();
-    for (const gone of ["Inicio", "Mudanzas", "Analizar habitación", "Cajas y materiales"]) {
-      expect(within(header).queryByRole("link", { name: gone })).toBeNull();
-    }
+    // Spec 14d: la cabecera es ahora también la barra lateral (≥ 1024 px) y aloja Inicio, Mis mudanzas y los
+    // pasos; lo que sigue sin existir es el acceso suelto a «Analizar habitación»
+    expect(within(header).getByRole("link", { name: "Inicio" })).toHaveAttribute("href", "/");
+    expect(within(header).getByRole("link", { name: "Mis mudanzas" })).toHaveAttribute("href", "/moves");
+    expect(within(header).queryByRole("link", { name: "Analizar habitación" })).toBeNull();
   });
 
   it("el enlace «Diagnóstico» solo aparece con el flag de diagnóstico (spec 04; no se pierde con la cabecera nueva)", async () => {
@@ -299,16 +301,16 @@ describe("Desplegable de la cabecera con acceso directo a los pasos (R5.13, R5.1
     expect(flowCalls.filter((c) => c.endsWith(B))).toEqual([]); // nunca las de otras mudanzas
   });
 
-  it("R5.14: fuera de una mudanza no se pide nada hasta abrir el desplegable, y solo de la activa", async () => {
+  it("R5.14 (spec 14d): fuera de una mudanza la barra lateral carga el estado de la activa sin abrir el desplegable, una vez y solo de ella", async () => {
     listMoves();
     nav.pathname = "/";
     mount();
     const button = await selector();
-    await new Promise((r) => setTimeout(r, 40));
-    expect(flowCalls).toEqual([]);
-    await userEvent.click(button);
     await waitFor(() => expect(flowCalls.length).toBe(3));
     expect(flowCalls.every((c) => c.endsWith(B))).toBe(true);
+    await userEvent.click(button); // abrir el desplegable reutiliza lo cargado: ninguna petición más
+    await new Promise((r) => setTimeout(r, 40));
+    expect(flowCalls.length).toBe(3);
   });
 
   it("el paso de la pantalla actual lleva aria-current='page'", async () => {

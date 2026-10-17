@@ -12,11 +12,11 @@ test.describe("registro, login y sesión (CA-2, CA-4, CA-10, CA-12)", () => {
 
     await expect(page).toHaveURL("/");
     await expect(page.getByRole("heading", { name: "Inicio" })).toBeVisible();
-    await expect(page.getByText(email)).toBeVisible();
+    await expect(page.getByText(email).first()).toBeVisible(); // el chip de cuenta de escritorio repite el correo (spec 14d)
 
     await page.reload(); // CA-4: la sesión se restaura desde la cookie de refresh
     await expect(page.getByRole("heading", { name: "Inicio" })).toBeVisible();
-    await expect(page.getByText(email)).toBeVisible();
+    await expect(page.getByText(email).first()).toBeVisible(); // el chip de cuenta de escritorio repite el correo (spec 14d)
 
     await page.getByRole("button", { name: "Cerrar sesión" }).first().click();
     await expect(page).toHaveURL(/\/login/);

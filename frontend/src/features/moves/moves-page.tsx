@@ -19,7 +19,7 @@ import { NameDialog } from "./name-dialog";
 
 // Presentación de «Nueva mudanza» y de la lista (spec 14f) sin tocar los componentes compartidos: campos y botón de 48 px
 const FORM_STYLE =
-  "flex flex-col gap-4 rounded-[18px] border border-blue-200 bg-blue-100 p-5 sm:flex-row sm:items-center sm:gap-6 lg:px-6 [&_input]:min-h-12 [&_input]:rounded-xl [&_button[type=submit]]:min-h-12 [&_button[type=submit]]:rounded-xl [&_button[type=submit]]:px-6 [&_button[type=submit]]:font-bold";
+  "flex flex-col gap-4 rounded-[18px] border border-blue-200 bg-blue-100 p-5 sm:flex-row sm:items-center sm:gap-6 lg:px-6 [&_input]:min-h-12 [&_input]:rounded-xl [&_[aria-live=assertive]]:min-h-0 [&_button[type=submit]]:min-h-12 [&_button[type=submit]]:rounded-xl [&_button[type=submit]]:px-6 [&_button[type=submit]]:font-bold";
 const ROW_BUTTON = "inline-flex min-h-11 items-center rounded-xl border px-4 py-1 text-sm font-semibold";
 
 const errorText = (e: unknown) => (e instanceof ApiError ? e.userMessage : GENERIC_MESSAGE);
@@ -145,37 +145,51 @@ export function MovesPage() {
             <p>Aún no tienes ninguna mudanza. Crea la primera con el formulario de arriba.</p>
           </div>
         ) : (
-          <ul className="space-y-2">
+          <ul className="space-y-3">
             {list?.map((move) => {
               const date = formatMoveDate(move.move_date);
               return (
                 <li
                   key={move.id}
-                  className="flex flex-wrap items-center justify-between gap-3 rounded-[18px] border border-slate-200 bg-white p-4 shadow-sm"
+                  className="flex flex-wrap items-center gap-x-4 gap-y-3 rounded-2xl border border-slate-200 bg-white px-5 py-4 shadow-sm"
                 >
-                  <div className="flex min-w-0 items-center gap-3">
-                    <span aria-hidden="true" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-blue-100 text-blue-900">
-                      <Icon name="house-pin" />
-                    </span>
-                    <div className="min-w-0">
-                      <Link href={`/moves/${move.id}`} className="inline-flex min-h-11 items-center font-extrabold text-blue-900 underline">
-                        {move.name}
+                  <span aria-hidden="true" className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-blue-100 text-blue-800">
+                    <Icon name="house-pin" className="h-6 w-6" />
+                  </span>
+                  <div className="min-w-0 flex-1 basis-40">
+                    <div className="flex min-w-0 flex-wrap items-center gap-x-2.5">
+                      <Link
+                        href={`/moves/${move.id}`}
+                        title={move.name}
+                        className="inline-flex min-h-11 min-w-0 max-w-full items-center text-[1.0625rem] font-semibold text-blue-950 hover:underline"
+                      >
+                        <span className="truncate">{move.name}</span>
                       </Link>
                       {move.id === activeId ? (
-                        <span className="ml-2 inline-flex rounded-full bg-blue-100 px-2.5 py-0.5 text-xs font-bold text-blue-900 ring-1 ring-blue-200">
-                          Mudanza activa
-                        </span>
+                        <span className="inline-flex rounded-full bg-ok-soft px-2.5 py-0.5 text-xs font-bold text-ok">Mudanza activa</span>
                       ) : null}
-                      <p className="text-sm text-slate-600">{date ? `Fecha: ${date}` : "Sin fecha"}</p>
                     </div>
+                    <p className="flex items-center gap-1.5 text-[0.84rem] text-slate-600">
+                      <Icon name="calendar" className="h-4 w-4 shrink-0" />
+                      <span>{date ? `Fecha: ${date}` : "Sin fecha"}</span>
+                    </p>
                   </div>
-                  <div className="flex gap-2">
+                  <div className="grid w-full grid-cols-2 gap-2.5 sm:ml-auto sm:flex sm:w-auto">
+                    <Link
+                      href={`/moves/${move.id}`}
+                      aria-label={`Abrir ${move.name}`}
+                      className={`${ROW_BUTTON} col-span-2 justify-center gap-2 border-blue-800 bg-blue-800 px-5 font-bold text-white hover:bg-blue-900`}
+                    >
+                      Abrir
+                      <Icon name="arrow-right" className="h-4 w-4" />
+                    </Link>
                     <button
                       type="button"
                       onClick={() => setRenaming(move)}
                       aria-label={`Renombrar la mudanza ${move.name}`}
-                      className={`${ROW_BUTTON} border-slate-600 text-slate-900 hover:bg-slate-100`}
+                      className={`${ROW_BUTTON} justify-center gap-2 border-slate-300 text-blue-950 hover:bg-slate-100`}
                     >
+                      <Icon name="pencil" className="h-4 w-4" />
                       Renombrar
                     </button>
                     <button
@@ -185,8 +199,9 @@ export function MovesPage() {
                         setDeleting(move);
                       }}
                       aria-label={`Borrar la mudanza ${move.name}`}
-                      className={`${ROW_BUTTON} border-red-800 text-red-900 hover:bg-red-50`}
+                      className={`${ROW_BUTTON} justify-center gap-2 border-danger text-danger hover:bg-danger-soft`}
                     >
+                      <Icon name="trash" className="h-4 w-4" />
                       Borrar
                     </button>
                   </div>

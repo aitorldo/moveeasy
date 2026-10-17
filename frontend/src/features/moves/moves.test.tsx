@@ -7,6 +7,8 @@ import { onMovesChanged } from "@/lib/navigation/moves-changed";
 import { seriousViolations } from "@/test/axe";
 import { API, apps, errorBody, renderPrivate, resetNav, router } from "@/test/helpers";
 import { server } from "@/test/server";
+import { NavigationDataProvider } from "@/features/navigation/navigation-data-context";
+import type { NavigationData } from "@/features/navigation/use-navigation-data";
 import { MovesPage } from "./moves-page";
 
 const move = (id: string, name: string, move_date: string | null = null) => ({
@@ -303,6 +305,99 @@ describe("lista de mudanzas: presentación (spec 14e §3.5)", () => {
   it("un solo h1 y sin violaciones axe serious/critical", async () => {
     const { container } = renderPrivate(<MovesPage />);
     await screen.findByRole("link", { name: "Mudanza a Madrid" });
+    expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
+    expect(await seriousViolations(container)).toEqual([]);
+  });
+});
+
+describe("lista de mudanzas: filas y acciones (spec 14f)", () => {
+  const navData = (activeId: string | null): NavigationData => ({
+    moves: null,
+    listFailed: false,
+    active: activeId ? { id: activeId, name: "x" } : null,
+    notFound: false,
+    breadcrumbs: { items: [], short: null },
+    refresh: () => undefined,
+  });
+  const withActive = (id: string | null) => (
+    <NavigationDataProvider data={navData(id)}>
+      <MovesPage />
+    </NavigationDataProvider>
+  );
+
+  it("cada fila lleva un icono decorativo y los tres accesos: nombre, «Abrir {nombre}» (mismo destino), Renombrar y Borrar", async () => {
+    renderPrivate(withActive(null));
+    const row = (await screen.findByRole("link", { name: "Mudanza a Madrid" })).closest("li") as HTMLElement;
+    expect(row.querySelector("svg[aria-hidden='true']")).not.toBeNull();
+    const name = within(row).getByRole("link", { name: "Mudanza a Madrid" });
+    const open = within(row).getByRole("link", { name: "Abrir Mudanza a Madrid" });
+    expect(open).toHaveAttribute("href", "/moves/m1");
+    expect(open).toHaveAttribute("href", name.getAttribute("href") ?? "");
+    expect(open).toHaveTextContent("Abrir");
+    expect(within(row).getByRole("button", { name: "Renombrar la mudanza Mudanza a Madrid" })).toHaveTextContent("Renombrar");
+    expect(within(row).getByRole("button", { name: "Borrar la mudanza Mudanza a Madrid" })).toHaveTextContent("Borrar");
+    for (const control of [name, open, ...within(row).getAllByRole("button")]) expect(control.className).toMatch(/min-h-11/);
+  });
+
+  it("la píldora «Mudanza activa» solo aparece en la activa y es texto", async () => {
+    renderPrivate(withActive("m2"));
+    const rows = (await screen.findAllByRole("listitem")).filter((li) => li.querySelector("a"));
+    expect(within(rows[1]!).getByText("Mudanza activa")).toBeInTheDocument();
+    expect(within(rows[0]!).queryByText("Mudanza activa")).toBeNull();
+    expect(screen.getAllByText("Mudanza activa")).toHaveLength(1);
+  });
+
+  it("fecha o «Sin fecha» en cada fila", async () => {
+    renderPrivate(withActive(null));
+    const madrid = (await screen.findByRole("link", { name: "Mudanza a Madrid" })).closest("li") as HTMLElement;
+    const trastero = screen.getByRole("link", { name: "Trastero" }).closest("li") as HTMLElement;
+    expect(within(madrid).getByText("Fecha: 1 de diciembre de 2026")).toBeInTheDocument();
+    expect(within(trastero).getByText("Sin fecha")).toBeInTheDocument();
+  });
+
+  it("«Abrir» no añade peticiones: solo se pide la lista, como antes", async () => {
+    let lists = 0;
+    server.use(http.get(`${API}/moves`, () => (lists++, HttpResponse.json(store))));
+    renderPrivate(withActive("m1"));
+    await screen.findByRole("link", { name: "Abrir Trastero" });
+    expect(lists).toBe(1);
+  });
+
+  it("nombre largo (80 caracteres) truncado con tooltip y nombre con HTML como texto, sin <img>", async () => {
+    const long = "H".repeat(80);
+    const hostile = "<img src=x onerror=alert(1)>";
+    store = [move("m1", long), move("m2", hostile)];
+    const { container } = renderPrivate(withActive(null));
+    const link = await screen.findByRole("link", { name: long });
+    expect(link).toHaveAttribute("title", long);
+    expect(link.querySelector(".truncate")).toHaveTextContent(long);
+    expect(await screen.findByText(hostile)).toBeInTheDocument();
+    expect(container.querySelector("img")).toBeNull();
+    expect(screen.getByRole("link", { name: `Abrir ${hostile}` })).toBeInTheDocument();
+  });
+
+  it("estado vacío: el formulario «Nueva mudanza» sigue visible junto a la ilustración y el texto actual", async () => {
+    store = [];
+    renderPrivate(withActive(null));
+    expect(await screen.findByText("Aún no tienes ninguna mudanza. Crea la primera con el formulario de arriba.")).toBeInTheDocument();
+    expect(screen.getByRole("form", { name: "Crear una mudanza" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 2, name: "Nueva mudanza" })).toBeInTheDocument();
+    expect(screen.getByLabelText("Nombre")).toBeInTheDocument();
+    expect(screen.getByLabelText("Fecha (opcional)")).toBeInTheDocument();
+  });
+
+  it("error de la lista: aviso con «Reintentar», sin perder el formulario", async () => {
+    server.use(http.get(`${API}/moves`, () => HttpResponse.json(errorBody("RATE_LIMITED"), { status: 429 })));
+    renderPrivate(withActive(null));
+    expect(await screen.findByRole("button", { name: "Reintentar" })).toBeInTheDocument();
+    expect(screen.getByRole("form", { name: "Crear una mudanza" })).toBeInTheDocument();
+  });
+
+  it("el icono y la imagen de «Nueva mudanza» son decorativos: sin <img> ni style, y un único h1", async () => {
+    const { container } = renderPrivate(withActive(null));
+    await screen.findByRole("link", { name: "Mudanza a Madrid" });
+    expect(container.querySelector(".boxes-art")).toHaveAttribute("aria-hidden", "true");
+    expect(container.querySelectorAll("[style]")).toHaveLength(0);
     expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
     expect(await seriousViolations(container)).toEqual([]);
   });

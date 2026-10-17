@@ -49,7 +49,7 @@ for (const width of [360, 768, 1280]) {
 
       await page.goto("/moves");
       await expect(page.getByRole("heading", { level: 1, name: "Mis mudanzas" })).toBeVisible();
-      await expect(page.getByRole("link", { name: "Piso composición" })).toBeVisible();
+      await expect(page.getByRole("link", { name: "Piso composición", exact: true })).toBeVisible();
       await expect(page.getByRole("main").getByText("Mudanza activa")).toBeVisible();
       await noHorizontalScroll(page, "/moves");
       expect(await seriousViolations(page), "/moves").toEqual([]);

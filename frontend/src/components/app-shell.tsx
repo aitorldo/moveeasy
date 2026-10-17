@@ -214,7 +214,9 @@ export function AppShell({ children }: { children: ReactNode }) {
                 : "relative mx-auto max-w-4xl px-4 py-6 outline-none"
           }
         >
-          {sidebar && !fluid ? <div className="mx-auto max-w-4xl">{children}</div> : children}
+          {/* El contenedor es siempre el mismo elemento (solo cambia su clase): si apareciera y desapareciera al pasar de una
+              pantalla ancha a una de lectura, React remontaría el marco de los pasos y se perdería el foco al h1 (R10.5) */}
+          {sidebar ? <div className={fluid ? undefined : "mx-auto max-w-4xl"}>{children}</div> : children}
         </main>
       </div>
       {sidebar ? <BottomNav moveId={shellMoveId} /> : null}

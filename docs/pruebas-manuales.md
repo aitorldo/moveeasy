@@ -2310,6 +2310,24 @@ Después: `REGISTRATION_MODE=open`, reinicia, comprueba el log y `/config/public
 - **Verificado por el autor:** **Pendiente de ejecución por el autor.**
 - ☐ OK  ☐ KO  Notas: ______
 
+#### PM-AM01 · Mis mudanzas en escritorio: composición, ancho fluido y comparación con la imagen objetivo
+- **Valida:** spec 14f §3, §10. **Pasos:** 1. A 1920 y 1280 px abre `/moves` con 0, 1, 3 y 5 mudanzas y compáralo con `14f-mis-mudanzas-objetivo.png`. 2. Mira el ancho (sin tope de 896 px), la tarjeta «Nueva mudanza» (caja de cartón, Nombre, Fecha con icono y «Crear mudanza»), el icono redondo de cada mudanza, la píldora de la activa y los botones «Abrir», «Renombrar» y «Borrar». 3. Con una mudanza sin fecha y con un nombre de 80 caracteres y otro con HTML (`<img src=x onerror=alert(1)>`).
+- **Esperado:** el contenido ocupa todo el ancho a la derecha de la barra lateral; el nombre largo se trunca sin romper la fila y el HTML se ve como texto, sin imagen; «Sin fecha» con el icono de calendario. **Diferencias conocidas con la imagen:** no hay subtítulo, la píldora dice «Mudanza activa» (texto actual), la fecha lleva el prefijo «Fecha:» y es larga (formato actual).
+- **Verificado por el autor:** **Pendiente de ejecución por el autor.**
+- ☐ OK  ☐ KO  Notas: ______
+
+#### PM-AM02 · Mis mudanzas: crear, renombrar, abrir, borrar y límite de 5
+- **Valida:** spec 14f §1, §4. **Pasos:** 1. Crea una mudanza (con y sin fecha, y con un nombre vacío). 2. Renombra una y cierra el diálogo con Esc. 3. Pulsa el nombre y «Abrir» de una mudanza. 4. Borra una: cancela y confirma. 5. Crea hasta 5 mudanzas y un intento más. 6. Con teclado, recorre el formulario y las acciones de cada fila, y con lector de pantalla escucha sus nombres.
+- **Esperado:** tras crear, aterriza en «Datos de la mudanza» (spec 13); el nombre y «Abrir» llevan al mismo sitio; tras renombrar o borrar el foco vuelve al botón o al lugar de antes; el sexto intento muestra el aviso de límite y la lista no cambia; los botones se anuncian como «Abrir {nombre}», «Renombrar la mudanza {nombre}» y «Borrar la mudanza {nombre}».
+- **Verificado por el autor:** **Pendiente de ejecución por el autor.**
+- ☐ OK  ☐ KO  Notas: ______
+
+#### PM-AM03 · Mis mudanzas en tablet y móvil, estados y errores
+- **Valida:** spec 14f §5, §6, §9. **Pasos:** 1. A 768, 390 y 360 px abre `/moves` con varias mudanzas; prueba el zoom al 200 %. 2. Baja hasta el final con la navegación inferior y el lanzador del asistente. 3. Simula 429 y error de red (DevTools) y recarga; prueba el estado vacío.
+- **Esperado:** a 768 px el Nombre ocupa una fila y Fecha y botón la siguiente; a 360 px una sola columna con la imagen oculta, y en cada mudanza «Abrir» a ancho completo y «Renombrar» y «Borrar» debajo en dos columnas; sin scroll horizontal y nada tapado; con error, el aviso con «Reintentar» y el formulario sigue visible; el estado vacío muestra la ilustración y el texto actual.
+- **Verificado por el autor:** **Pendiente de ejecución por el autor.**
+- ☐ OK  ☐ KO  Notas: ______
+
 ## 5. Registro de resultados y hallazgos
 
 ### 5.1 Plantilla de registro (copia esta tabla en tu informe)

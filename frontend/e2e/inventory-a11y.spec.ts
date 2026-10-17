@@ -60,7 +60,7 @@ test.describe("accesibilidad de las pantallas nuevas (spec 06, CA-16)", () => {
     await page.keyboard.press("Enter"); // envía el formulario
     await expect(page).toHaveURL(/\/moves\/[^/]+\/details$/); // AC-03 (spec 13): aterriza en el primer paso
     await page.goto("/moves");
-    await expect(page.getByRole("link", { name: "Mudanza por teclado" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Mudanza por teclado", exact: true })).toBeVisible();
 
     const rename = page.getByRole("button", { name: "Renombrar la mudanza Mudanza por teclado" });
     await rename.focus();
@@ -82,7 +82,7 @@ test.describe("accesibilidad de las pantallas nuevas (spec 06, CA-16)", () => {
     const confirm = page.getByRole("dialog", { name: "Borrar mudanza" });
     await expect(confirm.getByRole("button", { name: "Cancelar" })).toBeFocused(); // la opción segura
     await page.keyboard.press("Escape");
-    await expect(page.getByRole("link", { name: "Mudanza por teclado" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Mudanza por teclado", exact: true })).toBeVisible();
     await expect(del).toBeFocused();
   });
 });

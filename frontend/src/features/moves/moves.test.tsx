@@ -279,3 +279,31 @@ describe("renombrar y borrar", () => {
     expect(await seriousViolations(screen.getByRole("dialog"))).toEqual([]);
   });
 });
+
+describe("lista de mudanzas: presentación (spec 14e §3.5)", () => {
+  it("con mudanzas: tarjetas con nombre y fecha, Renombrar y Borrar, y sin <img> ni style", async () => {
+    const { container } = renderPrivate(<MovesPage />);
+    expect(await screen.findByRole("link", { name: "Mudanza a Madrid" })).toHaveAttribute("href", "/moves/m1");
+    expect(screen.getByRole("button", { name: "Renombrar la mudanza Trastero" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Borrar la mudanza Trastero" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Crear mudanza" })).toBeInTheDocument();
+    expect(container.querySelector("img")).toBeNull();
+    expect(container.querySelectorAll("[style]")).toHaveLength(0);
+  });
+
+  it("estado vacío: ilustración decorativa (fondo CSS), el texto y la acción actuales", async () => {
+    store = [];
+    const { container } = renderPrivate(<MovesPage />);
+    expect(await screen.findByText("Aún no tienes ninguna mudanza. Crea la primera con el formulario de arriba.")).toBeInTheDocument();
+    expect(container.querySelector(".empty-art")).toHaveAttribute("aria-hidden", "true");
+    expect(container.querySelector("img")).toBeNull();
+    expect(screen.getByRole("button", { name: "Crear mudanza" })).toBeInTheDocument();
+  });
+
+  it("un solo h1 y sin violaciones axe serious/critical", async () => {
+    const { container } = renderPrivate(<MovesPage />);
+    await screen.findByRole("link", { name: "Mudanza a Madrid" });
+    expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
+    expect(await seriousViolations(container)).toEqual([]);
+  });
+});

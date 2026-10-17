@@ -2286,6 +2286,24 @@ Después: `REGISTRATION_MODE=open`, reinicia, comprueba el log y `/config/public
 - **Verificado por el autor:** **Pendiente de ejecución por el autor.**
 - ☐ OK  ☐ KO  Notas: ______
 
+#### PM-AL01 · Inicio con mudanza: hero, pasos, resumen, siguiente acción y columna derecha
+- **Valida:** spec 14e §3.2, §3.3, AC «composición de la maqueta v3 sin funcionalidad ni textos no aprobados». **Pasos:** 1. Con una mudanza nueva (todo pendiente), otra a medias (con objetos por revisar), otra completada y una sin fecha, abre Inicio a 1280 y 1920 px. 2. Comprueba el hero (nombre, fecha, días restantes y «Continuar: …»), los 5 pasos, el resumen y la tarjeta «Siguiente acción recomendada». 3. Pulsa «Ver objetos» y «Ver objetos pendientes», y cada paso. 4. Mira la columna derecha (cuota y «Otras mudanzas»).
+- **Esperado:** el texto del hero nunca queda encima de la ilustración; el paso recomendado dice «En curso» y coincide con el botón «Continuar»; el resumen solo trae datos que la app tiene (sin desglose de cajas por tamaño); la tarjeta «Siguiente acción recomendada» solo aparece con objetos por revisar y sin ellas no se inventa otra recomendación; «Ver objetos» lleva a Habitaciones. No hay campana, saludo con nombre, «Ver todos los pasos», «Gestionar fotos» ni tarjeta del asistente.
+- **Verificado por el autor:** **Pendiente de ejecución por el autor.**
+- ☐ OK  ☐ KO  Notas: ______
+
+#### PM-AL02 · Inicio en móvil y tablet
+- **Valida:** spec 14e §3.4. **Pasos:** 1. A 360, 390 y 768 px abre Inicio. 2. Baja hasta el final con la navegación inferior y el lanzador del asistente. 3. Prueba el zoom al 200 % y el texto ampliado.
+- **Esperado:** una columna en este orden: hero compacto (botón a ancho completo e ilustración como banda inferior), «Tu mudanza en 5 pasos» como filas de al menos 56 px (la del paso en curso resaltada), resumen en rejilla de 2 columnas, siguiente acción, cuota y otras mudanzas; sin scroll horizontal; nada queda tapado por la navegación inferior ni por el lanzador.
+- **Verificado por el autor:** **Pendiente de ejecución por el autor.**
+- ☐ OK  ☐ KO  Notas: ______
+
+#### PM-AL03 · Mis mudanzas, estado vacío, errores y sin mudanza activa
+- **Valida:** spec 14e §3.5, §3.6. **Pasos:** 1. Abre `/moves` con varias mudanzas: crea, renombra y borra una. 2. Sin mudanzas, abre `/moves` y Inicio. 3. En DevTools bloquea `…/budget` y `…/packing-plan` y recarga Inicio. 4. Con una mudanza sin fecha y una con fecha pasada, mira el hero.
+- **Esperado:** cada mudanza es una tarjeta con nombre, fecha y la píldora «Mudanza activa» en la activa; el estado vacío muestra la ilustración con el texto y la acción actuales; Inicio sin mudanzas conserva el tutorial; con bloques caídos, cada uno muestra su estado local («No disponible» con «Reintentar») y el resto de Inicio sigue; sin fecha dice «Sin fecha» y con fecha pasada «Fecha pasada», nunca días negativos.
+- **Verificado por el autor:** **Pendiente de ejecución por el autor.**
+- ☐ OK  ☐ KO  Notas: ______
+
 ## 5. Registro de resultados y hallazgos
 
 ### 5.1 Plantilla de registro (copia esta tabla en tu informe)

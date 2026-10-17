@@ -2304,6 +2304,12 @@ Después: `REGISTRATION_MODE=open`, reinicia, comprueba el log y `/config/public
 - **Verificado por el autor:** **Pendiente de ejecución por el autor.**
 - ☐ OK  ☐ KO  Notas: ______
 
+#### PM-AL04 · Inicio en escritorio ancho: 1024, 1280, 1920 y 2560 px
+- **Valida:** spec 14e §3.2 (ajuste web de la maqueta B). **Pasos:** 1. Con una mudanza activa abre Inicio a 1024, 1280, 1440, 1920 y 2560 px de ancho de ventana. 2. Comprueba el hero, los 5 pasos, el resumen y la columna derecha. 3. Repite con 0 objetos por revisar, con objetos por revisar, sin «otras mudanzas» y sin mudanzas (tutorial). 4. Abre Habitaciones, Cajas, Presupuesto, Planificador, Cuenta y Mis mudanzas a 1920 px.
+- **Esperado:** el contenido ocupa todo el ancho a la derecha de la barra lateral; los 5 pasos van en una sola fila y las 4 tarjetas de resumen también, sin scroll horizontal a ningún ancho; a partir de 1280 px la cuota («Análisis de fotos de hoy») y «Otras mudanzas» quedan en una columna de 320 px junto a «Tu mudanza en 5 pasos», y entre 1024 y 1279 px debajo de la columna principal; con objetos por revisar, «Progreso del planificador» aparece como «Siguiente acción recomendada» con una sola barra; con 0, en forma compacta con «Ir al planificador»; sin «otras mudanzas» la columna derecha solo lleva la cuota. El hero no amplía la ilustración. Las pantallas de los pasos, Mis mudanzas y Cuenta (720 px) mantienen su ancho de lectura.
+- **Verificado por el autor:** **Pendiente de ejecución por el autor.**
+- ☐ OK  ☐ KO  Notas: ______
+
 ## 5. Registro de resultados y hallazgos
 
 ### 5.1 Plantilla de registro (copia esta tabla en tu informe)

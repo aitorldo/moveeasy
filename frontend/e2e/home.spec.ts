@@ -60,7 +60,8 @@ for (const vp of [
       await expect(card).toBeVisible();
       await expect(card.getByText(/^\d+ cajas?$/)).toBeVisible();
       await expect(card.getByText("Sin fecha")).toBeVisible();
-      await expect(card.getByText("Pendiente", { exact: true })).toHaveCount(2); // presupuesto y checklist aún sin crear
+      // presupuesto y checklist aún sin crear (spec 14e: los pasos también dicen «Pendiente», por eso se acota al resumen)
+      await expect(card.getByRole("region", { name: "Resumen de la mudanza" }).getByText("Pendiente", { exact: true })).toHaveCount(2);
       const cta = page.getByRole("link", { name: "Continuar: Datos de la mudanza" });
       await expect(cta).toBeVisible();
       await expect(cta).toHaveAttribute("href", `/moves/${moveId}/details`);

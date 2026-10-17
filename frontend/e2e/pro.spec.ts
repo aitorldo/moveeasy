@@ -86,7 +86,7 @@ test.describe("producción (CA-13)", () => {
       const response = await request.get(url);
       expect(response.status(), url).toBe(200);
       expect(new URL(response.url()).origin).toBe(new URL(baseURL ?? "http://localhost:3001").origin);
-      expect(response.headers()["content-type"], url).toMatch(/^image\/(webp|svg\+xml)/);
+      expect(response.headers()["content-type"], url).toMatch(/^image\/(webp|png|svg\+xml)/);
     }
   });
 

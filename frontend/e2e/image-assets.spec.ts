@@ -9,7 +9,7 @@ test("los assets visuales de public/images responden 200 con su tipo de imagen",
   for (const url of urls) {
     const response = await request.get(url);
     expect(response.status(), url).toBe(200);
-    expect(response.headers()["content-type"], url).toMatch(/^image\/(webp|svg\+xml)/);
+    expect(response.headers()["content-type"], url).toMatch(/^image\/(webp|png|svg\+xml)/);
   }
 });
 

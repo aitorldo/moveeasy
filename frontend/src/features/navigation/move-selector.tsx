@@ -58,14 +58,14 @@ export function MoveSelector({
       <button
         type="button"
         onClick={onOpen}
-        className="min-h-11 rounded border border-slate-600 px-3 py-2 text-sm font-medium text-slate-900 hover:bg-slate-100"
+        className="min-h-11 rounded border border-slate-600 px-3 py-2 text-sm font-medium text-slate-900 hover:bg-slate-100 lg:border-white/40 lg:text-white lg:hover:bg-white/10"
       >
         Reintentar mudanzas
       </button>
     );
   }
   if (moves === null) {
-    return <span className="min-h-11 px-3 py-2 text-sm text-slate-700">Cargando mudanzas…</span>;
+    return <span className="min-h-11 px-3 py-2 text-sm text-slate-700 lg:text-blue-100">Cargando mudanzas…</span>;
   }
   if (moves.length === 0) {
     return (

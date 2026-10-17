@@ -77,7 +77,7 @@ export function AccountPage() {
   const [deleting, setDeleting] = useState(false);
 
   return (
-    <div className="space-y-6">
+    <div className="mx-auto max-w-[720px] space-y-6">
       <h1 className="text-2xl font-bold">Cuenta</h1>
       <ProfileGate>
         {(profile) => (

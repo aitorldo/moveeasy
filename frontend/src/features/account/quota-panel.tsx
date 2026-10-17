@@ -1,3 +1,4 @@
+import { Icon } from "@/components/ui/icons";
 import { messageFor } from "@/lib/api/errors";
 import type { components } from "@/lib/api/schema";
 
@@ -18,18 +19,21 @@ export function QuotaPanel({ quota }: { quota: Quota }) {
   if (quota.limit === 0) {
     // Límite efectivo 0 (modo emergencia o bloqueo individual): no es una cuota agotada
     return (
-      <section aria-labelledby="cuota-titulo" className="space-y-2 rounded border border-slate-300 bg-white p-4">
+      <section aria-labelledby="cuota-titulo" className="space-y-2 rounded-[18px] border border-slate-200 bg-white p-5 shadow-sm">
         <h2 id="cuota-titulo" className="font-semibold">
-          Cuota diaria de análisis
+          Análisis de fotos de hoy
         </h2>
         <p>{messageFor("ANALYSIS_NOT_ENABLED")}.</p>
       </section>
     );
   }
   return (
-    <section aria-labelledby="cuota-titulo" className="space-y-2 rounded border border-slate-300 bg-white p-4">
-      <h2 id="cuota-titulo" className="font-semibold">
-        Cuota diaria de análisis
+    <section aria-labelledby="cuota-titulo" className="space-y-2 rounded-[18px] border border-slate-200 bg-white p-5 shadow-sm">
+      <h2 id="cuota-titulo" className="flex items-center gap-2 font-extrabold text-blue-950">
+        <span aria-hidden="true" className="flex h-9 w-9 items-center justify-center rounded-full bg-blue-100 text-blue-900">
+          <Icon name="camera" className="h-[18px] w-[18px]" />
+        </span>
+        Análisis de fotos de hoy
       </h2>
       <p>
         <strong>

@@ -226,13 +226,13 @@ describe("Inicio con mudanza activa (AC-14, R5.4)", () => {
   it("R5.4: solo con la última mudanza válida; también se muestra la cuota", async () => {
     mount();
     await screen.findByRole("region", { name: "Piso Madrid" });
-    expect(await screen.findByRole("region", { name: "Cuota diaria de análisis" })).toBeInTheDocument();
+    expect(await screen.findByRole("region", { name: "Análisis de fotos de hoy" })).toBeInTheDocument();
   });
 
   it("la cuota va DESPUÉS de la tarjeta en el DOM (móvil: bajo la tarjeta; escritorio: lateral por CSS)", async () => {
     mount();
     const card = await screen.findByRole("region", { name: "Piso Madrid" });
-    const quota = await screen.findByRole("region", { name: "Cuota diaria de análisis" });
+    const quota = await screen.findByRole("region", { name: "Análisis de fotos de hoy" });
     expect(card.compareDocumentPosition(quota) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 });
@@ -484,9 +484,10 @@ describe("textos y estados (CL6, CL10, A03, accesibilidad)", () => {
   it("objetivos táctiles ≥ 44 px (CTA, Reintentar, enlaces de otras mudanzas)", async () => {
     mount();
     const cta = await screen.findByRole("link", { name: /Continuar:/ });
-    expect(cta).toHaveClass("min-h-11");
+    // Spec 14e: el CTA mide 48 px y las filas de «Otras mudanzas» 56 px (siguen siendo ≥ 44 px)
+    expect(cta.className).toMatch(/(^|\s)min-h-(11|12|14)(\s|$)/);
     const others = await screen.findByRole("list", { name: "Otras mudanzas" });
-    for (const link of within(others).getAllByRole("link")) expect(link).toHaveClass("min-h-11");
+    for (const link of within(others).getAllByRole("link")) expect(link.className).toMatch(/(^|\s)min-h-(11|12|14)(\s|$)/);
   });
 
   it("sin violaciones axe serious/critical (resumen completo y error del listado)", async () => {
@@ -555,5 +556,129 @@ describe("Inicio: perfil y enlaces retirados (RN-14, AC-02 fase B)", () => {
     expect(await screen.findByRole("region", { name: "Piso Madrid" })).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: /reintentar/i }));
     expect(await screen.findByText("ana@example.com")).toBeInTheDocument();
+  });
+});
+
+describe("composición de Inicio (spec 14e)", () => {
+  beforeEach(() => localStorage.setItem(LAST_MOVE_KEY, A));
+  const card = () => screen.findByRole("region", { name: "Piso Madrid" });
+
+  it("hero con la mudanza, la fecha y los días, y el único CTA «Continuar: {paso}»", async () => {
+    mount();
+    const region = await card();
+    expect(within(region).getByRole("heading", { level: 2, name: "Piso Madrid" })).toBeInTheDocument();
+    expect(within(region).getByText("Mudanza activa")).toBeInTheDocument();
+    expect(await within(region).findByText("1 de diciembre de 2099")).toBeInTheDocument();
+    expect(within(region).getAllByRole("link", { name: /Continuar:/ })).toHaveLength(1);
+    expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
+  });
+
+  it("«Tu mudanza en 5 pasos»: 5 enlaces a sus rutas, con el estado en texto y uno «En curso» (el recomendado)", async () => {
+    mount();
+    const region = await card();
+    const steps = within(await within(region).findByRole("region", { name: "Tu mudanza en 5 pasos" }));
+    await waitFor(() => expect(steps.getAllByRole("link")[1]).toHaveTextContent(/Completado|En curso|Pendiente|Falta/));
+    const links = steps.getAllByRole("link");
+    expect(links.map((l) => l.getAttribute("href"))).toEqual(["details", "rooms", "packing", "budget", "planner"].map((s) => `/moves/${A}/${s}`));
+    expect(links.filter((l) => /En curso/.test(l.textContent ?? ""))).toHaveLength(1);
+    for (const link of links) expect(link.className).toMatch(/min-h-14|lg:min-h-0/);
+  });
+
+  it("«Resumen de la mudanza» con los datos actuales y sin desglose de cajas por tamaño (la app no lo tiene)", async () => {
+    mount();
+    const summary = within(await screen.findByRole("region", { name: "Resumen de la mudanza" }));
+    expect(await summary.findByText("12.40 m³")).toBeInTheDocument();
+    expect(summary.getByText("2 objetos pendientes de revisión")).toBeInTheDocument();
+    expect(summary.getByText("12 cajas")).toBeInTheDocument();
+    expect(summary.queryByText(/gr\.|med\.|peq\./)).toBeNull();
+    expect(summary.getByRole("link", { name: /Ver objetos/ })).toHaveAttribute("href", `/moves/${A}/rooms`);
+  });
+
+  it("«Siguiente acción recomendada» solo con objetos por revisar: contador real, % del checklist y por qué importa", async () => {
+    mount();
+    const next = within(await screen.findByRole("region", { name: "Revisa los objetos pendientes" }));
+    expect(next.getByText("Siguiente acción recomendada")).toBeInTheDocument();
+    expect(next.getByText("Tienes 2 objetos pendientes de revisión.")).toBeInTheDocument();
+    expect(next.getByText("Progreso del planificador")).toBeInTheDocument();
+    expect(await next.findByText("25 %")).toBeInTheDocument();
+    expect(next.getByText("5 de 20 tareas")).toBeInTheDocument();
+    expect(next.getByRole("progressbar", { name: "Progreso del checklist" })).toHaveAttribute("aria-valuenow", "25");
+    expect(next.getByRole("link", { name: "Ver objetos pendientes" })).toHaveAttribute("href", `/moves/${A}/rooms`);
+    expect(next.getByText("¿Por qué es importante?")).toBeInTheDocument();
+    expect(screen.getAllByRole("progressbar", { name: "Progreso del checklist" })).toHaveLength(1); // una sola barra: sin duplicar el progreso
+  });
+
+  it("con 0 objetos por revisar el progreso toma la forma compacta, con la barra y un enlace al Planificador", async () => {
+    world.move = detail({ pending_review: 0 });
+    mount();
+    const progress = within(await screen.findByRole("region", { name: "Progreso del planificador" }));
+    expect(await progress.findByText("25 %")).toBeInTheDocument();
+    expect(progress.getByText("5 de 20 tareas")).toBeInTheDocument();
+    expect(progress.getByRole("link", { name: "Ir al planificador" })).toHaveAttribute("href", `/moves/${A}/planner`);
+    expect(screen.getAllByRole("progressbar", { name: "Progreso del checklist" })).toHaveLength(1);
+    expect(screen.queryByText("¿Por qué es importante?")).toBeNull();
+  });
+
+  it("sin planificador el progreso dice «Pendiente» (en las dos formas) y no hay barra", async () => {
+    world.progress = noPlanner;
+    mount();
+    const next = within(await screen.findByRole("region", { name: "Revisa los objetos pendientes" }));
+    await waitFor(() => expect(next.getByText("Pendiente")).toBeInTheDocument());
+    expect(screen.queryByRole("progressbar", { name: "Progreso del checklist" })).toBeNull();
+  });
+
+  it("el resumen son 4 tarjetas (el checklist ya no es una tarjeta del resumen)", async () => {
+    mount();
+    const summary = within(await screen.findByRole("region", { name: "Resumen de la mudanza" }));
+    await summary.findByText("12.40 m³");
+    expect(summary.getAllByRole("listitem")).toHaveLength(4);
+    expect(summary.queryByText("Checklist")).toBeNull();
+    expect(summary.queryByRole("progressbar")).toBeNull();
+  });
+
+  it("sin objetos por revisar la tarjeta no se renderiza (no se inventa otra recomendación) y no desaparece «Revisión»", async () => {
+    world.move = detail({ pending_review: 0 });
+    mount();
+    await card();
+    expect(await screen.findByText("Sin objetos pendientes de revisión")).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Revisa los objetos pendientes" })).toBeNull();
+    expect(screen.queryByRole("link", { name: /Ver objetos/ })).toBeNull();
+  });
+
+  it("con 1 objeto el texto va en singular", async () => {
+    world.move = detail({ pending_review: 1 });
+    mount();
+    expect(await screen.findByText("Tienes 1 objeto pendiente de revisión.")).toBeInTheDocument();
+  });
+
+  it("columna derecha: cuota y «Otras mudanzas» después del resumen en el DOM; sin bloques inventados", async () => {
+    mount();
+    const region = await card();
+    const quota = await screen.findByRole("region", { name: "Análisis de fotos de hoy" });
+    const others = await screen.findByRole("region", { name: "Otras mudanzas" });
+    expect(region.contains(quota) && region.contains(others)).toBe(true);
+    const summary = screen.getByRole("region", { name: "Resumen de la mudanza" });
+    expect(summary.compareDocumentPosition(quota) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    for (const absent of [/campana/i, /Ver todos los pasos/i, /Gestionar fotos/i, /¿Necesitas ayuda\?/i, /Aquí tienes un resumen/i]) {
+      expect(screen.queryByText(absent)).toBeNull();
+    }
+  });
+
+  it("sin ningún <img> en Inicio (las ilustraciones son fondos CSS decorativos)", async () => {
+    const { container } = mount();
+    await card();
+    expect(container.querySelector("img")).toBeNull();
+    expect(container.querySelectorAll("[style]")).toHaveLength(0);
+    expect(container.querySelectorAll(".hero-art, .next-art").length).toBeGreaterThan(0);
+  });
+
+  it("un bloque que falla muestra su estado local y no rompe el resto de la composición", async () => {
+    world.budget = () => HttpResponse.json(errorBody("SERVICE_UNAVAILABLE"), { status: 503 });
+    mount();
+    const region = await card();
+    await waitFor(() => expect(within(region).getByText("No disponible")).toBeInTheDocument());
+    expect(within(region).getByRole("region", { name: "Tu mudanza en 5 pasos" })).toBeInTheDocument();
+    expect(within(region).getByText("12 cajas")).toBeInTheDocument();
+    expect(within(region).getByRole("button", { name: "Reintentar" })).toBeInTheDocument();
   });
 });

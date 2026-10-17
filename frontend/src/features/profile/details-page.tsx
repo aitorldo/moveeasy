@@ -282,13 +282,18 @@ function DetailsFormView({
       </Card>
 
       <Alert>{summary}</Alert>
-      <div className="flex flex-wrap items-center gap-3">
-        <SubmitButton pending={pending}>{pending ? PROFILE_MESSAGES.saving : "Guardar"}</SubmitButton>
+      {/* Barra de guardado: estática al final del formulario (no sticky) */}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-[18px] border border-slate-200 bg-white p-4 shadow-sm lg:px-6 [&_button[type=submit]]:min-h-12 [&_button[type=submit]]:w-full [&_button[type=submit]]:rounded-xl [&_button[type=submit]]:px-8 [&_button[type=submit]]:font-bold sm:[&_button[type=submit]]:w-auto">
         {back ? (
-          <Link href={back.href} className="inline-flex min-h-11 items-center text-blue-900 underline">
+          <Link href={back.href} className="inline-flex min-h-11 items-center font-semibold text-blue-900 hover:underline">
             Volver a {back.label} sin guardar
           </Link>
-        ) : null}
+        ) : (
+          <span />
+        )}
+        <div className="w-full sm:w-auto">
+          <SubmitButton pending={pending}>{pending ? PROFILE_MESSAGES.saving : "Guardar"}</SubmitButton>
+        </div>
       </div>
     </form>
   );
@@ -307,16 +312,16 @@ export function DetailsPage({ moveId }: { moveId: string }) {
   if (profile === null) {
     if (flow.profileStatus === "error") {
       return (
-        <div role="alert" className="space-y-3">
-          <p className="font-medium text-red-800">No se han podido cargar los datos de la mudanza. Comprueba tu conexión.</p>
-          <button type="button" onClick={flow.reloadProfile} className="min-h-11 rounded bg-blue-800 px-4 py-2 font-medium text-white">
+        <div role="alert" className="space-y-3 rounded-2xl border border-danger bg-danger-soft p-5">
+          <p className="font-medium text-danger">No se han podido cargar los datos de la mudanza. Comprueba tu conexión.</p>
+          <button type="button" onClick={flow.reloadProfile} className="inline-flex min-h-11 items-center rounded-xl bg-blue-800 px-5 font-bold text-white hover:bg-blue-900">
             Reintentar
           </button>
         </div>
       );
     }
     return (
-      <p role="status" className="text-slate-700">
+      <p role="status" className="rounded-2xl border border-slate-200 bg-white p-5 text-slate-700">
         {PROFILE_MESSAGES.loading}
       </p>
     );
@@ -326,7 +331,7 @@ export function DetailsPage({ moveId }: { moveId: string }) {
     <div className="space-y-5">
       {back ? (
         <p>
-          <Link href={back.href} className="text-blue-900 underline">
+          <Link href={back.href} className="inline-flex min-h-11 items-center font-semibold text-blue-900 hover:underline">
             ← Volver a {back.label}
           </Link>
         </p>

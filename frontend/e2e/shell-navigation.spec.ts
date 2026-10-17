@@ -69,10 +69,13 @@ test.describe("escritorio 1280: barra lateral", () => {
     // el estado va como texto (no solo con color)
     await expect(steps.getByRole("link", { name: /Habitaciones/ })).toContainText(/Completado|En curso|Pendiente|Falta/);
 
-    // cambiar de mudanza desde el selector
+    // cambiar de mudanza desde el selector (R10.5: tras cambiar de paso el foco pasa al h1; esperarlo evita que
+    // llegue tarde y cierre el desplegable recién abierto)
+    await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
     await page.getByRole("button", { name: /^Mudanza activa:/ }).click();
     await page.getByRole("link", { name: /Piso dos/ }).click();
-    await expect(page).toHaveURL(new RegExp(`/moves/${second.moveId}`));
+    // /moves/{id} redirige al paso recomendado: se espera a él para que el redirect no pise la navegación siguiente
+    await expect(page).toHaveURL(new RegExp(`/moves/${second.moveId}/(details|rooms|packing|budget|planner)`));
 
     // Cuenta y Cerrar sesión
     await page.getByRole("navigation", { name: "Principal" }).getByRole("link", { name: "Cuenta" }).click();
@@ -106,7 +109,8 @@ test.describe("móvil 360: cabecera y navegación inferior", () => {
     const navBox = await bottom.boundingBox();
     const launcher = await page.getByRole("button", { name: "Abrir asistente" }).boundingBox();
     expect(launcher!.y + launcher!.height).toBeLessThanOrEqual(navBox!.y);
-    // paso 1 desde el selector (5 pestañas, no 6)
+    // paso 1 desde el selector (5 pestañas, no 6); se espera al foco en el h1 (R10.5) para que no cierre el desplegable
+    await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
     await page.getByRole("button", { name: /^Mudanza activa:/ }).click();
     await page.getByRole("list", { name: "Pasos de la mudanza activa" }).getByRole("link", { name: /Datos de la mudanza/ }).click();
     await expect(page).toHaveURL(new RegExp(`/moves/${moveId}/details`));

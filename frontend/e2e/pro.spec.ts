@@ -115,6 +115,9 @@ test.describe("producción (CA-13)", () => {
       if (pathname.endsWith("/users/me")) return json(route, { id: "u1", email: "ana@example.com", created_at: "2026-10-01T10:00:00Z", analysis_quota: { limit: 20, used: 3, resets_at: "2026-10-04T00:00:00Z" } });
       if (pathname.endsWith("/api/v1/moves")) return json(route, [{ id, name: "Piso Madrid", move_date: null, created_at: "2026-09-01T10:00:00Z", updated_at: "2026-09-02T10:00:00Z" }]);
       if (pathname.endsWith(`/api/v1/moves/${id}`)) return json(route, { id, name: "Piso Madrid", move_date: null, rooms: [{ id: "r1", name: "Salón", item_count: 2 }], total_volume_m3: "1.00", pending_review: 2 });
+      // «aún no existe» (404 esperado) del presupuesto guardado y del planificador: el flujo los trata como pendientes
+      if (pathname.endsWith("/budget/inputs")) return json(route, { error: { code: "BUDGET_INPUTS_NOT_FOUND", message: "x" } }, 404);
+      if (pathname.endsWith("/planner") || pathname.endsWith("/planner/progress")) return json(route, { error: { code: "PLANNER_NOT_FOUND", message: "x" } }, 404);
       return json(route, { error: { code: "NOT_FOUND", message: "x" } }, 404);
     });
     const violations: string[] = [];

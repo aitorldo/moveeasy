@@ -17,9 +17,9 @@ import { notifyMovesChanged } from "@/lib/navigation/moves-changed";
 import { dateOrNull, formatMoveDate, NAME_MESSAGES, validateName } from "@/lib/inventory/text";
 import { NameDialog } from "./name-dialog";
 
-// Presentación de la lista (spec 14e §3.5) sin tocar los componentes compartidos: campos y botón de 48 px
+// Presentación de «Nueva mudanza» y de la lista (spec 14f) sin tocar los componentes compartidos: campos y botón de 48 px
 const FORM_STYLE =
-  "space-y-3 rounded-[18px] border border-slate-200 bg-white p-5 shadow-sm [&_input]:min-h-12 [&_input]:rounded-xl [&_button[type=submit]]:min-h-12 [&_button[type=submit]]:rounded-xl [&_button[type=submit]]:px-6 [&_button[type=submit]]:font-bold";
+  "flex flex-col gap-4 rounded-[18px] border border-blue-200 bg-blue-100 p-5 sm:flex-row sm:items-center sm:gap-6 lg:px-6 [&_input]:min-h-12 [&_input]:rounded-xl [&_button[type=submit]]:min-h-12 [&_button[type=submit]]:rounded-xl [&_button[type=submit]]:px-6 [&_button[type=submit]]:font-bold";
 const ROW_BUTTON = "inline-flex min-h-11 items-center rounded-xl border px-4 py-1 text-sm font-semibold";
 
 const errorText = (e: unknown) => (e instanceof ApiError ? e.userMessage : GENERIC_MESSAGE);
@@ -97,24 +97,31 @@ export function MovesPage() {
       <h1 className="text-[1.75rem] font-extrabold leading-tight text-blue-950 lg:text-3xl">Mis mudanzas</h1>
       <LiveStatus message={status} />
 
-      <form
-        onSubmit={onCreate}
-        noValidate
-        aria-label="Crear una mudanza"
-        className={FORM_STYLE}
-      >
-        <h2 className="flex items-center gap-2 font-extrabold text-blue-950">
-          <Icon name="plus" className="h-5 w-5 text-blue-900" />
-          Nueva mudanza
-        </h2>
-        <div className="grid gap-3 sm:grid-cols-2">
-          <Field label="Nombre" name="name" data-help-id="move_name" inputRef={nameInput} maxLength={200} />
-          <Field label="Fecha (opcional)" name="move_date" data-help-id="move_date" type="date" inputRef={dateInput} />
+      <form onSubmit={onCreate} noValidate aria-label="Crear una mudanza" className={FORM_STYLE}>
+        <div aria-hidden="true" className="boxes-art hidden h-[111px] w-[130px] shrink-0 sm:block" />
+        <div className="min-w-0 flex-1 space-y-3">
+          <h2 className="text-lg font-extrabold text-blue-950">Nueva mudanza</h2>
+          <div className="grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_auto]">
+            <div className="sm:col-span-2 lg:col-span-1">
+              <Field label="Nombre" name="name" data-help-id="move_name" inputRef={nameInput} maxLength={200} />
+            </div>
+            <div className="relative [&_input]:pl-10">
+              <Field label="Fecha (opcional)" name="move_date" data-help-id="move_date" type="date" inputRef={dateInput} />
+              <Icon name="calendar" className="pointer-events-none absolute bottom-3.5 left-3 h-5 w-5 text-slate-600" />
+            </div>
+            <SubmitButton pending={creating}>
+              {creating ? (
+                "Creando…"
+              ) : (
+                <span className="inline-flex items-center gap-2">
+                  <Icon name="plus" className="h-5 w-5" />
+                  Crear mudanza
+                </span>
+              )}
+            </SubmitButton>
+          </div>
+          <Alert>{createError}</Alert>
         </div>
-        <Alert>{createError}</Alert>
-        <SubmitButton pending={creating}>
-          {creating ? "Creando…" : "Crear mudanza"}
-        </SubmitButton>
       </form>
 
       <section aria-labelledby="lista-titulo" className="space-y-3">

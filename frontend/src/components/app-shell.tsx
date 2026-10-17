@@ -39,9 +39,9 @@ export function AppShell({ children }: { children: ReactNode }) {
   const immersive = pathname === "/login";
   // Shell autenticado (spec 14d): en ≥ 1024 px la cabecera es una barra lateral
   const sidebar = authenticated && !immersive;
-  // Inicio ocupa todo el ancho del contenedor fluido; el resto de pantallas conservan su ancho interior de lectura
+  // Inicio y Mis mudanzas ocupan todo el ancho del contenedor fluido; el resto de pantallas conservan su ancho interior de lectura
   // (una columna de formularios, tablas y tarjetas, ≈ 896 px y centrada) para no romper su maquetación
-  const fluid = pathname === "/";
+  const fluid = pathname === "/" || pathname === "/moves";
   const urlMoveId = parseRoute(pathname).moveId;
   // Mudanza activa «pegajosa»: al cambiar de ruta la lista se revalida y `nav.active` queda un instante en null. Sin
   // esto la barra lateral parpadearía y el flujo se descartaría y volvería a pedir al volver a Inicio (spec 14d §2.3).

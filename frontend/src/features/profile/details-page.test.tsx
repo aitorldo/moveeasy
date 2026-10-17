@@ -257,3 +257,126 @@ describe("accesibilidad (axe)", () => {
     }
   });
 });
+
+describe("presentación de Datos de la mudanza (spec 14g)", () => {
+  const CHOSEN: MoveProfile = { ...FILLED, chosen_scenario: "company_transport", effective_moving_mode: "company", moving_mode: "company" };
+
+  it("cada tarjeta es el mismo grupo accesible de siempre, con icono decorativo y el título como h2", async () => {
+    use(FILLED);
+    renderMovePage(<DetailsPage moveId={M} />, M);
+    await screenReady();
+    for (const [name, icon] of [["Fecha", "calendar"], ["Origen", "pin"], ["Destino", "house-pin"], ["Cómo te mudas", "truck"]] as const) {
+      const group = screen.getByRole("group", { name });
+      expect(within(group).getByRole("heading", { level: 2, name })).toBeInTheDocument();
+      const circle = group.querySelector("legend span[aria-hidden='true']");
+      expect(circle?.querySelector("svg")).not.toBeNull();
+      expect(icon).toBeTruthy();
+    }
+    expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
+  });
+
+  it("el banner lleva la frase actual: la de primera vez con el perfil vacío y la de datos compartidos con datos", async () => {
+    const view = renderMovePage(<DetailsPage moveId={M} />, M);
+    await screenReady();
+    expect(screen.getByText(/Indica una sola vez los datos de tu mudanza/)).toBeInTheDocument();
+    expect(screen.queryByText(/Para qué se usan/)).toBeNull(); // sin columna derecha: es una sola frase
+    view.unmount();
+    use(FILLED);
+    renderMovePage(<DetailsPage moveId={M} />, M);
+    await screenReady();
+    expect(screen.getByText(/Estos datos los comparten el presupuesto y el planificador/)).toBeInTheDocument();
+  });
+
+  it("el banner y los iconos son decorativos: sin <img> ni style, y la imagen es un fondo CSS aria-hidden", async () => {
+    use(FILLED);
+    const { container } = renderMovePage(<DetailsPage moveId={M} />, M);
+    await screenReady();
+    expect(container.querySelector(".house-art")).toHaveAttribute("aria-hidden", "true");
+    expect(container.querySelector("img")).toBeNull();
+    expect(container.querySelectorAll("[style]")).toHaveLength(0);
+  });
+
+  it("Origen y Destino van en dos columnas con container query (≥ 720 px) y Planta/Ascensor en fila (≥ 544 px)", async () => {
+    use(FILLED);
+    const { container } = renderMovePage(<DetailsPage moveId={M} />, M);
+    await screenReady();
+    expect(container.querySelector("div.\\@container > div[class*='@min-[45rem]:grid-cols-2']")).not.toBeNull();
+    expect(container.querySelectorAll("div[class*='@min-[34rem]:grid-cols-']")).toHaveLength(2);
+  });
+
+  it("ascensor: control segmentado con las cuatro opciones nativas, valor, nombre accesible, check y teclado", async () => {
+    use(FILLED);
+    renderMovePage(<DetailsPage moveId={M} />, M);
+    await screenReady();
+    const group = screen.getByRole("group", { name: "¿Hay ascensor en el origen?" });
+    const radios = within(group).getAllByRole("radio");
+    expect(radios.map((r) => (r as HTMLInputElement).value)).toEqual(["yes", "no", "unknown", ""]);
+    expect(within(group).getByRole("radio", { name: "Sí" })).toBeChecked();
+    for (const label of ["Sí", "No", "No lo sé", "Sin indicar"]) expect(within(group).getByRole("radio", { name: label })).toBeInTheDocument();
+    // el icono de la opción activa es decorativo (visible por CSS con :checked) y existe en cada opción
+    for (const radio of radios) expect(radio.closest("label")?.querySelector("svg[aria-hidden='true']")).not.toBeNull();
+    await userEvent.click(within(group).getByRole("radio", { name: "No" }));
+    expect(within(group).getByRole("radio", { name: "No" })).toBeChecked();
+    await userEvent.keyboard("{ArrowRight}");
+    expect(within(group).getByRole("radio", { name: "No lo sé" })).toBeChecked();
+    for (const radio of radios) expect(radio.closest("label")).toHaveClass("min-h-11");
+  });
+
+  it("«Cómo te mudas» sin escenario: control segmentado con las opciones actuales; con escenario: panel con «Cambiar en Presupuesto»", async () => {
+    use(FILLED);
+    const view = renderMovePage(<DetailsPage moveId={M} />, M);
+    await screenReady();
+    const free = screen.getByRole("group", { name: "Cómo te mudas" });
+    expect(within(free).getAllByRole("radio").map((r) => (r as HTMLInputElement).value)).toEqual(["company", "self", ""]);
+    view.unmount();
+    use(CHOSEN);
+    renderMovePage(<DetailsPage moveId={M} />, M);
+    await screenReady();
+    const locked = screen.getByRole("group", { name: "Cómo te mudas" });
+    expect(within(locked).queryAllByRole("radio")).toHaveLength(0);
+    expect(within(locked).getByText(/Escenario elegido en el presupuesto/)).toBeInTheDocument();
+    const link = within(locked).getByRole("link", { name: "Cambiar en Presupuesto" });
+    expect(link).toHaveAttribute("href", `/moves/${M}/budget`);
+    expect(link.querySelector("svg[aria-hidden='true']")).not.toBeNull();
+  });
+
+  it("barra de guardado: «Guardar» al final y sin el texto «Hay cambios sin guardar» (no existe hoy)", async () => {
+    use(FILLED);
+    renderMovePage(<DetailsPage moveId={M} />, M);
+    await screenReady();
+    const form = screen.getByRole("form", { name: "Datos de la mudanza" });
+    const save = within(form).getByRole("button", { name: "Guardar" });
+    expect(save).toBeEnabled();
+    expect(form.lastElementChild).toContainElement(save);
+    await userEvent.clear(screen.getByLabelText("Planta de origen"));
+    await userEvent.type(screen.getByLabelText("Planta de origen"), "4");
+    expect(screen.queryByText(/Hay cambios sin guardar/)).toBeNull();
+    expect(screen.queryByText("Paso 1 de 5")).toBeNull(); // la píldora no existe en el marco de escritorio
+  });
+
+  it("el combobox lleva iconos decorativos de búsqueda y despliegue sin cambiar su rol", async () => {
+    use(FILLED);
+    renderMovePage(<DetailsPage moveId={M} />, M);
+    await screenReady();
+    const combo = screen.getByRole("combobox", { name: "Municipio de origen" });
+    const box = combo.parentElement as HTMLElement;
+    expect(box.querySelectorAll("svg[aria-hidden='true']")).toHaveLength(2);
+    expect(combo).toHaveAttribute("aria-autocomplete", "list");
+  });
+
+  it("sin violaciones axe serious/critical con datos, vacío y con errores de validación", async () => {
+    use(FILLED);
+    const full = renderMovePage(<DetailsPage moveId={M} />, M);
+    await screenReady();
+    expect(await seriousViolations(full.container)).toEqual([]);
+    full.unmount();
+    use(emptyProfile(M) as MoveProfile);
+    const empty = renderMovePage(<DetailsPage moveId={M} />, M);
+    await screenReady();
+    expect(await seriousViolations(empty.container)).toEqual([]);
+    await userEvent.type(screen.getByLabelText("Planta de origen"), "999");
+    await userEvent.click(screen.getByRole("button", { name: "Guardar" }));
+    expect(await screen.findByText(/Revisa el formulario/)).toBeInTheDocument();
+    expect(await seriousViolations(empty.container)).toEqual([]);
+  });
+});

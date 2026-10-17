@@ -1,5 +1,6 @@
 /** Spec 14d: navegación del shell autenticado (barra lateral, navegación inferior y estados de pasos). */
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { useEffect } from "react";
 import { http, HttpResponse } from "msw";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
@@ -164,5 +165,38 @@ describe("navegación del shell: un solo nav por ancho y accesos (spec 14d §2.1
     await side();
     expect(screen.getAllByRole("main")).toHaveLength(1);
     expect(await seriousViolations(container)).toEqual([]);
+  });
+});
+
+describe("contenedor de página (spec 14g)", () => {
+  it("el contenido NO se remonta al pasar de una pantalla ancha (Datos) a una de lectura (Habitaciones): se conserva el foco al h1 (R10.5)", async () => {
+    let mounts = 0;
+    function Probe() {
+      useEffect(() => {
+        mounts++;
+      }, []);
+      return <h1>Contenido</h1>;
+    }
+    nav.pathname = `/moves/${A}/details`;
+    const app = createApp();
+    apps.push(app);
+    const tree = () => (
+      <AppProvider app={app}>
+        <NavigationGuardProvider>
+          <AppShell>
+            <Probe />
+          </AppShell>
+        </NavigationGuardProvider>
+      </AppProvider>
+    );
+    const view = render(tree());
+    await screen.findByRole("navigation", { name: "Secciones" });
+    const main = screen.getByRole("main");
+    expect(main).toHaveClass("mx-auto", "max-w-[2560px]"); // el propio <main> es fluido
+    const before = mounts;
+    nav.pathname = `/moves/${A}/rooms`;
+    view.rerender(tree());
+    expect(screen.getByRole("main").querySelector("h1")).toBeInTheDocument();
+    expect(mounts).toBe(before); // el mismo árbol: no hay remontaje
   });
 });

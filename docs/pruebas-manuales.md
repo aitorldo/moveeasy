@@ -2328,6 +2328,24 @@ Después: `REGISTRATION_MODE=open`, reinicia, comprueba el log y `/config/public
 - **Verificado por el autor:** **Pendiente de ejecución por el autor.**
 - ☐ OK  ☐ KO  Notas: ______
 
+#### PM-AN01 · Datos de la mudanza en escritorio: composición, ancho fluido y comparación con la imagen objetivo
+- **Valida:** spec 14g §3, §9. **Pasos:** 1. A 1920 y 1280 px abre el paso 1 de una mudanza nueva (vacía), de otra con datos y de otra con escenario elegido y compáralo con `14g-datos-mudanza-objetivo.png`. 2. Mira el banner con la casa, las tarjetas Fecha, Origen, Destino y Cómo te mudas con su icono, el combobox con lupa y flecha, el control segmentado del ascensor y la barra de guardado. 3. Con el escenario elegido, pulsa «Cambiar en Presupuesto».
+- **Esperado:** el contenido ocupa todo el ancho a la derecha de la barra lateral; Origen y Destino van lado a lado cuando la columna principal llega a 720 px; el chip de cuenta queda en la fila de las migas. **Diferencias conocidas con la imagen:** no hay píldora «Paso 1 de 5», columna «Para qué se usan», «Faltan N días» ni texto «Hay cambios sin guardar» (no existen hoy); el ascensor y el modo conservan todas sus opciones (Sí, No, No lo sé y Sin indicar; Con empresa, Por tu cuenta y Sin indicar); y siguen el selector de pasos y las acciones Anterior y Siguiente del marco.
+- **Verificado por el autor:** **Pendiente de ejecución por el autor.**
+- ☐ OK  ☐ KO  Notas: ______
+
+#### PM-AN02 · Datos de la mudanza: edición, guardado, avisos, teclado y errores
+- **Valida:** spec 14g §1, §4, §8. **Pasos:** 1. Cambia fecha, municipios, plantas y ascensores y pulsa «Guardar»; recarga. 2. Cambia algo y navega sin guardar (aviso). 3. Escribe una planta no válida y guarda (error por campo y resumen). 4. Recorre el combobox y el control segmentado solo con teclado (flechas). 5. Con lector de pantalla escucha los grupos, las etiquetas y la opción activa. 6. Simula 429 y un error de red (DevTools). 7. Con `?next=` abre desde el presupuesto y usa «Volver a … sin guardar».
+- **Esperado:** los datos se conservan al recargar; el guard avisa al navegar; el foco va al primer campo con error; el control segmentado se maneja con flechas y lector anuncia el grupo y la opción marcada; con 429 o error la pantalla sigue editable.
+- **Verificado por el autor:** **Pendiente de ejecución por el autor.**
+- ☐ OK  ☐ KO  Notas: ______
+
+#### PM-AN03 · Datos de la mudanza en tablet y móvil
+- **Valida:** spec 14g §5. **Pasos:** 1. A 768, 390 y 360 px abre el paso 1 y desplázate hasta el final; prueba el zoom al 200 %. 2. Mira la barra de guardado y la navegación inferior y el lanzador del asistente.
+- **Esperado:** una columna; Origen y Destino apilados; el banner sin imagen; Planta y Ascensor apilados y el control segmentado en dos columnas; «Guardar» a ancho completo; sin scroll horizontal y nada tapado.
+- **Verificado por el autor:** **Pendiente de ejecución por el autor.**
+- ☐ OK  ☐ KO  Notas: ______
+
 ## 5. Registro de resultados y hallazgos
 
 ### 5.1 Plantilla de registro (copia esta tabla en tu informe)

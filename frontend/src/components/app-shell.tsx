@@ -39,9 +39,9 @@ export function AppShell({ children }: { children: ReactNode }) {
   const immersive = pathname === "/login";
   // Shell autenticado (spec 14d): en ≥ 1024 px la cabecera es una barra lateral
   const sidebar = authenticated && !immersive;
-  // Inicio y Mis mudanzas ocupan todo el ancho del contenedor fluido; el resto de pantallas conservan su ancho interior de lectura
+  // Inicio, Mis mudanzas y Datos de la mudanza ocupan todo el ancho del contenedor fluido; el resto de pantallas conservan su ancho interior de lectura
   // (una columna de formularios, tablas y tarjetas, ≈ 896 px y centrada) para no romper su maquetación
-  const fluid = pathname === "/" || pathname === "/moves";
+  const fluid = pathname === "/" || pathname === "/moves" || parseRoute(pathname).step === "details";
   const urlMoveId = parseRoute(pathname).moveId;
   // Mudanza activa «pegajosa»: al cambiar de ruta la lista se revalida y `nav.active` queda un instante en null. Sin
   // esto la barra lateral parpadearía y el flujo se descartaría y volvería a pedir al volver a Inicio (spec 14d §2.3).
@@ -198,8 +198,8 @@ export function AppShell({ children }: { children: ReactNode }) {
           ) : null}
         </div>
       </header>
-      <div className={sidebar ? "lg:pl-[248px]" : undefined}>
-        {authenticated ? <BreadcrumbNav crumbs={nav.breadcrumbs} /> : null}
+      <div className={sidebar ? "relative lg:pl-[248px]" : undefined} data-has-crumbs={sidebar && nav.breadcrumbs.items.length > 0 ? "" : undefined}>
+        {authenticated ? <BreadcrumbNav crumbs={nav.breadcrumbs} fluid={sidebar && fluid} /> : null}
         <main
           id="contenido"
           ref={main}
@@ -210,11 +210,13 @@ export function AppShell({ children }: { children: ReactNode }) {
               : sidebar
                 ? // Contenedor fluido (spec 14e, ajuste web): todo el ancho a la derecha de la barra lateral, con 32–40 px de
                   // margen; el tope de 2560 px es solo de seguridad. Cada página fija su propio ancho interior.
-                  "relative mx-auto w-full max-w-[2560px] px-4 pb-[calc(var(--bottom-nav-h)+1.5rem)] pt-6 outline-none lg:px-8 lg:pb-8 xl:px-10"
+                  "mx-auto w-full max-w-[2560px] px-4 pb-[calc(var(--bottom-nav-h)+1.5rem)] pt-6 outline-none lg:px-8 lg:pb-8 xl:px-10"
                 : "relative mx-auto max-w-4xl px-4 py-6 outline-none"
           }
         >
-          {sidebar && !fluid ? <div className="mx-auto max-w-4xl">{children}</div> : children}
+          {/* El contenedor es siempre el mismo elemento (solo cambia su clase): si apareciera y desapareciera al pasar de una
+              pantalla ancha a una de lectura, React remontaría el marco de los pasos y se perdería el foco al h1 (R10.5) */}
+          {sidebar ? <div className={fluid ? undefined : "mx-auto max-w-4xl"}>{children}</div> : children}
         </main>
       </div>
       {sidebar ? <BottomNav moveId={shellMoveId} /> : null}

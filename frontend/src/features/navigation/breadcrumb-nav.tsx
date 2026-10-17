@@ -6,12 +6,12 @@ import type { Breadcrumbs } from "@/lib/navigation/breadcrumbs";
  * la última. Móvil: solo el nivel superior, `‹ {mudanza}`. Una sola `<nav>`: la variante oculta por
  * CSS no está en el árbol de accesibilidad.
  */
-export function BreadcrumbNav({ crumbs }: { crumbs: Breadcrumbs }) {
+export function BreadcrumbNav({ crumbs, fluid = false }: { crumbs: Breadcrumbs; fluid?: boolean }) {
   if (crumbs.items.length === 0) return null;
   const { short } = crumbs;
   return (
     <nav aria-label="Migas de pan" className="border-b border-slate-200 bg-slate-50">
-      <div className="mx-auto max-w-4xl px-4 text-sm">
+      <div className={`mx-auto px-4 text-sm ${fluid ? "max-w-[2560px] lg:px-8 xl:px-10" : "max-w-4xl"}`}>
         <ol className="hidden min-h-11 flex-wrap items-center gap-x-2 md:flex">
           {crumbs.items.map((crumb, index) => {
             const last = index === crumbs.items.length - 1;

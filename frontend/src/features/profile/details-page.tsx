@@ -5,6 +5,7 @@ import { useRef, useState, type FormEvent, type ReactNode } from "react";
 
 import { Alert, Field, SubmitButton } from "@/components/form";
 import { LiveStatus } from "@/components/live-status";
+import { Icon, type IconName } from "@/components/ui/icons";
 import { useApp } from "@/features/auth/session-context";
 import { safeNext } from "@/features/auth/safe-next";
 import { MunicipalityCombobox } from "@/features/budget/municipality-combobox";
@@ -31,6 +32,7 @@ import {
   type DetailsForm,
 } from "@/lib/profile/profile";
 import { ElevatorGroup } from "./elevator-group";
+import { SegmentedRadios } from "./segmented-radios";
 
 /** Destino de «volver»: solo páginas de ESTA mudanza (`safeNext` descarta lo demás, A01). */
 function returnStep(moveId: string, raw: string | null): { href: string; label: string } | null {
@@ -41,31 +43,53 @@ function returnStep(moveId: string, raw: string | null): { href: string; label: 
   return step ? { href: path, label: STEP_LABELS[step] } : null;
 }
 
+/** Tarjeta de una sección (spec 14g §3): el grupo accesible (fieldset + legend) es el mismo de antes; la cabecera lleva un
+ * círculo `brand-soft` con el icono decorativo y el título como h2 dentro de la leyenda. */
+function Card({ icon, title, children }: { icon: IconName; title: string; children: ReactNode }) {
+  return (
+    <fieldset className="min-w-0 space-y-4 rounded-[18px] border border-slate-200 bg-white p-5 shadow-sm lg:p-6">
+      <legend className="float-left mb-4 w-full p-0">
+        <span className="flex items-center gap-3">
+          <span aria-hidden="true" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-blue-100 text-blue-800">
+            <Icon name={icon} />
+          </span>
+          <h2 className="text-lg font-extrabold text-blue-950">{title}</h2>
+        </span>
+      </legend>
+      <div className="clear-both space-y-4">{children}</div>
+    </fieldset>
+  );
+}
+
 /** Sección de un lugar (origen o destino): el marco es común y los campos llegan ya montados, cada
  * uno con su `helpId` literal (un test los cruza con el catálogo de ayuda del asistente). */
 function PlaceSection({
   legend,
+  icon,
   hint,
   municipality,
   floor,
   elevator,
 }: {
   legend: string;
+  icon: IconName;
   hint: string;
   municipality: ReactNode;
   floor: ReactNode;
   elevator: ReactNode;
 }) {
   return (
-    <fieldset className="space-y-3">
-      <legend className="text-lg font-bold">{legend}</legend>
+    <Card icon={icon} title={legend}>
       <p className="text-sm text-slate-700">{hint}</p>
       {municipality}
-      <div className="grid gap-4 sm:grid-cols-2">
-        {floor}
-        {elevator}
+      {/* Planta y Ascensor en fila solo si la tarjeta lo permite (container query); si no, apilados */}
+      <div className="@container">
+        <div className="grid items-start gap-4 @min-[34rem]:grid-cols-[minmax(0,1fr)_auto] [&_input[type=text]]:min-h-12 [&_input[type=text]]:rounded-xl">
+          {floor}
+          {elevator}
+        </div>
       </div>
-    </fieldset>
+    </Card>
   );
 }
 
@@ -130,27 +154,33 @@ function DetailsFormView({
   }
 
   return (
-    <form onSubmit={submit} noValidate aria-label="Datos de la mudanza" className="space-y-6">
-      <fieldset className="space-y-3">
-        <legend className="text-lg font-bold">Fecha</legend>
+    <form onSubmit={submit} noValidate aria-label="Datos de la mudanza" className="space-y-5">
+      <Card icon="calendar" title="Fecha">
         <p className="text-sm text-slate-700">Ordena el checklist del planificador y aparece en tus mudanzas.</p>
-        <Field
-          label="Fecha de la mudanza"
-          type="date"
-          name="move_date"
-          inputRef={dateRef}
-          value={form.moveDate}
-          min={today}
-          max={addDays(today, MAX_DAYS_AHEAD)}
-          onChange={(e) => setForm({ ...form, moveDate: e.target.value })}
-          hint="Desde hoy hasta dentro de dos años. Puedes dejarla vacía y ponerla más adelante."
-          error={errors.moveDate}
-          data-help-id="planner_move_date"
-        />
-      </fieldset>
+        <div className="relative max-w-[340px] [&_input]:min-h-12 [&_input]:rounded-xl [&_input]:pl-10">
+          <Field
+            label="Fecha de la mudanza"
+            type="date"
+            name="move_date"
+            inputRef={dateRef}
+            value={form.moveDate}
+            min={today}
+            max={addDays(today, MAX_DAYS_AHEAD)}
+            onChange={(e) => setForm({ ...form, moveDate: e.target.value })}
+            hint="Desde hoy hasta dentro de dos años. Puedes dejarla vacía y ponerla más adelante."
+            error={errors.moveDate}
+            data-help-id="planner_move_date"
+          />
+          <Icon name="calendar" className="pointer-events-none absolute left-3 top-[2.375rem] h-5 w-5 text-slate-600" />
+        </div>
+      </Card>
 
+      {/* Origen y Destino en dos columnas solo si la columna principal mide ≥ 720 px (container query) */}
+      <div className="@container">
+        <div className="grid gap-5 @min-[45rem]:grid-cols-2">
       <PlaceSection
         legend="Origen"
+        icon="pin"
         hint="Calcula el presupuesto y las tareas de acceso del planificador."
         municipality={
           <MunicipalityCombobox
@@ -186,6 +216,7 @@ function DetailsFormView({
       />
       <PlaceSection
         legend="Destino"
+        icon="house-pin"
         hint="Con el origen decide si cambias de municipio, sin que tengas que indicarlo."
         municipality={
           <MunicipalityCombobox
@@ -218,44 +249,51 @@ function DetailsFormView({
           />
         }
       />
-      <p className="text-sm text-slate-700">{PROFILE_MESSAGES.privacy}</p>
+        </div>
+      </div>
+      <p className="text-sm text-slate-600">{PROFILE_MESSAGES.privacy}</p>
 
-      <fieldset className="space-y-2">
-        <legend className="text-lg font-bold">Cómo te mudas</legend>
+      <Card icon="truck" title="Cómo te mudas">
         {locked ? (
-          <div className="space-y-1">
-            <p>
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-2xl border border-blue-200 bg-blue-100 p-4">
+            <p className="min-w-0">
               Escenario elegido en el presupuesto: <strong>{scenarioName(profile.chosen_scenario)}</strong>
               {profile.effective_moving_mode ? ` (${MODE_LABELS[profile.effective_moving_mode]?.toLowerCase()})` : ""}.
             </p>
-            <Link href={stepPath(moveId, "budget") ?? "/moves"} className="inline-flex min-h-11 items-center font-medium text-blue-900 underline">
+            <Link href={stepPath(moveId, "budget") ?? "/moves"} className="inline-flex min-h-11 items-center gap-1.5 font-bold text-blue-900 hover:underline">
               Cambiar en Presupuesto
+              <Icon name="arrow-right" className="h-4 w-4" />
             </Link>
           </div>
         ) : (
           <>
             <p className="text-sm text-slate-700">Si eliges un escenario en el presupuesto, esta respuesta se deriva de él.</p>
-            {[...MODE_OPTIONS, { value: "" as const, label: "Sin indicar" }].map((o) => (
-              <label key={o.value || "unset"} className="flex min-h-11 items-center gap-2">
-                <input type="radio" name="moving_mode" value={o.value} checked={form.mode === o.value} onChange={() => setForm({ ...form, mode: o.value })} />
-                {o.label}
-              </label>
-            ))}
+            <SegmentedRadios
+              name="moving_mode"
+              options={[...MODE_OPTIONS, { value: "" as const, label: "Sin indicar" }]}
+              value={form.mode}
+              onChange={(mode) => setForm({ ...form, mode })}
+            />
             {profile.moving_mode === "mixed" ? (
               <p className="text-sm text-slate-700">Tu planificador indica que combinas empresa y ayuda propia. Si eliges una opción, la sustituirá.</p>
             ) : null}
           </>
         )}
-      </fieldset>
+      </Card>
 
       <Alert>{summary}</Alert>
-      <div className="flex flex-wrap items-center gap-3">
-        <SubmitButton pending={pending}>{pending ? PROFILE_MESSAGES.saving : "Guardar"}</SubmitButton>
+      {/* Barra de guardado: estática al final del formulario (no sticky) */}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-[18px] border border-slate-200 bg-white p-4 shadow-sm lg:px-6 [&_button[type=submit]]:min-h-12 [&_button[type=submit]]:w-full [&_button[type=submit]]:rounded-xl [&_button[type=submit]]:px-8 [&_button[type=submit]]:font-bold sm:[&_button[type=submit]]:w-auto">
         {back ? (
-          <Link href={back.href} className="inline-flex min-h-11 items-center text-blue-900 underline">
+          <Link href={back.href} className="inline-flex min-h-11 items-center font-semibold text-blue-900 hover:underline">
             Volver a {back.label} sin guardar
           </Link>
-        ) : null}
+        ) : (
+          <span />
+        )}
+        <div className="w-full sm:w-auto">
+          <SubmitButton pending={pending}>{pending ? PROFILE_MESSAGES.saving : "Guardar"}</SubmitButton>
+        </div>
       </div>
     </form>
   );
@@ -274,36 +312,39 @@ export function DetailsPage({ moveId }: { moveId: string }) {
   if (profile === null) {
     if (flow.profileStatus === "error") {
       return (
-        <div role="alert" className="space-y-3">
-          <p className="font-medium text-red-800">No se han podido cargar los datos de la mudanza. Comprueba tu conexión.</p>
-          <button type="button" onClick={flow.reloadProfile} className="min-h-11 rounded bg-blue-800 px-4 py-2 font-medium text-white">
+        <div role="alert" className="space-y-3 rounded-2xl border border-danger bg-danger-soft p-5">
+          <p className="font-medium text-danger">No se han podido cargar los datos de la mudanza. Comprueba tu conexión.</p>
+          <button type="button" onClick={flow.reloadProfile} className="inline-flex min-h-11 items-center rounded-xl bg-blue-800 px-5 font-bold text-white hover:bg-blue-900">
             Reintentar
           </button>
         </div>
       );
     }
     return (
-      <p role="status" className="text-slate-700">
+      <p role="status" className="rounded-2xl border border-slate-200 bg-white p-5 text-slate-700">
         {PROFILE_MESSAGES.loading}
       </p>
     );
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       {back ? (
         <p>
-          <Link href={back.href} className="text-blue-900 underline">
+          <Link href={back.href} className="inline-flex min-h-11 items-center font-semibold text-blue-900 hover:underline">
             ← Volver a {back.label}
           </Link>
         </p>
       ) : null}
-      <header className="space-y-1">
-        <h1 className="text-2xl font-bold">Datos de la mudanza</h1>
+      <header>
+        <h1 className="text-[1.75rem] font-extrabold leading-tight text-blue-950 lg:text-3xl">Datos de la mudanza</h1>
+      </header>
+      <div className="flex items-center gap-4 rounded-[18px] border border-blue-200 bg-blue-100 p-4 lg:px-6">
+        <div aria-hidden="true" className="house-art hidden h-[81px] w-[100px] shrink-0 sm:block" />
         <p className="text-slate-800">
           {isProfileEmpty(profile) ? PROFILE_MESSAGES.firstTime : "Estos datos los comparten el presupuesto y el planificador: cámbialos aquí y valen para los dos."}
         </p>
-      </header>
+      </div>
       <LiveStatus message={status} />
       <DetailsFormView
         key={profile.updated_at ?? "nuevo"}

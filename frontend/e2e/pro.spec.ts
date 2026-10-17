@@ -90,6 +90,20 @@ test.describe("producción (CA-13)", () => {
     }
   });
 
+  test("identidad: iconos de app y marca responden 200 del mismo origen y la cabecera los carga sin violaciones CSP (spec 14b-bis)", async ({ page, request, baseURL }) => {
+    const violations: string[] = [];
+    page.on("console", (m) => {
+      if (/Content Security Policy|Refused to/i.test(m.text())) violations.push(m.text());
+    });
+    const mark = page.waitForResponse((r) => r.url().endsWith("/images/brand/moveeasy-mark.svg"));
+    await page.goto("/login");
+    const response = await mark;
+    expect(response.status()).toBe(200);
+    expect(new URL(response.url()).origin).toBe(new URL(baseURL ?? "http://localhost:3001").origin);
+    for (const url of ["/favicon.ico", "/icon.png", "/apple-icon.png"]) expect((await request.get(url)).status(), url).toBe(200);
+    expect(violations).toEqual([]);
+  });
+
   test("login y cookie de refresh en pro (Secure, HttpOnly, Lax, Path)", async ({ page, context, request }) => {
     const email = `pro-${Date.now().toString(36)}@example.com`;
     const password = "una-contraseña-larga-123";

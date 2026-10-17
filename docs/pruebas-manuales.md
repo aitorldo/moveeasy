@@ -2540,7 +2540,7 @@ la entrada del CA-15.
 
 | Criterio | Casos / cobertura |
 |---|---|
-| `Icon` con 47 iconos SVG, sin librerías nuevas | Auto (vitest `icons.test`) |
+| `Icon` con 48 iconos SVG, sin librerías nuevas | Auto (vitest `icons.test`) |
 | Glifos funcionales sustituidos (excepciones justificadas) sin cambiar nombres accesibles | PM-AI01, PM-AI02; Auto (vitest, suite existente sin modificar) |
 | `DecorativeImage` y presupuesto de peso (≤ 400 KB; ninguna > 150 KB) | Auto (vitest `decorative-image.test`) |
 | Todos los ficheros de `public/images/**` responden 200 del mismo origen | PM-AI03; Auto (e2e `image-assets.spec`, `pro.spec`) |

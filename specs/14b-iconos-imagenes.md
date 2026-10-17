@@ -24,7 +24,7 @@ Fuera: colocar ilustraciones en pantallas concretas (cada fase 14c–14k lo hace
 
 | Carpeta | Qué es | Uso |
 |---|---|---|
-| `icons.tsx` | 47 iconos de trazo (24×24, `currentColor`) | **Se copia a la app** como `frontend/components/ui/icons.tsx` |
+| `icons.tsx` | 48 iconos de trazo (24×24, `currentColor`) | **Se copia a la app** como `frontend/components/ui/icons.tsx` |
 | `icons/*.svg` | los mismos, sueltos (color marca) | Solo referencia/documentación; no se usan con `<img>` |
 | `renders/*.webp` | 35 imágenes realistas (fondo normalizado a blanco) | Copiar a `frontend/public/images/renders/` |
 | `illustrations/*.svg` | ilustraciones vectoriales propias (alternativa ligera) | Copiar a `frontend/public/images/illustrations/`; se usan donde no hay render adecuado (p. ej. `route.svg`) |
@@ -101,7 +101,7 @@ Los renders de objetos (`lamp`, `desk`, `books`…) son **ilustrativos de catego
 
 1. `docs: añade spec 14b` + resumen del análisis (inventario de glifos).
 2. `feat(ui): añade assets visuales (renders, ilustraciones, patrones)`.
-3. `feat(ui): componente Icon (47 iconos SVG)` + tests.
+3. `feat(ui): componente Icon (48 iconos SVG)` + tests.
 4. `feat(ui): componente DecorativeImage` + tests y guarda de peso.
 5. `refactor(ui): sustituye glifos Unicode por Icon` (sin cambios de texto/roles).
 6. `test: axe, e2e de assets y CSP en make pro` + `docs/pruebas-manuales.md`.

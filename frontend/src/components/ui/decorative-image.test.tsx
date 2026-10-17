@@ -41,6 +41,28 @@ describe("DecorativeImage (spec 14b)", () => {
   });
 });
 
+describe("ilustraciones de marca (spec 14b-bis §4)", () => {
+  it("hero-move, next-action y brand-illustration se sirven de public/images/brand, sin multiply ni style", () => {
+    for (const file of ["hero-move.webp", "next-action.webp", "brand-illustration.webp"]) {
+      const { container, unmount } = render(<DecorativeImage name={`brand/${file}`} width={100} height={40} />);
+      const img = container.querySelector("img");
+      expect(img).toHaveAttribute("src", `/images/brand/${file}`);
+      expect(img).toHaveAttribute("alt", "");
+      expect(img).toHaveAttribute("aria-hidden", "true");
+      expect(img).not.toHaveClass("mix-blend-multiply"); // llevan fondo azul claro propio
+      expect(img).not.toHaveAttribute("style");
+      unmount();
+    }
+  });
+
+  it("public/images/brand pesa ≤ 150 KB en total", () => {
+    const dir = resolve(process.cwd(), "public/images/brand");
+    const total = readdirSync(dir).reduce((sum, f) => sum + statSync(resolve(dir, f)).size, 0);
+    expect(readdirSync(dir).length).toBe(7) // 3 SVG de logotipo, icono de 96 px y 3 ilustraciones;
+    expect(total).toBeLessThanOrEqual(150 * 1024);
+  });
+});
+
 describe("presupuesto de peso de las imágenes decorativas (spec 14b §4.1)", () => {
   const dir = resolve(process.cwd(), "public/images/renders");
   const files = readdirSync(dir);

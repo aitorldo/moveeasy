@@ -205,7 +205,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             immersive
               ? "relative flex w-full flex-1 flex-col justify-center px-4 py-6 outline-none lg:px-[6vw]"
               : sidebar
-                ? "relative mx-auto max-w-4xl px-4 pb-[calc(var(--bottom-nav-h)+1.5rem)] pt-6 outline-none lg:pb-6"
+                ? `relative mx-auto px-4 pb-[calc(var(--bottom-nav-h)+1.5rem)] pt-6 outline-none lg:px-8 lg:pb-6 ${pathname === "/" ? "max-w-6xl" : "max-w-4xl"}`
                 : "relative mx-auto max-w-4xl px-4 py-6 outline-none"
           }
         >

@@ -1,22 +1,27 @@
 "use client";
 
-import { useCallback, useEffect, useId, useMemo, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useState, type ReactNode } from "react";
 
 import { useProfile } from "@/features/account/profile-context";
 import { QuotaPanel } from "@/features/account/quota-panel";
 import { GuardedLink as Link } from "@/features/navigation/navigation-guard";
 import { useSharedNavigationData } from "@/features/navigation/navigation-data-context";
-import { buildMoveSummary, type Field, type MoveSummary } from "@/lib/home/summary";
+import { buildMoveSummary } from "@/lib/home/summary";
 import { formatMoveDate } from "@/lib/inventory/text";
 import { createLastMove, pickDefaultMove, type MoveRef } from "@/lib/navigation/last-move";
 import { notifyMovesChanged } from "@/lib/navigation/moves-changed";
 import { useMoveSummary } from "./use-move-summary";
+import { HomeHero } from "./home-hero";
+import { HomeSteps } from "./home-steps";
+import { HomeSummary, NextAction } from "./home-summary";
 import { Icon } from "@/components/ui/icons";
 
 const PRIMARY =
-  "inline-flex min-h-11 w-full items-center justify-center rounded bg-blue-800 px-5 py-2 font-medium text-white hover:bg-blue-900 sm:w-auto";
-const CARD = "space-y-4 rounded border border-slate-300 bg-white p-4";
-const LINK = "inline-flex min-h-11 min-w-0 max-w-full items-center text-blue-900 underline";
+  "inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-blue-800 px-6 py-2 font-bold text-white hover:bg-blue-900 sm:w-auto";
+const CARD = "space-y-4 rounded-[18px] border border-slate-200 bg-white p-5 shadow-sm";
+const LINK = "inline-flex min-h-11 min-w-0 max-w-full items-center font-semibold text-blue-900 underline";
+/** Escritorio: columna principal + columna derecha (cuota y otras mudanzas); móvil: una columna en ese orden */
+const COLUMNS = "grid gap-5 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start";
 
 const TUTORIAL = [
   { title: "Crea tu mudanza", text: "Ponle nombre y, si ya la sabes, la fecha." },
@@ -56,13 +61,19 @@ function dateText(move: MoveRef): string {
 
 function MoveLinks({ moves, label }: { moves: readonly MoveRef[]; label: string }) {
   return (
-    <ul aria-label={label} className="space-y-1">
+    <ul aria-label={label} className="divide-y divide-slate-200">
       {moves.map((move) => (
-        <li key={move.id} className="flex min-w-0 flex-wrap items-center justify-between gap-x-3">
-          <Link href={`/moves/${move.id}`} title={move.name} className={`${LINK} truncate`}>
-            <span className="truncate">{move.name}</span>
+        <li key={move.id}>
+          <Link href={`/moves/${move.id}`} title={move.name} className="flex min-h-14 min-w-0 items-center gap-3 py-2 hover:bg-blue-50">
+            <span aria-hidden="true" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-blue-100 text-blue-900">
+              <Icon name="house-pin" className="h-[18px] w-[18px]" />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-sm font-bold text-slate-900">{move.name}</span>
+              <span className="block text-xs font-semibold text-slate-600">{dateText(move)}</span>
+            </span>
+            <Icon name="chevron-right" className="h-5 w-5 shrink-0 text-slate-600" />
           </Link>
-          <span className="text-sm text-slate-700">{dateText(move)}</span>
         </li>
       ))}
     </ul>
@@ -90,75 +101,12 @@ function ListError({ onRetry }: { onRetry: () => void }) {
   );
 }
 
-function Value({ field }: { field: Field }) {
-  // El estado va SIEMPRE en texto; el icono es decorativo
-  return (
-    <dd className={field.state === "ok" ? "" : "text-slate-800"}>
-      {field.state === "unavailable" ? <Icon name="alert" className="mr-1 inline-block h-4 w-4 align-text-bottom" /> : null}
-      {field.text}
-    </dd>
-  );
-}
-
-function Item({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div className="min-w-0 space-y-0.5">
-      <dt className="text-sm font-medium text-slate-700">{label}</dt>
-      {children}
-    </div>
-  );
-}
-
-function SummaryBody({ summary }: { summary: MoveSummary }) {
-  const { date, checklist } = summary;
-  return (
-    <dl className="grid gap-3 sm:grid-cols-2">
-      <Item label="Fecha">
-        <dd>
-          <span>{date.text}</span>
-          {date.daysText ? <span className="ml-2 font-medium">{date.daysText}</span> : null}
-        </dd>
-      </Item>
-      <Item label="Volumen total">
-        <Value field={summary.volume} />
-      </Item>
-      <Item label="Revisión">
-        <Value field={summary.pending} />
-      </Item>
-      <Item label="Cajas estimadas">
-        <Value field={summary.boxes} />
-      </Item>
-      <Item label="Presupuesto orientativo">
-        <Value field={summary.budget} />
-      </Item>
-      <Item label="Checklist">
-        {checklist.percent !== null ? (
-          <dd className="space-y-1">
-            <progress
-              value={checklist.percent}
-              max={100}
-              aria-valuenow={checklist.percent}
-              aria-valuemin={0}
-              aria-valuemax={100}
-              aria-label="Progreso del checklist"
-              className="block h-3 w-full"
-            />
-            <span className="mr-2 font-medium">{checklist.percent} %</span>
-            <span>{checklist.text}</span>
-          </dd>
-        ) : (
-          <Value field={checklist} />
-        )}
-      </Item>
-    </dl>
-  );
-}
-
-function SummaryCard({ move, onGone }: { move: MoveRef; onGone: (id: string) => void }) {
+function SummaryCard({ move, onGone, aside }: { move: MoveRef; onGone: (id: string) => void; aside: ReactNode }) {
   const titleId = useId();
   const state = useMoveSummary(move.id);
   const now = useState(() => new Date())[0];
   const summary = useMemo(() => buildMoveSummary(state.raw, now), [state.raw, now]);
+  const pending = state.raw.move.status === "ok" ? state.raw.move.data.pending_review : 0;
 
   // CL9: la mudanza ya no existe (404): se descarta lastMove y la cabecera revalida la lista
   useEffect(() => {
@@ -169,28 +117,28 @@ function SummaryCard({ move, onGone }: { move: MoveRef; onGone: (id: string) => 
   }, [state.notFound, move.id, onGone]);
 
   return (
-    <section aria-labelledby={titleId} aria-busy={state.busy} className={CARD}>
-      <h2 id={titleId} title={move.name} className="truncate text-xl font-bold">
-        {move.name}
-      </h2>
-      <SummaryBody summary={summary} />
-      {state.hasFailures ? (
-        <div className="flex flex-wrap items-center gap-3 text-sm">
-          <p>Algunos datos no se han podido cargar.</p>
-          <button
-            type="button"
-            onClick={state.retry}
-            className="min-h-11 rounded border border-slate-600 px-4 py-2 hover:bg-slate-100"
-          >
-            Reintentar
-          </button>
+    <section aria-labelledby={titleId} aria-busy={state.busy} className="space-y-5">
+      <HomeHero name={move.name} titleId={titleId} summary={summary} />
+      <div className={COLUMNS}>
+        <div className="min-w-0 space-y-6">
+          <HomeSteps moveId={move.id} />
+          <HomeSummary moveId={move.id} summary={summary} pending={pending} />
+          {state.hasFailures ? (
+            <div className="flex flex-wrap items-center gap-3 text-sm">
+              <p>Algunos datos no se han podido cargar.</p>
+              <button
+                type="button"
+                onClick={state.retry}
+                className="min-h-11 rounded-xl border border-slate-600 px-4 py-2 hover:bg-slate-100"
+              >
+                Reintentar
+              </button>
+            </div>
+          ) : null}
+          <NextAction moveId={move.id} pending={pending} percent={summary.checklist.percent} />
         </div>
-      ) : null}
-      {summary.cta?.href ? (
-        <Link href={summary.cta.href} data-primary className={PRIMARY}>
-          {summary.cta.label}
-        </Link>
-      ) : null}
+        <div className="min-w-0 space-y-4">{aside}</div>
+      </div>
     </section>
   );
 }
@@ -212,56 +160,60 @@ export function HomePage() {
   const active = nav.active && !gone.includes(nav.active.id) ? nav.active : pickDefaultMove(moves ?? []);
   const others = moves && active ? moves.filter((m) => m.id !== active.id) : [];
 
+  // Columna derecha: cuota y otras mudanzas (tras el resumen en el DOM: en móvil quedan debajo)
+  const aside = (
+    <>
+      {profile ? <QuotaPanel quota={profile.analysis_quota} /> : null}
+      {others.length > 0 ? (
+        <section aria-labelledby="otras-titulo" className="min-w-0 space-y-1 rounded-[18px] border border-slate-200 bg-white p-5 shadow-sm">
+          <h2 id="otras-titulo" className="flex items-center gap-2 text-base font-extrabold text-blue-950">
+            <Icon name="home" className="h-5 w-5 text-blue-900" />
+            Otras mudanzas
+          </h2>
+          <MoveLinks moves={others} label="Otras mudanzas" />
+        </section>
+      ) : null}
+    </>
+  );
+
   return (
-    <div className="space-y-6 pb-20">
-      <h1 className="text-2xl font-bold">Inicio</h1>
-      {profile ? (
-        <p>
-          Has iniciado sesión como <strong>{profile.email}</strong>.
-        </p>
-      ) : loading ? (
-        <p role="status" className="text-slate-700">
-          Cargando tu cuenta…
-        </p>
-      ) : (
-        <div className="space-y-3">
-          <p role="alert" className="font-medium text-red-800">
-            {error?.userMessage}
+    <div className="space-y-5">
+      <div className="space-y-1">
+        <h1 className="text-[1.75rem] font-extrabold leading-tight text-blue-950 lg:text-3xl">Inicio</h1>
+        {profile ? (
+          <p className="text-slate-600">
+            Has iniciado sesión como <strong className="text-slate-900">{profile.email}</strong>.
           </p>
-          <button type="button" onClick={reload} className="min-h-11 rounded border border-slate-600 px-3 py-1">
-            Reintentar
-          </button>
+        ) : loading ? (
+          <p role="status" className="text-slate-700">
+            Cargando tu cuenta…
+          </p>
+        ) : (
+          <div className="space-y-3">
+            <p role="alert" className="font-medium text-red-800">
+              {error?.userMessage}
+            </p>
+            <button type="button" onClick={reload} className="min-h-11 rounded-xl border border-slate-600 px-3 py-1">
+              Reintentar
+            </button>
+          </div>
+        )}
+      </div>
+
+      {nav.listFailed ? (
+        <ListError onRetry={nav.refresh} />
+      ) : moves === null ? (
+        <p role="status" className="text-slate-700">
+          Cargando tus mudanzas…
+        </p>
+      ) : active ? (
+        <SummaryCard key={active.id} move={active} onGone={markGone} aside={aside} />
+      ) : (
+        <div className={COLUMNS}>
+          <Onboarding />
+          <div className="min-w-0 space-y-4">{aside}</div>
         </div>
       )}
-
-      <div className="grid gap-6 md:grid-cols-[minmax(0,1fr)_20rem] md:items-start">
-        <div className="min-w-0 md:col-start-1">
-          {nav.listFailed ? (
-            <ListError onRetry={nav.refresh} />
-          ) : moves === null ? (
-            <p role="status" className="text-slate-700">
-              Cargando tus mudanzas…
-            </p>
-          ) : active ? (
-            <SummaryCard key={active.id} move={active} onGone={markGone} />
-          ) : (
-            <Onboarding />
-          )}
-        </div>
-        {profile ? (
-          <div className="md:col-start-2 md:row-span-2 md:row-start-1">
-            <QuotaPanel quota={profile.analysis_quota} />
-          </div>
-        ) : null}
-        {others.length > 0 ? (
-          <section aria-labelledby="otras-titulo" className="min-w-0 space-y-2 md:col-start-1">
-            <h2 id="otras-titulo" className="text-lg font-bold">
-              Otras mudanzas
-            </h2>
-            <MoveLinks moves={others} label="Otras mudanzas" />
-          </section>
-        ) : null}
-      </div>
     </div>
   );
 }

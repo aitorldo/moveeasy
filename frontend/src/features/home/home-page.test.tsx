@@ -484,9 +484,10 @@ describe("textos y estados (CL6, CL10, A03, accesibilidad)", () => {
   it("objetivos táctiles ≥ 44 px (CTA, Reintentar, enlaces de otras mudanzas)", async () => {
     mount();
     const cta = await screen.findByRole("link", { name: /Continuar:/ });
-    expect(cta).toHaveClass("min-h-11");
+    // Spec 14e: el CTA mide 48 px y las filas de «Otras mudanzas» 56 px (siguen siendo ≥ 44 px)
+    expect(cta.className).toMatch(/(^|\s)min-h-(11|12|14)(\s|$)/);
     const others = await screen.findByRole("list", { name: "Otras mudanzas" });
-    for (const link of within(others).getAllByRole("link")) expect(link).toHaveClass("min-h-11");
+    for (const link of within(others).getAllByRole("link")) expect(link.className).toMatch(/(^|\s)min-h-(11|12|14)(\s|$)/);
   });
 
   it("sin violaciones axe serious/critical (resumen completo y error del listado)", async () => {

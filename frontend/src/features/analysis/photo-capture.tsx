@@ -6,6 +6,7 @@ import { Alert, SubmitButton } from "@/components/form";
 import { ACCEPT_ATTRIBUTE } from "@/lib/photo/config";
 import { PHOTO_MESSAGES } from "@/lib/photo/preprocess";
 import type { PhotoAnalysis } from "./use-photo-analysis";
+import { Icon } from "@/components/ui/icons";
 
 const COARSE = "(pointer: coarse)";
 
@@ -139,7 +140,7 @@ export function PhotoCapture({ photo, idPrefix = "photo", helpId }: { photo: Pho
       ) : null}
       {photo.small && hasPhoto ? (
         <p className="text-sm font-medium text-amber-900">
-          <span aria-hidden="true">⚠ </span>
+          <Icon name="alert" className="mr-1 inline-block h-4 w-4 align-text-bottom" />
           {PHOTO_MESSAGES.SMALL}
         </p>
       ) : null}

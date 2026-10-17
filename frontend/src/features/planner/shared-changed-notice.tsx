@@ -2,6 +2,7 @@
 
 import type { SharedField } from "@/lib/profile/profile";
 import { SHARED_FIELD_LABELS } from "@/lib/profile/profile";
+import { Icon } from "@/components/ui/icons";
 
 /**
  * Aviso de «datos cambiados» (spec 13 §7.4): los datos compartidos de la mudanza ya no coinciden con
@@ -21,7 +22,7 @@ export function SharedChangedNotice({
   return (
     <div role="status" aria-label="Aviso de datos cambiados" className="space-y-2 rounded border-2 border-amber-800 bg-amber-50 p-3 text-sm text-slate-900">
       <p>
-        <span aria-hidden="true">⚠ </span>
+        <Icon name="alert" className="mr-1 inline-block h-4 w-4 align-text-bottom" />
         <span className="font-medium">Los datos de la mudanza han cambiado desde que creaste el planificador.</span> Ha cambiado:{" "}
         {changed.map((field) => SHARED_FIELD_LABELS[field]).join(", ")}. Las tareas siguen como estaban hasta que lo revises.
       </p>

@@ -55,6 +55,10 @@ describe("tokens de color (spec 14a)", () => {
     ["surface", "blue-800"], // botón primario
     ["surface", "blue-900"], // hover
     ["blue-900", "blue-100"],
+    ["blue-900", "brand-soft"], // 14b-bis: enlaces y pastillas sobre el fondo suave
+    ["ink-muted", "brand-soft"],
+    ["blue-300", "blue-950"], // 14b-bis: azul claro de marca sobre navy
+    ["blue-100", "blue-950"], // subtítulo del login sobre el navy del scrim
     ["ok", "ok-soft"],
     ["warn", "warn-soft"],
     ["danger", "danger-soft"],
@@ -70,6 +74,31 @@ describe("tokens de color (spec 14a)", () => {
   ];
   it.each(ui)("componente %s sobre %s ≥ 3:1", (fg, bg) => {
     expect(contrast(fg, bg)).toBeGreaterThanOrEqual(3);
+  });
+
+  it("paleta de marca (14b-bis): valores de la hoja de marca y #6174BB fuera de los tokens de texto", () => {
+    expect(resolve("blue-800")).toBe("#2863eb");
+    expect(resolve("blue-900")).toBe("#1d4ed8");
+    expect(resolve("blue-950")).toBe("#0f2d5b");
+    expect(resolve("blue-300")).toBe("#89cbfd");
+    expect(resolve("brand-soft")).toBe("#eef4ff");
+    expect(resolve("ink-muted")).toBe("#475673"); // el texto secundario NO es #6174BB (4,4:1)
+    expect(css.toLowerCase()).not.toContain("#6174bb");
+    for (const old of ["#1d5fd6", "#1648a8", "#0f2554", "#e1ecff"]) expect(css.toLowerCase()).not.toContain(old);
+  });
+
+  it("texto del login sobre el scrim ≥ 0,75 incluso con la peor foto posible (blanco puro debajo)", () => {
+    const mix = (alpha: number) => {
+      const navy = resolve("blue-950");
+      const channel = (i: number) => Math.round(parseInt(navy.slice(i, i + 2), 16) * alpha + 255 * (1 - alpha));
+      return `#${[1, 3, 5].map((i) => channel(i).toString(16).padStart(2, "0")).join("")}`;
+    };
+    const worst = mix(0.75);
+    tokens.set("scrim-worst", worst);
+    expect(contrast("surface", "scrim-worst")).toBeGreaterThanOrEqual(4.5); // titular y marca en blanco
+    expect(contrast("blue-100", "scrim-worst")).toBeGreaterThanOrEqual(4.5); // subtítulo
+    expect(contrast("blue-200", "scrim-worst")).toBeGreaterThanOrEqual(3); // línea 2 del titular (texto grande)
+    tokens.delete("scrim-worst");
   });
 
   it("el foco global usa blue-900 y blanco sobre superficies oscuras, nunca naranja", () => {

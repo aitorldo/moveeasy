@@ -28,21 +28,23 @@ Fuera (fases posteriores): registro, cuenta, shell, resto de pantallas, iconogra
 
 ## 2. Estrategia de color
 
+> **Actualizado por 14b-bis:** los valores de `blue-50`, `blue-100`, `blue-300`, `blue-800`, `blue-900` y `blue-950` del bloque siguiente son los de la hoja de marca (spec `14b-bis-paleta-marca-identidad.md` §2). Los valores anteriores solo constan en el historial de git.
+
 En Tailwind 4 se redefinen en `@theme` las escalas `--color-blue-*` y `--color-slate-*` con una escala **por roles**, de modo que las utilidades existentes (`bg-blue-800`, `hover:bg-blue-900`, `text-slate-600`…) pasan a la nueva paleta sin editar componentes.
 
 ```css
 @theme {
-  --color-blue-50:  #EEF4FF;
-  --color-blue-100: #E1ECFF;
+  --color-blue-50:  #F7FAFF;
+  --color-blue-100: #EEF4FF;
   --color-blue-200: #C7DBFF;
-  --color-blue-300: #9DBCF5;
+  --color-blue-300: #89CBFD;
   --color-blue-400: #6A97EA;
   --color-blue-500: #4B80E3;
   --color-blue-600: #3A72DD;
   --color-blue-700: #2D68D9;
-  --color-blue-800: #1D5FD6; /* marca */
-  --color-blue-900: #1648A8; /* hover / foco en claro */
-  --color-blue-950: #0F2554; /* navy */
+  --color-blue-800: #2863EB; /* marca */
+  --color-blue-900: #1D4ED8; /* hover / foco en claro */
+  --color-blue-950: #0F2D5B; /* navy */
 
   --color-slate-50:  #F5F8FD;
   --color-slate-100: #EBF1FA;

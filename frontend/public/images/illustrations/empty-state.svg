@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 250 200" width="250" height="200" fill="none" role="img" aria-hidden="true">
+<defs></defs>
+
+<ellipse cx="120" cy="178" rx="78" ry="9" fill="#0F2D5B" opacity=".10"/>
+<g transform="translate(22,18)"><polygon points="30,86 70,58 168,58 128,86" fill="#B27A3E"/><polygon points="128,86 168,58 168,120 128,148" fill="#C98F50"/><rect x="30" y="86" width="98" height="62" fill="#E3B173"/><polygon points="30,86 128,86 124,94 28,94" fill="#F1CE98" opacity="0"/><polygon points="30,86 70,58 54,28 14,60" fill="#F1CE98"/><polygon points="70,58 168,58 162,24 76,24" fill="#C98F50"/><polygon points="168,58 128,86 150,70 190,44" fill="#F7E6C4" opacity="0"/></g>
+<g fill="#2863EB"><path d="M196 30l4 11 11 4-11 4-4 11-4-11-11-4 11-4z"/></g>
+<g fill="#FF8A3D"><path d="M44 52l2.5 7 7 2.5-7 2.5-2.5 7-2.5-7-7-2.5 7-2.5z"/></g>
+<circle cx="212" cy="108" r="5" fill="#89CBFD"/><circle cx="26" cy="116" r="4" fill="#89CBFD"/>
+
+</svg>

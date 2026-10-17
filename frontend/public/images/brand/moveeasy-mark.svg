@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="14 18 172 152" width="172" height="152" role="img" aria-label="MoveEasy"><title>MoveEasy</title><g id="mark" transform="translate(0 15) scale(0.2)">
+ <defs>
+  <linearGradient id="gf" x1="0.1" y1="0" x2="0.3" y2="1"><stop offset="0" stop-color="#3A82F9"/><stop offset="0.6" stop-color="#2468EA"/><stop offset="1" stop-color="#1553D3"/></linearGradient>
+  <radialGradient id="gb" cx="0.25" cy="0.8" r="0.95"><stop offset="0" stop-color="#BDDCFE"/><stop offset="1" stop-color="#72AEF8"/></radialGradient>
+  <linearGradient id="ga" gradientUnits="userSpaceOnUse" x1="140" y1="700" x2="820" y2="560"><stop offset="0" stop-color="#63A9FF"/><stop offset="0.5" stop-color="#2F72F2"/><stop offset="0.85" stop-color="#1650CF"/><stop offset="1" stop-color="#1244C0"/></linearGradient>
+  <path id="arrow" d="M152 452C95 500 85 600 130 665C185 735 290 760 390 740C480 722 560 690 640 652L690 632L706 688L840 556L695 468L692 505C620 540 500 588 400 615C320 636 230 640 180 590C150 560 142 505 152 452Z"/>
+  <mask id="cut" maskUnits="userSpaceOnUse" x="0" y="0" width="900" height="800"><rect width="900" height="800" fill="#fff"/><use href="#arrow" fill="#000" stroke="#000" stroke-width="56" stroke-linejoin="round"/></mask>
+ </defs>
+ <g mask="url(#cut)">
+  <path fill="url(#gb)" d="M500 205L612 108Q633 92 656 108L828 255Q846 270 846 292L846 520L500 520Z"/>
+  <path fill="url(#gf)" d="M168 368Q168 340 186 322L386 163Q403 150 422 163L620 330Q638 345 638 372L638 660L168 660Z"/>
+ </g>
+ <use href="#arrow" fill="url(#ga)" stroke="url(#ga)" stroke-width="10" stroke-linejoin="round"/>
+ <g fill="#fff"><rect x="326" y="362" width="66" height="66" rx="13"/><rect x="415" y="362" width="66" height="66" rx="13"/><rect x="326" y="450" width="66" height="66" rx="13"/><rect x="415" y="450" width="66" height="66" rx="13"/></g>
+</g>
+</svg>

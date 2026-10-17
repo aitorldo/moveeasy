@@ -10,6 +10,7 @@ import { SafeMarkdown } from "@/lib/assistant/markdown";
 import { MAX_MESSAGE_CHARS } from "@/lib/assistant/messages";
 import { useAssistant, type Turn } from "./assistant-context";
 import { SUGGESTED_QUESTIONS } from "./suggestions";
+import { Icon } from "@/components/ui/icons";
 
 const BUTTON =
   "min-h-10 rounded border border-slate-600 px-3 py-1 text-sm text-slate-900 hover:bg-slate-100 disabled:cursor-not-allowed disabled:text-slate-600";
@@ -240,7 +241,7 @@ export function AssistantWidget() {
                   aria-label="Quitar el campo seleccionado"
                   className="min-h-8 min-w-8 rounded text-slate-900 hover:bg-blue-100"
                 >
-                  <span aria-hidden="true">×</span>
+                  <Icon name="x" className="h-4 w-4" />
                 </button>
               </p>
             ) : null}

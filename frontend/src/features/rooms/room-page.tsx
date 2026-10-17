@@ -35,6 +35,7 @@ import { AssignDialog, CustomDialog } from "./resolve-dialogs";
 import { panelId, RoomTabs, tabId } from "./room-tabs";
 import { RoomSwitcher } from "./room-switcher";
 import { useRoomDraft, type RoomState } from "./use-room-draft";
+import { Icon } from "@/components/ui/icons";
 
 /**
  * Detalle de una habitación (spec 12 §8): conmutador de habitaciones, pestañas «Objetos» y «Analizar
@@ -248,7 +249,7 @@ function RoomScreen({ moveId, roomId }: { moveId: string; roomId: string }) {
           className="space-y-2 rounded border-2 border-amber-800 bg-amber-50 p-3 text-sm text-slate-900"
         >
           <p>
-            <span aria-hidden="true">⚠ </span>
+            <Icon name="alert" className="mr-1 inline-block h-4 w-4 align-text-bottom" />
             Hay una propuesta de IA sin guardar de esta habitación ({plural(draft.offer.entries.length, "objeto", "objetos")}).
             Puedes recuperarla sin volver a analizar la foto, así que no gasta cuota.
           </p>

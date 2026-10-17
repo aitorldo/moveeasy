@@ -43,6 +43,7 @@ describe("AppShell inmersivo (/login)", () => {
     const { container } = mount("/account");
     await screen.findByRole("link", { name: "Saltar al contenido" });
     expect(screen.getByRole("banner")).not.toHaveAttribute("data-surface");
-    expect(container.querySelector("img")).toBeNull();
+    expect(container.querySelector("img[src='/images/login-hero-full.webp']")).toBeNull();
+    expect(container.querySelector(".brand-mark")).not.toBeNull(); // el símbolo de la marca sí está en la cabecera
   });
 });

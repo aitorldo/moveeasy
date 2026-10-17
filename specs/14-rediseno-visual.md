@@ -40,9 +40,9 @@ Orden y dependencias: 14a → 14b → 14d → resto. 14c (registro/cuenta) puede
 
 ## 4. Sistema de diseño (referencia común)
 
-Definido y aplicado en 14a. Resumen:
+Definido y aplicado en 14a; valores de marca actualizados por 14b-bis (`14b-bis-paleta-marca-identidad.md` §2). Resumen:
 
-- Marca: `blue-800 #1D5FD6`, hover `blue-900 #1648A8`, navy `blue-950 #0F2554`.
+- Marca: `blue-800 #2863EB`, hover `blue-900 #1D4ED8`, navy `blue-950 #0F2D5B`.
 - Superficies: lienzo `slate-50 #F5F8FD`, tarjetas blancas, líneas `slate-200 #DCE6F6`.
 - Texto: `slate-900 #1B2B4B`, secundario `slate-600 #475673`.
 - Estados: ok `#177A4D / #DDF4E8`, aviso `#8A5A00 / #FFF1CF`, peligro `#A8281F / #FDE4E1`.

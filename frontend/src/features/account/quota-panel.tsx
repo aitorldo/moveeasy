@@ -21,7 +21,7 @@ export function QuotaPanel({ quota }: { quota: Quota }) {
     return (
       <section aria-labelledby="cuota-titulo" className="space-y-2 rounded-[18px] border border-slate-200 bg-white p-5 shadow-sm">
         <h2 id="cuota-titulo" className="font-semibold">
-          Cuota diaria de análisis
+          Análisis de fotos de hoy
         </h2>
         <p>{messageFor("ANALYSIS_NOT_ENABLED")}.</p>
       </section>
@@ -33,7 +33,7 @@ export function QuotaPanel({ quota }: { quota: Quota }) {
         <span aria-hidden="true" className="flex h-9 w-9 items-center justify-center rounded-full bg-blue-100 text-blue-900">
           <Icon name="camera" className="h-[18px] w-[18px]" />
         </span>
-        Cuota diaria de análisis
+        Análisis de fotos de hoy
       </h2>
       <p>
         <strong>

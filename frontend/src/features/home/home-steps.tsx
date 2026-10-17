@@ -51,20 +51,20 @@ export function HomeSteps({ moveId }: { moveId: string }) {
       <h2 id="pasos-titulo" className="text-lg font-extrabold text-blue-950">
         Tu mudanza en 5 pasos
       </h2>
-      <ol className="divide-y divide-slate-200 overflow-hidden rounded-[18px] border border-slate-200 bg-white lg:grid lg:grid-cols-[repeat(auto-fit,minmax(9.5rem,1fr))] lg:gap-2.5 lg:divide-y-0 lg:overflow-visible lg:rounded-none lg:border-0 lg:bg-transparent">
+      <ol className="divide-y divide-slate-200 overflow-hidden rounded-[18px] border border-slate-200 bg-white lg:grid lg:grid-cols-5 lg:gap-2.5 lg:divide-y-0 lg:overflow-visible lg:rounded-none lg:border-0 lg:bg-transparent">
         {STEP_ORDER.map((step, index) => {
           const state = states?.find((s) => s.step === step);
           const current = state?.status === "current";
           return (
-            <li key={step} className="lg:contents">
+            <li key={step} className="lg:min-w-0">
               <Link
                 href={stepPath(moveId, step) ?? "/moves"}
-                className={`flex min-h-14 items-center gap-3 px-4 py-2.5 hover:bg-blue-50 lg:min-h-0 lg:flex-col lg:items-start lg:gap-3 lg:rounded-2xl lg:border-[1.5px] lg:p-4 lg:hover:border-blue-800 ${
+                className={`flex min-h-14 items-center gap-3 px-4 py-2.5 hover:bg-blue-50 lg:min-h-0 lg:h-full lg:flex-col lg:items-start lg:gap-2.5 lg:rounded-2xl lg:border-[1.5px] lg:p-3.5 lg:hover:border-blue-800 ${
                   current ? "bg-blue-50 lg:border-blue-800 lg:bg-blue-50" : "lg:border-slate-200 lg:bg-white"
                 }`}
               >
                 <Circle step={step} state={state} />
-                <span className="min-w-0 flex-1 text-sm font-bold text-slate-900">
+                <span className="min-w-0 flex-1 break-words text-sm font-bold text-slate-900 lg:text-[0.8125rem] lg:leading-snug">
                   {index + 1}. {STEP_LABELS[step]}
                   {state ? <small className="mt-0.5 block text-xs font-semibold text-slate-600">{statusText(state)}</small> : null}
                 </span>

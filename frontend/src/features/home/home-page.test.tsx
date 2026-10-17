@@ -226,13 +226,13 @@ describe("Inicio con mudanza activa (AC-14, R5.4)", () => {
   it("R5.4: solo con la última mudanza válida; también se muestra la cuota", async () => {
     mount();
     await screen.findByRole("region", { name: "Piso Madrid" });
-    expect(await screen.findByRole("region", { name: "Cuota diaria de análisis" })).toBeInTheDocument();
+    expect(await screen.findByRole("region", { name: "Análisis de fotos de hoy" })).toBeInTheDocument();
   });
 
   it("la cuota va DESPUÉS de la tarjeta en el DOM (móvil: bajo la tarjeta; escritorio: lateral por CSS)", async () => {
     mount();
     const card = await screen.findByRole("region", { name: "Piso Madrid" });
-    const quota = await screen.findByRole("region", { name: "Cuota diaria de análisis" });
+    const quota = await screen.findByRole("region", { name: "Análisis de fotos de hoy" });
     expect(card.compareDocumentPosition(quota) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 });
@@ -599,11 +599,41 @@ describe("composición de Inicio (spec 14e)", () => {
     const next = within(await screen.findByRole("region", { name: "Revisa los objetos pendientes" }));
     expect(next.getByText("Siguiente acción recomendada")).toBeInTheDocument();
     expect(next.getByText("Tienes 2 objetos pendientes de revisión.")).toBeInTheDocument();
-    expect(await next.findByText("Progreso del planificador: 25 %")).toBeInTheDocument();
+    expect(next.getByText("Progreso del planificador")).toBeInTheDocument();
+    expect(await next.findByText("25 %")).toBeInTheDocument();
+    expect(next.getByText("5 de 20 tareas")).toBeInTheDocument();
+    expect(next.getByRole("progressbar", { name: "Progreso del checklist" })).toHaveAttribute("aria-valuenow", "25");
     expect(next.getByRole("link", { name: "Ver objetos pendientes" })).toHaveAttribute("href", `/moves/${A}/rooms`);
     expect(next.getByText("¿Por qué es importante?")).toBeInTheDocument();
-    // la barra decorativa no es un progressbar anunciado: el dato va en texto
-    expect(next.queryByRole("progressbar")).toBeNull();
+    expect(screen.getAllByRole("progressbar", { name: "Progreso del checklist" })).toHaveLength(1); // una sola barra: sin duplicar el progreso
+  });
+
+  it("con 0 objetos por revisar el progreso toma la forma compacta, con la barra y un enlace al Planificador", async () => {
+    world.move = detail({ pending_review: 0 });
+    mount();
+    const progress = within(await screen.findByRole("region", { name: "Progreso del planificador" }));
+    expect(await progress.findByText("25 %")).toBeInTheDocument();
+    expect(progress.getByText("5 de 20 tareas")).toBeInTheDocument();
+    expect(progress.getByRole("link", { name: "Ir al planificador" })).toHaveAttribute("href", `/moves/${A}/planner`);
+    expect(screen.getAllByRole("progressbar", { name: "Progreso del checklist" })).toHaveLength(1);
+    expect(screen.queryByText("¿Por qué es importante?")).toBeNull();
+  });
+
+  it("sin planificador el progreso dice «Pendiente» (en las dos formas) y no hay barra", async () => {
+    world.progress = noPlanner;
+    mount();
+    const next = within(await screen.findByRole("region", { name: "Revisa los objetos pendientes" }));
+    await waitFor(() => expect(next.getByText("Pendiente")).toBeInTheDocument());
+    expect(screen.queryByRole("progressbar", { name: "Progreso del checklist" })).toBeNull();
+  });
+
+  it("el resumen son 4 tarjetas (el checklist ya no es una tarjeta del resumen)", async () => {
+    mount();
+    const summary = within(await screen.findByRole("region", { name: "Resumen de la mudanza" }));
+    await summary.findByText("12.40 m³");
+    expect(summary.getAllByRole("listitem")).toHaveLength(4);
+    expect(summary.queryByText("Checklist")).toBeNull();
+    expect(summary.queryByRole("progressbar")).toBeNull();
   });
 
   it("sin objetos por revisar la tarjeta no se renderiza (no se inventa otra recomendación) y no desaparece «Revisión»", async () => {
@@ -624,7 +654,7 @@ describe("composición de Inicio (spec 14e)", () => {
   it("columna derecha: cuota y «Otras mudanzas» después del resumen en el DOM; sin bloques inventados", async () => {
     mount();
     const region = await card();
-    const quota = await screen.findByRole("region", { name: "Cuota diaria de análisis" });
+    const quota = await screen.findByRole("region", { name: "Análisis de fotos de hoy" });
     const others = await screen.findByRole("region", { name: "Otras mudanzas" });
     expect(region.contains(quota) && region.contains(others)).toBe(true);
     const summary = screen.getByRole("region", { name: "Resumen de la mudanza" });

@@ -34,7 +34,7 @@ for (const width of [360, 768, 1280]) {
       await expect(steps.getByRole("link")).toHaveCount(5);
       await expect(steps.getByRole("link").first()).toHaveAttribute("href", `/moves/${moveId}/details`);
       await expect(card.getByRole("region", { name: "Resumen de la mudanza" })).toBeVisible();
-      await expect(card.getByRole("region", { name: "Cuota diaria de análisis" })).toBeVisible();
+      await expect(card.getByRole("region", { name: "Análisis de fotos de hoy" })).toBeVisible();
       // sin ningún <img> decorativo y con el contenido sin tapar por la navegación inferior ni el lanzador
       await expect(page.locator("main img")).toHaveCount(0);
       await page.waitForLoadState("networkidle");
@@ -71,3 +71,37 @@ test.describe("Inicio sin mudanzas y estado vacío de la lista (spec 14e)", () =
     expect(await seriousViolations(page), "estado vacío").toEqual([]);
   });
 });
+
+// Ajuste web: contenedor fluido; 5 pasos y 4 tarjetas de resumen siempre en una sola fila y sin scroll horizontal
+for (const width of [1024, 1280, 1440, 1920, 2560]) {
+  test.describe(`Inicio a ${width} px: ancho fluido y filas únicas`, () => {
+    test.use({ viewport: { width, height: 1000 } });
+
+    test("5 pasos y 4 tarjetas en una fila, columna derecha según el ancho y sin scroll horizontal", async ({ page }) => {
+      await newUserLoggedIn(page, `fluido${width}`);
+      await createMoveAndRoom(page, "Piso fluido", "Salón");
+      await page.goto("/");
+      const card = page.getByRole("region", { name: "Piso fluido" });
+      await expect(card.getByRole("region", { name: "Resumen de la mudanza" })).toBeVisible();
+      await page.waitForLoadState("networkidle");
+      await noHorizontalScroll(page, `Inicio a ${width}`);
+      const rows = (sel: string) => page.locator(sel).evaluateAll((els) => new Set(els.map((e) => Math.round(e.getBoundingClientRect().top))).size);
+      expect(await rows('section[aria-labelledby="pasos-titulo"] ol > li')).toBe(1);
+      expect(await rows('section[aria-labelledby="resumen-titulo"] ul > li')).toBe(1);
+      expect(await page.locator('section[aria-labelledby="resumen-titulo"] ul > li').count()).toBe(4);
+      // el contenedor ocupa todo el ancho a la derecha de la barra lateral (menos el margen)
+      const main = await page.locator("main").boundingBox();
+      expect(main!.width).toBeGreaterThanOrEqual(width - 248 - 2);
+      // ≥ 1280 px la cuota va al lado, alineada con «Tu mudanza en 5 pasos»; por debajo, apilada bajo la principal
+      const quota = await card.getByRole("region", { name: "Análisis de fotos de hoy" }).boundingBox();
+      const steps = await card.getByRole("region", { name: "Tu mudanza en 5 pasos" }).boundingBox();
+      if (width >= 1280) {
+        expect(Math.abs(quota!.y - steps!.y)).toBeLessThanOrEqual(24);
+        expect(quota!.x).toBeGreaterThan(steps!.x + steps!.width - 1);
+      } else {
+        expect(quota!.y).toBeGreaterThan(steps!.y + steps!.height - 1);
+      }
+      expect(await seriousViolations(page), `Inicio a ${width}`).toEqual([]);
+    });
+  });
+}

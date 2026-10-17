@@ -13,15 +13,15 @@ import { notifyMovesChanged } from "@/lib/navigation/moves-changed";
 import { useMoveSummary } from "./use-move-summary";
 import { HomeHero } from "./home-hero";
 import { HomeSteps } from "./home-steps";
-import { HomeSummary, NextAction } from "./home-summary";
+import { HomeSummary, PlannerProgress } from "./home-summary";
 import { Icon } from "@/components/ui/icons";
 
 const PRIMARY =
   "inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-blue-800 px-6 py-2 font-bold text-white hover:bg-blue-900 sm:w-auto";
 const CARD = "space-y-4 rounded-[18px] border border-slate-200 bg-white p-5 shadow-sm";
 const LINK = "inline-flex min-h-11 min-w-0 max-w-full items-center font-semibold text-blue-900 underline";
-/** Escritorio: columna principal + columna derecha (cuota y otras mudanzas); móvil: una columna en ese orden */
-const COLUMNS = "grid gap-5 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start";
+/** ≥ 1280 px: columna principal + columna derecha de 320 px (cuota y otras mudanzas); por debajo, apiladas en ese orden */
+const COLUMNS = "grid gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(17.5rem,20rem)] xl:items-start";
 
 const TUTORIAL = [
   { title: "Crea tu mudanza", text: "Ponle nombre y, si ya la sabes, la fecha." },
@@ -135,7 +135,7 @@ function SummaryCard({ move, onGone, aside }: { move: MoveRef; onGone: (id: stri
               </button>
             </div>
           ) : null}
-          <NextAction moveId={move.id} pending={pending} percent={summary.checklist.percent} />
+          <PlannerProgress moveId={move.id} pending={pending} checklist={summary.checklist} />
         </div>
         <div className="min-w-0 space-y-4">{aside}</div>
       </div>

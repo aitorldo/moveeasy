@@ -60,13 +60,14 @@ for (const vp of [
       await expect(card).toBeVisible();
       await expect(card.getByText(/^\d+ cajas?$/)).toBeVisible();
       await expect(card.getByText("Sin fecha")).toBeVisible();
-      // presupuesto y checklist aún sin crear (spec 14e: los pasos también dicen «Pendiente», por eso se acota al resumen)
-      await expect(card.getByRole("region", { name: "Resumen de la mudanza" }).getByText("Pendiente", { exact: true })).toHaveCount(2);
+      // presupuesto y checklist aún sin crear (spec 14e: los pasos también dicen «Pendiente», por eso se acota por bloque; el checklist va en «Progreso del planificador»)
+      await expect(card.getByRole("region", { name: "Resumen de la mudanza" }).getByText("Pendiente", { exact: true })).toHaveCount(1); // presupuesto
+      await expect(card.getByRole("region", { name: /Revisa los objetos pendientes|Progreso del planificador/ }).getByText("Pendiente", { exact: true })).toHaveCount(1); // checklist
       const cta = page.getByRole("link", { name: "Continuar: Datos de la mudanza" });
       await expect(cta).toBeVisible();
       await expect(cta).toHaveAttribute("href", `/moves/${moveId}/details`);
       await expect(page.locator("main [data-primary]")).toHaveCount(1);
-      await expect(page.getByRole("region", { name: "Cuota diaria de análisis" })).toBeVisible();
+      await expect(page.getByRole("region", { name: "Análisis de fotos de hoy" })).toBeVisible();
 
       expect(await noHorizontalScroll(page), "scroll horizontal").toBeLessThanOrEqual(0);
       await page.waitForLoadState("networkidle");

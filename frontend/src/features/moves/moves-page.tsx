@@ -7,13 +7,20 @@ import { useRef, useState, type FormEvent } from "react";
 import { Alert, Field, SubmitButton } from "@/components/form";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { LiveStatus } from "@/components/live-status";
+import { Icon } from "@/components/ui/icons";
 import { useApp } from "@/features/auth/session-context";
+import { useOptionalNavigationData } from "@/features/navigation/navigation-data-context";
 import { useResource } from "@/features/common/use-resource";
 import { ApiError, GENERIC_MESSAGE } from "@/lib/api/errors";
 import type { Move } from "@/lib/api/types";
 import { notifyMovesChanged } from "@/lib/navigation/moves-changed";
 import { dateOrNull, formatMoveDate, NAME_MESSAGES, validateName } from "@/lib/inventory/text";
 import { NameDialog } from "./name-dialog";
+
+// Presentación de la lista (spec 14e §3.5) sin tocar los componentes compartidos: campos y botón de 48 px
+const FORM_STYLE =
+  "space-y-3 rounded-[18px] border border-slate-200 bg-white p-5 shadow-sm [&_input]:min-h-12 [&_input]:rounded-xl [&_button[type=submit]]:min-h-12 [&_button[type=submit]]:rounded-xl [&_button[type=submit]]:px-6 [&_button[type=submit]]:font-bold";
+const ROW_BUTTON = "inline-flex min-h-11 items-center rounded-xl border px-4 py-1 text-sm font-semibold";
 
 const errorText = (e: unknown) => (e instanceof ApiError ? e.userMessage : GENERIC_MESSAGE);
 
@@ -22,6 +29,7 @@ export function MovesPage() {
   const { api } = useApp();
   const router = useRouter();
   const moves = useResource((signal) => api.listMoves(signal), "moves");
+  const activeId = useOptionalNavigationData()?.active?.id ?? null;
   const [status, setStatus] = useState<string | null>(null);
   const [renaming, setRenaming] = useState<Move | null>(null);
   const [deleting, setDeleting] = useState<Move | null>(null);
@@ -86,26 +94,31 @@ export function MovesPage() {
   const list = moves.data;
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-bold">Mis mudanzas</h1>
+      <h1 className="text-[1.75rem] font-extrabold leading-tight text-blue-950 lg:text-3xl">Mis mudanzas</h1>
       <LiveStatus message={status} />
 
       <form
         onSubmit={onCreate}
         noValidate
         aria-label="Crear una mudanza"
-        className="space-y-3 rounded border border-slate-300 bg-white p-4"
+        className={FORM_STYLE}
       >
-        <h2 className="font-semibold">Nueva mudanza</h2>
+        <h2 className="flex items-center gap-2 font-extrabold text-blue-950">
+          <Icon name="plus" className="h-5 w-5 text-blue-900" />
+          Nueva mudanza
+        </h2>
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label="Nombre" name="name" data-help-id="move_name" inputRef={nameInput} maxLength={200} />
           <Field label="Fecha (opcional)" name="move_date" data-help-id="move_date" type="date" inputRef={dateInput} />
         </div>
         <Alert>{createError}</Alert>
-        <SubmitButton pending={creating}>{creating ? "Creando…" : "Crear mudanza"}</SubmitButton>
+        <SubmitButton pending={creating}>
+          {creating ? "Creando…" : "Crear mudanza"}
+        </SubmitButton>
       </form>
 
       <section aria-labelledby="lista-titulo" className="space-y-3">
-        <h2 id="lista-titulo" className="text-xl font-bold">
+        <h2 id="lista-titulo" className="text-xl font-extrabold text-blue-950">
           Tus mudanzas
         </h2>
         {moves.loading && !list ? (
@@ -120,7 +133,10 @@ export function MovesPage() {
             </button>
           </div>
         ) : list && list.length === 0 ? (
-          <p>Aún no tienes ninguna mudanza. Crea la primera con el formulario de arriba.</p>
+          <div className="flex flex-col items-center gap-3 rounded-[18px] border border-slate-200 bg-white p-6 text-center">
+            <div aria-hidden="true" className="empty-art h-[108px] w-[166px]" />
+            <p>Aún no tienes ninguna mudanza. Crea la primera con el formulario de arriba.</p>
+          </div>
         ) : (
           <ul className="space-y-2">
             {list?.map((move) => {
@@ -128,20 +144,30 @@ export function MovesPage() {
               return (
                 <li
                   key={move.id}
-                  className="flex flex-wrap items-center justify-between gap-3 rounded border border-slate-300 bg-white p-3"
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-[18px] border border-slate-200 bg-white p-4 shadow-sm"
                 >
-                  <div>
-                    <Link href={`/moves/${move.id}`} className="font-semibold text-blue-900 underline">
-                      {move.name}
-                    </Link>
-                    <p className="text-sm text-slate-700">{date ? `Fecha: ${date}` : "Sin fecha"}</p>
+                  <div className="flex min-w-0 items-center gap-3">
+                    <span aria-hidden="true" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-blue-100 text-blue-900">
+                      <Icon name="house-pin" />
+                    </span>
+                    <div className="min-w-0">
+                      <Link href={`/moves/${move.id}`} className="inline-flex min-h-11 items-center font-extrabold text-blue-900 underline">
+                        {move.name}
+                      </Link>
+                      {move.id === activeId ? (
+                        <span className="ml-2 inline-flex rounded-full bg-blue-100 px-2.5 py-0.5 text-xs font-bold text-blue-900 ring-1 ring-blue-200">
+                          Mudanza activa
+                        </span>
+                      ) : null}
+                      <p className="text-sm text-slate-600">{date ? `Fecha: ${date}` : "Sin fecha"}</p>
+                    </div>
                   </div>
                   <div className="flex gap-2">
                     <button
                       type="button"
                       onClick={() => setRenaming(move)}
                       aria-label={`Renombrar la mudanza ${move.name}`}
-                      className="rounded border border-slate-600 px-3 py-1 text-sm hover:bg-slate-100"
+                      className={`${ROW_BUTTON} border-slate-600 text-slate-900 hover:bg-slate-100`}
                     >
                       Renombrar
                     </button>
@@ -152,7 +178,7 @@ export function MovesPage() {
                         setDeleting(move);
                       }}
                       aria-label={`Borrar la mudanza ${move.name}`}
-                      className="rounded border border-red-800 px-3 py-1 text-sm text-red-900 hover:bg-red-50"
+                      className={`${ROW_BUTTON} border-red-800 text-red-900 hover:bg-red-50`}
                     >
                       Borrar
                     </button>

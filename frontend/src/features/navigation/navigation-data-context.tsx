@@ -20,3 +20,8 @@ export function useSharedNavigationData(): NavigationData {
   if (!value) throw new Error("useSharedNavigationData debe usarse dentro de <NavigationDataProvider>");
   return value;
 }
+
+/** Como `useSharedNavigationData`, pero `null` fuera del proveedor (pantallas que funcionan sin la cabecera). */
+export function useOptionalNavigationData(): NavigationData | null {
+  return useContext(NavigationDataContext);
+}

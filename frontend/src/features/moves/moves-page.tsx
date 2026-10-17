@@ -129,13 +129,13 @@ export function MovesPage() {
           Tus mudanzas
         </h2>
         {moves.loading && !list ? (
-          <p role="status" className="text-slate-700">
+          <p role="status" className="rounded-2xl border border-slate-200 bg-white p-5 text-slate-700">
             Cargando tus mudanzas…
           </p>
         ) : moves.error && !list ? (
-          <div className="space-y-2">
+          <div className="space-y-3 rounded-2xl border border-danger bg-danger-soft p-5">
             <Alert>{moves.error.userMessage}</Alert>
-            <button type="button" onClick={moves.reload} className="rounded border border-slate-600 px-3 py-1">
+            <button type="button" onClick={moves.reload} className="inline-flex min-h-11 items-center rounded-xl border border-slate-600 bg-white px-5 font-semibold text-slate-900 hover:bg-slate-100">
               Reintentar
             </button>
           </div>

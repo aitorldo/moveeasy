@@ -164,9 +164,14 @@ export function AssistantWidget() {
         aria-expanded={chat.open}
         aria-controls={chat.open ? panelId : undefined}
         onClick={() => (chat.open ? chat.closePanel() : chat.openPanel())}
-        className={`fixed ${inFlow ? "bottom-[calc(var(--step-actions-h,5rem)+1rem)] md:bottom-4" : "bottom-4"} right-4 z-30 mb-[var(--bottom-nav-h)] min-h-11 rounded-full bg-blue-800 px-4 py-2 font-medium text-white shadow-lg hover:bg-blue-900`}
+        className={`fixed ${inFlow ? "bottom-[calc(var(--step-actions-h,5rem)+1rem)] md:bottom-4" : "bottom-4"} right-4 z-30 mb-[var(--bottom-nav-h)] flex min-h-11 items-center gap-2 rounded-full border border-slate-200 bg-white p-1 font-semibold text-blue-950 shadow-lg shadow-blue-950/20 hover:bg-slate-50 lg:pr-5`}
       >
-        {chat.open ? "Cerrar asistente" : "Abrir asistente"}
+        {/* Avatar decorativo (spec 14d §2.4) como fondo CSS: un <img> rompería la comprobación de que la respuesta del
+            modelo nunca crea imágenes. Botón circular en móvil; en escritorio, con la etiqueta */}
+        <span className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-full bg-blue-100">
+          <span aria-hidden="true" className="assistant-avatar block h-11 w-11 mix-blend-multiply" />
+        </span>
+        <span className="sr-only lg:not-sr-only">{chat.open ? "Cerrar asistente" : "Abrir asistente"}</span>
       </button>
       {chat.open ? (
         <section

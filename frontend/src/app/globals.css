@@ -64,6 +64,17 @@ body {
   background: url("/images/brand/moveeasy-mark.svg") center / contain no-repeat;
 }
 
+/* Alto de la navegación inferior de móvil (spec 14d): solo existe < 1024 px y con el shell autenticado.
+   Las barras fijas (acciones del paso, lanzador del asistente) se elevan con `mb-[var(--bottom-nav-h)]` */
+:root {
+  --bottom-nav-h: 0px;
+}
+@media (max-width: 1023.98px) {
+  :root:has([data-bottom-nav]) {
+    --bottom-nav-h: calc(4.25rem + env(safe-area-inset-bottom));
+  }
+}
+
 /* Logotipo completo sobre navy (barra lateral): fondo CSS y no <img>, porque los tests de cabecera exigen
    que un nombre de mudanza con HTML no pueda crear ningún <img> (spec 14d §2.1, 14b-bis §3) */
 .brand-logo-dark {

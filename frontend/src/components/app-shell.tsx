@@ -8,6 +8,7 @@ import { LoginBackdrop } from "@/features/auth/login-backdrop";
 import { useSession } from "@/features/auth/session-context";
 import { MoveFlowProvider } from "@/features/navigation/move-flow-provider";
 import { NavigationDataProvider } from "@/features/navigation/navigation-data-context";
+import { BottomNav } from "@/features/navigation/bottom-nav";
 import { BreadcrumbNav } from "@/features/navigation/breadcrumb-nav";
 import { MoveSelector } from "@/features/navigation/move-selector";
 import { SidebarSteps } from "@/features/navigation/sidebar-steps";
@@ -80,7 +81,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       >
         <div
           className={`relative mx-auto flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2 ${
-            immersive ? "max-w-none lg:px-[6vw]" : sidebar ? "max-w-none lg:contents" : "max-w-4xl"
+            immersive ? "max-w-none lg:px-[6vw]" : sidebar ? "min-h-16 max-w-none flex-nowrap lg:contents" : "max-w-4xl"
           }`}
         >
           <Link
@@ -136,16 +137,22 @@ export function AppShell({ children }: { children: ReactNode }) {
                 aria-expanded={menuOpen}
                 aria-controls="menu-principal"
                 onClick={() => setMenuOpen((v) => !v)}
-                className="inline-flex min-h-11 min-w-11 items-center justify-center rounded border border-slate-600 px-3 text-slate-900 hover:bg-slate-100 lg:hidden"
+                className={
+                  sidebar
+                    ? "inline-flex min-h-11 min-w-11 items-center justify-center rounded-full bg-blue-950 text-white hover:bg-blue-900 lg:hidden"
+                    : "inline-flex min-h-11 min-w-11 items-center justify-center rounded border border-slate-600 px-3 text-slate-900 hover:bg-slate-100 lg:hidden"
+                }
               >
-                <Icon name="menu" />
+                <Icon name={sidebar ? "user" : "menu"} />
               </button>
               <nav
                 id="menu-principal"
                 data-menu
                 aria-label="Principal"
-                className={`${menuOpen ? "flex" : "hidden"} basis-full flex-col items-stretch gap-1 pb-2 text-sm lg:flex lg:basis-auto lg:gap-0.5 lg:pb-0 ${
-                  sidebar ? "lg:mt-auto lg:flex-col lg:items-stretch" : "lg:flex-row lg:items-center lg:gap-4"
+                className={`${menuOpen ? "flex" : "hidden"} flex-col items-stretch gap-1 text-sm lg:flex lg:basis-auto lg:gap-0.5 ${
+                  sidebar
+                    ? "absolute right-3 top-full z-40 mt-1 w-56 rounded-xl border border-slate-200 bg-white p-2 shadow-lg lg:static lg:z-auto lg:mt-auto lg:w-auto lg:rounded-none lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none"
+                    : "basis-full pb-2 lg:flex-row lg:items-center lg:gap-4 lg:pb-0"
                 }`}
               >
                 <Link
@@ -188,12 +195,15 @@ export function AppShell({ children }: { children: ReactNode }) {
           className={
             immersive
               ? "relative flex w-full flex-1 flex-col justify-center px-4 py-6 outline-none lg:px-[6vw]"
-              : "relative mx-auto max-w-4xl px-4 py-6 outline-none"
+              : sidebar
+                ? "relative mx-auto max-w-4xl px-4 pb-[calc(var(--bottom-nav-h)+1.5rem)] pt-6 outline-none lg:pb-6"
+                : "relative mx-auto max-w-4xl px-4 py-6 outline-none"
           }
         >
           {children}
         </main>
       </div>
+      {sidebar && nav.active ? <BottomNav moveId={nav.active.id} /> : sidebar ? <BottomNav moveId={null} /> : null}
       </div>
       </MoveFlowProvider>
     </NavigationDataProvider>

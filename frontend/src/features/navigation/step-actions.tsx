@@ -40,7 +40,7 @@ export function StepActions({ moveId, step }: { moveId: string; step: StepKey })
       <nav
         ref={bar}
         aria-label="Acciones del paso"
-        className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-300 bg-white md:static md:z-auto md:bg-transparent"
+        className="fixed inset-x-0 bottom-0 z-30 mb-[var(--bottom-nav-h)] border-t border-slate-300 bg-white md:static md:z-auto md:mb-0 md:bg-transparent"
       >
         <div className="mx-auto flex max-w-4xl items-center justify-between gap-3 px-4 py-2 md:px-0 md:pt-4">
       {previous && previousHref ? (

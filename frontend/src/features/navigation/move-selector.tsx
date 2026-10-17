@@ -110,16 +110,22 @@ export function MoveSelector({
           }
           setOpen((v) => !v);
         }}
-        className="flex min-h-11 max-w-full items-center gap-1 rounded border border-slate-600 px-3 py-2 text-sm font-medium text-slate-900 hover:bg-slate-100"
+        className="flex min-h-11 w-full max-w-full items-center gap-2 rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-sm font-bold text-slate-900 hover:bg-slate-100 lg:border-white/20 lg:bg-white/10 lg:text-white lg:hover:bg-white/15"
       >
-        <span className="truncate md:max-w-xs">{label}</span>
+        <Icon name="house-pin" className="hidden h-5 w-5 shrink-0 lg:block" />
+        <span className="min-w-0 flex-1 text-left">
+          <span className="block truncate">{label}</span>
+          {active ? (
+            <span className="hidden truncate text-xs font-medium text-blue-300 lg:block">{formatMoveDate(active.moveDate) ?? "Sin fecha"}</span>
+          ) : null}
+        </span>
         <Icon name="chevron-down" className="h-5 w-5 shrink-0" />
       </button>
       {open ? (
         <div
           id={panelId}
           onClick={() => setOpen(false)}
-          className="absolute left-4 right-4 top-full z-40 mt-1 max-h-[80vh] overflow-y-auto rounded border border-slate-400 bg-white py-1 text-sm shadow-lg md:left-0 md:right-auto md:top-auto md:w-80"
+          className="absolute left-4 right-4 top-full z-40 mt-1 max-h-[80vh] overflow-y-auto rounded-xl border border-slate-300 bg-white py-1 text-sm text-slate-900 shadow-lg md:left-0 md:right-auto md:top-auto md:w-80"
         >
           {active ? (
             <section aria-label={`Pasos de ${active.name}`}>

@@ -519,7 +519,8 @@ describe("Inicio: perfil y enlaces retirados (RN-14, AC-02 fase B)", () => {
     mount();
     await screen.findByRole("region", { name: "Piso Madrid" });
     expect(screen.queryByRole("link", { name: /analizar habitación/i })).toBeNull();
-    expect(screen.queryByRole("link", { name: /cajas y materiales/i })).toBeNull();
+    // Spec 14d: la barra lateral lista los 5 pasos de la mudanza (/moves/{id}/packing); lo retirado sigue siendo el
+    // enlace global a /packing, que el bucle siguiente sigue vigilando
     for (const link of screen.getAllByRole("link")) {
       expect(link.getAttribute("href")).not.toMatch(/^\/(analyze|packing)/);
     }

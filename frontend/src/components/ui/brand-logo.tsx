@@ -52,3 +52,12 @@ export function BrandLogo({
 export function BrandMark({ className = "h-6 w-7" }: { className?: string }) {
   return <span aria-hidden="true" className={`brand-mark inline-block shrink-0 ${className}`} />;
 }
+
+/**
+ * Logotipo completo para fondos oscuros (barra lateral) como fondo CSS (`.brand-logo-dark`), por la misma
+ * razón que `BrandMark`: sin `<img>` en la cabecera. 176×56 px (≥ 140 px de ancho, proporción 592:189).
+ * El nombre accesible lo pone el enlace que lo contiene.
+ */
+export function BrandLogoDark({ className = "h-14 w-44" }: { className?: string }) {
+  return <span aria-hidden="true" className={`brand-logo-dark block shrink-0 ${className}`} />;
+}

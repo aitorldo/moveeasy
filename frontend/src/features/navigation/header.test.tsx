@@ -301,16 +301,16 @@ describe("Desplegable de la cabecera con acceso directo a los pasos (R5.13, R5.1
     expect(flowCalls.filter((c) => c.endsWith(B))).toEqual([]); // nunca las de otras mudanzas
   });
 
-  it("R5.14: fuera de una mudanza no se pide nada hasta abrir el desplegable, y solo de la activa", async () => {
+  it("R5.14 (spec 14d): fuera de una mudanza la barra lateral carga el estado de la activa sin abrir el desplegable, una vez y solo de ella", async () => {
     listMoves();
     nav.pathname = "/";
     mount();
     const button = await selector();
-    await new Promise((r) => setTimeout(r, 40));
-    expect(flowCalls).toEqual([]);
-    await userEvent.click(button);
     await waitFor(() => expect(flowCalls.length).toBe(3));
     expect(flowCalls.every((c) => c.endsWith(B))).toBe(true);
+    await userEvent.click(button); // abrir el desplegable reutiliza lo cargado: ninguna petición más
+    await new Promise((r) => setTimeout(r, 40));
+    expect(flowCalls.length).toBe(3);
   });
 
   it("el paso de la pantalla actual lleva aria-current='page'", async () => {

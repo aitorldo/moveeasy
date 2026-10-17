@@ -317,3 +317,72 @@ describe("MoveFlowProvider: perfil de la mudanza (spec 13 §7.5, una sola petici
     expect(screen.getByTestId("profile")).toHaveTextContent("none");
   });
 });
+
+// --- Spec 14d §2.3: caché compartida a nivel de shell ----------------------------------------------------------
+
+function SeedProbe() {
+  const flow = useMoveFlow();
+  return (
+    <div>
+      <button onClick={() => flow.seed(M, { moveDate: null, rooms: [{ itemCount: 9 }], hasBudgetInputs: true, hasPlanner: true })}>sembrar</button>
+      <button onClick={() => flow.seed(M + "x", { moveDate: null, rooms: [], hasBudgetInputs: true, hasPlanner: true })}>sembrar ajena</button>
+      <p data-testid="status">{flow.status}</p>
+      <p data-testid="data">{flow.data ? JSON.stringify(flow.data) : "none"}</p>
+      <p data-testid="move">{flow.move ? `${flow.moveId}:${flow.move.name}` : "none"}</p>
+    </div>
+  );
+}
+
+function mountRoutes(refreshOnRoute: boolean) {
+  const app = createApp();
+  apps.push(app);
+  const tree = () => (
+    <AppProvider app={app}>
+      <MoveFlowProvider moveId={M} eager refreshOnRoute={refreshOnRoute}>
+        <SeedProbe />
+      </MoveFlowProvider>
+    </AppProvider>
+  );
+  const view = render(tree());
+  return { go: (path: string) => ((nav.pathname = path), view.rerender(tree())) };
+}
+
+describe("MoveFlowProvider: caché y refresco por ruta (spec 14d §2.3)", () => {
+  it("dentro de una mudanza (refreshOnRoute) vuelve a pedir el estado en cada cambio de ruta, como siempre", async () => {
+    nav.pathname = `/moves/${M}/rooms`;
+    const { go } = mountRoutes(true);
+    await waitFor(() => expect(screen.getByTestId("status")).toHaveTextContent("ready"));
+    expect(calls).toHaveLength(3);
+    go(`/moves/${M}/packing`);
+    await waitFor(() => expect(calls).toHaveLength(6));
+  });
+
+  it("fuera de una mudanza (Inicio): carga una vez y ir a otra ruta y volver NO repite las peticiones de estado", async () => {
+    nav.pathname = "/";
+    const { go } = mountRoutes(false);
+    await waitFor(() => expect(screen.getByTestId("status")).toHaveTextContent("ready")); // eager: sin abrir nada
+    expect([...calls].sort()).toEqual(["inputs", "move", "planner"]);
+    go("/account");
+    go("/");
+    go("/moves");
+    await new Promise((r) => setTimeout(r, 60));
+    expect(calls).toHaveLength(3);
+  });
+
+  it("expone el detalle de la mudanza de la misma carga (Inicio lo reutiliza)", async () => {
+    nav.pathname = "/";
+    mountRoutes(false);
+    await waitFor(() => expect(screen.getByTestId("move")).toHaveTextContent(`${M}:Piso`));
+  });
+
+  it("seed() sustituye el estado de los pasos sin pedir nada; con otra mudanza no hace nada", async () => {
+    nav.pathname = "/";
+    mountRoutes(false);
+    await waitFor(() => expect(screen.getByTestId("status")).toHaveTextContent("ready"));
+    act(() => screen.getByRole("button", { name: "sembrar ajena" }).click());
+    expect(data().hasPlanner).toBe(false);
+    act(() => screen.getByRole("button", { name: "sembrar" }).click());
+    expect(data()).toMatchObject({ hasBudgetInputs: true, hasPlanner: true, rooms: [{ itemCount: 9 }] });
+    expect(calls).toHaveLength(3);
+  });
+});

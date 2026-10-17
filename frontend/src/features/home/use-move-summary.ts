@@ -1,12 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { useApp } from "@/features/auth/session-context";
 import { useOptionalMoveFlow } from "@/features/navigation/move-flow-provider";
 import { ApiError } from "@/lib/api/errors";
-import type { MoveProfile } from "@/lib/api/types";
+import type { MoveDetail, MoveProfile } from "@/lib/api/types";
 import type { SummaryRaw, Block } from "@/lib/home/summary";
+import { toFlowData, withProfile } from "@/lib/navigation/steps";
 
 /**
  * Carga el resumen de UNA mudanza (spec 12 §7; decisión abierta nº 1: llamadas existentes, sin
@@ -62,24 +63,48 @@ export function useMoveSummary(moveId: string): MoveSummaryState {
   const { api } = useApp();
   const flow = useOptionalMoveFlow();
 
+  // Si el flujo del shell ya carga ESTA mudanza (spec 14d §2.3), su detalle y su perfil se reutilizan: sin
+  // peticiones duplicadas al abrir Inicio. Si no la cubre, se piden aquí como antes.
+  const covered = flow !== null && flow.moveId === moveId && flow.status !== "idle";
   // `NOT_FOUND` de la mudanza se trata como «missing» para distinguirlo de un fallo transitorio
-  const move = useBlock((signal) => api.getMove(moveId, signal), "NOT_FOUND");
+  const ownMove = useBlock(covered ? null : (signal) => api.getMove(moveId, signal), "NOT_FOUND");
+  const move = useMemo(() => ({
+    block: (covered
+      ? flow.move
+        ? { status: "ok", data: flow.move }
+        : flow.status === "notFound"
+          ? { status: "missing" }
+          : flow.status === "error"
+            ? { status: "error" }
+            : { status: "loading" }
+      : ownMove.block) as Block<MoveDetail>,
+    reload: covered ? flow.reload : ownMove.reload,
+  }), [covered, flow, ownMove.block, ownMove.reload]);
   const plan = useBlock((signal) => api.packingPlan(moveId, "normal", signal), null);
   const budget = useBlock((signal) => api.budget(moveId, signal), "BUDGET_INPUTS_NOT_FOUND");
   const progress = useBlock((signal) => api.plannerProgress(moveId, signal), "PLANNER_NOT_FOUND");
 
-  // Perfil (spec 13 §7.5): si el flujo ya lo cargó para ESTA mudanza se usa; si no, se pide en paralelo
+  // Perfil (spec 13 §7.5): si el flujo lo carga para ESTA mudanza se usa (también mientras llega); si no, se pide aquí
   const fromFlow = flow?.profile?.move_id === moveId ? flow.profile : null;
-  const ownProfile = useBlock(fromFlow ? null : (signal) => api.moveProfile(moveId, signal), null);
-  const profileBlock: Block<MoveProfile> = fromFlow ? { status: "ok", data: fromFlow } : ownProfile.block;
+  const ownProfile = useBlock(covered ? null : (signal) => api.moveProfile(moveId, signal), null);
+  const profileBlock: Block<MoveProfile> = covered
+    ? fromFlow
+      ? { status: "ok", data: fromFlow }
+      : flow.profileStatus === "error"
+        ? { status: "error" }
+        : { status: "loading" }
+    : ownProfile.block;
 
   // 5.ª y 6.ª petición, solo si el bloque cayó por un error real: ¿hay datos guardados?
-  const inputs = useBlock(budget.block.status === "error" ? (signal) => api.budgetInputs(moveId, signal) : null, "BUDGET_INPUTS_NOT_FOUND");
-  const planner = useBlock(progress.block.status === "error" ? (signal) => api.planner(moveId, signal) : null, "PLANNER_NOT_FOUND");
+  // Si el flujo ya sabe si hay presupuesto guardado y planificador, no se vuelve a preguntar (spec 14d §2.3)
+  const flowKnows = covered && flow.data !== null;
+  const inputs = useBlock(budget.block.status === "error" && !flowKnows ? (signal) => api.budgetInputs(moveId, signal) : null, "BUDGET_INPUTS_NOT_FOUND");
+  const planner = useBlock(progress.block.status === "error" && !flowKnows ? (signal) => api.planner(moveId, signal) : null, "PLANNER_NOT_FOUND");
 
-  const known = (primary: Block<unknown>, probe: Block<unknown>): boolean | null => {
+  const known = (primary: Block<unknown>, probe: Block<unknown>, fromFlowData: boolean | null): boolean | null => {
     if (primary.status === "ok") return true;
     if (primary.status === "missing") return false;
+    if (fromFlowData !== null) return fromFlowData;
     if (probe.status === "ok") return true;
     if (probe.status === "missing") return false;
     return null;
@@ -93,9 +118,22 @@ export function useMoveSummary(moveId: string): MoveSummaryState {
     budget: budget.block,
     progress: progress.block,
     profile: profileBlock,
-    hasBudgetInputs: known(budget.block, inputs.block),
-    hasPlanner: known(progress.block, planner.block),
+    hasBudgetInputs: known(budget.block, inputs.block, flowKnows ? flow.data!.hasBudgetInputs : null),
+    hasPlanner: known(progress.block, planner.block, flowKnows ? flow.data!.hasPlanner : null),
   };
+
+  // Inicio acaba de leer lo más reciente: la barra lateral (flujo compartido) adopta ese estado de los pasos
+  // sin pedir nada más, así los dos dicen lo mismo aunque se vuelva de un paso sin recargar la caché
+  const seedData =
+    move.block.status === "ok" && raw.hasBudgetInputs !== null && raw.hasPlanner !== null
+      ? withProfile(toFlowData(move.block.data, raw.hasBudgetInputs, raw.hasPlanner), profileBlock.status === "ok" ? profileBlock.data : null)
+      : null;
+  const seedKey = seedData ? JSON.stringify(seedData) : null;
+  const seed = flow?.seed;
+  useEffect(() => {
+    if (seed && seedData && seedKey !== null) seed(moveId, seedData);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `seedKey` resume `seedData`
+  }, [seed, moveId, seedKey]);
 
   const blocks = [move.block, plan.block, budget.block, progress.block];
   const hasFailures = !notFound && blocks.some((b) => b.status === "error");

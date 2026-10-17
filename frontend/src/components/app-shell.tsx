@@ -39,7 +39,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   const immersive = pathname === "/login";
   // Shell autenticado (spec 14d): en ≥ 1024 px la cabecera es una barra lateral
   const sidebar = authenticated && !immersive;
-  // Estado de los pasos: el de la mudanza de la URL (carga siempre) o, fuera de una mudanza, el de la activa (perezoso)
+  // Estado de los pasos (spec 14d §2.3): el de la mudanza de la URL o, fuera de una mudanza, el de la activa; carga siempre
+  // (la barra lateral lo muestra en todas las pantallas) y solo se repite en cada ruta dentro de una mudanza
   const urlMoveId = parseRoute(pathname).moveId;
 
   // Tras NAVEGAR el foco pasa al contenido (RN-13): un lector de pantalla no se queda en el enlace.
@@ -53,7 +54,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   return (
     <NavigationDataProvider data={nav}>
-      <MoveFlowProvider moveId={urlMoveId ?? nav.active?.id ?? null} eager={urlMoveId !== null}>
+      <MoveFlowProvider moveId={urlMoveId ?? nav.active?.id ?? null} eager refreshOnRoute={urlMoveId !== null}>
       <a
         href="#contenido"
         className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-50 focus:rounded focus:bg-white focus:px-3 focus:py-2 focus:text-blue-900"

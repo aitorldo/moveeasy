@@ -6,13 +6,15 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import { useApp, useSession } from "@/features/auth/session-context";
 import { ApiError } from "@/lib/api/errors";
 import { notifyMovesChanged } from "@/lib/navigation/moves-changed";
-import type { MoveProfile } from "@/lib/api/types";
+import type { MoveDetail, MoveProfile } from "@/lib/api/types";
 import { toFlowData, withProfile, type FlowData } from "@/lib/navigation/steps";
 import type { RoomRef } from "@/lib/rooms/last-room";
 
 export type FlowStatus = "idle" | "loading" | "ready" | "notFound" | "error";
 
 interface FlowValue {
+  /** Mudanza de la que son estos datos (`null` si no hay) */
+  moveId: string | null;
   status: FlowStatus;
   /** Último estado conocido DE ESTA mudanza. Un fallo posterior NO lo borra (CL12). */
   data: FlowData | null;
@@ -20,6 +22,8 @@ interface FlowValue {
   loadedFor: string | null;
   /** Habitaciones de la mudanza (id y nombre), de la MISMA carga: alimentan el conmutador sin N+1 */
   rooms: RoomRef[] | null;
+  /** Detalle de la mudanza de la MISMA carga: Inicio lo reutiliza en vez de pedirlo otra vez (spec 14d §2.3) */
+  move: MoveDetail | null;
   reload: () => void;
   /**
    * Datos compartidos de la mudanza (spec 13): se piden UNA vez por mudanza (no en cada cambio de
@@ -33,6 +37,11 @@ interface FlowValue {
   setProfile: (profile: MoveProfile) => void;
   /** Pide la carga si aún no se ha hecho (modo perezoso: p. ej. al abrir el desplegable) */
   ensure: () => void;
+  /**
+   * Sustituye el estado de los pasos con datos más recientes que ya tiene otra pantalla (Inicio los
+   * recalcula al pedir su resumen): la barra lateral y Inicio dicen lo mismo sin una petición más.
+   */
+  seed: (moveId: string, data: FlowData) => void;
 }
 
 const FlowContext = createContext<FlowValue | null>(null);
@@ -62,6 +71,7 @@ interface Loaded {
   status: "ready" | "notFound" | "error";
   data: FlowData | null;
   rooms: RoomRef[] | null;
+  move: MoveDetail | null;
   loadedFor: string;
 }
 
@@ -71,23 +81,33 @@ interface Loaded {
  * desplegable de la cabecera, así que vive en `AppShell`, por encima de todas las pantallas.
  *
  * - `moveId = null`: sin mudanza, nada que cargar.
- * - `eager`: dentro de `/moves/[id]/*` carga siempre; fuera (Inicio, Cuenta) es perezoso y solo carga
- *   cuando alguien llama a `ensure()`, de modo que no hay peticiones que nadie pidió.
+ * - `eager`: con `true` carga siempre; con `false` es perezoso y solo carga cuando alguien llama a
+ *   `ensure()`, de modo que no hay peticiones que nadie pidió. `AppShell` lo usa siempre con `true`
+ *   cuando hay mudanza activa: la barra lateral muestra el estado de los pasos en todas las pantallas.
+ * - `refreshOnRoute`: vuelve a pedir en cada cambio de ruta (dentro de `/moves/[id]/*`, así el estado
+ *   sigue al día tras editar). Con `false` (Inicio, Cuenta, lista) usa la caché: ir a un paso y volver a
+ *   Inicio no repite las peticiones de estado.
  * - Con un 404 no hay datos que pintar (A01) y se avisa a la cabecera para limpiar `lastMove` (CL9).
  *   Un fallo de red conserva el último estado (CL12). Al perder la sesión se descarta todo (A07).
  */
 export function MoveFlowProvider({
   moveId,
   eager = true,
+  refreshOnRoute = true,
   children,
 }: {
   moveId: string | null;
   eager?: boolean;
+  refreshOnRoute?: boolean;
   children: ReactNode;
 }) {
   const { api } = useApp();
   const { state: session } = useSession();
-  const pathname = usePathname();
+  const currentPath = usePathname();
+  // Ruta con la que se (re)carga: sigue a la actual solo si `refreshOnRoute`; si no, se queda con la última
+  // (se ajusta durante el render) y volver a Inicio no dispara la carga
+  const [pathname, setPathname] = useState(currentPath);
+  if (refreshOnRoute && pathname !== currentPath) setPathname(currentPath);
   const authenticated = session.status === "authenticated";
   const [reloads, setReloads] = useState(0);
   const [wantedFor, setWantedFor] = useState<string | null>(null);
@@ -124,6 +144,7 @@ export function MoveFlowProvider({
           status: "ready",
           data: toFlowData(move, hasBudgetInputs, hasPlanner),
           rooms: move.rooms.map((room) => ({ id: room.id, name: room.name })),
+          move,
           loadedFor: pathname,
         });
       })
@@ -131,7 +152,7 @@ export function MoveFlowProvider({
         if (signal.aborted) return;
         if (isCode(error, "NOT_FOUND")) {
           // Inexistente, borrada o ajena (la API no distingue): ni datos ni estados (A01)
-          setLoaded({ forMove: moveId, status: "notFound", data: null, rooms: null, loadedFor: pathname });
+          setLoaded({ forMove: moveId, status: "notFound", data: null, rooms: null, move: null, loadedFor: pathname });
           notifyMovesChanged(); // la cabecera revalida y limpia lastMove (CL9)
           return;
         }
@@ -140,6 +161,7 @@ export function MoveFlowProvider({
           status: "error",
           data: current?.forMove === moveId ? current.data : null,
           rooms: current?.forMove === moveId ? current.rooms : null,
+          move: current?.forMove === moveId ? current.move : null,
           loadedFor: pathname,
         }));
       });
@@ -178,6 +200,13 @@ export function MoveFlowProvider({
     [],
   );
   const ensure = useCallback(() => setWantedFor(moveId), [moveId]);
+  const seed = useCallback((forMove: string, data: FlowData) => {
+    setLoaded((current) =>
+      current?.forMove === forMove && current.status === "ready"
+        ? { ...current, data: { ...data, hasDetails: data.hasDetails ?? current.data?.hasDetails } }
+        : current,
+    );
+  }, []);
 
   const value = useMemo<FlowValue>(() => {
     const own = authenticated && moveId !== null && loaded?.forMove === moveId ? loaded : null;
@@ -186,9 +215,9 @@ export function MoveFlowProvider({
     const profile = own?.status === "notFound" ? null : (mine?.profile ?? null);
     const profileStatus: FlowValue["profileStatus"] = mine?.status ?? "loading";
     const shared = { profile, profileStatus, reloadProfile, setProfile };
-    if (own) return { status: own.status, data: own.data && withProfile(own.data, profile), rooms: own.rooms, loadedFor: own.loadedFor, reload, ensure, ...shared };
-    return { status: active ? "loading" : "idle", data: null, rooms: null, loadedFor: null, reload, ensure, ...shared };
-  }, [authenticated, moveId, loaded, profileSlot, active, reload, ensure, reloadProfile, setProfile]);
+    if (own) return { moveId, status: own.status, data: own.data && withProfile(own.data, profile), rooms: own.rooms, move: own.move, loadedFor: own.loadedFor, reload, ensure, seed, ...shared };
+    return { moveId, status: active ? "loading" : "idle", data: null, rooms: null, move: null, loadedFor: null, reload, ensure, seed, ...shared };
+  }, [authenticated, moveId, loaded, profileSlot, active, reload, ensure, seed, reloadProfile, setProfile]);
 
   return <FlowContext value={value}>{children}</FlowContext>;
 }

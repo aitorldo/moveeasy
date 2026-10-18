@@ -98,8 +98,9 @@ test.describe("inventario por habitación (spec 06, CA-4 a CA-8)", () => {
     // plan de cajas y efecto de marcar/desmarcar delicado
     await page.goto(`/moves/${moveId}/packing`);
     await expect(page.getByRole("heading", { level: 1, name: "Plan de cajas" })).toBeVisible();
-    const fragileLine = page.getByText(/Cajas delicadas: \d+/);
-    const before = Number(/(\d+)/.exec(await fragileLine.innerText())?.[1]);
+    // 14i: «Cajas delicadas» es una tarjeta con etiqueta y cifra (antes una línea «Cajas delicadas: N»)
+    const fragileCard = page.getByRole("region", { name: "Resumen" }).getByRole("listitem").filter({ hasText: "Cajas delicadas" });
+    const before = Number(/(\d+)/.exec(await fragileCard.innerText())?.[1]);
     expect(before).toBeGreaterThanOrEqual(1);
     const summary = await page.getByRole("region", { name: "Resumen" }).innerText();
     await page.reload(); // determinista: recalcular da lo mismo
@@ -119,7 +120,7 @@ test.describe("inventario por habitación (spec 06, CA-4 a CA-8)", () => {
 
     await page.goto(`/moves/${moveId}/packing`);
     await expect(page.getByRole("heading", { level: 1, name: "Plan de cajas" })).toBeVisible();
-    const after = Number(/(\d+)/.exec(await page.getByText(/Cajas delicadas: \d+/).innerText())?.[1]);
+    const after = Number(/(\d+)/.exec(await fragileCard.innerText())?.[1]);
     expect(after).toBeLessThan(before);
     await page.getByLabel("Solo delicadas").check();
     await expect(page.getByText(/cajas? coinciden? con el filtro|caja coincide con el filtro/)).toBeVisible();

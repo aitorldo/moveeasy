@@ -2364,6 +2364,24 @@ Después: `REGISTRATION_MODE=open`, reinicia, comprueba el log y `/config/public
 - **Verificado por el autor:** **Pendiente de ejecución por el autor.**
 - ☐ OK  ☐ KO  Notas: ______
 
+#### PM-AP01 · Cajas y materiales en escritorio: composición, resumen, cajas en tarjetas y comparación con la imagen objetivo
+- **Valida:** spec 14i §3, §7. **Pasos:** 1. A 1920 y 1280 px abre el paso 3 de una mudanza con varias habitaciones y compáralo con `14i-cajas-materiales-objetivo.png`. 2. Mira el resumen (4 tarjetas cuando hay objetos fuera de cajas, 3 si no), la tarjeta «Etiquetas de las cajas», los filtros con el chip «Solo delicadas», una tarjeta por habitación con sus cajas (llenado, «Delicada», líneas) y la tarjeta de materiales. 3. Alterna «Resumen» y «Detallado». 4. Cambia el Nivel de contenido.
+- **Esperado:** el contenido ocupa todo el ancho a la derecha de la barra lateral; en «Detallado» aparecen bajo las tarjetas la tabla «Cajas» (Necesarias y A comprar con margen) y el volumen total, y en «Resumen» solo las tarjetas; cambiar el nivel recalcula el plan con una sola petición. **Diferencias conocidas con la imagen:** el botón «Descargar etiquetas (PDF)» no está en la cabecera sino en su tarjeta con el formato y la habitación; no hay subtítulo con mudanza y fecha ni título en negrita en el aviso; las cajas no muestran una descripción del contenido (solo «N líneas»), el tamaño va en el nombre («Mediana n.º 1») y no hay «N cajas · volumen» por habitación; «Cuerdas y gomas» no es un material del plan; los materiales sin render (rotuladores, papel de embalar, film estirable, mantas) llevan un icono; la barra de llenado es un `<meter>` nativo.
+- **Verificado por el autor:** **Pendiente de ejecución por el autor.**
+- ☐ OK  ☐ KO  Notas: ______
+
+#### PM-AP02 · Cajas y materiales: filtros, detalle, etiquetas, estados y teclado
+- **Valida:** spec 14i §1, §4, §6. **Pasos:** 1. Filtra por habitación, por tamaño y por «Solo delicadas», solos y combinados, y quita los filtros. 2. Abre «Ver detalle» de una caja (con el botón y pulsando la tarjeta) y ciérralo con Esc. 3. Descarga las etiquetas en varios formatos y simula un error (DevTools). 4. Prueba una mudanza sin objetos, con objetos por revisar (aviso), con cajas delicadas y con muchos objetos fuera de cajas; simula 429 y un error de red. 5. Recorre todo con teclado y escucha con lector de pantalla el llenado, «Delicada», los filtros y los materiales.
+- **Esperado:** los filtros se comportan como antes (el texto «N cajas coinciden con el filtro» se anuncia); el detalle abre el diálogo de siempre y el foco vuelve a la tarjeta; el estado de la descarga se anuncia; el vacío muestra la ilustración y el enlace «Añade objetos a las habitaciones»; con error o 429 aparece el mensaje con «Reintentar»; el llenado se anuncia con su % y estado en texto.
+- **Verificado por el autor:** **Pendiente de ejecución por el autor.**
+- ☐ OK  ☐ KO  Notas: ______
+
+#### PM-AP03 · Cajas y materiales en tablet y móvil
+- **Valida:** spec 14i §5. **Pasos:** 1. A 768, 390 y 360 px abre el paso 3 con un plan completo; prueba el zoom al 200 %. 2. Despliega «Contenido estimado de {habitación}». 3. Baja hasta el final con la navegación inferior y el lanzador del asistente.
+- **Esperado:** resumen 2 × 2 (a 768 y 1280 en una fila de tarjetas); Nivel de contenido y el conmutador apilados a ancho completo; cajas en una columna de tarjetas y sin scroll horizontal; el contenido estimado pasa a tarjetas; materiales en una columna con ilustración reducida; nada tapado.
+- **Verificado por el autor:** **Pendiente de ejecución por el autor.**
+- ☐ OK  ☐ KO  Notas: ______
+
 ## 5. Registro de resultados y hallazgos
 
 ### 5.1 Plantilla de registro (copia esta tabla en tu informe)
@@ -2631,6 +2649,17 @@ la entrada del CA-15.
 | AC-17 logs sin municipios, plantas ni importes | Auto (pytest) |
 | AC-18 calibración con presupuestos reales (≥ 70 %) | PM-AA10 (**pendiente del autor**) |
 | AC-19 cobertura y CI sin llamadas externas | Auto (`make lint`, `make test`, `make web-test`) |
+
+### Spec 14i — Cajas y materiales (paso 3)
+
+| Criterio | Casos / cobertura |
+|---|---|
+| La pantalla coincide con la imagen objetivo (composición, ancho fluido, resumen, cajas en tarjetas, fuera de cajas y materiales con ilustración) | PM-AP01; Auto (e2e `packing-redesign.spec`) |
+| Comportamiento, textos y nombres accesibles conservados; texto nuevo solo del conmutador «Resumen / Detallado» aprobado | PM-AP02; Auto (vitest `packing-plan.test`) |
+| Móvil y tablet sin scroll horizontal (las tablas ya no existen) y sin elementos tapados | PM-AP03; Auto (e2e `packing-redesign.spec`) |
+| Mapeo material → render con respaldo de icono | Auto (vitest `material-image.test`) |
+| Peticiones: una al entrar y una por cambio de nivel | Auto (e2e `packing-redesign.spec`) |
+| Sin `style=""`, sin `data:`, CSP limpia en `make pro` | Auto (e2e `pro.spec`) |
 
 ### Spec 14h — Habitaciones y Habitación (paso 2)
 

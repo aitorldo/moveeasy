@@ -24,9 +24,9 @@ describe("Icon (spec 14b)", () => {
     expect(svg).toHaveAttribute("data-testid", "i");
   });
 
-  it("incluye los 48 iconos y todos tienen contenido sin colores fijos ni estilos en línea", () => {
-    expect(ICON_NAMES).toHaveLength(48);
-    expect(new Set(ICON_NAMES).size).toBe(48);
+  it("incluye los 50 iconos y todos tienen contenido sin colores fijos ni estilos en línea", () => {
+    expect(ICON_NAMES).toHaveLength(50);
+    expect(new Set(ICON_NAMES).size).toBe(50);
     for (const name of ICON_NAMES) {
       const { container, unmount } = render(<Icon name={name} />);
       const svg = container.querySelector("svg");
@@ -38,7 +38,7 @@ describe("Icon (spec 14b)", () => {
   });
 
   it("incluye los iconos que usa el mapa de la spec §3", () => {
-    for (const name of ["home", "door", "box", "euro", "checklist", "pin", "house-pin", "user", "chevron-down", "chat", "bot", "sparkles", "camera", "image", "upload", "plus", "x", "check", "pencil", "trash", "download", "file", "qr", "fragile", "cube", "tag", "elevator", "users", "calendar", "eye", "eye-off", "alert", "info", "help", "menu", "lightbulb"] as const) {
+    for (const name of ["home", "door", "box", "euro", "checklist", "pin", "house-pin", "user", "chevron-down", "chat", "bot", "sparkles", "camera", "image", "upload", "plus", "x", "check", "pencil", "trash", "download", "file", "qr", "fragile", "cube", "tag", "elevator", "users", "calendar", "eye", "eye-off", "alert", "info", "help", "menu", "lightbulb", "thumb-up", "thumb-down"] as const) {
       expect(ICON_NAMES).toContain(name);
     }
   });

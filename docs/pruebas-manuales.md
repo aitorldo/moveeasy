@@ -2263,7 +2263,7 @@ Después: `REGISTRATION_MODE=open`, reinicia, comprueba el log y `/config/public
 - ☐ OK  ☐ KO  Notas: ______
 
 #### PM-AI03 · Assets visuales: red lenta y CSP en `make pro`
-- **Valida:** spec 14b §4.1, §7, AC «CSP limpia». **Pasos:** 1. Con `make pro`, abre en el navegador, con la consola abierta, `/images/renders/robot.webp`, `/images/illustrations/route.svg` y `/images/patterns/pattern-boxes.svg`. 2. Con «3G lenta», abre `/login` y Inicio.
+- **Valida:** spec 14b §4.1, §7, AC «CSP limpia». **Pasos:** 1. Con `make pro`, abre en el navegador, con la consola abierta, `/images/brand/assistant-icon.svg`, `/images/illustrations/route.svg` y `/images/patterns/pattern-boxes.svg`. 2. Con «3G lenta», abre `/login` y Inicio.
 - **Esperado:** 1. Cada fichero responde 200 desde `localhost:3001` y no hay avisos de CSP. 2. Las pantallas actuales no cambian ni esperan por imágenes: en 14b todavía no se colocan ilustraciones.
 - **Verificado por el autor:** **Pendiente de ejecución por el autor.**
 - ☐ OK  ☐ KO  Notas: ______
@@ -2415,6 +2415,24 @@ Después: `REGISTRATION_MODE=open`, reinicia, comprueba el log y `/config/public
 #### PM-AR03 · Planificador en tablet y móvil
 - **Valida:** spec 14k §5. **Pasos:** 1. A 768, 390 y 360 px abre el checklist y la primera vez; prueba el zoom al 200 %. 2. Baja hasta el final con la navegación inferior y el lanzador del asistente.
 - **Esperado:** una columna; «Datos de la mudanza» debajo del checklist; los filtros apilados a 360 px; cada tarea en tres líneas (control y título, fecha y píldora, enlaces y acciones); botones de cabecera a ancho completo; sin scroll horizontal y nada tapado.
+- **Verificado por el autor:** **Pendiente de ejecución por el autor.**
+- ☐ OK  ☐ KO  Notas: ______
+
+#### PM-AS01 · Asistente en escritorio: lanzador, panel y comparación con las imágenes objetivo
+- **Valida:** spec 14l §3, §4. **Pasos:** 1. A 1920 y 1280 px abre Inicio y compara el lanzador cerrado con `14l-asistente-lanzador-objetivo.png`. 2. Ábrelo: compara el panel vacío con `14l-asistente-primera-vez-objetivo.png`. 3. Pregunta «¿Cómo empaqueto la vajilla?» y compara con `14l-asistente-panel-objetivo.png`. 4. Pulsa 👍/👎 (iconos) y «Nueva conversación».
+- **Esperado:** píldora blanca con el icono «robot-casa» y la etiqueta «Abrir asistente»; panel con cabecera navy, avatar, título «Asistente de MoveEasy» y acciones de icono; burbujas del usuario (azul, a la derecha) y del asistente (blanca); fuentes como píldoras con icono; valoración con iconos y estado marcado; sugerencias en columna con el chat vacío. **Diferencias conocidas con las imágenes:** no hay subtítulo «Pregúntame sobre tu mudanza» (el saludo sigue siendo el actual), ni «¿Te ha servido?», ni «Prueba con una pregunta», ni sugerencias tras una respuesta, ni «Reintentar», ni placeholder en el campo (la etiqueta «Tu mensaje» solo para lectores); el aviso «No incluyas datos personales» conserva su banda; el panel va anclado sobre el lanzador (no a todo lo alto) y el botón de enviar es de icono con el nombre «Enviar».
+- **Verificado por el autor:** **Pendiente de ejecución por el autor.**
+- ☐ OK  ☐ KO  Notas: ______
+
+#### PM-AS02 · Asistente: foco, teclado, estados y contexto
+- **Valida:** spec 14l §1, §4.3, §6. **Pasos:** 1. Abre y cierra el panel con ratón, teclado y Escape; comprueba que el foco vuelve al lanzador. 2. Pregunta y observa «Escribiendo…». 3. Fuerza un error (API caída) y el límite por minuto (20 mensajes en un minuto). 4. Desde una tarea del Planificador pulsa «Preguntar al asistente»; con un campo enfocado abre el panel. 5. Cierra sesión y vuelve a entrar. 6. Recorre todo con lector de pantalla (nombres de los botones de icono, valoración, estados).
+- **Esperado:** el panel sigue sin trampa de foco ni scrim; «Escribiendo…» con tres puntos (quietos con movimiento reducido); el error y la espera salen con icono y texto; el envío queda deshabilitado durante la espera; la pregunta del Planificador llega escrita; la conversación empieza vacía tras cerrar sesión; los botones «Nueva conversación», «Cerrar», «Respuesta útil» y «Respuesta no útil» se anuncian con su nombre de siempre.
+- **Verificado por el autor:** **Pendiente de ejecución por el autor.**
+- ☐ OK  ☐ KO  Notas: ______
+
+#### PM-AS03 · Asistente en tablet y móvil
+- **Valida:** spec 14l §5. **Pasos:** 1. A 768, 390 y 360 px abre Inicio y un paso de la mudanza (con barra Anterior/Siguiente); mira el lanzador y abre el panel. 2. Escribe con el teclado virtual abierto.
+- **Esperado:** el lanzador es un círculo de 56 px por encima de la navegación inferior (y de la barra Anterior/Siguiente en los pasos); el panel es una tarjeta flotante que cabe en la pantalla y no tapa la navegación (**desvío aprobado:** no es pantalla completa); el teclado virtual no tapa el campo; sin scroll horizontal.
 - **Verificado por el autor:** **Pendiente de ejecución por el autor.**
 - ☐ OK  ☐ KO  Notas: ______
 
@@ -2685,6 +2703,16 @@ la entrada del CA-15.
 | AC-17 logs sin municipios, plantas ni importes | Auto (pytest) |
 | AC-18 calibración con presupuestos reales (≥ 70 %) | PM-AA10 (**pendiente del autor**) |
 | AC-19 cobertura y CI sin llamadas externas | Auto (`make lint`, `make test`, `make web-test`) |
+
+### Spec 14l — Asistente (lanzador, panel y nuevo icono)
+
+| Criterio | Casos / cobertura |
+|---|---|
+| Icono nuevo en lanzador y cabecera; sin `robot.webp` huérfano; sin emojis ni `●` | PM-AS01; Auto (vitest `icons.test`, `decorative-image.test`, `assistant.test`) |
+| Lanzador y panel coinciden en composición con las imágenes; textos actuales; omisiones anotadas | PM-AS01; Auto (e2e `assistant-redesign.spec`) |
+| Modalidad, foco, aria, SSE, valoración y límites sin cambios | PM-AS02; Auto (vitest `assistant.test`, e2e `assistant.spec`) |
+| Móvil y tablet: lanzador sobre la navegación, panel dentro de la pantalla, sin scroll horizontal | PM-AS03; Auto (e2e `assistant-redesign.spec`) |
+| Sin `style=""`, sin `data:`, CSP limpia en `make pro` | Auto (e2e `pro.spec`) |
 
 ### Spec 14k — Planificador (paso 5)
 

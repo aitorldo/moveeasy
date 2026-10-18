@@ -139,6 +139,7 @@ test.describe("producción (CA-13)", () => {
       [".brand-logo-dark", ".assistant-avatar"].map((sel) => getComputedStyle(document.querySelector(sel)!).backgroundImage),
     );
     for (const background of backgrounds) expect(background).toContain("/images/");
+    expect(backgrounds[1]).toContain("/images/brand/assistant-icon.svg"); // icono nuevo del asistente (spec 14l)
     // Inicio (spec 14e): las ilustraciones del hero y de la siguiente acción son fondos CSS de 'self'
     await expect(page.getByRole("region", { name: "Revisa los objetos pendientes" })).toBeVisible();
     const art = await page.evaluate(() => [".hero-art", ".next-art"].map((sel) => getComputedStyle(document.querySelector(sel)!).backgroundImage));

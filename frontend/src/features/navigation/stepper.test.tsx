@@ -105,13 +105,14 @@ describe("Stepper escritorio (§6.1, R10.3; AC-08)", () => {
     const [details, rooms, packing, budget, planner] = nav.getAllByRole("listitem");
     expect(details).toHaveTextContent("Pendiente"); // sin fecha, los datos de la mudanza no están completos
     expect(rooms).toHaveTextContent("Completado");
-    expect(rooms!.querySelector("[aria-hidden='true']")).toHaveTextContent("✔");
+    // 14m: el glifo «✔» pasa a un icono SVG decorativo (el estado sigue en texto: «Completado»)
+    expect(rooms!.querySelector("[aria-hidden='true'] svg")).not.toBeNull();
     expect(packing).toHaveTextContent("En curso");
-    expect(packing!.querySelector("[aria-hidden='true']")).toHaveTextContent("●");
+    expect(packing!.querySelector("[aria-hidden='true'] span.rounded-full:not(.border-2)")).not.toBeNull(); // punto relleno (antes «●»)
     expect(budget).toHaveTextContent("Pendiente");
-    expect(budget!.querySelector("[aria-hidden='true']")).toHaveTextContent("○");
+    expect(budget!.querySelector("[aria-hidden='true'] span.border-2")).not.toBeNull(); // anillo (antes «○»)
     expect(planner).toHaveTextContent("Falta: fecha de mudanza");
-    expect(planner!.querySelector("[aria-hidden='true']")).toHaveTextContent("⚠");
+    expect(planner!.querySelector("[aria-hidden='true'] svg")).not.toBeNull(); // icono de aviso (antes «⚠»)
   });
 
   it("D3: un aviso NO bloquea — todos los pasos siguen siendo enlaces", async () => {

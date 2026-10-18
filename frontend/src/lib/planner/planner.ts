@@ -15,11 +15,11 @@ export const PHASE_LABELS: Record<PlannerPhase, string> = {
 
 export const STATUS_LABELS: Record<PlannerStatus, string> = { pending: "Pendiente", done: "Hecha", skipped: "Omitida" };
 
-/** Icono + texto: la urgencia nunca se comunica solo con el color (WCAG 1.4.1). */
-export const URGENCY_LABELS: Record<PlannerUrgency, { icon: string; text: string }> = {
-  overdue: { icon: "⚠", text: "Vencida" },
-  due_soon: { icon: "⏰", text: "Vence pronto" },
-  upcoming: { icon: "🗓", text: "Próxima" },
+/** Texto de la urgencia (el icono SVG lo pone la fila): nunca se comunica solo con el color (WCAG 1.4.1). */
+export const URGENCY_LABELS: Record<PlannerUrgency, { text: string }> = {
+  overdue: { text: "Vencida" },
+  due_soon: { text: "Vence pronto" },
+  upcoming: { text: "Próxima" },
 };
 
 export const MAX_NOTE = 280;

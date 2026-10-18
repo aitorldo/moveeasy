@@ -9,7 +9,7 @@ import type { MoveRef } from "@/lib/navigation/last-move";
 import { deriveStepStates, STEP_ORDER, stepPath } from "@/lib/navigation/steps";
 import { formatMoveDate } from "@/lib/inventory/text";
 import { useMoveFlow } from "./move-flow-provider";
-import { ICONS, statusText } from "./stepper";
+import { StepGlyph, statusText } from "./stepper";
 import { Icon } from "@/components/ui/icons";
 
 const ITEM = "flex min-h-11 items-center gap-2 px-3 py-2 text-blue-900 hover:bg-slate-100";
@@ -141,7 +141,9 @@ export function MoveSelector({
                         aria-current={current ? "page" : undefined}
                         className={`${ITEM} aria-[current=page]:font-bold`}
                       >
-                        <span aria-hidden="true">{state ? ICONS[state.status] : "○"}</span>
+                        <span aria-hidden="true" className="inline-flex w-4 items-center justify-center">
+                          <StepGlyph status={state?.status} />
+                        </span>
                         <span className="min-w-0 flex-1 truncate">{STEP_LABELS[step]}</span>
                         {state ? <span className="shrink-0 text-xs text-slate-800">{statusText(state)}</span> : null}
                       </Link>

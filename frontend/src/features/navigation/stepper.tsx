@@ -6,7 +6,13 @@ import { GuardedLink as Link } from "@/features/navigation/navigation-guard";
 import { stepPath, type StepState } from "@/lib/navigation/steps";
 import { Icon } from "@/components/ui/icons";
 
-export const ICONS = { completed: "✔", current: "●", pending: "○", warning: "⚠" } as const;
+/** Marcador decorativo del estado de un paso (spec 14m): iconos SVG o puntos CSS en lugar de glifos Unicode. El estado va siempre en texto. */
+export function StepGlyph({ status }: { status: StepState["status"] | undefined }) {
+  if (status === "completed") return <Icon name="check" className="h-4 w-4" />;
+  if (status === "warning") return <Icon name="alert" className="h-4 w-4" />;
+  if (status === "current") return <span className="inline-block h-2.5 w-2.5 rounded-full bg-current" />;
+  return <span className="inline-block h-2.5 w-2.5 rounded-full border-2 border-current" />;
+}
 
 /** Texto del estado (§6.1): el estado se transmite SIEMPRE con texto, nunca solo con color. */
 export function statusText(state: StepState): string {
@@ -90,7 +96,7 @@ export function Stepper({ moveId, states }: { moveId: string; states: StepState[
                 className={`block min-h-11 rounded border-2 p-2 hover:bg-slate-100 ${TONES[state.status]}`}
               >
                 <span className="flex items-center gap-2 font-semibold">
-                  <span aria-hidden="true">{ICONS[state.status]}</span>
+                  <span aria-hidden="true" className="inline-flex w-4 items-center justify-center"><StepGlyph status={state.status} /></span>
                   <span className="truncate">{state.label}</span>
                 </span>
                 <span className="block text-sm">{statusText(state)}</span>

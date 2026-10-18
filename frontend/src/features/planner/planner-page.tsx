@@ -125,8 +125,9 @@ export function PlannerPage({ moveId }: { moveId: string }) {
               </section>
             )}
           </div>
-          <aside className="min-w-0">
+          <aside className="min-w-0 space-y-4">
             <ProfileSummaryCard moveId={moveId} profile={profile} step="planner" show="planner" />
+            <div aria-hidden="true" className="calendar-art mx-auto h-[122px] w-[152px] max-sm:hidden" />
           </aside>
         </div>
       </div>

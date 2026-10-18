@@ -84,6 +84,9 @@ afterEach(() => {
 
 const view = () => renderPrivate(<PackingPlanPage moveId="m1" />);
 
+/** Tarjeta de caja (listitem) cuyo texto coincide con el patrón. */
+const boxCard = (list: HTMLElement, text: RegExp) => within(list).getAllByRole("listitem").find((li) => text.test(li.textContent ?? ""))!;
+
 describe("resumen del plan", () => {
   it("cajas necesarias y a comprar, delicadas, volúmenes y materiales", async () => {
     view();
@@ -91,10 +94,13 @@ describe("resumen del plan", () => {
     const summary = screen.getByRole("region", { name: "Resumen" });
     const sizes = within(summary).getByRole("table", { name: "Cajas" });
     expect(within(within(sizes).getByRole("row", { name: /Medianas/ })).getAllByRole("cell").map((c) => c.textContent)).toEqual(["4", "5"]);
-    expect(within(summary).getByText("Cajas delicadas: 2")).toBeInTheDocument();
+    // 14i: «Cajas delicadas» pasa de una línea «Cajas delicadas: 2» a una tarjeta con etiqueta y cifra
+    expect(within(summary).getByText("Cajas delicadas").closest("li")).toHaveTextContent("Cajas delicadas2");
     expect(within(summary).getByText("2.10 m³")).toBeInTheDocument();
-    const materials = within(summary).getByRole("table", { name: "Materiales de embalaje" });
-    expect(within(materials).getByRole("row", { name: /Papel de embalar/ })).toHaveTextContent("2 kg");
+    // 14i: los materiales dejan la tabla del resumen y pasan a su propia tarjeta (lista con la misma cantidad y unidad)
+    const materials = screen.getByRole("region", { name: "Materiales de embalaje" });
+    const paper = within(materials).getByText("Papel de embalar").closest("li")!;
+    expect(paper).toHaveTextContent("2 kg");
     expect(screen.getByText(/Versión de reglas 1.1.0/)).toBeInTheDocument();
   });
 
@@ -142,16 +148,18 @@ describe("etiquetas de cajas (spec 08)", () => {
 });
 
 describe("cajas, llenado y detalle", () => {
-  it("una tabla por habitación con llenado en texto y barra, y entrega «Delicada» con texto", async () => {
+  it("una lista de tarjetas por habitación con llenado en texto y barra, y entrega «Delicada» con texto", async () => {
     view();
     await screen.findByRole("heading", { name: /Cocina/ });
-    const table = screen.getByRole("table", { name: "Cajas de Cocina <b>grande</b>" });
-    const first = within(table).getByRole("row", { name: /Mediana n\.º 1/ });
+    // 14i: la tabla «Cajas de X» pasa a una lista de tarjetas con el mismo nombre; la fila es ahora un listitem
+    const table = screen.getByRole("list", { name: "Cajas de Cocina <b>grande</b>" });
+    const first = boxCard(table, /Mediana n\.º 1/);
     expect(within(first).getByText(/97,0 % · casi llena/)).toBeInTheDocument();
     expect(within(first).getByText("Delicada")).toBeInTheDocument();
     expect(within(first).getByText(/provisional/)).toBeInTheDocument();
     expect(within(first).getByRole("meter", { name: "Llenado de Mediana n.º 1" })).toHaveAttribute("value", "97");
-    expect(within(within(table).getByRole("row", { name: /Mediana n\.º 2/ })).getByText("No")).toBeInTheDocument();
+    // «Delicada» solo aparece en la caja delicada (antes la columna decía «No»)
+    expect(within(boxCard(table, /Mediana n\.º 2/)).queryByText("Delicada")).toBeNull();
   });
 
   it("test_model_text_is_rendered_as_text: nombres con HTML se muestran literales", async () => {
@@ -217,15 +225,15 @@ describe("filtros", () => {
     view();
     const u = userEvent.setup();
     await u.selectOptions(await screen.findByLabelText("Tamaño"), "grande");
-    expect(screen.getByRole("table", { name: "Cajas de Despacho" })).toBeInTheDocument();
+    expect(screen.getByRole("list", { name: "Cajas de Despacho" })).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Objetos fuera de cajas" })).toBeNull();
     expect(screen.getByText("1 caja coincide con el filtro.")).toBeInTheDocument();
   });
   it("solo delicadas", async () => {
     view();
     await userEvent.click(await screen.findByLabelText("Solo delicadas"));
-    expect(screen.getByRole("row", { name: /Mediana n\.º 1/ })).toBeInTheDocument();
-    expect(screen.queryByRole("row", { name: /Mediana n\.º 2/ })).toBeNull();
+    expect(screen.getByText(/Mediana n\.º 1/)).toBeInTheDocument();
+    expect(screen.queryByText(/Mediana n\.º 2/)).toBeNull();
     expect(screen.getByText("2 cajas coinciden con el filtro.")).toBeInTheDocument();
   });
   it("sin coincidencias lo dice", async () => {
@@ -270,5 +278,84 @@ describe("estados", () => {
     const { container } = view();
     await screen.findByRole("heading", { name: "Resumen" });
     expect(await seriousViolations(container)).toEqual([]);
+  });
+});
+
+describe("rediseño 14i: resumen, cajas en tarjetas y materiales", () => {
+  it("14i §3.3: cuatro tarjetas (a comprar = suma, desglose por tamaño, delicadas y fuera de cajas)", async () => {
+    view();
+    const summary = await screen.findByRole("region", { name: "Resumen" });
+    const cards = within(summary).getAllByRole("listitem");
+    expect(cards).toHaveLength(4);
+    expect(cards[0]).toHaveTextContent("A comprar (con margen)9"); // 3 + 5 + 1
+    expect(cards[1]).toHaveTextContent("Grandes · Medianas · Pequeñas1 · 5 · 3");
+    expect(cards[2]).toHaveTextContent("Cajas delicadas2");
+    expect(cards[3]).toHaveTextContent("Objetos fuera de cajas2");
+  });
+
+  it("14i §3.3: sin objetos fuera de cajas se omite esa tarjeta", async () => {
+    server.use(
+      http.get(`${API}/moves/m1/packing-plan`, () =>
+        HttpResponse.json({ ...PLAN, rooms: PLAN.rooms.map((r) => ({ ...r, outside_boxes: [] })) }),
+      ),
+    );
+    view();
+    const summary = await screen.findByRole("region", { name: "Resumen" });
+    expect(within(summary).getAllByRole("listitem")).toHaveLength(3);
+    expect(within(summary).queryByText("Objetos fuera de cajas")).toBeNull();
+  });
+
+  it("14i: el conmutador Resumen/Detallado oculta la tabla «Cajas» y el volumen, sin pedir nada nuevo", async () => {
+    view();
+    const u = userEvent.setup();
+    const summary = await screen.findByRole("region", { name: "Resumen" });
+    expect(within(summary).getByRole("table", { name: "Cajas" })).toBeInTheDocument(); // Detallado por defecto
+    await u.click(screen.getByRole("radio", { name: "Resumen" }));
+    expect(within(summary).queryByRole("table", { name: "Cajas" })).toBeNull();
+    expect(within(summary).queryByText(/Volumen total/)).toBeNull();
+    expect(within(summary).getAllByRole("listitem")).toHaveLength(4); // las tarjetas siguen
+    await u.click(screen.getByRole("radio", { name: "Detallado" }));
+    expect(within(summary).getByRole("table", { name: "Cajas" })).toBeInTheDocument();
+    expect(levels).toEqual(["normal"]); // solo el nivel de contenido repite la petición
+  });
+
+  it("14i §3.5: tarjeta de caja con llenado en texto, barra nativa, contenido y un único botón de detalle con su nombre", async () => {
+    view();
+    const list = await screen.findByRole("list", { name: "Cajas de Cocina <b>grande</b>" });
+    const first = boxCard(list, /Mediana n\.º 1/);
+    expect(within(first).getByText("Llenado")).toBeInTheDocument();
+    expect(within(first).getByText(/97,0 % · casi llena/)).toBeInTheDocument();
+    expect(within(first).getByText("Delicada")).toBeInTheDocument();
+    expect(within(first).getByText("3 líneas · provisional")).toBeInTheDocument();
+    expect(within(first).getAllByRole("button")).toHaveLength(1);
+    expect(within(first).getByRole("button", { name: /Ver detalle de Mediana n\.º 1 de Cocina/ })).toHaveClass("min-h-11");
+    expect(first.querySelector("svg:not([aria-hidden='true'])")).toBeNull();
+  });
+
+  it("14i §3.6: materiales con ilustración decorativa (cinta) o icono de respaldo (papel de embalar)", async () => {
+    const { container } = view();
+    const materials = await screen.findByRole("region", { name: "Materiales de embalaje" });
+    const tape = within(materials).getByText("Cinta adhesiva").closest("li")!;
+    const img = tape.querySelector("img")!;
+    expect(img).toHaveAttribute("src", "/images/renders/packing-tape.webp");
+    expect(img).toHaveAttribute("alt", "");
+    expect(img).toHaveAttribute("aria-hidden", "true");
+    expect(within(materials).getByText("Papel de embalar").closest("li")!.querySelector("img")).toBeNull();
+    expect(container.querySelectorAll("img")).toHaveLength(1); // solo renders decorativos por mapeo, nunca de datos del usuario
+  });
+
+  it("14i §3.4: «Solo delicadas» sigue siendo un checkbox y los selectores nativos con ≥ 44 px", async () => {
+    view();
+    const form = await screen.findByRole("search", { name: "Filtrar cajas" });
+    expect(within(form).getByRole("checkbox", { name: "Solo delicadas" })).not.toBeChecked();
+    for (const name of ["Habitación", "Tamaño"]) expect(within(form).getByRole("combobox", { name })).toHaveClass("min-h-11");
+  });
+
+  it("14i §3.7: sin objetos, ilustración decorativa y el enlace actual", async () => {
+    server.use(http.get(`${API}/moves/m1/packing-plan`, () => HttpResponse.json({ ...PLAN, rooms: [], materials: [], omitted_rooms: [] })));
+    const { container } = view();
+    await screen.findByText(/aún no hay objetos para encajar/i);
+    expect(container.querySelector("img")).toHaveAttribute("src", "/images/renders/empty-state.webp");
+    expect(container.querySelector("img")).toHaveAttribute("alt", "");
   });
 });

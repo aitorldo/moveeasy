@@ -167,3 +167,32 @@ body {
 .room-art-office { background-image: url("/images/renders/office.webp"); }
 .room-art-dining { background-image: url("/images/renders/dining.webp"); }
 .room-art-boxes { background-image: url("/images/renders/box-stack.webp"); }
+
+/* Barra de llenado de las cajas (spec 14i §3.5): <meter> nativo (conserva su rol y nombre accesible) con aspecto de barra
+   fina de marca. Sin atributos low/high/optimum no cambia de color por umbral. */
+.fill-meter {
+  display: block;
+  width: 100%;
+  height: 0.5rem;
+  appearance: none;
+  border: 0;
+  border-radius: 999px;
+  background: var(--color-slate-200);
+  overflow: hidden;
+}
+.fill-meter::-webkit-meter-bar {
+  height: 0.5rem;
+  border: 0;
+  border-radius: 999px;
+  background: var(--color-slate-200);
+}
+.fill-meter::-webkit-meter-optimum-value,
+.fill-meter::-webkit-meter-suboptimum-value,
+.fill-meter::-webkit-meter-even-less-good-value {
+  border-radius: 999px;
+  background: var(--color-blue-800);
+}
+.fill-meter::-moz-meter-bar {
+  border-radius: 999px;
+  background: var(--color-blue-800);
+}

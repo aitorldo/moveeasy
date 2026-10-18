@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { ACCESS_FORM_STYLE } from "./access-layout";
 import { useRouter } from "next/navigation";
 import { useId, useRef, useState, type FormEvent } from "react";
 
@@ -92,7 +93,7 @@ export function RegisterForm({ captchaSiteKey = null, onClosed }: { captchaSiteK
   }
 
   return (
-    <form onSubmit={onSubmit} noValidate className="space-y-4" aria-label="Crear cuenta">
+    <form onSubmit={onSubmit} noValidate className={ACCESS_FORM_STYLE} aria-label="Crear cuenta">
       <Field label="Email" type="email" name="email" data-help-id="register_email" autoComplete="username" inputRef={emailRef} error={fieldErrors.email} />
       <Field
         label="Contraseña"
@@ -128,7 +129,7 @@ export function RegisterForm({ captchaSiteKey = null, onClosed }: { captchaSiteK
       ) : null}
       <p className="text-sm text-slate-800">
         ¿Ya tienes cuenta?{" "}
-        <Link href="/login" className="font-medium text-blue-800 underline">
+        <Link href="/login" className="font-medium text-blue-800 underline inline-flex min-h-11 items-center">
           Iniciar sesión
         </Link>
       </p>

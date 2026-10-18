@@ -36,7 +36,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const menuButton = useRef<HTMLButtonElement>(null);
   const authenticated = state.status === "authenticated";
   // Variante inmersiva (spec 14a §5.1): solo /login, con la foto de fondo a pantalla completa
-  const immersive = pathname === "/login";
+  const immersive = pathname === "/login" || pathname === "/register";
   // Shell autenticado (spec 14d): en ≥ 1024 px la cabecera es una barra lateral
   const sidebar = authenticated && !immersive;
   // Inicio, Mis mudanzas, Datos de la mudanza y Habitaciones (lista y habitación) y Cajas y materiales, Presupuesto y Planificador ocupan todo el ancho del contenedor fluido; el resto de pantallas conservan su ancho interior de lectura

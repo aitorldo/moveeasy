@@ -4,6 +4,7 @@ import { createContext, useContext, useEffect, useSyncExternalStore, type ReactN
 
 import { createApp, type App } from "@/lib/app";
 import type { SessionState } from "@/lib/session/session";
+import { LoadingBlock } from "@/components/state-blocks";
 
 const AppContext = createContext<App | null>(null);
 
@@ -35,9 +36,9 @@ export function AppProvider({ app, children }: { app?: App; children: ReactNode 
 
   if (!instance) {
     return (
-      <p role="status" className="p-6 text-slate-700">
-        Cargando…
-      </p>
+      <div className="p-6">
+        <LoadingBlock>Cargando…</LoadingBlock>
+      </div>
     );
   }
   return <AppContext value={instance}>{children}</AppContext>;

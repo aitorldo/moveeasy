@@ -21,6 +21,7 @@ import { hasPlaces, placeSummary, scenarioName } from "@/lib/profile/profile";
 import { BudgetForm } from "./budget-form";
 import { BudgetResults } from "./budget-results";
 import { ProvidersMapCard } from "./providers-map-card";
+import { ErrorBlock, LoadingBlock } from "@/components/state-blocks";
 
 type Problem = { code: string; message: string } | null;
 
@@ -159,20 +160,13 @@ export function BudgetPage({ moveId }: { moveId: string }) {
   if (gone) return <MoveNotFound />;
   if ((move.loading && !move.data) || (inputs.loading && !inputs.data && !missingInputs) || (profile === null && flow.profileStatus === "loading")) {
     return (
-      <p role="status" className="text-slate-600">
-        {BUDGET_MESSAGES.loading}
-      </p>
+      <LoadingBlock>{BUDGET_MESSAGES.loading}</LoadingBlock>
     );
   }
   if (move.error || (inputs.error && !missingInputs) || profile === null) {
     const error = move.error ?? inputs.error;
     return (
-      <div role="alert" className="space-y-3">
-        <p className="font-medium text-danger">{error?.userMessage ?? "No se han podido cargar los datos de la mudanza. Comprueba tu conexión."}</p>
-        <button type="button" onClick={() => { move.reload(); inputs.reload(); flow.reloadProfile(); }} className="min-h-11 rounded-xl bg-blue-800 px-4 py-2 font-semibold text-white">
-          Reintentar
-        </button>
-      </div>
+      <ErrorBlock message={error?.userMessage ?? "No se han podido cargar los datos de la mudanza. Comprueba tu conexión."} onRetry={() => { move.reload(); inputs.reload(); flow.reloadProfile(); }} />
     );
   }
 

@@ -32,10 +32,10 @@ import { DecorativeImage } from "@/components/ui/decorative-image";
 import { materialRenderFor } from "@/lib/inventory/material-image";
 import { BoxDetailDialog } from "./box-detail-dialog";
 import { BoxLabelsDownload } from "./box-labels-download";
+import { ErrorBlock, LoadingBlock } from "@/components/state-blocks";
 
 const LEVEL_LABELS: Record<ContentLevel, string> = { minimalista: "Minimalista", normal: "Normal", abundante: "Abundante" };
 const FIELD = "block min-h-11 w-full appearance-none rounded-xl border border-control-border bg-white py-2 pl-3 pr-10 text-blue-950";
-const BTN_SECONDARY = "min-h-11 rounded-xl border border-control-border bg-white px-4 py-2 font-semibold text-blue-950 hover:bg-blue-100";
 const EST_CELL = "py-2 pr-3 max-md:block max-md:py-1 max-md:pr-0 max-md:before:block max-md:before:text-xs max-md:before:font-medium max-md:before:text-slate-600 max-md:before:content-[attr(data-label)]";
 type SummaryView = "resumen" | "detallado";
 const VIEW_OPTIONS: readonly { value: SummaryView; label: string }[] = [
@@ -206,21 +206,12 @@ export function PackingPlanPage({ moveId }: { moveId: string }) {
   if (plan.error?.code === "NOT_FOUND") return <MoveNotFound />;
   if (plan.loading && !data) {
     return (
-      <p role="status" className="text-slate-600">
-        Calculando el plan de cajas…
-      </p>
+      <LoadingBlock>Calculando el plan de cajas…</LoadingBlock>
     );
   }
   if (!data) {
     return (
-      <div className="space-y-2">
-        <p role="alert" className="font-medium text-danger">
-          {plan.error?.userMessage}
-        </p>
-        <button type="button" onClick={plan.reload} className={BTN_SECONDARY}>
-          Reintentar
-        </button>
-      </div>
+      <ErrorBlock message={plan.error?.userMessage} onRetry={plan.reload} />
     );
   }
 

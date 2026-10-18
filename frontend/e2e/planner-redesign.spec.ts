@@ -54,6 +54,7 @@ async function checklist(page: Page, tag: string, days = 1) {
   await page.getByRole("button", { name: "Crear mi planificador" }).click();
   await expect(page.getByText(/Planificador creado con \d+ tareas/)).toBeVisible();
   await expect(page.getByRole("progressbar", { name: "Progreso del planificador" })).toBeVisible();
+  await expect(page.getByRole("checkbox").first()).toBeVisible(); // las tareas llegan después del planificador
   await page.waitForLoadState("networkidle");
   return { moveId };
 }

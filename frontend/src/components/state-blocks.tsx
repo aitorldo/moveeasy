@@ -87,3 +87,26 @@ export const STATE_PRIMARY_LINK =
   "inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-blue-800 px-5 py-2 font-semibold text-white hover:bg-blue-900";
 export const STATE_SECONDARY_LINK =
   "inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-control-border bg-white px-5 py-2 font-semibold text-blue-950 hover:bg-blue-100";
+
+/** Esqueleto de una pantalla completa (restauración de la sesión): título, tarjeta principal y tarjetas de resumen, con el texto de siempre. */
+export function PageSkeleton({ children }: { children: ReactNode }) {
+  return (
+    <div className="mx-auto w-full max-w-5xl space-y-5 p-6" aria-busy="true">
+      <div aria-hidden="true" className="space-y-5">
+        <div className="space-y-2">
+          <div className={`${BAR} h-9 w-56`} />
+          <div className={`${BAR} h-4 w-80 max-w-full`} />
+        </div>
+        <div className={`${BAR} h-40 w-full`} />
+        <div className="grid gap-4 sm:grid-cols-3">
+          <div className={`${BAR} h-24`} />
+          <div className={`${BAR} h-24`} />
+          <div className={`${BAR} h-24`} />
+        </div>
+      </div>
+      <p role="status" className="text-sm text-slate-600">
+        {children}
+      </p>
+    </div>
+  );
+}

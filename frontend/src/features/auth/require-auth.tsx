@@ -3,6 +3,7 @@
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, type ReactNode } from "react";
 
+import { PageSkeleton } from "@/components/state-blocks";
 import { useSession } from "./session-context";
 
 /**
@@ -23,11 +24,7 @@ export function RequireAuth({ children }: { children: ReactNode }) {
   }, [state.status, pathname, search, router]);
 
   if (state.status !== "authenticated") {
-    return (
-      <p role="status" className="p-6 text-slate-700">
-        {state.status === "loading" ? "Cargando…" : "Redirigiendo al acceso…"}
-      </p>
-    );
+    return <PageSkeleton>{state.status === "loading" ? "Cargando…" : "Redirigiendo al acceso…"}</PageSkeleton>;
   }
   return <>{children}</>;
 }

@@ -1,14 +1,19 @@
 import Link from "next/link";
 
+import { CenteredState, STATE_PRIMARY_LINK } from "@/components/state-blocks";
+import { Icon } from "@/components/ui/icons";
+
 export default function NotFound() {
   return (
-    <div className="space-y-3">
-      <h1 className="text-2xl font-bold">Página no encontrada</h1>
-      <p>
-        <Link href="/" className="text-blue-900 underline">
+    <CenteredState
+      icon="help"
+      title="Página no encontrada"
+      actions={
+        <Link href="/" className={STATE_PRIMARY_LINK}>
           Volver al inicio
+          <Icon name="arrow-right" className="h-5 w-5" />
         </Link>
-      </p>
-    </div>
+      }
+    />
   );
 }

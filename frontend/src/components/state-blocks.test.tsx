@@ -44,13 +44,13 @@ describe("ErrorBlock", () => {
 describe("CenteredState", () => {
   it("círculo de 72 px decorativo, título h1 por defecto, texto y acciones", () => {
     const { container } = render(
-      <CenteredState icon="home" title="Mudanza no encontrada" actions={<a href="/moves">Ver mis mudanzas</a>}>
+      <CenteredState icon="home" title="Mudanza no encontrada" actions={<button type="button">Ver mis mudanzas</button>}>
         <p>Esta mudanza no existe.</p>
       </CenteredState>,
     );
     expect(screen.getByRole("heading", { level: 1, name: "Mudanza no encontrada" })).toBeInTheDocument();
     const circle = container.querySelector("span[aria-hidden='true']") as HTMLElement;
     expect(circle).toHaveClass("h-[72px]", "w-[72px]");
-    expect(screen.getByRole("link", { name: "Ver mis mudanzas" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Ver mis mudanzas" })).toBeInTheDocument();
   });
 });

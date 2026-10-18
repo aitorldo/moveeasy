@@ -135,10 +135,17 @@ test.describe("Presupuesto: composición y comportamiento a 1920 px (spec 14j)",
     await calculate(page);
     await page.getByRole("button", { name: /Elegir este escenario: Empresa con embalaje/ }).click();
     await expect(page.getByText("Elegido", { exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Mostrar datos" })).toBeVisible(); // elegir pliega los datos de entrada
+    await expect(page.getByRole("form", { name: "Datos del presupuesto" })).toBeHidden();
     await page.reload();
     await expect(page.getByText("Elegido", { exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Mostrar datos" })).toBeVisible(); // y entran plegados con un escenario elegido
+    await page.getByRole("button", { name: "Mostrar datos" }).click();
+    await expect(page.getByRole("form", { name: "Datos del presupuesto" })).toBeVisible();
     await page.getByRole("button", { name: /Quitar elección: Empresa con embalaje/ }).click();
     await expect(page.getByText("Elegido", { exact: true })).toHaveCount(0);
+    // tras recargar con un escenario elegido los datos entran plegados; al quitar la elección vuelven a verse
+    await expect(page.getByRole("link", { name: "Editar datos" })).toBeVisible();
     await page.getByRole("link", { name: "Editar datos" }).click();
     await expect(page).toHaveURL(new RegExp(`/moves/${moveId}/details\\?next=`));
   });

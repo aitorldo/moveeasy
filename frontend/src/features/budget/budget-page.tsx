@@ -17,7 +17,7 @@ import { ApiError, GENERIC_MESSAGE } from "@/lib/api/errors";
 import type { Budget, ScenarioId } from "@/lib/api/types";
 import { BUDGET_MESSAGES, fromStored, toBodyFromProfile, DEFAULT_FORM, type FormState } from "@/lib/budget/budget";
 import { detailsPath } from "@/lib/navigation/steps";
-import { hasPlaces, scenarioName } from "@/lib/profile/profile";
+import { hasPlaces, placeSummary, scenarioName } from "@/lib/profile/profile";
 import { BudgetForm } from "./budget-form";
 import { BudgetResults } from "./budget-results";
 import { ProvidersMapCard } from "./providers-map-card";
@@ -27,6 +27,22 @@ type Problem = { code: string; message: string } | null;
 function problemOf(error: unknown): Problem {
   if (error instanceof ApiError) return { code: error.code, message: error.userMessage };
   return { code: "UNKNOWN", message: GENERIC_MESSAGE };
+}
+
+/** Plegar o desplegar los datos de entrada (origen, destino y formulario) cuando ya están informados. */
+function ToggleDataButton({ expanded, onClick }: { expanded: boolean; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      aria-expanded={expanded}
+      aria-controls="datos-presupuesto"
+      onClick={onClick}
+      className="inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2 font-semibold text-blue-900 hover:underline"
+    >
+      <Icon name="chevron-down" className={`h-4 w-4 ${expanded ? "rotate-180" : ""}`} />
+      {expanded ? "Ocultar datos" : "Mostrar datos"}
+    </button>
+  );
 }
 
 /** Presupuesto orientativo de una mudanza (spec 11): formulario, cálculo bajo demanda y resultado. */
@@ -41,6 +57,8 @@ export function BudgetPage({ moveId }: { moveId: string }) {
   const [problem, setProblem] = useState<Problem>(null);
   const [pending, setPending] = useState(false);
   const [status, setStatus] = useState("");
+  // Datos de entrada plegables una vez informados (a petición del autor): `null` = valor por defecto (plegado si ya hay escenario elegido)
+  const [collapsedPref, setCollapsedPref] = useState<boolean | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
@@ -109,6 +127,7 @@ export function BudgetPage({ moveId }: { moveId: string }) {
     setProblem(null);
     try {
       flow.setProfile(await api.patchMoveProfile(moveId, { chosen_scenario: scenario }));
+      if (scenario) setCollapsedPref(true); // ya elegido: los datos de entrada dejan de ocupar la pantalla
       setStatus(scenario ? `${BUDGET_MESSAGES.scenarioChosen} ${scenarioName(scenario)}.` : BUDGET_MESSAGES.scenarioRemoved);
     } catch (e) {
       setStatus("");
@@ -159,21 +178,10 @@ export function BudgetPage({ moveId }: { moveId: string }) {
 
   const initial: FormState = stored ? fromStored(stored) : DEFAULT_FORM;
   const placesReady = hasPlaces(profile);
+  const isCollapsed = collapsedPref ?? (hasStored && profile.chosen_scenario !== null);
   const roomCount = move.data?.rooms.length ?? 0;
-  return (
-    <div className="space-y-5">
-      <p>
-        <Link href={moveHref} className="inline-flex min-h-11 items-center text-blue-900 underline">
-          ← {move.data?.name ?? "Mi mudanza"}
-        </Link>
-      </p>
-      <header className="space-y-1">
-        <h1 className="text-3xl font-bold text-blue-950">Presupuesto orientativo</h1>
-        <p className="text-slate-600">
-          Compara tres formas de hacer la mudanza con rangos de precio. Es una estimación, no una oferta.
-        </p>
-      </header>
-
+  const dataCards = (
+    <>
       <ProfileSummaryCard moveId={moveId} profile={profile} step="budget" show="budget" />
 
       {placesReady ? (
@@ -211,6 +219,46 @@ export function BudgetPage({ moveId }: { moveId: string }) {
             </p>
           </div>
         </section>
+      )}
+    </>
+  );
+  return (
+    <div className="space-y-5">
+      <p>
+        <Link href={moveHref} className="inline-flex min-h-11 items-center text-blue-900 underline">
+          ← {move.data?.name ?? "Mi mudanza"}
+        </Link>
+      </p>
+      <header className="space-y-1">
+        <h1 className="text-3xl font-bold text-blue-950">Presupuesto orientativo</h1>
+        <p className="text-slate-600">
+          Compara tres formas de hacer la mudanza con rangos de precio. Es una estimación, no una oferta.
+        </p>
+      </header>
+
+      {hasStored ? (
+        <div className="space-y-3">
+          {isCollapsed ? (
+            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-2xl border border-line bg-white px-4 py-2 shadow-sm">
+              <p className="flex min-w-0 items-center gap-2 text-sm text-slate-700">
+                <Icon name="pin" className="h-5 w-5 shrink-0 text-blue-800" />
+                <span className="min-w-0 break-words">
+                  {placeSummary(profile.origin)} <span aria-hidden="true">→</span> {placeSummary(profile.destination)}
+                </span>
+              </p>
+              <ToggleDataButton expanded={false} onClick={() => setCollapsedPref(false)} />
+            </div>
+          ) : (
+            <div className="flex justify-end">
+              <ToggleDataButton expanded onClick={() => setCollapsedPref(true)} />
+            </div>
+          )}
+          <div id="datos-presupuesto" hidden={isCollapsed} className="space-y-5">
+            {dataCards}
+          </div>
+        </div>
+      ) : (
+        dataCards
       )}
 
       <p aria-live="polite" className="min-h-6 text-sm text-slate-600">

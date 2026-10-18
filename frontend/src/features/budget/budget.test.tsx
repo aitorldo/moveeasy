@@ -570,4 +570,60 @@ describe("rediseño 14j: tarjetas de origen y destino, formulario y escenarios",
   });
 });
 
+describe("datos de entrada plegables (petición del autor)", () => {
+  it("con datos informados se pueden ocultar y mostrar; plegado enseña origen y destino en una línea", async () => {
+    const u = user();
+    state.inputs = stored();
+    view();
+    const hide = await screen.findByRole("button", { name: "Ocultar datos" });
+    expect(hide).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByRole("form", { name: /datos del presupuesto/i })).toBeInTheDocument();
+    await u.click(hide);
+    expect(screen.queryByRole("form", { name: /datos del presupuesto/i })).toBeNull();
+    expect(screen.queryByRole("region", { name: "Datos de la mudanza" })).toBeNull();
+    const show = screen.getByRole("button", { name: "Mostrar datos" });
+    expect(show).toHaveAttribute("aria-expanded", "false");
+    expect(show.closest("div")).toHaveTextContent(/Madrid \(Madrid\).*Barcelona/);
+    await u.click(show);
+    expect(await screen.findByRole("form", { name: /datos del presupuesto/i })).toBeInTheDocument();
+  });
+
+  it("al plegar y volver a abrir se conserva lo escrito en el formulario", async () => {
+    const u = user();
+    state.inputs = stored();
+    view();
+    await u.type(await screen.findByLabelText(/corregir la distancia/i), "620");
+    await u.click(screen.getByRole("button", { name: "Ocultar datos" }));
+    await u.click(screen.getByRole("button", { name: "Mostrar datos" }));
+    expect(screen.getByLabelText(/corregir la distancia/i)).toHaveValue("620");
+  });
+
+  it("si ya hay un escenario elegido, entra plegado", async () => {
+    state.inputs = stored();
+    state.profile = profile({ chosen_scenario: "diy", effective_moving_mode: "self" });
+    view();
+    expect(await screen.findByRole("button", { name: "Mostrar datos" })).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByRole("form", { name: /datos del presupuesto/i })).toBeNull();
+    await screen.findByRole("list", { name: /comparación/i }); // el resultado sigue visible
+  });
+
+  it("elegir un escenario pliega los datos; quitarlo no los vuelve a abrir solo", async () => {
+    const u = user();
+    state.inputs = stored();
+    view();
+    await screen.findByRole("list", { name: /comparación/i });
+    expect(screen.getByRole("form", { name: /datos del presupuesto/i })).toBeInTheDocument();
+    await u.click(screen.getByRole("button", { name: /Elegir este escenario: Por tu cuenta/ }));
+    await screen.findByText(/Escenario elegido\./);
+    expect(screen.queryByRole("form", { name: /datos del presupuesto/i })).toBeNull();
+    expect(screen.getByRole("button", { name: "Mostrar datos" })).toBeInTheDocument();
+  });
+
+  it("sin datos guardados no hay botón de plegar", async () => {
+    view();
+    await screen.findByRole("form", { name: /datos del presupuesto/i });
+    expect(screen.queryByRole("button", { name: /(ocultar|mostrar) datos/i })).toBeNull();
+  });
+});
+
 const rowOfCard = (name: string) => screen.getByRole("heading", { level: 3, name }).closest("li") as HTMLElement;

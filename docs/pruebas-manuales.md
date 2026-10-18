@@ -2346,6 +2346,24 @@ Después: `REGISTRATION_MODE=open`, reinicia, comprueba el log y `/config/public
 - **Verificado por el autor:** **Pendiente de ejecución por el autor.**
 - ☐ OK  ☐ KO  Notas: ______
 
+#### PM-AO01 · Habitaciones y Habitación en escritorio: composición, ilustraciones por tipo y comparación con las imágenes objetivo
+- **Valida:** spec 14h §3 a §6, §9. **Pasos:** 1. A 1920 y 1280 px abre `/moves/{id}/rooms` con 0, 1, 5 y 8 habitaciones (incluye una de tipo Baño o Terraza y otra con un nombre de 60 caracteres) y compáralo con `14h-habitaciones-objetivo.png`. 2. Abre una habitación con objetos de varias categorías, en «Objetos» y en «Analizar con IA» (con y sin propuesta), y compáralo con `14h-habitacion-objetos-objetivo.png` y `14h-habitacion-analizar-objetivo.png`. 3. Comprueba que las columnas de las tablas alinean entre grupos.
+- **Esperado:** el contenido ocupa todo el ancho a la derecha de la barra lateral; tres chips de resumen (Volumen total, Objetos por revisar, Objetos en total); Salón, Dormitorio, Cocina, Despacho y Comedor con su ilustración y el resto con las cajas; la tarjeta discontinua «Añadir otra habitación» abre el mismo diálogo que el botón «Añadir habitación»; la cuota queda en una columna de 320 px a la derecha de la propuesta. **Diferencias conocidas con las imágenes:** no hay «Todo revisado» (se conserva «Sin objetos pendientes de revisión»), ni subtítulo en la tarjeta de añadir, ni tarjeta «Consejo», ni columna «Medidas», ni grupo «Sin catalogar» con aviso, ni botón «Reemplazar» (es el radio «Al guardar»), ni nombre de archivo; la cantidad de la propuesta es un campo numérico (no −/+); «Renombrar habitación» y «Borrar habitación» conservan su texto completo; las ilustraciones son fondos CSS.
+- **Verificado por el autor:** **Pendiente de ejecución por el autor.**
+- ☐ OK  ☐ KO  Notas: ______
+
+#### PM-AO02 · Habitaciones y Habitación: comportamiento, teclado y estados
+- **Valida:** spec 14h §1, §4, §8. **Pasos:** 1. Añade una habitación desde el botón de la cabecera y otra desde la tarjeta discontinua. 2. En una habitación cambia entre «Objetos» y «Analizar con IA» y salta a otra habitación con el conmutador. 3. Añade, edita y borra un objeto con los botones de icono. 4. Analiza una foto, edita cantidades, guarda; repite y descarta; repite y recarga (propuesta recuperable). 5. Sal con una propuesta sin guardar. 6. Agota la cuota y simula 429 y error del proveedor. 7. Recorre pestañas (flechas, Inicio y Fin) y conmutador solo con teclado; escucha con lector de pantalla los nombres «Editar {objeto}», «Borrar {objeto}», la pestaña con «propuesta sin guardar» y la cuota.
+- **Esperado:** el conmutador conserva la pestaña (`?tab=`) y el foco va al título; el guardado sigue siendo atómico; salir con propuesta sin guardar pide confirmación; la cuota agotada deja el botón de analizar deshabilitado con su texto; estados vacío, filtro sin resultados, cargando y error con «Reintentar» como antes; alto contraste de Windows legible.
+- **Verificado por el autor:** **Pendiente de ejecución por el autor.**
+- ☐ OK  ☐ KO  Notas: ______
+
+#### PM-AO03 · Habitaciones y Habitación en tablet y móvil
+- **Valida:** spec 14h §7. **Pasos:** 1. A 768, 390 y 360 px abre las tres vistas (con propuesta incluida); prueba el zoom al 200 %. 2. Baja hasta el final con la navegación inferior y el lanzador del asistente.
+- **Esperado:** a 360 px, una columna con la tarjeta de habitación horizontal (ilustración a la izquierda); en la habitación el conmutador es el desplegable «Habitación» (desvío: la spec pide píldoras que envuelvan); «Añadir objeto» a ancho completo y «Renombrar habitación» y «Borrar habitación» a partes iguales debajo; pestañas al 50 %; objetos como tarjetas con botones de icono de 44 px; filtros apilados; en Analizar, vista previa arriba, la propuesta como tarjetas sin scroll horizontal y la cuota debajo; nada tapado.
+- **Verificado por el autor:** **Pendiente de ejecución por el autor.**
+- ☐ OK  ☐ KO  Notas: ______
+
 ## 5. Registro de resultados y hallazgos
 
 ### 5.1 Plantilla de registro (copia esta tabla en tu informe)
@@ -2613,6 +2631,16 @@ la entrada del CA-15.
 | AC-17 logs sin municipios, plantas ni importes | Auto (pytest) |
 | AC-18 calibración con presupuestos reales (≥ 70 %) | PM-AA10 (**pendiente del autor**) |
 | AC-19 cobertura y CI sin llamadas externas | Auto (`make lint`, `make test`, `make web-test`) |
+
+### Spec 14h — Habitaciones y Habitación (paso 2)
+
+| Criterio | Casos / cobertura |
+|---|---|
+| Las tres vistas coinciden con las imágenes objetivo (composición, ancho fluido, ilustraciones por tipo, tablas alineadas, pestañas, propuesta y cuota) | PM-AO01; Auto (e2e `rooms-redesign.spec`) |
+| Comportamiento, textos y nombres accesibles conservados; solo el texto nuevo permitido («Objetos en total») y «Añadir otra habitación» (aprobado) | PM-AO02; Auto (vitest: suite existente de ambas pantallas) |
+| Móvil y tablet sin scroll horizontal (incluida la propuesta) y sin elementos tapados | PM-AO03; Auto (e2e `rooms-redesign.spec`) |
+| Mapeo tipo → ilustración con respaldo `box-stack` | Auto (vitest `room-image.test`) |
+| Sin `style=""`, sin `data:`, CSP limpia en `make pro` | Auto (vitest, e2e `pro.spec`) |
 
 ### Spec 14b — Biblioteca visual: iconos e imágenes decorativas
 

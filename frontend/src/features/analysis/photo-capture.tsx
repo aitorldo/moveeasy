@@ -76,7 +76,7 @@ export function PhotoCapture({ photo, idPrefix = "photo", helpId }: { photo: Pho
       data-help-id={helpId}
       className={
         hasPhoto
-          ? "grid gap-3 sm:grid-cols-[11.875rem_minmax(0,1fr)] sm:gap-x-5 sm:[&>*]:col-start-2 sm:[&>img]:col-start-1 sm:[&>img]:row-span-full sm:[&>img]:row-start-1"
+          ? "relative space-y-3 sm:min-h-[8.125rem] sm:[&>*:not(img)]:ml-[13.125rem] sm:[&>img]:absolute sm:[&>img]:left-0 sm:[&>img]:top-0 sm:[&>img]:w-[11.875rem]"
           : "space-y-3"
       }
     >

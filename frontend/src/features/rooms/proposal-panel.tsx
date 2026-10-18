@@ -24,10 +24,10 @@ import { warningMessage } from "@/lib/inventory/warnings";
 import { Icon } from "@/components/ui/icons";
 import { AssignDialog, CustomDialog } from "./resolve-dialogs";
 
-const CELL = "px-3 py-3 max-md:block max-md:px-0 max-md:py-1 max-md:before:block max-md:before:text-xs max-md:before:font-medium max-md:before:text-slate-600 max-md:before:content-[attr(data-label)]";
+const CELL = "px-3 py-3 [overflow-wrap:anywhere] max-md:block max-md:px-0 max-md:py-1 max-md:before:block max-md:before:text-xs max-md:before:font-medium max-md:before:text-slate-600 max-md:before:content-[attr(data-label)]";
 const HEAD = "px-3 py-2 text-xs font-semibold uppercase tracking-wide text-slate-600";
 const RESOLVE = "min-h-11 rounded-xl border px-3 py-2 text-sm font-semibold";
-const PROPOSAL_COLUMN_WIDTHS = ["", "md:w-40", "md:w-32", "md:w-48", "md:w-20"] as const;
+const PROPOSAL_COLUMN_WIDTHS = ["", "md:w-[18%]", "md:w-[14%]", "md:w-[20%]", "md:w-[13%]"] as const;
 
 const MODE_LABELS: Record<ImportMode, string> = {
   add: "Añadir a los objetos que ya hay",
@@ -211,7 +211,7 @@ export function ProposalPanel({
                 <th scope="col" className={HEAD}>Cantidad</th>
                 <th scope="col" className={HEAD}>Volumen total</th>
                 <th scope="col" className={HEAD}>Categoría</th>
-                <th scope="col" className={`${HEAD} md:text-right`}>Acciones</th>
+                <th scope="col" className={`${HEAD} md:px-1 md:text-right`}>Acciones</th>
               </tr>
             </thead>
             <tbody className="max-md:block">{list.map(row)}</tbody>

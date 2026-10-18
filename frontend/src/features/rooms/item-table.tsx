@@ -16,12 +16,12 @@ import { plural, volumeLabel } from "@/lib/inventory/text";
  * Spec 14h §5: tabla por grupo con `table-fixed` y `<colgroup>` de anchos COMPARTIDOS (las columnas alinean
  * entre grupos); acciones de editar/borrar como botones de icono con su nombre accesible de siempre.
  */
-const CELL = "px-3 py-3 max-md:block max-md:px-0 max-md:py-1 max-md:before:block max-md:before:text-xs max-md:before:font-medium max-md:before:text-slate-600 max-md:before:content-[attr(data-label)]";
+const CELL = "px-3 py-3 [overflow-wrap:anywhere] max-md:block max-md:px-0 max-md:py-1 max-md:before:block max-md:before:text-xs max-md:before:font-medium max-md:before:text-slate-600 max-md:before:content-[attr(data-label)]";
 const HEAD = "px-3 py-2 text-xs font-semibold uppercase tracking-wide text-slate-600";
 const RESOLVE = "min-h-11 rounded-xl border px-3 py-2 text-sm font-semibold";
 const ICON_BTN = "inline-grid h-11 min-h-11 w-11 min-w-11 place-items-center rounded-xl text-slate-600";
-/** Anchos compartidos por TODAS las tablas de la lista (md+), para que las columnas alineen entre grupos. */
-export const ITEM_COLUMN_WIDTHS = ["", "md:w-48", "md:w-32", "md:w-56", "md:w-28"] as const;
+/** Anchos compartidos por TODAS las tablas de la lista (md+), para que las columnas alineen entre grupos. Porcentajes: con anchos fijos la columna del nombre se colapsa en contenedores estrechos (1024–1279 px). */
+export const ITEM_COLUMN_WIDTHS = ["", "md:w-[18%]", "md:w-[13%]", "md:w-[24%]", "md:w-[14%]"] as const;
 
 const TAG_STYLE: Record<string, string> = {
   Revisar: "bg-warn-soft text-warn",
@@ -69,7 +69,7 @@ export function ItemGroups({
                     <th scope="col" className={HEAD}>Cantidad</th>
                     <th scope="col" className={HEAD}>Volumen total</th>
                     <th scope="col" className={HEAD}>Etiquetas</th>
-                    <th scope="col" className={`${HEAD} md:text-right`}>Acciones</th>
+                    <th scope="col" className={`${HEAD} md:px-1 md:text-right`}>Acciones</th>
                   </tr>
                 </thead>
                 <tbody className="max-md:block">

@@ -824,9 +824,13 @@ describe("rediseño 14k: cabecera, progreso, tareas y columna lateral", () => {
     expect(within(aside).queryByText(/Tus respuestas/)).toBeNull();
   });
 
-  it("14k §3.1: «Añadir una tarea propia» conserva su formulario y el botón «Añadir tarea» al final", async () => {
-    await ready();
-    const section = screen.getByRole("region", { name: "Añadir una tarea propia" });
+  it("14k: «Añadir una tarea propia» va en la columna lateral, bajo «Datos de la mudanza», con su formulario y el botón «Añadir tarea»", async () => {
+    const { container } = await ready();
+    const aside = container.querySelector("aside") as HTMLElement;
+    const section = within(aside).getByRole("region", { name: "Añadir una tarea propia" });
+    const regions = within(aside).getAllByRole("region").map((r) => r.getAttribute("aria-labelledby"));
+    expect(regions).toHaveLength(2);
+    expect(aside.querySelector("section:nth-of-type(2)")).toBe(section); // la segunda tarjeta, debajo de los datos de la mudanza
     expect(within(section).getByRole("form", { name: "Añadir tarea propia" })).toBeInTheDocument();
     expect(within(section).getByRole("button", { name: "Añadir tarea" }).parentElement?.className).toContain("min-h-11");
   });
@@ -839,5 +843,37 @@ describe("rediseño 14k: cabecera, progreso, tareas y columna lateral", () => {
     expect(within(card).getByRole("heading", { level: 2, name: "Datos del planificador" })).toBeInTheDocument();
     expect(within(card).getByRole("checkbox", { name: "Tengo mascotas" })).toHaveClass("h-5");
     expect(container.querySelector("aside")?.textContent).toContain("Datos de la mudanza");
+  });
+
+  it("14k: cada fase se pliega y se despliega con un botón (aria-expanded), el resto no cambia y todas entran desplegadas", async () => {
+    await ready();
+    const u = userEvent.setup();
+    const toggle = screen.getByRole("button", { name: "1 mes antes" });
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByRole("checkbox", { name: "Comprar cajas" })).toBeVisible();
+    await u.click(toggle);
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByRole("checkbox", { name: "Comprar cajas" })).toBeNull(); // plegada: sus tareas salen del árbol accesible
+    expect(screen.getByRole("button", { name: "1 semana antes" })).toHaveAttribute("aria-expanded", "true"); // las demás siguen abiertas
+    expect(screen.getByRole("heading", { level: 2, name: "1 mes antes" })).toBeInTheDocument(); // el título sigue siendo un h2
+    expect(document.getElementById(toggle.getAttribute("aria-controls") as string)).toHaveAttribute("hidden");
+    await u.click(toggle);
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
+    expect(await screen.findByRole("checkbox", { name: "Comprar cajas" })).toBeInTheDocument();
+  });
+
+  it("14k: el botón de plegar es de 44 px, tiene icono decorativo y el recuento de la fase va oculto al lector (ya está en el progreso)", async () => {
+    await ready();
+    const toggle = screen.getByRole("button", { name: "1 semana antes" });
+    expect(toggle).toHaveClass("min-h-11");
+    expect(toggle.querySelectorAll('svg[aria-hidden="true"]').length).toBeGreaterThanOrEqual(2);
+    expect(within(toggle).getByText(/^\d+ de \d+$/)).toHaveAttribute("aria-hidden", "true");
+  });
+
+  it("14k: plegar una fase no cambia el progreso ni el recuento «Mostrando N de M tareas»", async () => {
+    await ready();
+    await userEvent.click(screen.getByRole("button", { name: "1 mes antes" }));
+    expect(screen.getByText("Mostrando 5 de 5 tareas.")).toBeInTheDocument();
+    expect(screen.getByText("0 de 5 tareas completadas (0 %)")).toBeInTheDocument();
   });
 });

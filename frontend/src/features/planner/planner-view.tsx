@@ -14,6 +14,7 @@ import { PLANNER_PHASES } from "@/lib/api/types";
 import {
   applyFilters,
   computeCounts,
+  phaseProgress,
   formatDate,
   NO_FILTERS,
   PHASE_LABELS,
@@ -77,6 +78,8 @@ export function PlannerView({ moveId, planner, profile, initialItems, initialSta
   const [deleting, setDeleting] = useState(false);
   const [pending, setPending] = useState(false);
   const [adding, setAdding] = useState(false);
+  // Fases plegadas (a petición del autor, spec 14k): todas desplegadas por defecto
+  const [folded, setFolded] = useState<ReadonlySet<PlannerPhase>>(new Set());
   const [customError, setCustomError] = useState<string | null>(null);
 
   useEffect(() => setItems(initialItems), [initialItems]);
@@ -360,18 +363,48 @@ export function PlannerView({ moveId, planner, profile, initialItems, initialSta
 
           {phases.map((group) => {
             const allDone = group.items.every((i) => i.status === "done");
+            const open = !folded.has(group.phase);
+            const own = phaseProgress(items).find((p) => p.phase === group.phase);
+            const listId = `${uid}-lista-${group.phase}`;
             return (
               <section key={group.phase} aria-labelledby={`${uid}-fase-${group.phase}`} className={`${CARD} space-y-1`}>
-                <h2 id={`${uid}-fase-${group.phase}`} className="flex items-center gap-3 text-xl font-bold text-blue-950">
-                  <span aria-hidden="true" className={`grid h-10 w-10 shrink-0 place-items-center rounded-full ${allDone ? "bg-ok-soft text-ok" : "bg-blue-100 text-blue-800"}`}>
-                    <Icon name={allDone ? "check" : "calendar"} className="h-5 w-5" />
-                  </span>
-                  {PHASE_LABELS[group.phase]}
+                <h2 id={`${uid}-fase-${group.phase}`} className="text-xl font-bold text-blue-950">
+                  <button
+                    type="button"
+                    aria-expanded={open}
+                    aria-controls={listId}
+                    onClick={() =>
+                      setFolded((current) => {
+                        const next = new Set(current);
+                        if (next.has(group.phase)) next.delete(group.phase);
+                        else next.add(group.phase);
+                        return next;
+                      })
+                    }
+                    className="flex min-h-11 w-full items-center gap-3 rounded-lg text-left"
+                  >
+                    <span aria-hidden="true" className={`grid h-10 w-10 shrink-0 place-items-center rounded-full ${allDone ? "bg-ok-soft text-ok" : "bg-blue-100 text-blue-800"}`}>
+                      <Icon name={allDone ? "check" : "calendar"} className="h-5 w-5" />
+                    </span>
+                    <span className="min-w-0 flex-1">{PHASE_LABELS[group.phase]}</span>
+                    {own ? (
+                      <span aria-hidden="true" className="text-sm font-normal text-slate-600">
+                        {own.done} de {own.total}
+                      </span>
+                    ) : null}
+                    <Icon name="chevron-down" className={`h-5 w-5 shrink-0 text-slate-600 ${open ? "rotate-180" : ""}`} />
+                  </button>
                 </h2>
-                <ul>{group.items.map(rowFor)}</ul>
+                <ul id={listId} hidden={!open}>
+                  {group.items.map(rowFor)}
+                </ul>
               </section>
             );
           })}
+        </div>
+
+        <aside className="min-w-0 space-y-5">
+          <ProfileSummaryCard moveId={moveId} profile={profile} step="planner" show="planner" />
 
           <section aria-labelledby={`${uid}-propia`} className={CARD}>
             <h2 id={`${uid}-propia`} className="flex items-center gap-3 text-lg font-bold text-blue-950">
@@ -382,10 +415,6 @@ export function PlannerView({ moveId, planner, profile, initialItems, initialSta
             </h2>
             <CustomItemForm moveDate={planner.move_date} pending={adding} error={customError} onSubmit={addCustom} />
           </section>
-        </div>
-
-        <aside className="min-w-0 space-y-5">
-          <ProfileSummaryCard moveId={moveId} profile={profile} step="planner" show="planner" />
         </aside>
       </div>
 

@@ -126,6 +126,20 @@ test.describe("Planificador: composición y comportamiento a 1920 px (spec 14k)"
     expect(await phases.count()).toBeGreaterThan(0);
     const box = await page.getByRole("checkbox").first().locator("xpath=..").boundingBox();
     expect(box!.width).toBeGreaterThanOrEqual(44);
+    // «Añadir una tarea propia» va en la columna lateral, bajo «Datos de la mudanza»
+    const own = await page.getByRole("region", { name: "Añadir una tarea propia" }).boundingBox();
+    const data = await page.getByRole("region", { name: "Datos de la mudanza" }).boundingBox();
+    expect(own!.x).toBe(data!.x);
+    expect(own!.y).toBeGreaterThan(data!.y + data!.height - 1);
+    // cada fase se pliega: sus tareas dejan de verse y se recuperan
+    const listId = await page.getByRole("button", { expanded: true }).filter({ hasText: /antes|Día de la mudanza|Después/ }).first().getAttribute("aria-controls");
+    expect(listId).toBeTruthy();
+    const first = page.locator(`button[aria-controls="${listId}"]`); // fijo: el localizador por «expanded» cambiaría al pulsar
+    await first.click();
+    await expect(first).toHaveAttribute("aria-expanded", "false");
+    await expect(page.locator(`[id="${listId}"]`)).toBeHidden();
+    await first.click();
+    await expect(page.locator(`[id="${listId}"]`)).toBeVisible();
     await shot(page, "planner-1920");
   });
 

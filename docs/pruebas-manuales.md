@@ -2263,7 +2263,7 @@ Después: `REGISTRATION_MODE=open`, reinicia, comprueba el log y `/config/public
 - ☐ OK  ☐ KO  Notas: ______
 
 #### PM-AI03 · Assets visuales: red lenta y CSP en `make pro`
-- **Valida:** spec 14b §4.1, §7, AC «CSP limpia». **Pasos:** 1. Con `make pro`, abre en el navegador, con la consola abierta, `/images/renders/robot.webp`, `/images/illustrations/route.svg` y `/images/patterns/pattern-boxes.svg`. 2. Con «3G lenta», abre `/login` y Inicio.
+- **Valida:** spec 14b §4.1, §7, AC «CSP limpia». **Pasos:** 1. Con `make pro`, abre en el navegador, con la consola abierta, `/images/brand/assistant-icon.svg`, `/images/illustrations/route.svg` y `/images/patterns/pattern-boxes.svg`. 2. Con «3G lenta», abre `/login` y Inicio.
 - **Esperado:** 1. Cada fichero responde 200 desde `localhost:3001` y no hay avisos de CSP. 2. Las pantallas actuales no cambian ni esperan por imágenes: en 14b todavía no se colocan ilustraciones.
 - **Verificado por el autor:** **Pendiente de ejecución por el autor.**
 - ☐ OK  ☐ KO  Notas: ______

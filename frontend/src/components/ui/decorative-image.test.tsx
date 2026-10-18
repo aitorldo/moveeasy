@@ -1,6 +1,6 @@
 /** Spec 14b §4–5: imagen decorativa y presupuesto de peso del pack de renders. */
 import { render, screen } from "@testing-library/react";
-import { readdirSync, statSync } from "node:fs";
+import { readdirSync, readFileSync, statSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
@@ -22,7 +22,7 @@ describe("DecorativeImage (spec 14b)", () => {
   });
 
   it("priority carga con eager", () => {
-    const { container } = render(<DecorativeImage name="robot" width={56} height={56} priority />);
+    const { container } = render(<DecorativeImage name="lamp" width={56} height={56} priority />);
     expect(container.querySelector("img")).toHaveAttribute("loading", "eager");
   });
 
@@ -58,8 +58,22 @@ describe("ilustraciones de marca (spec 14b-bis §4)", () => {
   it("public/images/brand pesa ≤ 150 KB en total", () => {
     const dir = resolve(process.cwd(), "public/images/brand");
     const total = readdirSync(dir).reduce((sum, f) => sum + statSync(resolve(dir, f)).size, 0);
-    expect(readdirSync(dir).length).toBe(7) // 3 SVG de logotipo, icono de 96 px y 3 ilustraciones;
+    expect(readdirSync(dir).length).toBe(8); // 3 SVG de logotipo, icono de 96 px, 3 ilustraciones y el icono del asistente
     expect(total).toBeLessThanOrEqual(150 * 1024);
+  });
+});
+
+describe("icono del asistente (spec 14l §3)", () => {
+  const svg = readFileSync(resolve(process.cwd(), "public/images/brand/assistant-icon.svg"), "utf8");
+
+  it("es un SVG ligero, sin scripts, estilos ni manejadores, y sin imágenes externas ni data:", () => {
+    expect(Buffer.byteLength(svg)).toBeLessThanOrEqual(2 * 1024);
+    expect(svg).toMatch(/viewBox="0 0 96 96"/);
+    expect(svg).not.toMatch(/<script|<style|\son\w+=|style=|href=|data:/i);
+  });
+
+  it("el render antiguo robot.webp ya no existe (sin huérfanos)", () => {
+    expect(readdirSync(resolve(process.cwd(), "public/images/renders"))).not.toContain("robot.webp");
   });
 });
 

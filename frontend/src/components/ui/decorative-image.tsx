@@ -2,7 +2,7 @@
  * Imagen decorativa del pack visual (spec 14b §4): `alt=""` y `aria-hidden`, con width/height
  * explícitos y carga diferida. `<img>` plano, sin `next/image` con `fill` ni `style=""` (CSP).
  *
- * `name`: un render de `public/images/renders/` sin extensión («robot»), o una ruta bajo
+ * `name`: un render de `public/images/renders/` sin extensión («lamp»), o una ruta bajo
  * `public/images/` con extensión («illustrations/route.svg»).
  *
  * Los renders traen el fondo blanco: sobre superficies claras se funden con `mix-blend-multiply`.

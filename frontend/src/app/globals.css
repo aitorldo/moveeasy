@@ -81,9 +81,10 @@ body {
   background: url("/images/brand/moveeasy-logo-on-dark.svg") left center / contain no-repeat;
 }
 
-/* Avatar del lanzador del asistente (render decorativo robot.webp, 120 px) como fondo CSS, sin <img> */
+/* Icono «robot-casa» del asistente (brand/assistant-icon.svg, spec 14l §3) como fondo CSS, sin <img>: un test exige que no
+   haya ninguna <img> en el documento mientras el asistente muestra texto del modelo */
 .assistant-avatar {
-  background: url("/images/renders/robot.webp") center / contain no-repeat;
+  background: url("/images/brand/assistant-icon.svg") center / contain no-repeat;
 }
 
 /* Ilustraciones de Inicio (spec 14e) como fondos CSS de 'self', no <img>: el test de seguridad de Inicio (un

@@ -51,7 +51,9 @@ export type IconName =
   | "house-pin"
   | "elevator"
   | "users"
-  | "lightbulb";
+  | "lightbulb"
+  | "thumb-up"
+  | "thumb-down";
 
 const PATHS: Record<IconName, React.ReactNode> = {
   "home": (<><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/></>),
@@ -102,6 +104,8 @@ const PATHS: Record<IconName, React.ReactNode> = {
   "elevator": (<><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9.5 9L12 6.5 14.5 9M9.5 15L12 17.5 14.5 15"/></>),
   "users": (<><circle cx="9" cy="8" r="3"/><path d="M3 20c.6-4 3-6 6-6s5.4 2 6 6"/><path d="M17 8h4M19 6v4"/></>),
   "lightbulb": (<><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 00-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0012 3z"/></>),
+  "thumb-up": (<><path d="M7 11v9H4.5A1.5 1.5 0 013 18.5v-6A1.5 1.5 0 014.5 11H7z"/><path d="M7 11l3.6-7.2A2.4 2.4 0 0113 5.6V9h5.4a2 2 0 012 2.3l-1 6.6A2 2 0 0117.4 20H7"/></>),
+  "thumb-down": (<g transform="rotate(180 12 12)"><path d="M7 11v9H4.5A1.5 1.5 0 013 18.5v-6A1.5 1.5 0 014.5 11H7z"/><path d="M7 11l3.6-7.2A2.4 2.4 0 0113 5.6V9h5.4a2 2 0 012 2.3l-1 6.6A2 2 0 0117.4 20H7"/></g>),
 };
 
 /** Todos los nombres disponibles (los tests comprueban que ninguno esté vacío). */

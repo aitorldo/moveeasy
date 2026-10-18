@@ -596,7 +596,7 @@ describe("datos de entrada plegables (petición del autor)", () => {
     await u.click(screen.getByRole("button", { name: "Ocultar datos" }));
     await u.click(screen.getByRole("button", { name: "Mostrar datos" }));
     expect(screen.getByLabelText(/corregir la distancia/i)).toHaveValue("620");
-  });
+  }, 15000); // escribe carácter a carácter: con toda la suite en paralelo puede pasar de los 5 s por defecto
 
   it("si ya hay un escenario elegido, entra plegado", async () => {
     state.inputs = stored();

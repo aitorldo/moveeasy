@@ -307,3 +307,22 @@ describe("RegisterScreen: captcha", () => {
     expect(await seriousViolations(container)).toEqual([]);
   });
 });
+
+describe("RegisterScreen: presentación (spec 14c)", () => {
+  it("14c AC: el aviso de registro cerrado es un estado informativo con el enlace como botón de ≥ 44 px", async () => {
+    closed();
+    renderWithApp(<RegisterScreen />);
+    const link = await screen.findByRole("link", { name: /iniciar sesión/i });
+    expect(link).toHaveClass("min-h-12");
+    expect(screen.getByRole("status")).toContainElement(link);
+  });
+
+  it("14c AC: el error de consulta conserva role=alert, el texto y «Reintentar» (fail-closed)", async () => {
+    server.use(http.get(CONFIG, () => HttpResponse.error()));
+    renderWithApp(<RegisterScreen />);
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent(/no hemos podido comprobar si el registro está disponible/i);
+    expect(within(alert).getByRole("button", { name: "Reintentar" })).toBeInTheDocument();
+    expect(screen.queryByLabelText(/email/i)).not.toBeInTheDocument();
+  });
+});

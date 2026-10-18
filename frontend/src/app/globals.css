@@ -114,6 +114,14 @@ body {
 
 /* Montón de cajas de la tarjeta «Nueva mudanza» (render boxes-pile.webp, 444 px nativos; se muestra a 130): fondo
    CSS, no <img> (el test de seguridad de la lista lo prohíbe). Sobre fondo claro se funde con multiply. */
+/* Variantes del estado vacío (spec 14n §4): mismo fondo CSS decorativo con otro render del pack */
+.empty-art--van {
+  background-image: url("/images/renders/van-removal.webp");
+}
+.empty-art--bedroom {
+  background-image: url("/images/renders/bedroom.webp");
+}
+
 .boxes-art {
   background: url("/images/renders/boxes-pile.webp") center / contain no-repeat;
   mix-blend-mode: multiply;
@@ -123,6 +131,13 @@ body {
    fondo CSS, no <img>. Sobre fondo claro se funde con multiply. */
 .house-art {
   background: url("/images/renders/house-pin.webp") center / contain no-repeat;
+  mix-blend-mode: multiply;
+}
+
+/* Calendario de la tarjeta «Fecha» de Datos de la mudanza (render calendar-desk.webp, 152 px nativos; se muestra a 120 de ancho) y
+   del Planificador: fondo CSS decorativo, sobre superficies claras. */
+.calendar-art {
+  background: url("/images/renders/calendar-desk.webp") center / contain no-repeat;
   mix-blend-mode: multiply;
 }
 

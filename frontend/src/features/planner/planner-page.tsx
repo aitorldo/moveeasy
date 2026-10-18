@@ -3,6 +3,8 @@
 import { useState } from "react";
 
 import { Alert } from "@/components/form";
+import { Icon } from "@/components/ui/icons";
+import { DecorativeImage } from "@/components/ui/decorative-image";
 import { useOptionalAssistant } from "@/features/assistant/assistant-context";
 import { useApp } from "@/features/auth/session-context";
 import { useResource } from "@/features/common/use-resource";
@@ -46,20 +48,20 @@ export function PlannerPage({ moveId }: { moveId: string }) {
   if (profile === null) {
     return flow.profileStatus === "error" ? (
       <div role="alert" className="space-y-3">
-        <p className="font-medium text-red-800">No se han podido cargar los datos de la mudanza. Comprueba tu conexión.</p>
-        <button type="button" onClick={flow.reloadProfile} className="min-h-11 rounded bg-blue-800 px-4 py-2 font-medium text-white">
+        <p className="font-medium text-danger">No se han podido cargar los datos de la mudanza. Comprueba tu conexión.</p>
+        <button type="button" onClick={flow.reloadProfile} className="min-h-11 rounded-xl bg-blue-800 px-4 py-2 font-semibold text-white">
           Reintentar
         </button>
       </div>
     ) : (
-      <p role="status" className="text-slate-700">
+      <p role="status" className="text-slate-600">
         {PLANNER_MESSAGES.loading}
       </p>
     );
   }
   if ((planner.loading && !planner.data && !missing) || (planner.data && items.loading && !items.data)) {
     return (
-      <p role="status" className="text-slate-700">
+      <p role="status" className="text-slate-600">
         {PLANNER_MESSAGES.loading}
       </p>
     );
@@ -81,44 +83,61 @@ export function PlannerPage({ moveId }: { moveId: string }) {
       }
     }
     return (
-      <div className="space-y-4">
+      <div className="space-y-5">
         <p>
-          <Link href={moveHref} className="text-blue-900 underline">
+          <Link href={moveHref} className="inline-flex min-h-11 items-center text-blue-900 underline">
             ← Volver a la mudanza
           </Link>
         </p>
-        <h1 className="text-2xl font-bold">Planificador de la mudanza</h1>
+        <h1 className="text-3xl font-bold text-blue-950">Planificador de la mudanza</h1>
         {flash ? (
-          <p role="status" className="text-sm font-medium text-green-900">
+          <p role="status" className="text-sm font-medium text-ok">
             {flash}
           </p>
         ) : null}
-        <p>
-          Dinos la fecha y unos pocos datos y te preparamos un checklist por fases (2 meses antes, 1 mes antes, 1 semana
-          antes, el día de la mudanza y después) con fechas límite. No hace falta escribir nada personal: son solo opciones.
-        </p>
-        <ProfileSummaryCard moveId={moveId} profile={profile} step="planner" show="planner" />
-        {profile.move_date === null ? (
-          <section aria-labelledby="sin-fecha-titulo" className="space-y-2 rounded border-2 border-amber-800 bg-amber-50 p-4">
-            <h2 id="sin-fecha-titulo" className="text-xl font-bold">
-              Falta la fecha de la mudanza
-            </h2>
-            <p>{PROFILE_MESSAGES.needDate}</p>
-            <p>
-              <Link href={detailsPath(moveId, "planner") ?? moveHref} className="inline-flex min-h-11 items-center font-medium text-blue-900 underline">
-                Ir a Datos de la mudanza
-              </Link>
+        <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_20rem]">
+          <div className="min-w-0 space-y-5">
+            <p className="text-slate-700">
+              Dinos la fecha y unos pocos datos y te preparamos un checklist por fases (2 meses antes, 1 mes antes, 1 semana
+              antes, el día de la mudanza y después) con fechas límite. No hace falta escribir nada personal: son solo opciones.
             </p>
-          </section>
-        ) : (
-          <PlannerSettingsForm
-            shared={profile}
-            submitLabel="Crear mi planificador"
-            pending={creating}
-            error={createError}
-            onSubmit={create}
-          />
-        )}
+            {profile.move_date === null ? (
+              <section aria-labelledby="sin-fecha-titulo" className="flex flex-wrap items-center gap-x-6 gap-y-3 rounded-[18px] border border-warn bg-warn-soft p-5">
+                <DecorativeImage name="empty-state" width={160} height={128} className="h-32 w-40 shrink-0 object-contain" />
+                <div className="space-y-2">
+                  <h2 id="sin-fecha-titulo" className="text-xl font-bold text-blue-950">
+                    Falta la fecha de la mudanza
+                  </h2>
+                  <p>{PROFILE_MESSAGES.needDate}</p>
+                  <p>
+                    <Link href={detailsPath(moveId, "planner") ?? moveHref} className="inline-flex min-h-11 items-center font-semibold text-blue-900 underline">
+                      Ir a Datos de la mudanza
+                    </Link>
+                  </p>
+                </div>
+              </section>
+            ) : (
+              <section aria-labelledby="datos-planificador-titulo" className="space-y-4 rounded-[18px] border border-line bg-white p-5 shadow-sm lg:p-6">
+                <h2 id="datos-planificador-titulo" className="flex items-center gap-3 text-lg font-bold text-blue-950">
+                  <span aria-hidden="true" className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-blue-100 text-blue-800">
+                    <Icon name="checklist" className="h-5 w-5" />
+                  </span>
+                  Datos del planificador
+                </h2>
+                <PlannerSettingsForm
+                  shared={profile}
+                  submitLabel="Crear mi planificador"
+                  pending={creating}
+                  error={createError}
+                  onSubmit={create}
+                />
+              </section>
+            )}
+          </div>
+          <aside className="min-w-0">
+            <ProfileSummaryCard moveId={moveId} profile={profile} step="planner" show="planner" />
+          </aside>
+        </div>
       </div>
     );
   }

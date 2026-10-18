@@ -9,7 +9,6 @@ import type { MoveProfile } from "@/lib/api/types";
 import { detailsPath, type StepKey } from "@/lib/navigation/steps";
 import { modeText, municipalityChangedText, placeSummary } from "@/lib/profile/profile";
 
-const CARD = "space-y-3 rounded border border-slate-300 bg-white p-4";
 
 /**
  * Datos compartidos de la mudanza en solo lectura (spec 13 §7.2, §7.3), con «Editar datos»: el
@@ -78,26 +77,29 @@ export function ProfileSummaryCard({
       </section>
     );
   }
+  // Planificador (spec 14k §3.4): tarjeta lateral con etiqueta pequeña y valor en cada dato, y «Editar datos» al final
   return (
-    <section aria-labelledby={titleId} className={CARD}>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 id={titleId} className="text-xl font-bold">
-          Datos de la mudanza
-        </h2>
-        {href ? (
-          <Link href={href} className="inline-flex min-h-11 items-center rounded border border-blue-800 px-4 py-2 font-medium text-blue-900 hover:bg-blue-50">
-            Editar datos
-          </Link>
-        ) : null}
-      </div>
-      <dl className="grid gap-x-4 gap-y-1 text-sm sm:grid-cols-[max-content_1fr]">
+    <section aria-labelledby={titleId} className="space-y-4 rounded-[18px] border border-line bg-white p-5 shadow-sm">
+      <h2 id={titleId} className="flex items-center gap-3 text-lg font-bold text-blue-950">
+        <span aria-hidden="true" className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-blue-100 text-blue-800">
+          <Icon name="pin" className="h-5 w-5" />
+        </span>
+        Datos de la mudanza
+      </h2>
+      <dl className="space-y-3 text-sm">
         {rows.map(([label, value]) => (
-          <div key={label} className="contents">
-            <dt className="font-medium text-slate-900">{label}</dt>
-            <dd className="min-w-0 break-words text-slate-800">{value}</dd>
+          <div key={label} className="min-w-0">
+            <dt className="text-xs text-slate-600">{label}</dt>
+            <dd className="break-words font-semibold text-blue-950">{value}</dd>
           </div>
         ))}
       </dl>
+      {href ? (
+        <Link href={href} className="inline-flex min-h-11 items-center gap-1.5 rounded-lg font-semibold text-blue-900 hover:underline">
+          <Icon name="pencil" className="h-4 w-4" />
+          Editar datos
+        </Link>
+      ) : null}
     </section>
   );
 }

@@ -428,8 +428,8 @@ describe("lista por fases, progreso y accesibilidad", () => {
     const overdue = screen.getByRole("region", { name: /Vencidas/ });
     expect(within(overdue).getByText("Vencida")).toBeInTheDocument();
     expect(within(overdue).getByText("Ajustada por poco margen")).toBeInTheDocument();
-    expect(overdue.textContent).toContain("⚠");
-    expect(overdue.querySelector('[aria-hidden="true"]')).not.toBeNull(); // el icono se oculta al lector
+    // 14k: el glifo «⚠» pasa a un icono SVG decorativo junto al texto (el texto de la urgencia no cambia)
+    expect(overdue.querySelector('svg[aria-hidden="true"]')).not.toBeNull(); // el icono se oculta al lector
     const soon = screen.getByRole("checkbox", { name: "Etiqueta cada caja" }).closest("li") as HTMLElement;
     expect(within(soon).getByText("Vence pronto")).toBeInTheDocument();
     const upcoming = screen.getByRole("checkbox", { name: "Entregar llaves" }).closest("li") as HTMLElement;
@@ -746,5 +746,98 @@ describe("integración con el chat (spec 09 §8)", () => {
     expect(await screen.findByText("¿Cómo te vas a mudar?", { selector: "strong" })).toBeInTheDocument();
     await u.click(screen.getByRole("checkbox", { name: "Tengo mascotas" }));
     expect(await screen.findByText("Tengo mascotas", { selector: "strong" })).toBeInTheDocument();
+  });
+});
+
+describe("rediseño 14k: cabecera, progreso, tareas y columna lateral", () => {
+  it("14k §3.1: las acciones de cabecera conservan sus textos con icono; ninguna queda inalcanzable", async () => {
+    await ready();
+    for (const name of ["Cambiar datos del planificador", "Actualizar con mi plan de cajas", "Eliminar planificador"]) {
+      const button = screen.getByRole("button", { name });
+      expect(button).toHaveClass("min-h-11");
+      expect(button.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
+    }
+    expect(screen.getByRole("heading", { level: 1, name: "Planificador de la mudanza" })).toBeInTheDocument();
+  });
+
+  it("14k §3.3: el progreso es un <progress> nativo (rol y valores de siempre), sin style inline", async () => {
+    const { container } = await ready();
+    const bar = screen.getByRole("progressbar", { name: "Progreso del planificador" });
+    expect(bar.tagName).toBe("PROGRESS");
+    expect(bar).toHaveClass("planner-progress");
+    expect(container.querySelector("[style]")).toBeNull();
+    expect(screen.getByText(/^Progreso$/)).toBeInTheDocument();
+  });
+
+  it("14k §3.3: los filtros están dentro de la tarjeta de progreso y siguen siendo selects nativos de ≥ 44 px", async () => {
+    await ready();
+    const card = screen.getByRole("region", { name: "Progreso" });
+    for (const label of ["Fase", "Estado", "Urgencia"]) {
+      const select = within(card).getByLabelText(label);
+      expect(select.tagName).toBe("SELECT");
+      expect(select).toHaveClass("min-h-11");
+    }
+    expect(within(card).getByText("Mostrando 5 de 5 tareas.")).toBeInTheDocument();
+  });
+
+  it("14k §3.3: «Vencidas (N)» sigue agrupando las tareas vencidas, ahora en una tarjeta de aviso con icono", async () => {
+    await ready();
+    const overdue = screen.getByRole("region", { name: /Vencidas/ });
+    expect(overdue).toHaveClass("border-warn", "bg-warn-soft");
+    expect(within(overdue).getByRole("heading", { level: 2 }).querySelector('svg[aria-hidden="true"]')).not.toBeNull();
+    expect(within(overdue).getAllByRole("checkbox")).toHaveLength(1);
+  });
+
+  it("14k §3.3: el control de hecha es el checkbox nativo con área de 44 px y el mismo nombre; tachada y con contraste al marcarla", async () => {
+    await ready();
+    const u = userEvent.setup();
+    const box = screen.getByRole("checkbox", { name: "Comprar cajas" });
+    expect(box.parentElement).toHaveClass("h-11", "w-11");
+    expect(box.nextElementSibling?.querySelector("svg")).toHaveAttribute("aria-hidden", "true");
+    await u.click(box);
+    const label = await screen.findByText("Comprar cajas", { selector: "label" });
+    await waitFor(() => expect(label).toHaveClass("line-through", "text-slate-600"));
+  });
+
+  it("14k §3.3: píldora de estado con texto — «Pendiente» solo sin urgencia, «Hecha» al marcar, urgencia con icono", async () => {
+    await ready([item({ title: "Sin urgencia", phase: "1_month", urgency: null })]);
+    const rowOf = (name: string) => screen.getByRole("checkbox", { name }).closest("li") as HTMLElement;
+    expect(within(rowOf("Sin urgencia")).getByText("Pendiente")).toHaveClass("bg-slate-100");
+    expect(within(rowOf("Comprar cajas")).queryByText("Pendiente")).toBeNull(); // tiene su urgencia «Próxima»
+    expect(within(rowOf("Etiqueta cada caja")).queryByText("Pendiente")).toBeNull(); // tiene «Vence pronto»
+    expect(within(rowOf("Etiqueta cada caja")).getByText("Vence pronto").querySelector("svg")).toHaveAttribute("aria-hidden", "true");
+    await userEvent.click(screen.getByRole("checkbox", { name: "Comprar cajas" }));
+    expect(await within(rowOf("Comprar cajas")).findByText("Hecha")).toHaveClass("bg-ok-soft", "text-ok");
+  });
+
+  it("14k §4.3: las acciones de tarea siguen siendo botones visibles (sin menú) con sus nombres accesibles", async () => {
+    const { container } = await ready();
+    expect(container.querySelector('[aria-haspopup], [role="menu"]')).toBeNull();
+    expect(screen.getByRole("button", { name: "Omitir: Etiqueta cada caja" })).toHaveClass("min-h-11");
+  });
+
+  it("14k §3.4: «Datos de la mudanza» va en la columna lateral con «Editar datos» y sin «Tus respuestas» inventada", async () => {
+    const { container } = await ready();
+    const aside = container.querySelector("aside") as HTMLElement;
+    const card = within(aside).getByRole("region", { name: "Datos de la mudanza" });
+    expect(within(card).getByRole("link", { name: "Editar datos" })).toHaveAttribute("href", `/moves/${MOVE}/details?next=%2Fmoves%2F${MOVE}%2Fplanner`);
+    expect(within(aside).queryByText(/Tus respuestas/)).toBeNull();
+  });
+
+  it("14k §3.1: «Añadir una tarea propia» conserva su formulario y el botón «Añadir tarea» al final", async () => {
+    await ready();
+    const section = screen.getByRole("region", { name: "Añadir una tarea propia" });
+    expect(within(section).getByRole("form", { name: "Añadir tarea propia" })).toBeInTheDocument();
+    expect(within(section).getByRole("button", { name: "Añadir tarea" }).parentElement?.className).toContain("min-h-11");
+  });
+
+  it("14k §4.1: primera vez con las mismas preguntas en una tarjeta con título, y los datos compartidos a un lado", async () => {
+    view();
+    const { container } = { container: document.body };
+    await screen.findByRole("button", { name: "Crear mi planificador" });
+    const card = screen.getByRole("region", { name: "Datos del planificador" });
+    expect(within(card).getByRole("heading", { level: 2, name: "Datos del planificador" })).toBeInTheDocument();
+    expect(within(card).getByRole("checkbox", { name: "Tengo mascotas" })).toHaveClass("h-5");
+    expect(container.querySelector("aside")?.textContent).toContain("Datos de la mudanza");
   });
 });

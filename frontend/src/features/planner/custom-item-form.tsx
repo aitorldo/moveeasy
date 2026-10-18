@@ -52,7 +52,7 @@ export function CustomItemForm({
   return (
     <form onSubmit={submit} noValidate aria-label="Añadir tarea propia" className="space-y-3">
       <div className="space-y-1">
-        <label htmlFor={`${uid}-titulo`} className="block text-sm font-medium">
+        <label htmlFor={`${uid}-titulo`} className="block text-sm font-medium text-blue-950">
           Título de la tarea
         </label>
         <input
@@ -64,16 +64,16 @@ export function CustomItemForm({
           onChange={(e) => setTitle(e.target.value)}
           aria-invalid={titleError ? true : undefined}
           aria-describedby={titleError ? `${uid}-titulo-error` : undefined}
-          className="block w-full rounded border border-slate-500 bg-white px-3 py-2"
+          className="block min-h-11 w-full rounded-xl border border-control-border bg-white px-3 py-2"
         />
         {titleError ? (
-          <p id={`${uid}-titulo-error`} className="text-sm text-red-800">
+          <p id={`${uid}-titulo-error`} className="text-sm text-danger">
             {titleError}
           </p>
         ) : null}
       </div>
       <div className="space-y-1">
-        <label htmlFor={`${uid}-fecha`} className="block text-sm font-medium">
+        <label htmlFor={`${uid}-fecha`} className="block text-sm font-medium text-blue-950">
           Fecha límite
         </label>
         <input
@@ -85,16 +85,16 @@ export function CustomItemForm({
           onChange={(e) => setDue(e.target.value)}
           aria-invalid={dueProblem ? true : undefined}
           aria-describedby={dueProblem ? `${uid}-fecha-error` : undefined}
-          className="block rounded border border-slate-500 bg-white px-3 py-2"
+          className="block min-h-11 rounded-xl border border-control-border bg-white px-3 py-2"
         />
         {dueProblem ? (
-          <p id={`${uid}-fecha-error`} className="text-sm text-red-800">
+          <p id={`${uid}-fecha-error`} className="text-sm text-danger">
             {DUE_DATE_MESSAGES[dueProblem]}
           </p>
         ) : null}
       </div>
       <div className="space-y-1">
-        <label htmlFor={`${uid}-nota`} className="block text-sm font-medium">
+        <label htmlFor={`${uid}-nota`} className="block text-sm font-medium text-blue-950">
           Nota (opcional)
         </label>
         <textarea
@@ -105,14 +105,16 @@ export function CustomItemForm({
           maxLength={MAX_NOTE}
           onChange={(e) => setNote(e.target.value)}
           aria-describedby={`${uid}-nota-cuenta`}
-          className="block w-full rounded border border-slate-500 bg-white px-3 py-2"
+          className="block min-h-11 w-full rounded-xl border border-control-border bg-white px-3 py-2"
         />
-        <p id={`${uid}-nota-cuenta`} className="text-xs text-slate-700">
+        <p id={`${uid}-nota-cuenta`} className="text-xs text-slate-600">
           {[...note].length} de {MAX_NOTE} caracteres
         </p>
       </div>
       <Alert>{error}</Alert>
-      <SubmitButton pending={pending}>{pending ? "Añadiendo…" : "Añadir tarea"}</SubmitButton>
+      <div className="[&>button]:inline-flex [&>button]:min-h-11 [&>button]:items-center [&>button]:gap-2 [&>button]:rounded-xl [&>button]:font-semibold max-sm:[&>button]:w-full max-sm:[&>button]:justify-center">
+        <SubmitButton pending={pending}>{pending ? "Añadiendo…" : "Añadir tarea"}</SubmitButton>
+      </div>
     </form>
   );
 }

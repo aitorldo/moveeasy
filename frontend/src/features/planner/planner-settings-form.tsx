@@ -26,8 +26,8 @@ function FlagBox({
 }): ReactNode {
   const label = FLAGS.find((f) => f.key === flag)?.label;
   return (
-    <label className="flex items-center gap-2 py-0.5">
-      <input type="checkbox" data-help-id={helpId} checked={profile[flag]} onChange={(e) => onChange(flag, e.target.checked)} />
+    <label className="flex min-h-11 items-center gap-2 py-0.5">
+      <input type="checkbox" data-help-id={helpId} checked={profile[flag]} onChange={(e) => onChange(flag, e.target.checked)} className="h-5 w-5 shrink-0" />
       {label}
     </label>
   );
@@ -50,10 +50,10 @@ function RadioGroup<T extends string>({
 }): ReactNode {
   return (
     <fieldset data-help-id={helpId} className="space-y-1">
-      <legend className="text-sm font-medium text-slate-900">{legend}</legend>
+      <legend className="text-sm font-semibold text-blue-950">{legend}</legend>
       {options.map((o) => (
-        <label key={o.value} className="flex items-center gap-2 py-0.5">
-          <input type="radio" name={name} value={o.value} checked={value === o.value} onChange={() => onChange(o.value)} />
+        <label key={o.value} className="flex min-h-11 items-center gap-2 py-0.5">
+          <input type="radio" name={name} value={o.value} checked={value === o.value} onChange={() => onChange(o.value)} className="h-5 w-5 shrink-0" />
           {o.label}
         </label>
       ))}
@@ -101,7 +101,7 @@ export function PlannerSettingsForm({
   }
 
   return (
-    <form onSubmit={submit} noValidate aria-label="Datos del planificador" className="space-y-5">
+    <form onSubmit={submit} noValidate aria-label="Datos del planificador" className="space-y-5 [&_fieldset]:min-w-0">
       {askMode ? (
         <RadioGroup helpId="planner_moving_mode" legend="¿Cómo te vas a mudar?" name={`${uid}-modo`} options={MOVING_MODES} value={profile.moving_mode} onChange={(v) => set("moving_mode", v)} />
       ) : null}
@@ -114,7 +114,7 @@ export function PlannerSettingsForm({
       ) : null}
 
       <fieldset className="space-y-1">
-        <legend className="text-sm font-medium text-slate-900">Otros datos</legend>
+        <legend className="text-sm font-semibold text-blue-950">Otros datos</legend>
         {askChange ? <FlagBox flag="change_municipality" helpId="planner_change_municipality" profile={profile} onChange={set} /> : null}
         <FlagBox flag="has_pets" helpId="planner_has_pets" profile={profile} onChange={set} />
         <FlagBox flag="has_school_children" helpId="planner_has_school_children" profile={profile} onChange={set} />
@@ -122,10 +122,12 @@ export function PlannerSettingsForm({
       </fieldset>
 
       <Alert>{error}</Alert>
-      <div className="flex flex-wrap gap-3">
-        <SubmitButton pending={pending}>{pending ? "Guardando…" : submitLabel}</SubmitButton>
+      <div className="flex flex-wrap gap-3 max-sm:flex-col">
+        <div className="[&>button]:inline-flex [&>button]:min-h-11 [&>button]:items-center [&>button]:rounded-xl [&>button]:font-semibold max-sm:[&>button]:w-full max-sm:[&>button]:justify-center">
+          <SubmitButton pending={pending}>{pending ? "Guardando…" : submitLabel}</SubmitButton>
+        </div>
         {onCancel ? (
-          <button type="button" onClick={onCancel} disabled={pending} className="rounded border border-slate-600 px-4 py-2 hover:bg-slate-100 disabled:cursor-not-allowed">
+          <button type="button" onClick={onCancel} disabled={pending} className="min-h-11 rounded-xl border border-control-border bg-white px-4 py-2 font-semibold text-blue-950 hover:bg-blue-100 disabled:cursor-not-allowed max-sm:w-full">
             Cancelar
           </button>
         ) : null}

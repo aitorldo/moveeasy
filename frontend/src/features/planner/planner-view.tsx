@@ -4,6 +4,7 @@ import { useEffect, useId, useState } from "react";
 
 import { Alert } from "@/components/form";
 import { ConfirmDialog } from "@/components/confirm-dialog";
+import { Icon } from "@/components/ui/icons";
 import { LiveStatus } from "@/components/live-status";
 import { useApp } from "@/features/auth/session-context";
 import { GuardedLink as Link } from "@/features/navigation/navigation-guard";
@@ -13,6 +14,7 @@ import { PLANNER_PHASES } from "@/lib/api/types";
 import {
   applyFilters,
   computeCounts,
+  phaseProgress,
   formatDate,
   NO_FILTERS,
   PHASE_LABELS,
@@ -48,7 +50,18 @@ interface Props {
   onAsk?: (prompt: string) => void;
 }
 
-const select = "block w-full rounded border border-slate-500 bg-white px-3 py-2";
+const select = "block min-h-11 w-full appearance-none rounded-xl border border-control-border bg-white py-2 pl-3 pr-10 text-blue-950";
+const CARD = "space-y-3 rounded-[18px] border border-line bg-white p-5 shadow-sm lg:p-6";
+const HEADER_BTN = "inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border bg-white px-4 py-2 font-semibold disabled:cursor-not-allowed max-sm:flex-1";
+
+function SelectBox({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="relative">
+      {children}
+      <Icon name="chevron-down" className="pointer-events-none absolute right-3 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-600" />
+    </div>
+  );
+}
 
 /** El planificador ya creado: progreso, filtros, tareas por fase y edición (spec 09 §8). */
 export function PlannerView({ moveId, planner, profile, initialItems, initialStatus, onChanged, onDeleted, onAsk }: Props) {
@@ -65,6 +78,8 @@ export function PlannerView({ moveId, planner, profile, initialItems, initialSta
   const [deleting, setDeleting] = useState(false);
   const [pending, setPending] = useState(false);
   const [adding, setAdding] = useState(false);
+  // Fases plegadas (a petición del autor, spec 14k): todas desplegadas por defecto
+  const [folded, setFolded] = useState<ReadonlySet<PlannerPhase>>(new Set());
   const [customError, setCustomError] = useState<string | null>(null);
 
   useEffect(() => setItems(initialItems), [initialItems]);
@@ -230,122 +245,178 @@ export function PlannerView({ moveId, planner, profile, initialItems, initialSta
   );
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <p>
-        <Link href={`/moves/${encodeURIComponent(moveId)}/rooms`} className="text-blue-900 underline">
+        <Link href={`/moves/${encodeURIComponent(moveId)}/rooms`} className="inline-flex min-h-11 items-center text-blue-900 underline">
           ← Volver a la mudanza
         </Link>
       </p>
-      <header className="space-y-1">
-        <h1 className="text-2xl font-bold">Planificador de la mudanza</h1>
-        <p>
-          {changed.includes("date") ? "Fecha con la que se calcularon las tareas" : "Fecha de la mudanza"}:{" "}
-          <strong>{formatDate(planner.move_date)}</strong>
-        </p>
+      <header className="flex flex-wrap items-start justify-between gap-x-6 gap-y-4">
+        <div className="min-w-0 space-y-1">
+          <h1 className="text-3xl font-bold text-blue-950">Planificador de la mudanza</h1>
+          <p className="text-slate-600">
+            {changed.includes("date") ? "Fecha con la que se calcularon las tareas" : "Fecha de la mudanza"}:{" "}
+            <strong className="font-semibold text-blue-950">{formatDate(planner.move_date)}</strong>
+          </p>
+        </div>
+        <div className="flex min-w-0 flex-wrap gap-3 max-sm:w-full">
+          <button type="button" onClick={() => setEditing((v) => !v)} aria-expanded={editing} className={`${HEADER_BTN} border-blue-800 text-blue-800 hover:bg-blue-100`}>
+            <Icon name="pencil" className="h-5 w-5 shrink-0" />
+            Cambiar datos del planificador
+          </button>
+          <button type="button" onClick={regenerate} disabled={pending} className={`${HEADER_BTN} border-control-border text-blue-950 hover:bg-blue-100`}>
+            <Icon name="refresh" className="h-5 w-5 shrink-0" />
+            Actualizar con mi plan de cajas
+          </button>
+          <button type="button" onClick={() => setDeleting(true)} className={`${HEADER_BTN} border-danger text-danger hover:bg-danger-soft`}>
+            <Icon name="trash" className="h-5 w-5 shrink-0" />
+            Eliminar planificador
+          </button>
+        </div>
       </header>
-
-      <div className="flex flex-wrap gap-2">
-        <button type="button" onClick={() => setEditing((v) => !v)} aria-expanded={editing} className="rounded border border-blue-800 px-4 py-2 font-medium text-blue-900 hover:bg-blue-50">
-          Cambiar datos del planificador
-        </button>
-        <button type="button" onClick={regenerate} disabled={pending} className="rounded border border-slate-600 px-4 py-2 hover:bg-slate-100 disabled:cursor-not-allowed">
-          Actualizar con mi plan de cajas
-        </button>
-        <button type="button" onClick={() => setDeleting(true)} className="rounded border border-red-800 px-4 py-2 text-red-900 hover:bg-red-50">
-          Eliminar planificador
-        </button>
-      </div>
-      <p className="text-sm text-slate-700">
+      <p className="text-sm text-slate-600">
         «Actualizar con mi plan de cajas» añade las tareas que dependen de tus cajas (por ejemplo, protección para objetos
         frágiles) cuando ya las has calculado. Nunca toca lo que ya has marcado, omitido o reprogramado.
       </p>
       <LiveStatus message={status} />
       {!editing && !confirm ? <Alert>{problem}</Alert> : null}
 
-      <ProfileSummaryCard moveId={moveId} profile={profile} step="planner" show="planner" />
-      <SharedChangedNotice changed={changed} pending={pending} onReview={() => void reviewShared()} />
+      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_20rem]">
+        <div className="min-w-0 space-y-5">
+          <SharedChangedNotice changed={changed} pending={pending} onReview={() => void reviewShared()} />
 
-      {editing ? (
-        <section aria-labelledby={`${uid}-editar`} className="space-y-3 rounded border border-slate-300 bg-white p-4">
-          <h2 id={`${uid}-editar`} className="text-xl font-bold">
-            Cambiar datos del planificador
-          </h2>
-          <PlannerSettingsForm
-            shared={profile}
-            initial={planner.profile}
-            submitLabel="Revisar cambios"
-            pending={pending}
-            error={confirm ? null : problem}
-            onSubmit={review}
-            onCancel={() => {
-              setEditing(false);
-              setProblem(null);
-            }}
-          />
-        </section>
-      ) : null}
+          {editing ? (
+            <section aria-labelledby={`${uid}-editar`} className={CARD}>
+              <h2 id={`${uid}-editar`} className="flex items-center gap-3 text-lg font-bold text-blue-950">
+                <span aria-hidden="true" className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-blue-100 text-blue-800">
+                  <Icon name="checklist" className="h-5 w-5" />
+                </span>
+                Cambiar datos del planificador
+              </h2>
+              <PlannerSettingsForm
+                shared={profile}
+                initial={planner.profile}
+                submitLabel="Revisar cambios"
+                pending={pending}
+                error={confirm ? null : problem}
+                onSubmit={review}
+                onCancel={() => {
+                  setEditing(false);
+                  setProblem(null);
+                }}
+              />
+            </section>
+          ) : null}
 
-      <PlannerProgress items={items} />
+          <PlannerProgress items={items}>
+            <form role="search" aria-label="Filtrar tareas" onSubmit={(e) => e.preventDefault()} className="grid gap-3 md:grid-cols-3">
+              <div className="space-y-1">
+                <label htmlFor={`${uid}-f-fase`} className="block text-sm font-medium text-blue-950">Fase</label>
+                <SelectBox>
+                  <select id={`${uid}-f-fase`} className={select} value={filters.phase} onChange={(e) => setFilters({ ...filters, phase: e.target.value as PlannerPhase | "all" })}>
+                    <option value="all">Todas</option>
+                    {PLANNER_PHASES.map((p) => (
+                      <option key={p} value={p}>{PHASE_LABELS[p]}</option>
+                    ))}
+                  </select>
+                </SelectBox>
+              </div>
+              <div className="space-y-1">
+                <label htmlFor={`${uid}-f-estado`} className="block text-sm font-medium text-blue-950">Estado</label>
+                <SelectBox>
+                  <select id={`${uid}-f-estado`} className={select} value={filters.status} onChange={(e) => setFilters({ ...filters, status: e.target.value as PlannerStatus | "all" })}>
+                    <option value="all">Todos</option>
+                    {(Object.keys(STATUS_LABELS) as PlannerStatus[]).map((s) => (
+                      <option key={s} value={s}>{STATUS_LABELS[s]}</option>
+                    ))}
+                  </select>
+                </SelectBox>
+              </div>
+              <div className="space-y-1">
+                <label htmlFor={`${uid}-f-urgencia`} className="block text-sm font-medium text-blue-950">Urgencia</label>
+                <SelectBox>
+                  <select id={`${uid}-f-urgencia`} className={select} value={filters.urgency} onChange={(e) => setFilters({ ...filters, urgency: e.target.value as PlannerUrgency | "all" })}>
+                    <option value="all">Todas</option>
+                    {(Object.keys(URGENCY_LABELS) as PlannerUrgency[]).map((u) => (
+                      <option key={u} value={u}>{URGENCY_LABELS[u].text}</option>
+                    ))}
+                  </select>
+                </SelectBox>
+              </div>
+            </form>
+            <p role="status" aria-live="polite" className="text-sm text-slate-600">
+              Mostrando {visible.length} de {counts.total} tareas.
+            </p>
+          </PlannerProgress>
 
-      <form role="search" aria-label="Filtrar tareas" onSubmit={(e) => e.preventDefault()} className="grid gap-3 sm:grid-cols-3">
-        <div className="space-y-1">
-          <label htmlFor={`${uid}-f-fase`} className="block text-sm font-medium">Fase</label>
-          <select id={`${uid}-f-fase`} className={select} value={filters.phase} onChange={(e) => setFilters({ ...filters, phase: e.target.value as PlannerPhase | "all" })}>
-            <option value="all">Todas</option>
-            {PLANNER_PHASES.map((p) => (
-              <option key={p} value={p}>{PHASE_LABELS[p]}</option>
-            ))}
-          </select>
+          {visible.length === 0 ? <p>Ninguna tarea coincide con el filtro.</p> : null}
+
+          {overdue.length > 0 ? (
+            <section aria-labelledby={`${uid}-vencidas`} className="space-y-1 rounded-[18px] border border-warn bg-warn-soft p-5 shadow-sm lg:p-6">
+              <h2 id={`${uid}-vencidas`} className="flex items-center gap-2 text-lg font-bold text-warn">
+                <Icon name="alert" className="h-5 w-5 shrink-0" />
+                Vencidas ({overdue.length})
+              </h2>
+              <ul className="rounded-xl bg-white px-4">{overdue.map(rowFor)}</ul>
+            </section>
+          ) : null}
+
+          {phases.map((group) => {
+            const allDone = group.items.every((i) => i.status === "done");
+            const open = !folded.has(group.phase);
+            const own = phaseProgress(items).find((p) => p.phase === group.phase);
+            const listId = `${uid}-lista-${group.phase}`;
+            return (
+              <section key={group.phase} aria-labelledby={`${uid}-fase-${group.phase}`} className={`${CARD} space-y-1`}>
+                <h2 id={`${uid}-fase-${group.phase}`} className="text-xl font-bold text-blue-950">
+                  <button
+                    type="button"
+                    aria-expanded={open}
+                    aria-controls={listId}
+                    onClick={() =>
+                      setFolded((current) => {
+                        const next = new Set(current);
+                        if (next.has(group.phase)) next.delete(group.phase);
+                        else next.add(group.phase);
+                        return next;
+                      })
+                    }
+                    className="flex min-h-11 w-full items-center gap-3 rounded-lg text-left"
+                  >
+                    <span aria-hidden="true" className={`grid h-10 w-10 shrink-0 place-items-center rounded-full ${allDone ? "bg-ok-soft text-ok" : "bg-blue-100 text-blue-800"}`}>
+                      <Icon name={allDone ? "check" : "calendar"} className="h-5 w-5" />
+                    </span>
+                    <span className="min-w-0 flex-1">{PHASE_LABELS[group.phase]}</span>
+                    {own ? (
+                      <span aria-hidden="true" className="text-sm font-normal text-slate-600">
+                        {own.done} de {own.total}
+                      </span>
+                    ) : null}
+                    <Icon name="chevron-down" className={`h-5 w-5 shrink-0 text-slate-600 ${open ? "rotate-180" : ""}`} />
+                  </button>
+                </h2>
+                <ul id={listId} hidden={!open}>
+                  {group.items.map(rowFor)}
+                </ul>
+              </section>
+            );
+          })}
         </div>
-        <div className="space-y-1">
-          <label htmlFor={`${uid}-f-estado`} className="block text-sm font-medium">Estado</label>
-          <select id={`${uid}-f-estado`} className={select} value={filters.status} onChange={(e) => setFilters({ ...filters, status: e.target.value as PlannerStatus | "all" })}>
-            <option value="all">Todos</option>
-            {(Object.keys(STATUS_LABELS) as PlannerStatus[]).map((s) => (
-              <option key={s} value={s}>{STATUS_LABELS[s]}</option>
-            ))}
-          </select>
-        </div>
-        <div className="space-y-1">
-          <label htmlFor={`${uid}-f-urgencia`} className="block text-sm font-medium">Urgencia</label>
-          <select id={`${uid}-f-urgencia`} className={select} value={filters.urgency} onChange={(e) => setFilters({ ...filters, urgency: e.target.value as PlannerUrgency | "all" })}>
-            <option value="all">Todas</option>
-            {(Object.keys(URGENCY_LABELS) as PlannerUrgency[]).map((u) => (
-              <option key={u} value={u}>{URGENCY_LABELS[u].text}</option>
-            ))}
-          </select>
-        </div>
-      </form>
-      <p role="status" aria-live="polite" className="text-sm text-slate-700">
-        Mostrando {visible.length} de {counts.total} tareas.
-      </p>
 
-      {visible.length === 0 ? <p>Ninguna tarea coincide con el filtro.</p> : null}
+        <aside className="min-w-0 space-y-5">
+          <ProfileSummaryCard moveId={moveId} profile={profile} step="planner" show="planner" />
 
-      {overdue.length > 0 ? (
-        <section aria-labelledby={`${uid}-vencidas`} className="space-y-2 rounded border-2 border-red-800 bg-red-50 p-3">
-          <h2 id={`${uid}-vencidas`} className="text-xl font-bold text-red-900">
-            <span aria-hidden="true">⚠ </span>Vencidas ({overdue.length})
-          </h2>
-          <ul className="space-y-2">{overdue.map(rowFor)}</ul>
-        </section>
-      ) : null}
-
-      {phases.map((group) => (
-        <section key={group.phase} aria-labelledby={`${uid}-fase-${group.phase}`} className="space-y-2">
-          <h2 id={`${uid}-fase-${group.phase}`} className="text-xl font-bold">
-            {PHASE_LABELS[group.phase]}
-          </h2>
-          <ul className="space-y-2">{group.items.map(rowFor)}</ul>
-        </section>
-      ))}
-
-      <section aria-labelledby={`${uid}-propia`} className="space-y-3 rounded border border-slate-300 bg-white p-4">
-        <h2 id={`${uid}-propia`} className="text-xl font-bold">
-          Añadir una tarea propia
-        </h2>
-        <CustomItemForm moveDate={planner.move_date} pending={adding} error={customError} onSubmit={addCustom} />
-      </section>
+          <section aria-labelledby={`${uid}-propia`} className={CARD}>
+            <h2 id={`${uid}-propia`} className="flex items-center gap-3 text-lg font-bold text-blue-950">
+              <span aria-hidden="true" className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-blue-100 text-blue-800">
+                <Icon name="plus" className="h-5 w-5" />
+              </span>
+              Añadir una tarea propia
+            </h2>
+            <CustomItemForm moveDate={planner.move_date} pending={adding} error={customError} onSubmit={addCustom} />
+          </section>
+        </aside>
+      </div>
 
       {confirm ? (
         <ConfirmDialog

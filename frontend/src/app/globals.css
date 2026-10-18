@@ -196,3 +196,28 @@ body {
   border-radius: 999px;
   background: var(--color-blue-800);
 }
+
+/* Barra de progreso del planificador (spec 14k §3.3): <progress> nativo (rol y valores accesibles de siempre) con aspecto
+   de barra fina de marca; sustituye al div con `style` de ancho. Decorativa para el ojo; el % va en texto. */
+.planner-progress {
+  display: block;
+  width: 100%;
+  height: 0.625rem;
+  appearance: none;
+  border: 0;
+  border-radius: 999px;
+  background: var(--color-slate-200);
+  overflow: hidden;
+}
+.planner-progress::-webkit-progress-bar {
+  background: var(--color-slate-200);
+  border-radius: 999px;
+}
+.planner-progress::-webkit-progress-value {
+  background: var(--color-blue-800);
+  border-radius: 999px;
+}
+.planner-progress::-moz-progress-bar {
+  background: var(--color-blue-800);
+  border-radius: 999px;
+}

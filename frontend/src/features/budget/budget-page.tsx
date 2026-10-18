@@ -10,6 +10,8 @@ import { useResource } from "@/features/common/use-resource";
 import { useMoveFlow } from "@/features/navigation/move-flow-provider";
 import { MoveNotFound } from "@/features/navigation/move-not-found";
 import { GuardedLink as Link } from "@/features/navigation/navigation-guard";
+import { Icon } from "@/components/ui/icons";
+import { DecorativeImage } from "@/components/ui/decorative-image";
 import { ProfileSummaryCard } from "@/features/profile/profile-summary";
 import { ApiError, GENERIC_MESSAGE } from "@/lib/api/errors";
 import type { Budget, ScenarioId } from "@/lib/api/types";
@@ -138,7 +140,7 @@ export function BudgetPage({ moveId }: { moveId: string }) {
   if (gone) return <MoveNotFound />;
   if ((move.loading && !move.data) || (inputs.loading && !inputs.data && !missingInputs) || (profile === null && flow.profileStatus === "loading")) {
     return (
-      <p role="status" className="text-slate-700">
+      <p role="status" className="text-slate-600">
         {BUDGET_MESSAGES.loading}
       </p>
     );
@@ -147,8 +149,8 @@ export function BudgetPage({ moveId }: { moveId: string }) {
     const error = move.error ?? inputs.error;
     return (
       <div role="alert" className="space-y-3">
-        <p className="font-medium text-red-800">{error?.userMessage ?? "No se han podido cargar los datos de la mudanza. Comprueba tu conexión."}</p>
-        <button type="button" onClick={() => { move.reload(); inputs.reload(); flow.reloadProfile(); }} className="min-h-11 rounded bg-blue-800 px-4 py-2 font-medium text-white">
+        <p className="font-medium text-danger">{error?.userMessage ?? "No se han podido cargar los datos de la mudanza. Comprueba tu conexión."}</p>
+        <button type="button" onClick={() => { move.reload(); inputs.reload(); flow.reloadProfile(); }} className="min-h-11 rounded-xl bg-blue-800 px-4 py-2 font-semibold text-white">
           Reintentar
         </button>
       </div>
@@ -159,15 +161,15 @@ export function BudgetPage({ moveId }: { moveId: string }) {
   const placesReady = hasPlaces(profile);
   const roomCount = move.data?.rooms.length ?? 0;
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <p>
-        <Link href={moveHref} className="text-blue-900 underline">
+        <Link href={moveHref} className="inline-flex min-h-11 items-center text-blue-900 underline">
           ← {move.data?.name ?? "Mi mudanza"}
         </Link>
       </p>
       <header className="space-y-1">
-        <h1 className="text-2xl font-bold">Presupuesto orientativo</h1>
-        <p className="text-slate-800">
+        <h1 className="text-3xl font-bold text-blue-950">Presupuesto orientativo</h1>
+        <p className="text-slate-600">
           Compara tres formas de hacer la mudanza con rangos de precio. Es una estimación, no una oferta.
         </p>
       </header>
@@ -175,27 +177,51 @@ export function BudgetPage({ moveId }: { moveId: string }) {
       <ProfileSummaryCard moveId={moveId} profile={profile} step="budget" show="budget" />
 
       {placesReady ? (
-        <BudgetForm key={stored?.updated_at ?? "nuevo"} initial={initial} pending={pending} waitSeconds={remaining} onSubmit={onSubmit} />
+        <BudgetForm
+          key={stored?.updated_at ?? "nuevo"}
+          initial={initial}
+          pending={pending}
+          waitSeconds={remaining}
+          onSubmit={onSubmit}
+          extraActions={
+            stored ? (
+              <button
+                type="button"
+                onClick={() => setConfirmDelete(true)}
+                className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-danger bg-white px-4 py-2 font-semibold text-danger hover:bg-danger-soft"
+              >
+                <Icon name="trash" className="h-5 w-5 shrink-0" />
+                Borrar los datos del presupuesto
+              </button>
+            ) : null
+          }
+        />
       ) : (
-        <section aria-labelledby="sin-datos-titulo" className="space-y-2 rounded border-2 border-amber-800 bg-amber-50 p-4">
-          <h2 id="sin-datos-titulo" className="text-xl font-bold">
-            Faltan datos para calcular
-          </h2>
-          <p>{BUDGET_MESSAGES.needPlaces}</p>
-          <p>
-            <Link href={detailsPath(moveId, "budget") ?? moveHref} className="inline-flex min-h-11 items-center font-medium text-blue-900 underline">
-              Ir a Datos de la mudanza
-            </Link>
-          </p>
+        <section aria-labelledby="sin-datos-titulo" className="flex flex-wrap items-center gap-x-6 gap-y-3 rounded-[18px] border border-warn bg-warn-soft p-5">
+          <DecorativeImage name="empty-state" width={160} height={128} className="h-32 w-40 shrink-0 object-contain" />
+          <div className="space-y-2">
+            <h2 id="sin-datos-titulo" className="text-xl font-bold text-blue-950">
+              Faltan datos para calcular
+            </h2>
+            <p>{BUDGET_MESSAGES.needPlaces}</p>
+            <p>
+              <Link href={detailsPath(moveId, "budget") ?? moveHref} className="inline-flex min-h-11 items-center font-semibold text-blue-900 underline">
+                Ir a Datos de la mudanza
+              </Link>
+            </p>
+          </div>
         </section>
       )}
 
-      <p aria-live="polite" className="min-h-6 text-sm text-slate-800">
+      <p aria-live="polite" className="min-h-6 text-sm text-slate-600">
         {status}
       </p>
       {problem ? (
-        <div role="alert" className="space-y-2 rounded border border-red-300 bg-red-50 p-3">
-          <p className="font-medium text-red-800">{problem.message}</p>
+        <div role="alert" className="space-y-2 rounded-2xl border border-danger bg-danger-soft p-4">
+          <p className="flex items-start gap-2 font-medium text-danger">
+            <Icon name="alert" className="mt-0.5 h-5 w-5 shrink-0" />
+            {problem.message}
+          </p>
           {problem.code === "NO_INVENTORY" ? (
             <p>
               <Link href={moveHref} className="font-medium text-blue-900 underline">
@@ -214,13 +240,6 @@ export function BudgetPage({ moveId }: { moveId: string }) {
 
       <ProvidersMapCard municipality={profile.origin.municipality?.name} province={profile.origin.municipality?.province_name} />
 
-      {stored ? (
-        <p>
-          <button type="button" onClick={() => setConfirmDelete(true)} className="min-h-11 rounded border border-red-800 px-4 py-2 font-medium text-red-900 hover:bg-red-50">
-            Borrar los datos del presupuesto
-          </button>
-        </p>
-      ) : null}
       {confirmDelete ? (
         <ConfirmDialog
           title="Borrar los datos del presupuesto"

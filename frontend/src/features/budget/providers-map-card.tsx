@@ -2,6 +2,8 @@
 
 import { useId, useState } from "react";
 
+import { DecorativeImage } from "@/components/ui/decorative-image";
+import { Icon } from "@/components/ui/icons";
 import { buildProviderSearch, type ProviderKind } from "@/lib/budget/providers";
 
 export const PROVIDERS_MESSAGES = {
@@ -28,10 +30,13 @@ export function ProvidersMapCard({ municipality, province }: { municipality?: st
   const search = buildProviderSearch({ scenario: current.scenario, municipality, province });
 
   return (
-    <section aria-labelledby="empresas-titulo" className="space-y-3 rounded border border-slate-300 p-4">
-      <h2 id="empresas-titulo" className="text-xl font-bold">
-        {PROVIDERS_MESSAGES.title}
-      </h2>
+    <section aria-labelledby="empresas-titulo" className="space-y-3 rounded-[18px] border border-line bg-white p-5 shadow-sm">
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+        <DecorativeImage name="illustrations/route.svg" width={150} height={60} className="h-14 w-[7.5rem] shrink-0 object-contain max-sm:h-10 max-sm:w-24 sm:w-[9.375rem]" />
+        <h2 id="empresas-titulo" className="text-xl font-bold text-blue-950">
+          {PROVIDERS_MESSAGES.title}
+        </h2>
+      </div>
       {!search ? (
         <p>{PROVIDERS_MESSAGES.noMunicipality}</p>
       ) : (
@@ -48,14 +53,16 @@ export function ProvidersMapCard({ municipality, province }: { municipality?: st
                     setKind(k.kind);
                     setShown(false);
                   }}
+                  className="h-5 w-5 shrink-0"
                 />
                 {k.label}
               </label>
             ))}
           </fieldset>
-          <div className="flex flex-wrap gap-3">
+          <div className="flex flex-wrap gap-3 max-sm:flex-col [&>*]:max-sm:w-full [&>*]:max-sm:justify-center">
             {search.embedUrl && !shown ? (
-              <button type="button" onClick={() => setShown(true)} className="min-h-11 rounded bg-blue-800 px-4 py-2 font-medium text-white">
+              <button type="button" onClick={() => setShown(true)} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-blue-800 bg-white px-4 py-2 font-semibold text-blue-800 hover:bg-blue-100">
+                <Icon name="pin" className="h-5 w-5 shrink-0" />
                 {kind === "van_rental" ? `Ver alquiler de furgonetas en ${municipality}` : `Ver empresas de mudanzas en ${municipality}`}
               </button>
             ) : null}
@@ -63,7 +70,7 @@ export function ProvidersMapCard({ municipality, province }: { municipality?: st
               href={search.mapsUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex min-h-11 items-center rounded border border-blue-800 px-4 py-2 font-medium text-blue-900"
+              className="inline-flex min-h-11 items-center rounded-xl border border-control-border bg-white px-4 py-2 font-semibold text-blue-950 hover:bg-blue-100"
             >
               {PROVIDERS_MESSAGES.openMaps}
               <span className="sr-only"> (se abre en una pestaña nueva)</span>
@@ -76,10 +83,10 @@ export function ProvidersMapCard({ municipality, province }: { municipality?: st
               loading="lazy"
               referrerPolicy="no-referrer-when-downgrade"
               allowFullScreen
-              className="h-80 w-full rounded border border-slate-300 sm:h-96"
+              className="h-80 w-full rounded-xl border border-line sm:h-96"
             />
           ) : null}
-          <p className="text-sm text-slate-700">{PROVIDERS_MESSAGES.notice}</p>
+          <p className="text-sm text-slate-600">{PROVIDERS_MESSAGES.notice}</p>
         </>
       )}
     </section>

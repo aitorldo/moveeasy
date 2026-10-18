@@ -21,36 +21,36 @@ function ScenarioBreakdown({ scenario }: { scenario: BudgetScenario }) {
   const name = SCENARIO_LABELS[scenario.id]?.name ?? scenario.id;
   const ranged = scenario.breakdown.some((line) => line.min !== null);
   return (
-    <details className="rounded border border-slate-300 bg-white p-3">
-      <summary className="min-h-11 cursor-pointer py-2 font-medium">Desglose de «{name}»</summary>
-      <table className="mt-2 w-full text-left text-sm">
-        <caption className="sr-only">Desglose del escenario {name}, en euros con IVA</caption>
-        <thead>
-          <tr>
-            <th scope="col" className="py-1 pr-3">Partida</th>
-            {ranged ? <th scope="col" className="py-1 pr-3">Rango</th> : null}
-            <th scope="col" className="py-1">Caso típico</th>
-          </tr>
-        </thead>
-        <tbody>
-          {scenario.breakdown.map((line) => (
-            <tr key={line.key} className="border-t border-slate-200">
-              <th scope="row" className="py-1 pr-3 font-normal">
-                {line.label}
-                {scenario.main_driver === line.key ? <strong> · lo que más pesa</strong> : null}
-              </th>
+    <details open className="group/breakdown">
+      <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-2 border-t border-line pt-3 text-sm font-semibold text-blue-950">
+        Desglose de «{name}»
+        <Icon name="chevron-down" className="h-4 w-4 shrink-0 text-slate-600 group-open/breakdown:rotate-180" />
+      </summary>
+      <ul aria-label={`Desglose del escenario ${name}, en euros con IVA`} className="mt-1 text-sm">
+        {scenario.breakdown.map((line) => (
+          <li key={line.key} className="flex items-start justify-between gap-3 border-t border-line py-2 first:border-t-0">
+            <span className="min-w-0 text-slate-600">
+              {line.label}
+              {scenario.main_driver === line.key ? <strong className="font-semibold text-blue-950"> · lo que más pesa</strong> : null}
+            </span>
+            <span className="shrink-0 text-right tabular-nums">
               {ranged ? (
-                <td className="py-1 pr-3">{line.min !== null && line.max !== null ? formatRange(line.min, line.max) : "—"}</td>
+                <span className="block font-semibold text-blue-950">
+                  {line.min !== null && line.max !== null ? formatRange(line.min, line.max) : "—"}
+                </span>
               ) : null}
-              <td className="py-1">{formatEuros(line.typical)}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      {scenario.rounding_note ? <p className="mt-2 text-sm text-slate-700">Las cifras están redondeadas: la suma de las partidas puede no coincidir exactamente con el total.</p> : null}
-      {scenario.id === "diy" ? <p className="mt-2 text-sm text-slate-700">La furgoneta elegida puede cambiar según el caso; el desglose corresponde al caso típico.</p> : null}
-      <h4 className="mt-3 font-medium">Supuestos</h4>
-      <ul className="list-disc space-y-1 pl-5 text-sm">
+              <span className={ranged ? "block text-xs text-slate-600" : "block font-semibold text-blue-950"}>
+                {ranged ? "Caso típico: " : "Caso típico "}
+                {formatEuros(line.typical)}
+              </span>
+            </span>
+          </li>
+        ))}
+      </ul>
+      {scenario.rounding_note ? <p className="mt-2 text-sm text-slate-600">Las cifras están redondeadas: la suma de las partidas puede no coincidir exactamente con el total.</p> : null}
+      {scenario.id === "diy" ? <p className="mt-2 text-sm text-slate-600">La furgoneta elegida puede cambiar según el caso; el desglose corresponde al caso típico.</p> : null}
+      <h4 className="mt-3 text-sm font-semibold text-blue-950">Supuestos</h4>
+      <ul className="mt-1 list-disc space-y-1 pl-5 text-sm text-slate-600">
         {scenario.assumptions.map((a) => (
           <li key={a.key}>{a.text}</li>
         ))}
@@ -59,8 +59,81 @@ function ScenarioBreakdown({ scenario }: { scenario: BudgetScenario }) {
   );
 }
 
-/** Resultado (spec 11 §11): tabla comparativa con `caption` y `scope`, valores en texto, desglose,
- * supuestos, avisos, aviso legal, fecha de los datos y atribución. */
+/** Tarjeta de un escenario (spec 14j §3.4): cabecera con icono y «Elegido», rango y total típico, descripción, desglose y acción. */
+function ScenarioCard({
+  scenario,
+  chosen,
+  choosing,
+  onChoose,
+}: {
+  scenario: BudgetScenario;
+  chosen: boolean;
+  choosing: boolean;
+  onChoose?: (scenario: ScenarioId | null) => void;
+}) {
+  const label = SCENARIO_LABELS[scenario.id];
+  const name = label?.name ?? scenario.id;
+  const available = scenario.available && scenario.total;
+  return (
+    <li
+      className={`flex min-w-0 flex-col gap-4 rounded-[18px] bg-white p-5 shadow-sm lg:p-6 ${
+        chosen ? "border-2 border-blue-800" : "border border-line"
+      } ${available ? "" : "bg-slate-50"}`}
+    >
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+        <h3 className="flex min-w-0 items-center gap-3 font-semibold text-blue-950">
+          <span aria-hidden="true" className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-blue-100 text-blue-800">
+            <Icon name={scenario.id === "diy" ? "user" : "truck"} className="h-5 w-5" />
+          </span>
+          <span className="min-w-0 break-words">{name}</span>
+        </h3>
+        {chosen ? (
+          <span className="inline-flex items-center gap-1 rounded-full bg-ok-soft px-2.5 py-0.5 text-xs font-semibold text-ok">
+            <Icon name="check" className="h-3.5 w-3.5" />
+            Elegido
+          </span>
+        ) : null}
+      </div>
+      {available && scenario.total ? (
+        <div className="space-y-1">
+          <p className="text-xs text-slate-600">Rango estimado</p>
+          <p className="text-2xl font-semibold tabular-nums text-blue-950 max-sm:text-xl">{formatRange(scenario.total.min, scenario.total.max)}</p>
+          <p className="text-sm text-slate-600">
+            Total típico: <strong className="font-semibold text-blue-950">{formatEuros(scenario.total.typical)}</strong>
+          </p>
+          <p className="text-sm text-slate-600">{label?.summary}</p>
+        </div>
+      ) : (
+        <div className="space-y-1">
+          <p className="text-sm text-slate-600">{label?.summary}</p>
+          <p className="text-sm font-medium text-slate-800">
+            <Icon name="x" className="mr-1 inline-block h-4 w-4 align-text-bottom" />
+            No disponible: {REASON_MESSAGES[scenario.reason ?? ""] ?? "no se puede calcular con estos datos."}
+          </p>
+        </div>
+      )}
+      {available ? <ScenarioBreakdown scenario={scenario} /> : null}
+      <div className="mt-auto">
+        {onChoose && scenario.available ? (
+          <button
+            type="button"
+            disabled={choosing}
+            aria-label={chosen ? `Quitar elección: ${name}` : `Elegir este escenario: ${name}`}
+            onClick={() => onChoose(chosen ? null : (scenario.id as ScenarioId))}
+            className={`inline-flex min-h-11 w-full items-center justify-center rounded-xl px-4 py-2 font-semibold disabled:cursor-not-allowed disabled:opacity-60 ${
+              chosen ? "text-blue-900 underline hover:bg-blue-100" : "border border-blue-800 bg-white text-blue-800 hover:bg-blue-100"
+            }`}
+          >
+            {chosen ? "Quitar elección" : "Elegir este escenario"}
+          </button>
+        ) : null}
+      </div>
+    </li>
+  );
+}
+
+/** Resultado (spec 11 §11, spec 14j): escenarios en tarjetas con valores en texto, desglose, supuestos, avisos,
+ * aviso legal, fecha de los datos y atribución. */
 export function BudgetResults({
   budget,
   moveHref,
@@ -88,102 +161,49 @@ export function BudgetResults({
   const unpriced = unavailableMaterialsText(budget.unpriced_materials);
   return (
     <section aria-labelledby="resultado-titulo" className="space-y-4">
-      <h2 id="resultado-titulo" ref={heading} tabIndex={-1} className="text-xl font-bold">
+      <h2 id="resultado-titulo" ref={heading} tabIndex={-1} className="text-xl font-bold text-blue-950">
         Resultado del presupuesto
       </h2>
       <p aria-live="polite" className="sr-only">
         {BUDGET_MESSAGES.calculated}
       </p>
-      <p>
-        Volumen de carga: <strong>{formatVolume(budget.context.volume_m3.typical)}</strong> a partir de tus{" "}
+      <p className="flex items-start gap-3 rounded-2xl border border-blue-200 bg-blue-100 p-4 text-sm text-blue-950">
+        <Icon name="info" className="mt-0.5 h-5 w-5 shrink-0 text-blue-800" />
+        <span>{budget.disclaimer}</span>
+      </p>
+      <p className="text-slate-800">
+        Volumen de carga: <strong className="text-blue-950">{formatVolume(budget.context.volume_m3.typical)}</strong> a partir de tus{" "}
         {roomCount} {roomCount === 1 ? "habitación" : "habitaciones"}.{" "}
         <a href={moveHref} className="font-medium text-blue-900 underline">
           Revisar el inventario
         </a>
-        . Distancia: <strong>{formatKm(budget.context.distance.km_used)}</strong>{" "}
+        . Distancia: <strong className="text-blue-950">{formatKm(budget.context.distance.km_used)}</strong>{" "}
         {budget.context.distance.source === "estimated" ? "(aproximada)" : "(corregida por ti)"}.
       </p>
 
-      <ul className="space-y-1">
+      <ul className="space-y-2">
         {budget.warnings.map((code) =>
           WARNING_MESSAGES[code] ? (
-            <li key={code} className="text-sm font-medium text-amber-900">
-              <Icon name="alert" className="mr-1 inline-block h-4 w-4 align-text-bottom" />
+            <li key={code} className="flex items-start gap-2 rounded-xl bg-warn-soft px-3 py-2 text-sm font-medium text-warn">
+              <Icon name="alert" className="mt-0.5 h-4 w-4 shrink-0" />
               {WARNING_MESSAGES[code]}
             </li>
           ) : null,
         )}
       </ul>
 
-      <div className="overflow-x-auto">
-        <table className="w-full min-w-[34rem] border-collapse text-left">
-          <caption className="pb-2 text-left font-medium">
-            Comparación de los tres escenarios (importes en euros con IVA incluido)
-          </caption>
-          <thead>
-            <tr className="border-b border-slate-400">
-              <th scope="col" className="py-2 pr-3">Escenario</th>
-              <th scope="col" className="py-2 pr-3">Rango estimado</th>
-              <th scope="col" className="py-2">Total típico</th>
-            </tr>
-          </thead>
-          <tbody>
-            {budget.scenarios.map((s) => {
-              const label = SCENARIO_LABELS[s.id];
-              return (
-                <tr key={s.id} className="border-b border-slate-200 align-top">
-                  <th scope="row" className="py-2 pr-3 font-medium">
-                    {label?.name ?? s.id}
-                    {chosen === s.id ? (
-                      <span className="ml-2 inline-block rounded border border-green-800 bg-green-50 px-2 text-sm font-medium text-green-900">
-                        <Icon name="check" className="mr-1 inline-block h-4 w-4 align-text-bottom" />Elegido
-                      </span>
-                    ) : null}
-                    <span className="block text-sm font-normal text-slate-700">{label?.summary}</span>
-                    {onChoose && s.available ? (
-                      <button
-                        type="button"
-                        disabled={choosing}
-                        aria-label={chosen === s.id ? `Quitar elección: ${label?.name ?? s.id}` : `Elegir este escenario: ${label?.name ?? s.id}`}
-                        onClick={() => onChoose(chosen === s.id ? null : (s.id as ScenarioId))}
-                        className="mt-1 inline-flex min-h-11 items-center rounded border border-blue-800 px-3 py-1 text-sm font-medium text-blue-900 hover:bg-blue-50 disabled:cursor-not-allowed disabled:opacity-60"
-                      >
-                        {chosen === s.id ? "Quitar elección" : "Elegir este escenario"}
-                      </button>
-                    ) : null}
-                  </th>
-                  {s.available && s.total ? (
-                    <>
-                      <td className="py-2 pr-3">{formatRange(s.total.min, s.total.max)}</td>
-                      <td className="py-2 text-lg font-bold">{formatEuros(s.total.typical)}</td>
-                    </>
-                  ) : (
-                    <td colSpan={2} className="py-2">
-                      <Icon name="x" className="mr-1 inline-block h-4 w-4 align-text-bottom" />
-                      No disponible: {REASON_MESSAGES[s.reason ?? ""] ?? "no se puede calcular con estos datos."}
-                    </td>
-                  )}
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
+      <ul aria-label="Comparación de los tres escenarios (importes en euros con IVA incluido)" className="grid items-stretch gap-4 md:grid-cols-2 xl:grid-cols-3">
+        {budget.scenarios.map((s) => (
+          <ScenarioCard key={s.id} scenario={s} chosen={chosen === s.id} choosing={choosing} onChoose={onChoose} />
+        ))}
+      </ul>
+      {unpriced ? <p className="text-sm text-slate-600">{unpriced}</p> : null}
 
-      <div className="space-y-2">
-        {budget.scenarios
-          .filter((s) => s.available)
-          .map((s) => (
-            <ScenarioBreakdown key={s.id} scenario={s} />
-          ))}
-      </div>
-      {unpriced ? <p className="text-sm text-slate-700">{unpriced}</p> : null}
-
-      <p className="text-sm text-slate-800">
-        {budget.disclaimer} Versión del tarifario: {budget.tariff_version}
+      <p className="text-sm text-slate-700">
+        Versión del tarifario: {budget.tariff_version}
         {from ? `; datos recogidos ${from === to ? `el ${from}` : `entre el ${from} y el ${to}`}` : ""}.
       </p>
-      {budget.geo_attribution ? <p className="text-sm text-slate-700">{budget.geo_attribution}</p> : null}
+      {budget.geo_attribution ? <p className="text-sm text-slate-600">{budget.geo_attribution}</p> : null}
     </section>
   );
 }

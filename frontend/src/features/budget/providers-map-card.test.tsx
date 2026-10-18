@@ -63,4 +63,20 @@ describe("ProvidersMapCard", () => {
     render(<ProvidersMapCard municipality="Madrid" province="Madrid" />);
     expect(screen.getByText(/No son una recomendación ni un presupuesto/)).toBeTruthy();
   });
+
+  it("14j §3.5: la ilustración de la ruta es decorativa, el botón lleva icono y el iframe conserva sus atributos", async () => {
+    vi.stubEnv("NEXT_PUBLIC_GOOGLE_MAPS_EMBED_KEY", "K");
+    const { container } = render(<ProvidersMapCard municipality="Madrid" province="Madrid" />);
+    const img = container.querySelector("img");
+    expect(img).toHaveAttribute("src", "/images/illustrations/route.svg");
+    expect(img).toHaveAttribute("alt", "");
+    expect(img).toHaveAttribute("aria-hidden", "true");
+    const button = screen.getByRole("button", { name: "Ver empresas de mudanzas en Madrid" });
+    expect(button.querySelector("svg")).toHaveAttribute("aria-hidden", "true");
+    await userEvent.click(button);
+    const frame = container.querySelector("iframe");
+    expect(frame).toHaveAttribute("loading", "lazy");
+    expect(frame).toHaveAttribute("referrerpolicy", "no-referrer-when-downgrade");
+    expect(frame).toHaveAttribute("allowfullscreen");
+  });
 });

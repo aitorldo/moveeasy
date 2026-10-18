@@ -70,14 +70,15 @@ test.describe("Datos de la mudanza (spec 13)", () => {
     const card = page.getByRole("region", { name: "Datos de la mudanza" });
     await expect(card).toContainText("Madrid (Madrid) · planta 3 · sin ascensor");
     await page.getByRole("button", { name: /Guardar y calcular presupuesto/ }).click();
-    const table = page.getByRole("table", { name: /Comparación de los tres escenarios/ });
+    // 14j: la tabla comparativa pasa a una lista de tarjetas con el mismo nombre; los importes se leen de su texto
+    const table = page.getByRole("list", { name: /Comparación de los tres escenarios/ });
     await expect(table).toBeVisible();
-    const amounts = await table.getByRole("cell").allInnerTexts();
+    const amounts = await table.getByText(/€/).allInnerTexts();
 
     // 4. Elegir escenario: marca «Elegido» y no cambia ningún importe
     await page.getByRole("button", { name: /Elegir este escenario: Por tu cuenta/ }).click();
     await expect(table.getByText("Elegido")).toBeVisible();
-    expect(await table.getByRole("cell").allInnerTexts()).toEqual(amounts);
+    expect(await table.getByText(/€/).allInnerTexts()).toEqual(amounts);
     expect(await seriousViolations(page)).toEqual([]);
 
     // 5. Planificador: solo sus preguntas propias y el modo derivado del escenario

@@ -150,7 +150,7 @@ describe("formulario y flujo", () => {
   it("sin datos guardados muestra el formulario (solo servicios y distancia), sin resultado y sin pedir el presupuesto", async () => {
     view();
     expect(await screen.findByRole("form", { name: /datos del presupuesto/i })).toBeInTheDocument();
-    expect(screen.queryByRole("table")).not.toBeInTheDocument();
+    expect(screen.queryByRole("list", { name: /comparación/i })).not.toBeInTheDocument();
     expect(calls.budgets).toBe(0);
     // Origen y destino ya no se preguntan aquí (spec 13 §7.2): solo se resumen, con «Editar datos»
     expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
@@ -192,7 +192,7 @@ describe("formulario y flujo", () => {
     view();
     await u.type(await screen.findByLabelText(/corregir la distancia/i), "620");
     await u.click(screen.getByRole("button", { name: /guardar y calcular/i }));
-    expect(await screen.findByRole("table", { name: /comparación de los tres escenarios/i })).toBeInTheDocument();
+    expect(await screen.findByRole("list", { name: /comparación de los tres escenarios/i })).toBeInTheDocument();
     expect(calls.puts).toEqual([
       expect.objectContaining({
         origin_municipality: "28079", destination_municipality: "08019", origin_floor: 3, destination_floor: 0,
@@ -206,7 +206,7 @@ describe("formulario y flujo", () => {
   it("con datos guardados rellena el formulario y calcula al entrar (siempre desde el plan actual)", async () => {
     state.inputs = stored({ diy_helpers: 2 });
     view();
-    expect(await screen.findByRole("table", { name: /comparación/i })).toBeInTheDocument();
+    expect(await screen.findByRole("list", { name: /comparación/i })).toBeInTheDocument();
     expect(screen.getByLabelText(/^ayudantes \(por tu cuenta\)/i)).toHaveValue("2");
     expect(calls.budgets).toBe(1);
   });
@@ -220,7 +220,7 @@ describe("formulario y flujo", () => {
     view();
     const button = await screen.findByRole("button", { name: /calculando/i });
     expect(button).toBeDisabled();
-    await screen.findByRole("table", { name: /comparación/i });
+    await screen.findByRole("list", { name: /comparación/i });
     expect(calls.budgets).toBe(1);
   });
 
@@ -228,26 +228,27 @@ describe("formulario y flujo", () => {
     const u = user();
     state.inputs = stored({ diy_helpers: 2 });
     view();
-    await screen.findByRole("table", { name: /comparación/i });
+    await screen.findByRole("list", { name: /comparación/i });
     await u.click(screen.getByRole("button", { name: /borrar los datos del presupuesto/i }));
     expect(await screen.findByText(/los datos de la mudanza \(fecha, origen y destino\)/i)).toBeInTheDocument();
     await u.click(await screen.findByRole("button", { name: /^borrar$/i }));
     await waitFor(() => expect(calls.deletes).toBe(1));
-    await waitFor(() => expect(screen.queryByRole("table")).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByRole("list", { name: /comparación/i })).not.toBeInTheDocument());
     expect(await screen.findByLabelText(/^ayudantes \(por tu cuenta\)/i)).toHaveValue("0");
     expect(screen.getByRole("region", { name: "Datos de la mudanza" })).toHaveTextContent("Madrid (Madrid)");
   });
 });
 
 describe("elegir un escenario (spec 13 §7.2; AC §12-2 y §12-4)", () => {
-  const rowOf = (name: RegExp) => screen.getByRole("rowheader", { name });
+  // 14j: la fila de la tabla comparativa pasa a ser una tarjeta (li) con el nombre del escenario en un h3
+  const rowOf = (name: RegExp) => screen.getByRole("heading", { level: 3, name }).closest("li") as HTMLElement;
 
   it("«Elegir este escenario» guarda la elección con PATCH, la marca como «Elegido» y no recalcula ni cambia importes", async () => {
     const u = user();
     state.inputs = stored();
     view();
-    const table = await screen.findByRole("table", { name: /comparación/i });
-    const amounts = () => within(table).getAllByRole("cell").map((c) => c.textContent);
+    const table = await screen.findByRole("list", { name: /comparación/i });
+    const amounts = () => within(table).getAllByText(/€/).map((c) => c.textContent);
     const before = amounts();
     expect(calls.budgets).toBe(1);
     await u.click(screen.getByRole("button", { name: /Elegir este escenario: Por tu cuenta/ }));
@@ -265,7 +266,7 @@ describe("elegir un escenario (spec 13 §7.2; AC §12-2 y §12-4)", () => {
     state.inputs = stored();
     state.profile = profile({ chosen_scenario: "diy", effective_moving_mode: "self" });
     view();
-    await screen.findByRole("table", { name: /comparación/i });
+    await screen.findByRole("list", { name: /comparación/i });
     expect(rowOf(/Por tu cuenta/)).toHaveTextContent("Elegido");
     await u.click(screen.getByRole("button", { name: /Elegir este escenario: Empresa con embalaje/ }));
     await waitFor(() => expect(rowOf(/Empresa con embalaje/)).toHaveTextContent("Elegido"));
@@ -282,7 +283,7 @@ describe("elegir un escenario (spec 13 §7.2; AC §12-2 y §12-4)", () => {
     state.budgetResponse = () => HttpResponse.json(base);
     state.inputs = stored();
     view();
-    await screen.findByRole("table", { name: /comparación/i });
+    await screen.findByRole("list", { name: /comparación/i });
     expect(screen.queryByRole("button", { name: /Elegir este escenario: Por tu cuenta/ })).not.toBeInTheDocument();
     expect(screen.getAllByRole("button", { name: /Elegir este escenario/ })).toHaveLength(2);
   });
@@ -294,7 +295,7 @@ describe("elegir un escenario (spec 13 §7.2; AC §12-2 y §12-4)", () => {
     const u = user();
     state.inputs = stored();
     view();
-    await screen.findByRole("table", { name: /comparación/i });
+    await screen.findByRole("list", { name: /comparación/i });
     server.use(http.patch(`${API}/moves/11111111-1111-4111-8111-111111111111/profile`, () => HttpResponse.json(errorBody(code), { status: 422 })));
     await u.click(screen.getByRole("button", { name: /Elegir este escenario: Por tu cuenta/ }));
     expect(await screen.findByRole("alert")).toHaveTextContent(text);
@@ -305,7 +306,7 @@ describe("elegir un escenario (spec 13 §7.2; AC §12-2 y §12-4)", () => {
     state.inputs = stored();
     state.profile = profile({ chosen_scenario: "company_transport", effective_moving_mode: "company" });
     const { container } = view();
-    await screen.findByRole("table", { name: /comparación/i });
+    await screen.findByRole("list", { name: /comparación/i });
     expect(await seriousViolations(container)).toEqual([]);
   });
 });
@@ -318,7 +319,7 @@ describe("estados (caso 17)", () => {
     const alert = await screen.findByRole("alert");
     expect(alert).toHaveTextContent(/aún no hay inventario/i);
     expect(within(alert).getByRole("link", { name: /añadir o analizar habitaciones/i })).toHaveAttribute("href", "/moves/11111111-1111-4111-8111-111111111111/rooms");
-    expect(screen.queryByRole("table")).not.toBeInTheDocument();
+    expect(screen.queryByRole("list", { name: /comparación/i })).not.toBeInTheDocument();
   });
 
   it("mudanza no soportada: mensaje que remite a pedir presupuestos a empresas", async () => {
@@ -355,19 +356,19 @@ describe("resultado (AC-04, AC-10, AC-12, AC-13)", () => {
   async function result() {
     state.inputs = stored();
     const rendered = view();
-    const table = await screen.findByRole("table", { name: /comparación de los tres escenarios/i });
+    const table = await screen.findByRole("list", { name: /comparación de los tres escenarios/i });
     return { table, ...rendered };
   }
 
-  it("tabla comparativa con caption, cabeceras con scope y valores en texto", async () => {
+  it("comparación de los tres escenarios como tarjetas (lista con nombre) con rango y total típico en texto", async () => {
     const { table } = await result();
-    expect(within(table).getAllByRole("columnheader").map((h) => h.getAttribute("scope"))).toEqual(["col", "col", "col"]);
-    const rows = within(table).getAllByRole("row").slice(1);
-    expect(rows).toHaveLength(3);
-    for (const row of rows) expect(within(row).getByRole("rowheader")).toHaveAttribute("scope", "row");
-    expect(within(rows[0] as HTMLElement).getByRole("rowheader")).toHaveTextContent("Empresa con embalaje");
-    expect(within(rows[0] as HTMLElement).getByText(/de 900 € a 1\.?200 €/)).toBeInTheDocument();
-    expect(within(rows[0] as HTMLElement).getByText(/990 €/)).toBeInTheDocument();
+    // 14j: la tabla comparativa (caption, cabeceras con scope) pasa a una lista de tarjetas con el mismo nombre accesible
+    const cards = Array.from(table.children) as HTMLElement[];
+    expect(cards).toHaveLength(3);
+    expect(within(cards[0]!).getByRole("heading", { level: 3 })).toHaveTextContent("Empresa con embalaje");
+    expect(within(cards[0]!).getByText(/de 900 € a 1\.?200 €/)).toBeInTheDocument();
+    expect(within(cards[0]!).getByText("Rango estimado")).toBeInTheDocument();
+    expect(within(cards[0]!).getByText(/Total típico/)).toHaveTextContent(/990 €/);
   });
 
   it("avisos con icono y texto, volumen con su origen, distancia aproximada y enlace al inventario", async () => {
@@ -380,30 +381,32 @@ describe("resultado (AC-04, AC-10, AC-12, AC-13)", () => {
     expect(screen.getByText(/\(aproximada\)/)).toBeInTheDocument();
   });
 
-  it("desglose desplegable por escenario con supuestos y lo que más pesa", async () => {
+  it("desglose por escenario (desplegable, abierto por defecto) con supuestos y lo que más pesa", async () => {
     const u = user();
     await result();
     const summary = screen.getByText(/desglose de «empresa con embalaje»/i);
-    await u.click(summary);
-    expect(await screen.findByRole("table", { name: /desglose del escenario empresa con embalaje/i })).toBeInTheDocument();
+    // 14j: el <details> sigue siendo un desplegable, pero abierto (antes cerrado) y con partidas en lista en vez de tabla
+    const details = summary.closest("details") as HTMLDetailsElement;
+    expect(details.open).toBe(true);
+    expect(await screen.findByRole("list", { name: /desglose del escenario empresa con embalaje/i })).toBeInTheDocument();
     expect(screen.getAllByText(/lo que más pesa/i).length).toBeGreaterThan(0);
     expect(screen.getByText(/no incluye seguro adicional/i)).toBeInTheDocument();
+    await u.click(summary);
+    expect(details.open).toBe(false);
   });
 
-  it("el escenario por tu cuenta muestra solo la columna típica y avisa de que la furgoneta puede cambiar", async () => {
-    const u = user();
+  it("el escenario por tu cuenta muestra solo el caso típico y avisa de que la furgoneta puede cambiar", async () => {
     await result();
-    await u.click(screen.getByText(/desglose de «por tu cuenta»/i));
-    const diy = await screen.findByRole("table", { name: /desglose del escenario por tu cuenta/i });
-    expect(within(diy).queryByRole("columnheader", { name: /rango/i })).not.toBeInTheDocument();
+    const diy = await screen.findByRole("list", { name: /desglose del escenario por tu cuenta/i });
+    // 14j: sin la columna «Rango» (antes columnheader): ninguna partida lleva un rango «de X a Y»
+    expect(within(diy).queryByText(/^de .* a /)).not.toBeInTheDocument();
+    expect(within(diy).getAllByText(/Caso típico/).length).toBeGreaterThan(0);
     expect(screen.getByText(/la furgoneta elegida puede cambiar según el caso/i)).toBeInTheDocument();
   });
 
   it("nota de redondeo cuando el servidor la marca", async () => {
-    const u = user();
     await result();
-    await u.click(screen.getByText(/desglose de «empresa solo transporte»/i));
-    expect(await screen.findByText(/las cifras están redondeadas/i)).toBeInTheDocument();
+    expect(await screen.findByText(/las cifras están redondeadas/i)).toBeInTheDocument(); // el desglose ya viene abierto (14j)
   });
 
   it("aviso legal, versión y fechas de los datos, materiales sin precio y atribución al IGN/CNIG", async () => {
@@ -473,3 +476,154 @@ describe("mapa de empresas cercanas en el presupuesto (spec 11b)", () => {
     expect(container.querySelector("iframe")).toBeNull();
   });
 });
+
+describe("rediseño 14j: tarjetas de origen y destino, formulario y escenarios", () => {
+  it("14j §3.3: origen y destino en dos bloques de solo lectura con flecha decorativa y «Editar datos» (mismos textos)", async () => {
+    state.inputs = stored();
+    view();
+    const card = await screen.findByRole("region", { name: "Datos de la mudanza" });
+    expect(within(card).getByText("Origen")).toBeInTheDocument();
+    expect(within(card).getByText("Destino")).toBeInTheDocument();
+    expect(card).toHaveTextContent("Madrid (Madrid)");
+    expect(card.querySelector("[aria-hidden='true'] svg")).not.toBeNull(); // flecha entre ambos, decorativa
+    expect(within(card).getByRole("link", { name: "Editar datos" })).toHaveAttribute("href", expect.stringContaining("/details?next="));
+  });
+
+  it("14j §3.3: el formulario conserva sus campos (texto numérico) y «Borrar» va en la misma fila que calcular", async () => {
+    state.inputs = stored();
+    view();
+    const form = await screen.findByRole("form", { name: /datos del presupuesto/i });
+    expect(within(form).getByRole("heading", { level: 2, name: "Datos del presupuesto" })).toBeInTheDocument();
+    for (const label of [/^ayudantes \(por tu cuenta\)/i, /corregir la distancia/i]) {
+      const input = within(form).getByLabelText(label);
+      expect(input).toHaveAttribute("inputmode", "numeric");
+      expect(input).not.toHaveAttribute("type", "number");
+    }
+    expect(within(form).getByRole("checkbox", { name: "Necesito desmontar y montar muebles" })).toBeInTheDocument();
+    expect(within(form).getByRole("checkbox", { name: "Los ayudantes son de pago" })).toBeInTheDocument();
+    expect(within(form).getByRole("button", { name: /guardar y calcular/i })).toBeInTheDocument();
+    expect(within(form).getByRole("button", { name: /borrar los datos del presupuesto/i })).toBeInTheDocument();
+  });
+
+  it("14j: sin datos guardados no hay botón de borrar", async () => {
+    view();
+    const form = await screen.findByRole("form", { name: /datos del presupuesto/i });
+    expect(within(form).queryByRole("button", { name: /borrar los datos/i })).toBeNull();
+  });
+
+  it("14j §3.4: el elegido lleva borde de 2 px, la píldora «Elegido» (una sola vez) y «Quitar elección»", async () => {
+    const u = user();
+    state.inputs = stored();
+    view();
+    await screen.findByRole("list", { name: /comparación/i });
+    await u.click(screen.getByRole("button", { name: /Elegir este escenario: Por tu cuenta/ }));
+    await screen.findByText(/Escenario elegido\./);
+    const card = screen.getByRole("heading", { level: 3, name: "Por tu cuenta" }).closest("li") as HTMLElement;
+    expect(card).toHaveClass("border-2", "border-blue-800");
+    expect(screen.getAllByText("Elegido")).toHaveLength(1);
+    expect(within(card).getByRole("button", { name: /Quitar elección: Por tu cuenta/ })).toHaveTextContent("Quitar elección");
+    expect(rowOfCard("Empresa con embalaje")).not.toHaveClass("border-2");
+  });
+
+  it("14j §3.4: cada tarjeta tiene su icono decorativo, el botón de elegir al final y el desglose sin tabla", async () => {
+    state.inputs = stored();
+    view();
+    const list = await screen.findByRole("list", { name: /comparación/i });
+    expect(within(list).queryByRole("table")).toBeNull();
+    for (const card of Array.from(list.children) as HTMLElement[]) {
+      expect(card.querySelector("h3 [aria-hidden='true'] svg")).not.toBeNull();
+      expect(within(card).getByRole("button", { name: /Elegir este escenario/ })).toHaveClass("min-h-11");
+    }
+  });
+
+  it("14j §3.4: un escenario no disponible atenúa la tarjeta, explica el motivo y no ofrece elegirlo", async () => {
+    state.budgetResponse = () => {
+      const base = budget();
+      return HttpResponse.json({ ...base, scenarios: base.scenarios.map((sc) => (sc.id === "diy" ? { ...sc, available: false, reason: "volume_too_large", total: null, breakdown: [] } : sc)) });
+    };
+    state.inputs = stored();
+    view();
+    await screen.findByRole("list", { name: /comparación/i });
+    const card = rowOfCard("Por tu cuenta");
+    expect(card).toHaveClass("bg-slate-50");
+    expect(within(card).getByText(/No disponible/)).toBeInTheDocument();
+    expect(within(card).queryByRole("button")).toBeNull();
+  });
+
+  it("14j §3.2: el aviso legal sale en una caja informativa y el pie conserva versión y fechas", async () => {
+    state.inputs = stored();
+    view();
+    await screen.findByRole("list", { name: /comparación/i });
+    const banner = screen.getByText(/estimación orientativa y no vinculante/i).closest("p") as HTMLElement;
+    expect(banner.querySelector("svg")).toHaveAttribute("aria-hidden", "true");
+    expect(screen.getByText(/versión del tarifario: 1;/i)).toBeInTheDocument();
+  });
+
+  it("14j §4: faltan origen y destino → ilustración decorativa y enlace a Datos de la mudanza; sin tarjeta lateral inventada", async () => {
+    state.profile = profile({ origin: { municipality: null, floor: null, elevator: null }, destination: { municipality: null, floor: null, elevator: null } });
+    const { container } = view();
+    await screen.findByRole("heading", { name: "Faltan datos para calcular" });
+    const img = container.querySelector("img");
+    expect(img).toHaveAttribute("src", "/images/renders/empty-state.webp");
+    expect(img).toHaveAttribute("alt", "");
+    expect(screen.queryByText(/Elige cómo te mudas/)).toBeNull();
+  });
+});
+
+describe("datos de entrada plegables (petición del autor)", () => {
+  it("con datos informados se pueden ocultar y mostrar; plegado enseña origen y destino en una línea", async () => {
+    const u = user();
+    state.inputs = stored();
+    view();
+    const hide = await screen.findByRole("button", { name: "Ocultar datos" });
+    expect(hide).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByRole("form", { name: /datos del presupuesto/i })).toBeInTheDocument();
+    await u.click(hide);
+    expect(screen.queryByRole("form", { name: /datos del presupuesto/i })).toBeNull();
+    expect(screen.queryByRole("region", { name: "Datos de la mudanza" })).toBeNull();
+    const show = screen.getByRole("button", { name: "Mostrar datos" });
+    expect(show).toHaveAttribute("aria-expanded", "false");
+    expect(show.closest("div")).toHaveTextContent(/Madrid \(Madrid\).*Barcelona/);
+    await u.click(show);
+    expect(await screen.findByRole("form", { name: /datos del presupuesto/i })).toBeInTheDocument();
+  });
+
+  it("al plegar y volver a abrir se conserva lo escrito en el formulario", async () => {
+    const u = user();
+    state.inputs = stored();
+    view();
+    await u.type(await screen.findByLabelText(/corregir la distancia/i), "620");
+    await u.click(screen.getByRole("button", { name: "Ocultar datos" }));
+    await u.click(screen.getByRole("button", { name: "Mostrar datos" }));
+    expect(screen.getByLabelText(/corregir la distancia/i)).toHaveValue("620");
+  });
+
+  it("si ya hay un escenario elegido, entra plegado", async () => {
+    state.inputs = stored();
+    state.profile = profile({ chosen_scenario: "diy", effective_moving_mode: "self" });
+    view();
+    expect(await screen.findByRole("button", { name: "Mostrar datos" })).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByRole("form", { name: /datos del presupuesto/i })).toBeNull();
+    await screen.findByRole("list", { name: /comparación/i }); // el resultado sigue visible
+  });
+
+  it("elegir un escenario pliega los datos; quitarlo no los vuelve a abrir solo", async () => {
+    const u = user();
+    state.inputs = stored();
+    view();
+    await screen.findByRole("list", { name: /comparación/i });
+    expect(screen.getByRole("form", { name: /datos del presupuesto/i })).toBeInTheDocument();
+    await u.click(screen.getByRole("button", { name: /Elegir este escenario: Por tu cuenta/ }));
+    await screen.findByText(/Escenario elegido\./);
+    expect(screen.queryByRole("form", { name: /datos del presupuesto/i })).toBeNull();
+    expect(screen.getByRole("button", { name: "Mostrar datos" })).toBeInTheDocument();
+  });
+
+  it("sin datos guardados no hay botón de plegar", async () => {
+    view();
+    await screen.findByRole("form", { name: /datos del presupuesto/i });
+    expect(screen.queryByRole("button", { name: /(ocultar|mostrar) datos/i })).toBeNull();
+  });
+});
+
+const rowOfCard = (name: string) => screen.getByRole("heading", { level: 3, name }).closest("li") as HTMLElement;

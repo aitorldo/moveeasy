@@ -298,12 +298,12 @@ describe("Conmutador de habitaciones (R8.1; AC-15)", () => {
     expect(container.querySelector("img")).toBeNull();
   });
 
-  it("muchas habitaciones: la lista se desplaza DENTRO de su contenedor, no ensancha la página", async () => {
+  it("muchas habitaciones: las píldoras envuelven en varias líneas dentro de su contenedor, no ensanchan la página", async () => {
     world.rooms = Array.from({ length: 20 }, (_, i) => ({ id: `${i}`.padStart(8, "0") + "-0000-4000-8000-000000000000", name: `Habitación número ${i + 1}` }));
     world.rooms[0] = { id: R1, name: "Salón" };
     mount();
     const list = within(await switcher()).getByRole("list");
-    expect(list).toHaveClass("overflow-x-auto");
+    expect(list).toHaveClass("flex-wrap"); // 14h §7: envuelve (antes overflow-x-auto); no ensancha la página
     expect((await switcher()).className).toContain("min-w-0");
     for (const link of within(list).getAllByRole("link")) expect(link).toHaveClass("min-h-11", "shrink-0");
   });

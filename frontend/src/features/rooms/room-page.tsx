@@ -36,6 +36,7 @@ import { panelId, RoomTabs, tabId } from "./room-tabs";
 import { RoomSwitcher } from "./room-switcher";
 import { useRoomDraft, type RoomState } from "./use-room-draft";
 import { Icon } from "@/components/ui/icons";
+import { ErrorBlock, LoadingBlock } from "@/components/state-blocks";
 
 /**
  * Detalle de una habitación (spec 12 §8): conmutador de habitaciones, pestañas «Objetos» y «Analizar
@@ -118,21 +119,12 @@ function RoomScreen({ moveId, roomId }: { moveId: string; roomId: string }) {
   if (gone) return <p role="status">Esta habitación ya no existe. Volviendo a la mudanza…</p>;
   if (room.loading && !data) {
     return (
-      <p role="status" className="text-slate-700">
-        Cargando la habitación…
-      </p>
+      <LoadingBlock>Cargando la habitación…</LoadingBlock>
     );
   }
   if (!data) {
     return (
-      <div className="space-y-2">
-        <p role="alert" className="font-medium text-red-800">
-          {room.error?.userMessage}
-        </p>
-        <button type="button" onClick={room.reload} className="rounded border border-slate-600 px-3 py-1">
-          Reintentar
-        </button>
-      </div>
+      <ErrorBlock message={room.error?.userMessage} onRetry={room.reload} />
     );
   }
 

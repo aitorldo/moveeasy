@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 
 import type { UserProfile } from "@/lib/api/types";
 import { useProfile } from "./profile-context";
+import { ErrorBlock, LoadingBlock } from "@/components/state-blocks";
 
 /** Estados de carga y error de las pantallas que dependen del perfil (RN-14). */
 export function ProfileGate({ children }: { children: (profile: UserProfile) => ReactNode }) {
@@ -11,19 +12,10 @@ export function ProfileGate({ children }: { children: (profile: UserProfile) => 
   if (profile) return <>{children(profile)}</>;
   if (loading) {
     return (
-      <p role="status" className="text-slate-700">
-        Cargando tu cuenta…
-      </p>
+      <LoadingBlock>Cargando tu cuenta…</LoadingBlock>
     );
   }
   return (
-    <div className="space-y-3">
-      <p role="alert" className="font-medium text-red-800">
-        {error?.userMessage}
-      </p>
-      <button type="button" onClick={reload} className="rounded border border-slate-600 px-3 py-1">
-        Reintentar
-      </button>
-    </div>
+    <ErrorBlock message={error?.userMessage} onRetry={reload} />
   );
 }

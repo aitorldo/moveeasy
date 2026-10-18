@@ -12,7 +12,7 @@ export function StepNotice({ moveId, state }: { moveId: string; state: StepState
   if (!warning) return null;
   const fixHref = warning.fixStep ? stepPath(moveId, warning.fixStep) : null;
   return (
-    <div role="status" aria-label="Aviso del paso" className="rounded border-2 border-amber-800 bg-amber-50 p-3 text-sm text-slate-900">
+    <div role="status" aria-label="Aviso del paso" className="rounded border-2 border-warn bg-warn-soft p-3 text-sm text-slate-900">
       <p>
         <Icon name="alert" className="mr-1 inline-block h-4 w-4 align-text-bottom" />
         <span className="font-medium">{warning.message}.</span>{" "}

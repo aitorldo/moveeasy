@@ -2436,6 +2436,24 @@ Después: `REGISTRATION_MODE=open`, reinicia, comprueba el log y `/config/public
 - **Verificado por el autor:** **Pendiente de ejecución por el autor.**
 - ☐ OK  ☐ KO  Notas: ______
 
+#### PM-AT01 · Diálogos: plantilla común, teclado y móvil
+- **Valida:** spec 14m §3, §10 (1–3). **Pasos:** 1. Abre cada diálogo: crear y renombrar mudanza, borrar mudanza, añadir y renombrar habitación, borrar habitación, añadir y editar objeto, borrar objeto, asignar al catálogo, aceptar como personalizado, datos del presupuesto (borrar), eliminar el planificador, «Confirmar los cambios», «Tienes cambios sin guardar» (sal de una habitación con una propuesta sin guardar), detalle de caja y borrar la cuenta. 2. En cada uno pulsa Tab hasta dar la vuelta, Escape y el ×; comprueba dónde cae el foco al abrir y al cerrar. 3. Repite a 360 px con el teclado virtual abierto. 4. En «Borrar la cuenta» escribe una contraseña incorrecta.
+- **Esperado:** todos comparten capa navy translúcida, tarjeta redondeada, icono de contexto (papelera en rojo al borrar, lápiz o más al editar o añadir, alerta en ámbar en «cambios sin guardar», información al confirmar), título, texto, campos y botones; el foco inicial es el de siempre («Cancelar» en los destructivos, el campo en los formularios) y vuelve al botón que lo abrió; el × es el último en el orden de tabulación y no está en el detalle de caja (ya tiene «Cerrar»); el clic fuera no cierra; en móvil las acciones van apiladas a ancho completo con la principal arriba (en «Borrar la cuenta», con la acción primero, como hoy); con contraseña incorrecta el error sale dentro del diálogo y no se cierra. **Diferencias conocidas con la imagen:** sin «Seguir editando» (el botón actual es «Cancelar»), sin pista «Hasta 60 caracteres» y sin diálogos de cambiar fecha o añadir tarea (son formularios en línea); «Salir sin guardar» es el botón rojo relleno de siempre.
+- **Verificado por el autor:** **Pendiente de ejecución por el autor.**
+- ☐ OK  ☐ KO  Notas: ______
+
+#### PM-AT02 · Estados globales: carga, error, no encontrado, error inesperado y sesión
+- **Valida:** spec 14m §4, §5, §10 (4–6). **Pasos:** 1. Recarga cualquier pantalla privada con la red lenta (DevTools): esqueleto en lugar de «Cargando…» plano, sin saltos. 2. Corta la red y abre una habitación: bloque de error con «Reintentar»; reconecta y púlsalo. 3. Abre la ruta de una mudanza ajena o borrada y una ruta inexistente. 4. Provoca un error de render en desarrollo (por ejemplo, un componente que lance una excepción) y púlsalo después. 5. Recarga con la sesión caducada.
+- **Esperado:** esqueleto con el texto «Cargando…» (anunciado), brillo solo sin «reducir movimiento»; error con el mensaje de siempre, icono y «Reintentar» que funciona; «Mudanza no encontrada» y «Página no encontrada» centradas con su enlace de siempre; «Algo ha ido mal» con «Reintentar» e «Ir al inicio», **sin** mensaje técnico, sin `digest` y con el foco en el título; la restauración de sesión muestra el esqueleto y redirige como antes. **Diferencias conocidas con la imagen:** sin ilustración de marca, sin «404» grande ni subtítulos; los estados vacíos de cada pantalla conservan el diseño de su fase (14f–14j).
+- **Verificado por el autor:** **Pendiente de ejecución por el autor.**
+- ☐ OK  ☐ KO  Notas: ______
+
+#### PM-AT03 · Regresión visual completa del rediseño (matriz pantallas × anchos)
+- **Valida:** spec 14m §6, §7, §10 (7). **Pasos:** 1. A 1920, 1280, 768 y 360 px (y 390 y zoom 200 %) recorre: Login, Registro, Inicio (con y sin mudanza), Mis mudanzas (con y sin), Datos de la mudanza, Habitaciones, Habitación (Objetos y Analizar), Cajas y materiales, Presupuesto, Planificador (con y sin checklist), Cuenta, 404, «Mudanza no encontrada» y el asistente abierto. 2. En `frontend/`: `grep -rEn "(bg|text|border|ring|accent)-(amber|green|red)-[0-9]+" src` debe dar 0, y `npx vitest run src/test/palette-guard.test.ts` en verde. 3. Con `make pro`, abre la consola en cada pantalla.
+- **Esperado:** sin scroll horizontal de página en 360, nada tapado por la navegación inferior ni por el lanzador, foco visible, contraste legible, ningún glifo (●, ✔, 👍) y ninguna violación de CSP en consola. **Pendiente conocido:** Cuenta y Registro conservan la composición antigua (la fase 14c no se hizo), con los colores y los diálogos ya con los tokens; la tabla «Contenido» del detalle de caja conserva su scroll horizontal.
+- **Verificado por el autor:** **Pendiente de ejecución por el autor.**
+- ☐ OK  ☐ KO  Notas: ______
+
 ## 5. Registro de resultados y hallazgos
 
 ### 5.1 Plantilla de registro (copia esta tabla en tu informe)
@@ -2703,6 +2721,16 @@ la entrada del CA-15.
 | AC-17 logs sin municipios, plantas ni importes | Auto (pytest) |
 | AC-18 calibración con presupuestos reales (≥ 70 %) | PM-AA10 (**pendiente del autor**) |
 | AC-19 cobertura y CI sin llamadas externas | Auto (`make lint`, `make test`, `make web-test`) |
+
+### Spec 14m — Diálogos, estados globales, barrido de color y QA final
+
+| Criterio | Casos / cobertura |
+|---|---|
+| Todos los diálogos comparten plantilla sin cambios de lógica ni de textos | PM-AT01; Auto (vitest `modal.test`, e2e `qa-final.spec`) |
+| Estados globales con un único patrón; pantalla de error y esqueleto de sesión | PM-AT02; Auto (vitest `state-blocks.test`, `error.test`, e2e `qa-final.spec`) |
+| 0 clases de paleta cruda y 0 hex literales fuera de tokens, con comprobación automática | PM-AT03; Auto (vitest `palette-guard.test`) |
+| Matriz de QA: sin scroll horizontal, axe limpio a 360/768/1280, CSP sin violaciones | PM-AT03; Auto (e2e `qa-final.spec`, `pro.spec`) |
+| Sin imágenes huérfanas | Auto (vitest `decorative-image.test`) |
 
 ### Spec 14l — Asistente (lanzador, panel y nuevo icono)
 

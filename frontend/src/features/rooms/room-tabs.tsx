@@ -72,7 +72,7 @@ export function RoomTabs({
           {ROOM_TAB_LABELS[tab]}
           {tab === "analyze" && proposalPending ? (
             <span className="rounded-full bg-warn-soft px-2 py-0.5 text-xs font-semibold text-warn">
-              <span aria-hidden="true">● </span>propuesta sin guardar
+              <span aria-hidden="true" className="mr-1.5 inline-block h-2 w-2 rounded-full bg-current align-middle" />propuesta sin guardar
             </span>
           ) : null}
         </button>

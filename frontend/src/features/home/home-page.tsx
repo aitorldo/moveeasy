@@ -15,6 +15,7 @@ import { HomeHero } from "./home-hero";
 import { HomeSteps } from "./home-steps";
 import { HomeSummary, PlannerProgress } from "./home-summary";
 import { Icon } from "@/components/ui/icons";
+import { ErrorBlock, LoadingBlock } from "@/components/state-blocks";
 
 const PRIMARY =
   "inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-blue-800 px-6 py-2 font-bold text-white hover:bg-blue-900 sm:w-auto";
@@ -86,7 +87,7 @@ function ListError({ onRetry }: { onRetry: () => void }) {
       <h2 id="error-titulo" className="text-xl font-bold">
         Tus mudanzas
       </h2>
-      <p role="alert" className="font-medium text-red-800">
+      <p role="alert" className="font-medium text-danger">
         No se han podido cargar tus mudanzas. Comprueba tu conexión e inténtalo de nuevo.
       </p>
       <div className="flex flex-wrap items-center gap-3">
@@ -185,27 +186,16 @@ export function HomePage() {
             Has iniciado sesión como <strong className="text-slate-900">{profile.email}</strong>.
           </p>
         ) : loading ? (
-          <p role="status" className="text-slate-700">
-            Cargando tu cuenta…
-          </p>
+          <LoadingBlock>Cargando tu cuenta…</LoadingBlock>
         ) : (
-          <div className="space-y-3">
-            <p role="alert" className="font-medium text-red-800">
-              {error?.userMessage}
-            </p>
-            <button type="button" onClick={reload} className="min-h-11 rounded-xl border border-slate-600 px-3 py-1">
-              Reintentar
-            </button>
-          </div>
+          <ErrorBlock message={error?.userMessage} onRetry={reload} />
         )}
       </div>
 
       {nav.listFailed ? (
         <ListError onRetry={nav.refresh} />
       ) : moves === null ? (
-        <p role="status" className="text-slate-700">
-          Cargando tus mudanzas…
-        </p>
+        <LoadingBlock>Cargando tus mudanzas…</LoadingBlock>
       ) : active ? (
         <SummaryCard key={active.id} move={active} onGone={markGone} aside={aside} />
       ) : (

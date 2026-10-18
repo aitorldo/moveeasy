@@ -161,7 +161,8 @@ const ready = async (extra: PlannerItem[] = []) => {
   await screen.findByText("Reserva la empresa");
   return utils;
 };
-const live = () => document.querySelector('p[role="status"].text-green-900, p[role="status"].sr-only') as HTMLElement;
+// 14m: el color de «guardado» pasa del token crudo green-900 al token `ok`
+const live = () => document.querySelector('p[role="status"].text-ok, p[role="status"].sr-only') as HTMLElement;
 const callsTo = (method: string, path: string) => db.calls.filter((c) => c.method === method && c.path.startsWith(path));
 
 describe("alta del planificador", () => {

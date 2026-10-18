@@ -18,6 +18,7 @@ import { InitialItemsFields } from "./initial-items-fields";
 import { NameDialog } from "./name-dialog";
 import { Icon, type IconName } from "@/components/ui/icons";
 import { roomArtClass } from "@/lib/rooms/room-image";
+import { ErrorBlock, LoadingBlock } from "@/components/state-blocks";
 
 const BTN_PRIMARY =
   "inline-flex min-h-11 max-w-full items-center justify-center gap-2 rounded-xl bg-blue-800 px-4 py-2 font-semibold text-white hover:bg-blue-900";
@@ -128,21 +129,12 @@ export function RoomsPage({ moveId }: { moveId: string }) {
   if (move.error?.code === "NOT_FOUND") return <MoveNotFound />;
   if (move.loading && !data) {
     return (
-      <p role="status" className="text-slate-700">
-        Cargando la mudanza…
-      </p>
+      <LoadingBlock>Cargando la mudanza…</LoadingBlock>
     );
   }
   if (!data) {
     return (
-      <div className="space-y-2">
-        <p role="alert" className="font-medium text-red-800">
-          {move.error?.userMessage}
-        </p>
-        <button type="button" onClick={move.reload} className="rounded border border-slate-600 px-3 py-1">
-          Reintentar
-        </button>
-      </div>
+      <ErrorBlock message={move.error?.userMessage} onRetry={move.reload} />
     );
   }
 
@@ -234,6 +226,7 @@ export function RoomsPage({ moveId }: { moveId: string }) {
 
       {adding ? (
         <NameDialog
+          icon="plus"
           title="Añadir habitación"
           helpId="room_name"
           label="Nombre de la habitación"

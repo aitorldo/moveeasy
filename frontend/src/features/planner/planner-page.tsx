@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 
-import { Alert } from "@/components/form";
 import { Icon } from "@/components/ui/icons";
 import { DecorativeImage } from "@/components/ui/decorative-image";
 import { useOptionalAssistant } from "@/features/assistant/assistant-context";
@@ -19,6 +18,7 @@ import { plural } from "@/lib/inventory/text";
 import { PROFILE_MESSAGES } from "@/lib/profile/profile";
 import { PlannerSettingsForm, type SettingsValue } from "./planner-settings-form";
 import { PlannerView } from "./planner-view";
+import { ErrorBlock, LoadingBlock } from "@/components/state-blocks";
 
 const NO_ITEMS: PlannerItem[] = [];
 
@@ -47,23 +47,14 @@ export function PlannerPage({ moveId }: { moveId: string }) {
   if (gone) return <MoveNotFound />;
   if (profile === null) {
     return flow.profileStatus === "error" ? (
-      <div role="alert" className="space-y-3">
-        <p className="font-medium text-danger">No se han podido cargar los datos de la mudanza. Comprueba tu conexión.</p>
-        <button type="button" onClick={flow.reloadProfile} className="min-h-11 rounded-xl bg-blue-800 px-4 py-2 font-semibold text-white">
-          Reintentar
-        </button>
-      </div>
+      <ErrorBlock message="No se han podido cargar los datos de la mudanza. Comprueba tu conexión." onRetry={flow.reloadProfile} />
     ) : (
-      <p role="status" className="text-slate-600">
-        {PLANNER_MESSAGES.loading}
-      </p>
+      <LoadingBlock>{PLANNER_MESSAGES.loading}</LoadingBlock>
     );
   }
   if ((planner.loading && !planner.data && !missing) || (planner.data && items.loading && !items.data)) {
     return (
-      <p role="status" className="text-slate-600">
-        {PLANNER_MESSAGES.loading}
-      </p>
+      <LoadingBlock>{PLANNER_MESSAGES.loading}</LoadingBlock>
     );
   }
 
@@ -144,19 +135,7 @@ export function PlannerPage({ moveId }: { moveId: string }) {
 
   if (!planner.data || !items.data) {
     return (
-      <div className="space-y-2">
-        <Alert>{(planner.error ?? items.error)?.userMessage}</Alert>
-        <button
-          type="button"
-          onClick={() => {
-            planner.reload();
-            items.reload();
-          }}
-          className="rounded border border-slate-600 px-3 py-1"
-        >
-          Reintentar
-        </button>
-      </div>
+      <ErrorBlock message={(planner.error ?? items.error)?.userMessage} onRetry={() => { planner.reload(); items.reload(); }} />
     );
   }
 

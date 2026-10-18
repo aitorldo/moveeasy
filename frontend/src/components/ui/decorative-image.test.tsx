@@ -22,12 +22,12 @@ describe("DecorativeImage (spec 14b)", () => {
   });
 
   it("priority carga con eager", () => {
-    const { container } = render(<DecorativeImage name="lamp" width={56} height={56} priority />);
+    const { container } = render(<DecorativeImage name="box-stack" width={56} height={56} priority />);
     expect(container.querySelector("img")).toHaveAttribute("loading", "eager");
   });
 
   it("los renders se funden con mix-blend-multiply, salvo room-living (fondo propio)", () => {
-    const { container, rerender } = render(<DecorativeImage name="lamp" width={100} height={100} className="h-20" />);
+    const { container, rerender } = render(<DecorativeImage name="box-stack" width={100} height={100} className="h-20" />);
     expect(container.querySelector("img")).toHaveClass("mix-blend-multiply", "h-20");
     rerender(<DecorativeImage name="room-living" width={400} height={300} />);
     expect(container.querySelector("img")).not.toHaveClass("mix-blend-multiply");
@@ -74,6 +74,29 @@ describe("icono del asistente (spec 14l §3)", () => {
 
   it("el render antiguo robot.webp ya no existe (sin huérfanos)", () => {
     expect(readdirSync(resolve(process.cwd(), "public/images/renders"))).not.toContain("robot.webp");
+  });
+
+  it("todo render de public/images/renders tiene al menos un uso en el código (spec 14m §7: sin imágenes huérfanas)", () => {
+    const used = new Set<string>();
+    const walk = (dir: string) => {
+      for (const name of readdirSync(dir)) {
+        const path = resolve(dir, name);
+        if (statSync(path).isDirectory()) walk(path);
+        else if (/\.(tsx?|css)$/.test(name) && !/\.test\./.test(name)) {
+          const text = readFileSync(path, "utf8");
+          for (const f of readdirSync(resolve(process.cwd(), "public/images/renders"))) {
+            const base = f.replace(/\.webp$/, "");
+            // Usos válidos: la URL del render (CSS o código), <DecorativeImage name="…"> o las tablas de mapeo (*-image.ts). Un «"calendar"» suelto
+            // no cuenta: también es un nombre de icono.
+            const mapping = /-image\.ts$/.test(path) && text.includes(`"${base}"`);
+            if (text.includes(`renders/${f}`) || new RegExp(`DecorativeImage[^>]*name="${base}"`).test(text) || mapping) used.add(f);
+          }
+        }
+      }
+    };
+    walk(resolve(process.cwd(), "src"));
+    const orphans = readdirSync(resolve(process.cwd(), "public/images/renders")).filter((f) => !used.has(f));
+    expect(orphans).toEqual([]);
   });
 });
 

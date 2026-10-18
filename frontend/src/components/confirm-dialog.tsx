@@ -3,7 +3,8 @@
 import type { ReactNode } from "react";
 
 import { Alert } from "@/components/form";
-import { Modal } from "@/components/modal";
+import { DIALOG_ACTIONS, DIALOG_BTN_DANGER, DIALOG_BTN_PRIMARY, DIALOG_BTN_SECONDARY, Modal, type DialogTone } from "@/components/modal";
+import type { IconName } from "@/components/ui/icons";
 
 /**
  * Confirmación de una acción destructiva (WCAG, spec 06 §9): diálogo con foco atrapado y devuelto
@@ -19,6 +20,8 @@ export function ConfirmDialog({
   onCancel,
   pendingLabel = "Borrando…",
   tone = "danger",
+  icon,
+  iconTone,
 }: {
   title: string;
   children: ReactNode;
@@ -31,18 +34,26 @@ export function ConfirmDialog({
   pendingLabel?: string;
   /** `primary` para confirmar un cambio que no destruye nada. */
   tone?: "danger" | "primary";
+  /** Icono de contexto (por defecto `trash` si destruye y `info` si no). */
+  icon?: IconName;
+  iconTone?: DialogTone;
 }) {
   return (
-    <Modal title={title} onClose={pending ? () => undefined : onCancel}>
-      <div className="space-y-3">{children}</div>
+    <Modal
+      title={title}
+      onClose={pending ? () => undefined : onCancel}
+      icon={icon ?? (tone === "danger" ? "trash" : "info")}
+      tone={iconTone ?? (tone === "danger" ? "danger" : "brand")}
+    >
+      <div className="space-y-3 text-[14.5px] text-slate-600">{children}</div>
       <Alert>{error}</Alert>
-      <div className="flex justify-end gap-3">
+      <div className={DIALOG_ACTIONS}>
         <button
           type="button"
           data-autofocus
           onClick={onCancel}
           disabled={pending}
-          className="rounded border border-slate-600 px-4 py-2 text-slate-900 hover:bg-slate-100 disabled:cursor-not-allowed"
+          className={DIALOG_BTN_SECONDARY}
         >
           Cancelar
         </button>
@@ -51,9 +62,7 @@ export function ConfirmDialog({
           onClick={onConfirm}
           disabled={pending}
           aria-busy={pending || undefined}
-          className={`rounded px-4 py-2 font-medium text-white disabled:cursor-not-allowed disabled:bg-slate-600 ${
-            tone === "danger" ? "bg-red-800 hover:bg-red-900" : "bg-blue-800 hover:bg-blue-900"
-          }`}
+          className={tone === "danger" ? DIALOG_BTN_DANGER : DIALOG_BTN_PRIMARY}
         >
           {pending ? pendingLabel : confirmLabel}
         </button>

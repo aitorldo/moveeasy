@@ -137,7 +137,8 @@ Sin librería global de estado (ni Redux, Zustand, React Query o SWR).
 | 10 | Planificador (paso 4) | `/moves/[id]/planner` | `features/planner/planner-page.tsx` | Completa |
 | 11 | Cuenta | `/account` | `features/account/account-page.tsx` | Completa |
 | 12 | Mudanza no encontrada | (dentro de las rutas de mudanza) | `features/navigation/move-not-found.tsx` | Completa |
-| 13 | Página no encontrada | cualquier ruta inexistente | `app/not-found.tsx` | Mínima |
+| 13 | Página no encontrada | cualquier ruta inexistente | `app/not-found.tsx` |
+|  | ↳ **Estado tras 14m: mejorado, no resuelto del todo.** «Página no encontrada» y «Mudanza no encontrada» usan el patrón centrado con icono y enlace; sigue sin cabecera contextual de la mudanza (no se sabe si existe) ni sugerencias. | | Mínima |
 | 14 | Redirección de `/packing` | `/packing` | `features/moves/packing-redirect.tsx` | Completa (sin contenido) |
 | 15 | Analizar habitación (calibración) | `/analyze` | `features/analysis/analyze-page.tsx` | **Provisional**: solo con el flag de diagnóstico |
 | 16 | Diagnóstico | `/diagnostics` | `features/diagnostics/diagnostics-page.tsx` | **Provisional**: solo en desarrollo |
@@ -441,13 +442,17 @@ Nivel de contenido, la fecha de la mudanza, ascensores/plantas y el modo de muda
 | A7 | **Atrás del navegador no avisa de cambios sin guardar** | `navigation-guard.tsx` (comentario del código) |
 | A8 | **Ancho máximo fijo `max-w-4xl` (896 px)** en toda la app: en escritorio ancho queda un tercio de la pantalla | `components/app-shell.tsx` |
 | A9 | **Sin tema ni modo oscuro**: colores `slate/blue/red/amber` repetidos en cada componente | `globals.css` sin tokens |
+|  | ↳ **Estado tras 14m: resuelto salvo el modo oscuro.** Tokens de marca (14a/14b-bis); en 14m, 0 clases `amber/green/red` y 0 hex literales fuera de los tokens, con una guardia automática (`src/test/palette-guard.test.ts`). El modo oscuro sigue fuera de alcance. | |
 | A10 | **Sin pantalla de error ni de carga global** (`error.tsx`/`loading.tsx` ausentes); la restauración de sesión muestra solo «Cargando…» sin estructura | `src/app` |
+|  | ↳ **Estado tras 14m: resuelto.** `app/error.tsx` y `app/global-error.tsx` (texto fijo, sin `error.message` ni `digest`) y esqueleto de pantalla en la restauración de sesión. No se añade `loading.tsx` (las rutas privadas esperan a la sesión, no a datos del servidor). | |
 | A11 | **Tablas con scroll horizontal** en móvil: plan de cajas (3 tablas), resultado del presupuesto, propuesta de IA, detalle de caja | `packing-plan-page.tsx`, `budget-results.tsx`, `proposal-panel.tsx`, `box-detail-dialog.tsx` |
+|  | ↳ **Estado tras 14m: casi resuelto.** El plan de cajas (14i), el presupuesto (14j) y la propuesta de IA (14h) ya no usan tablas con scroll horizontal. **Pendiente:** la tabla «Contenido» del diálogo de detalle de caja conserva su `overflow-x-auto`. | |
 | A12 | **Conversación del asistente no persiste** ni se guarda por mudanza | `assistant-context.tsx` |
 | A13 | **El asistente sugiere seis preguntas fijas** que no dependen de la pantalla ni de la mudanza | `assistant/suggestions.ts` |
 | A14 | La pantalla de **Cuenta no muestra nada de la mudanza ni vuelve al flujo** (solo perfil, cuota y salir) | `account-page.tsx` |
 | A15 | «Página no encontrada» sin cabecera contextual propia de la mudanza ni sugerencias | `app/not-found.tsx` |
 | A16 | **Barra de progreso del planificador usa un estilo en línea** (`style={{width}}`) mientras la CSP de producción no admite estilos en línea; el resto de barras usan `<progress>` | `planner-progress.tsx` vs `quota-panel.tsx` |
+|  | ↳ **Estado tras 14k: resuelto** (`<progress>` nativo). | |
 
 ### B) Posibles problemas a revisar (criterio de diseño, no objetivos)
 

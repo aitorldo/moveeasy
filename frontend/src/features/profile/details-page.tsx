@@ -33,6 +33,7 @@ import {
 } from "@/lib/profile/profile";
 import { ElevatorGroup } from "./elevator-group";
 import { SegmentedRadios } from "./segmented-radios";
+import { ErrorBlock, LoadingBlock } from "@/components/state-blocks";
 
 /** Destino de «volver»: solo páginas de ESTA mudanza (`safeNext` descarta lo demás, A01). */
 function returnStep(moveId: string, raw: string | null): { href: string; label: string } | null {
@@ -312,18 +313,11 @@ export function DetailsPage({ moveId }: { moveId: string }) {
   if (profile === null) {
     if (flow.profileStatus === "error") {
       return (
-        <div role="alert" className="space-y-3 rounded-2xl border border-danger bg-danger-soft p-5">
-          <p className="font-medium text-danger">No se han podido cargar los datos de la mudanza. Comprueba tu conexión.</p>
-          <button type="button" onClick={flow.reloadProfile} className="inline-flex min-h-11 items-center rounded-xl bg-blue-800 px-5 font-bold text-white hover:bg-blue-900">
-            Reintentar
-          </button>
-        </div>
+        <ErrorBlock message="No se han podido cargar los datos de la mudanza. Comprueba tu conexión." onRetry={flow.reloadProfile} />
       );
     }
     return (
-      <p role="status" className="rounded-2xl border border-slate-200 bg-white p-5 text-slate-700">
-        {PROFILE_MESSAGES.loading}
-      </p>
+      <LoadingBlock>{PROFILE_MESSAGES.loading}</LoadingBlock>
     );
   }
 

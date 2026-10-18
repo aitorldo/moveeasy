@@ -103,7 +103,9 @@ describe("tokens de color (spec 14a)", () => {
 
   it("el foco global usa blue-900 y blanco sobre superficies oscuras, nunca naranja", () => {
     expect(css).toMatch(/:focus-visible\s*{[^}]*outline:\s*3px solid var\(--color-blue-900\)/);
-    expect(css).toMatch(/\[data-surface="dark"\][^{]*{[^}]*outline-color:\s*#ffffff/);
+    // 14m: el blanco del foco sobre superficies oscuras sale del token --color-surface (antes un hex literal), que sigue siendo #ffffff
+    expect(css).toMatch(/\[data-surface="dark"\][^{]*{[^}]*outline-color:\s*var\(--color-surface\)/);
+    expect(css).toMatch(/--color-surface:\s*#ffffff;/);
     expect(css.toLowerCase()).not.toContain("#f5a524");
   });
 });

@@ -30,9 +30,9 @@ export function MoveFlowFrame({ children }: { children: ReactNode }) {
     <div className="space-y-6">
       {states ? <Stepper key={step} moveId={moveId} states={states} /> : null}
       {flow.status === "error" ? (
-        <div role="alert" className="flex flex-wrap items-center gap-3 rounded border-2 border-red-800 bg-red-50 p-3 text-sm text-red-950">
+        <div role="alert" className="flex flex-wrap items-center gap-3 rounded border-2 border-danger bg-danger-soft p-3 text-sm text-danger">
           <p>No se ha podido cargar el estado de los pasos. Comprueba tu conexión.</p>
-          <button type="button" onClick={flow.reload} className="min-h-11 rounded border border-red-900 px-3 py-1 font-medium hover:bg-red-100">
+          <button type="button" onClick={flow.reload} className="min-h-11 rounded border border-danger px-3 py-1 font-medium hover:bg-danger-soft">
             Reintentar
           </button>
         </div>

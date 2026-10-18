@@ -3,7 +3,7 @@
 import { useRef, useState, type FormEvent } from "react";
 
 import { Alert, Field, SubmitButton } from "@/components/form";
-import { Modal } from "@/components/modal";
+import { DIALOG_ACTIONS, DIALOG_BTN_SECONDARY, Modal } from "@/components/modal";
 import { useApp } from "@/features/auth/session-context";
 import { ApiError, GENERIC_MESSAGE } from "@/lib/api/errors";
 import type { CatalogEntry, Item } from "@/lib/api/types";
@@ -80,7 +80,7 @@ export function EditItemDialog({
   }
 
   return (
-    <Modal title="Editar objeto" onClose={pending ? () => undefined : onClose}>
+    <Modal title="Editar objeto" onClose={pending ? () => undefined : onClose} icon="pencil">
       <form onSubmit={submit} noValidate aria-label="Editar objeto" className="space-y-3">
         <Field label="Nombre" name="name" data-help-id="item_name" defaultValue={item.name} inputRef={name} data-autofocus maxLength={200} />
         <Field
@@ -130,12 +130,12 @@ export function EditItemDialog({
           />
         </div>
         <Alert>{error}</Alert>
-        <div className="flex justify-end gap-3">
+        <div className={DIALOG_ACTIONS}>
           <button
             type="button"
             onClick={onClose}
             disabled={pending}
-            className="rounded border border-slate-600 px-4 py-2 text-slate-900 hover:bg-slate-100"
+            className={DIALOG_BTN_SECONDARY}
           >
             Cancelar
           </button>

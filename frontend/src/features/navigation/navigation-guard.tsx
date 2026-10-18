@@ -71,6 +71,8 @@ export function NavigationGuardProvider({ children }: { children: ReactNode }) {
       {waiting ? (
         <ConfirmDialog
           title="Tienes cambios sin guardar"
+          icon="alert"
+          iconTone="warn"
           confirmLabel="Salir sin guardar"
           pending={false}
           onCancel={() => setWaiting(null)}

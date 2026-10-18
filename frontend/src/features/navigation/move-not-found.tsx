@@ -1,3 +1,5 @@
+import { CenteredState, STATE_PRIMARY_LINK } from "@/components/state-blocks";
+import { Icon } from "@/components/ui/icons";
 import { GuardedLink as Link } from "@/features/navigation/navigation-guard";
 
 /**
@@ -7,14 +9,18 @@ import { GuardedLink as Link } from "@/features/navigation/navigation-guard";
  */
 export function MoveNotFound() {
   return (
-    <div role="status" className="space-y-3">
-      <h1 className="text-2xl font-bold">Mudanza no encontrada</h1>
-      <p>Esta mudanza no existe o ya no está disponible.</p>
-      <p>
-        <Link href="/moves" className="font-medium text-blue-900 underline">
+    <CenteredState
+      role="status"
+      icon="home"
+      title="Mudanza no encontrada"
+      actions={
+        <Link href="/moves" className={STATE_PRIMARY_LINK}>
           Ver mis mudanzas
+          <Icon name="arrow-right" className="h-5 w-5" />
         </Link>
-      </p>
-    </div>
+      }
+    >
+      <p>Esta mudanza no existe o ya no está disponible.</p>
+    </CenteredState>
   );
 }

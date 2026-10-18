@@ -16,6 +16,7 @@ import type { Move } from "@/lib/api/types";
 import { notifyMovesChanged } from "@/lib/navigation/moves-changed";
 import { dateOrNull, formatMoveDate, NAME_MESSAGES, validateName } from "@/lib/inventory/text";
 import { NameDialog } from "./name-dialog";
+import { ErrorBlock, LoadingBlock } from "@/components/state-blocks";
 
 // Presentación de «Nueva mudanza» y de la lista (spec 14f) sin tocar los componentes compartidos: campos y botón de 48 px
 const FORM_STYLE =
@@ -129,16 +130,9 @@ export function MovesPage() {
           Tus mudanzas
         </h2>
         {moves.loading && !list ? (
-          <p role="status" className="rounded-2xl border border-slate-200 bg-white p-5 text-slate-700">
-            Cargando tus mudanzas…
-          </p>
+          <LoadingBlock>Cargando tus mudanzas…</LoadingBlock>
         ) : moves.error && !list ? (
-          <div className="space-y-3 rounded-2xl border border-danger bg-danger-soft p-5">
-            <Alert>{moves.error.userMessage}</Alert>
-            <button type="button" onClick={moves.reload} className="inline-flex min-h-11 items-center rounded-xl border border-slate-600 bg-white px-5 font-semibold text-slate-900 hover:bg-slate-100">
-              Reintentar
-            </button>
-          </div>
+          <ErrorBlock message={moves.error.userMessage} onRetry={moves.reload} />
         ) : list && list.length === 0 ? (
           <div className="flex flex-col items-center gap-3 rounded-[18px] border border-slate-200 bg-white p-6 text-center">
             <div aria-hidden="true" className="empty-art h-[108px] w-[166px]" />

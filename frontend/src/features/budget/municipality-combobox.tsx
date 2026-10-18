@@ -202,7 +202,7 @@ export function MunicipalityCombobox({
         </p>
       ) : null}
       {error ? (
-        <p id={errorId} className="text-sm text-red-800">
+        <p id={errorId} className="text-sm text-danger">
           {error}
         </p>
       ) : null}
@@ -228,7 +228,7 @@ export function MunicipalityCombobox({
           </li>
         ))}
       </ul>
-      <p aria-live="polite" className={searchError ? "text-sm font-medium text-red-800" : "sr-only"}>
+      <p aria-live="polite" className={searchError ? "text-sm font-medium text-danger" : "sr-only"}>
         {announcement}
       </p>
     </div>

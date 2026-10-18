@@ -234,6 +234,7 @@ export function RoomsPage({ moveId }: { moveId: string }) {
 
       {adding ? (
         <NameDialog
+          icon="plus"
           title="Añadir habitación"
           helpId="room_name"
           label="Nombre de la habitación"

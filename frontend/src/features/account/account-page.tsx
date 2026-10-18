@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useRef, useState, type FormEvent } from "react";
 
 import { Alert, Field, SubmitButton } from "@/components/form";
-import { Modal } from "@/components/modal";
+import { DIALOG_BTN_SECONDARY, Modal } from "@/components/modal";
 import { useApp, useSession } from "@/features/auth/session-context";
 import { useCountdown } from "@/features/auth/use-countdown";
 import { ApiError } from "@/lib/api/errors";
@@ -52,18 +52,19 @@ function DeleteAccountDialog({ onClose }: { onClose: () => void }) {
   }
 
   return (
-    <Modal title="Borrar la cuenta" onClose={onClose}>
-      <p className="text-sm">
-        Se eliminarán tu cuenta y tus datos. <strong>Esto no se puede deshacer.</strong> Confirma con tu contraseña.
+    <Modal title="Borrar la cuenta" onClose={onClose} icon="alert" tone="danger">
+      <p className="text-[14.5px] text-slate-600">
+        Se eliminarán tu cuenta y tus datos. <strong className="text-blue-950">Esto no se puede deshacer.</strong> Confirma con tu contraseña.
       </p>
       <form onSubmit={onSubmit} noValidate className="space-y-4" aria-label="Confirmar borrado de la cuenta">
         <Field label="Contraseña" type="password" name="password" data-help-id="delete_account_password" autoComplete="current-password" inputRef={passwordRef} data-autofocus />
         <Alert>{error}</Alert>
-        <div className="flex gap-3">
-          <SubmitButton pending={pending} disabled={remaining > 0}>
+        {/* Orden actual: la acción primero y «Cancelar» después (se mantiene); en móvil apiladas con la acción arriba */}
+        <div className="flex gap-3 max-sm:flex-col [&>*]:max-sm:w-full">
+          <SubmitButton pending={pending} disabled={remaining > 0} tone="danger">
             {remaining > 0 ? `Espera ${remaining} s` : "Borrar cuenta"}
           </SubmitButton>
-          <button type="button" onClick={onClose} className="rounded border border-slate-600 px-4 py-2">
+          <button type="button" onClick={onClose} className={DIALOG_BTN_SECONDARY}>
             Cancelar
           </button>
         </div>
@@ -102,14 +103,14 @@ export function AccountPage() {
         <button
           type="button"
           onClick={() => void session.logout()}
-          className="rounded border border-slate-600 px-4 py-2 hover:bg-slate-100"
+          className="min-h-11 rounded-xl border border-control-border bg-white px-4 py-2 font-semibold text-blue-950 hover:bg-blue-100"
         >
           Cerrar sesión
         </button>
         <button
           type="button"
           onClick={() => setDeleting(true)}
-          className="rounded border border-red-800 px-4 py-2 text-red-800 hover:bg-red-50"
+          className="min-h-11 rounded-xl border border-danger bg-white px-4 py-2 font-semibold text-danger hover:bg-danger-soft"
         >
           Borrar mi cuenta
         </button>

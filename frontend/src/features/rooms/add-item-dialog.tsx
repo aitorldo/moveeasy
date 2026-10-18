@@ -3,7 +3,7 @@
 import { useRef, useState, type FormEvent } from "react";
 
 import { Alert, Field, SubmitButton } from "@/components/form";
-import { Modal } from "@/components/modal";
+import { DIALOG_ACTIONS, DIALOG_BTN_SECONDARY, Modal } from "@/components/modal";
 import { useApp } from "@/features/auth/session-context";
 import { ApiError, GENERIC_MESSAGE } from "@/lib/api/errors";
 import type { AddItemBody, CatalogEntry, Item, ItemCategory } from "@/lib/api/types";
@@ -117,7 +117,7 @@ export function AddItemDialog({
   }
 
   return (
-    <Modal title="Añadir objeto" onClose={pending ? () => undefined : onClose} wide>
+    <Modal title="Añadir objeto" onClose={pending ? () => undefined : onClose} wide icon="plus">
       <form onSubmit={submit} noValidate aria-label="Añadir objeto" className="space-y-4">
         <fieldset className="flex gap-4">
           <legend className="mb-1 text-sm font-medium">Tipo de objeto</legend>
@@ -209,12 +209,12 @@ export function AddItemDialog({
           />
         </div>
         <Alert>{error}</Alert>
-        <div className="flex justify-end gap-3">
+        <div className={DIALOG_ACTIONS}>
           <button
             type="button"
             onClick={onClose}
             disabled={pending}
-            className="rounded border border-slate-600 px-4 py-2 text-slate-900 hover:bg-slate-100"
+            className={DIALOG_BTN_SECONDARY}
           >
             Cancelar
           </button>

@@ -3,7 +3,7 @@
 import { useRef, useState, type FormEvent } from "react";
 
 import { Alert, Field, SubmitButton } from "@/components/form";
-import { Modal } from "@/components/modal";
+import { DIALOG_ACTIONS, DIALOG_BTN_SECONDARY, Modal } from "@/components/modal";
 import type { CatalogEntry } from "@/lib/api/types";
 import { DIMENSION_MESSAGE, parseDimension, parseVolume, VOLUME_MESSAGE } from "@/lib/inventory/items";
 import type { Custom } from "@/lib/inventory/proposal";
@@ -51,7 +51,7 @@ export function AssignDialog({
     if (selected) await onAssign(selected);
   });
   return (
-    <Modal title="Asignar al catálogo" onClose={action.pending ? () => undefined : onClose} wide>
+    <Modal title="Asignar al catálogo" onClose={action.pending ? () => undefined : onClose} wide icon="tag">
       <form
         noValidate
         aria-label="Asignar al catálogo"
@@ -67,8 +67,8 @@ export function AssignDialog({
         </p>
         <CatalogPicker selected={selected} onSelect={setSelected} />
         <Alert>{action.error}</Alert>
-        <div className="flex justify-end gap-3">
-          <button type="button" onClick={onClose} disabled={action.pending} className="rounded border border-slate-600 px-4 py-2 hover:bg-slate-100">
+        <div className={DIALOG_ACTIONS}>
+          <button type="button" onClick={onClose} disabled={action.pending} className={DIALOG_BTN_SECONDARY}>
             Cancelar
           </button>
           <SubmitButton pending={action.pending}>{action.pending ? "Asignando…" : "Asignar"}</SubmitButton>
@@ -123,7 +123,7 @@ export function CustomDialog({
   }
 
   return (
-    <Modal title="Aceptar como personalizado" onClose={action.pending ? () => undefined : onClose}>
+    <Modal title="Aceptar como personalizado" onClose={action.pending ? () => undefined : onClose} icon="pencil">
       <form onSubmit={submit} noValidate aria-label="Aceptar como personalizado" className="space-y-3">
         <Field label="Nombre" name="name" data-help-id="item_name" defaultValue={initialName} inputRef={nameRef} data-autofocus maxLength={200} />
         <fieldset className="flex gap-4">
@@ -157,8 +157,8 @@ export function CustomDialog({
           </label>
         </div>
         <Alert>{action.error}</Alert>
-        <div className="flex justify-end gap-3">
-          <button type="button" onClick={onClose} disabled={action.pending} className="rounded border border-slate-600 px-4 py-2 hover:bg-slate-100">
+        <div className={DIALOG_ACTIONS}>
+          <button type="button" onClick={onClose} disabled={action.pending} className={DIALOG_BTN_SECONDARY}>
             Cancelar
           </button>
           <SubmitButton pending={action.pending}>{action.pending ? "Aceptando…" : "Aceptar"}</SubmitButton>

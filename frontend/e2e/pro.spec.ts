@@ -139,6 +139,49 @@ test.describe("producción (CA-13)", () => {
     expect(violations).toEqual([]);
   });
 
+  test("Primera vez bajo la CSP: Inicio sin mudanzas, Mis mudanzas vacío y Habitaciones vacío con los renders de 'self' y sin style inline (API simulada, spec 14n)", async ({ page }) => {
+    const id = "11111111-1111-4111-8111-111111111111";
+    const json = (route: import("@playwright/test").Route, body: unknown, status = 200) =>
+      route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
+    await page.route("**/api/v1/**", (route) => {
+      const { pathname } = new URL(route.request().url());
+      if (pathname.endsWith("/auth/refresh")) return json(route, { access_token: "t", token_type: "bearer", expires_in: 900 });
+      if (pathname.endsWith("/users/me")) return json(route, { id: "u1", email: "ana@example.com", created_at: "2026-10-01T10:00:00Z", analysis_quota: { limit: 20, used: 0, resets_at: "2026-10-04T00:00:00Z" } });
+      if (pathname.endsWith("/api/v1/moves")) return json(route, []);
+      if (pathname.endsWith(`/api/v1/moves/${id}`)) return json(route, { id, name: "Piso nuevo", move_date: null, rooms: [], total_volume_m3: "0.00", pending_review: 0 });
+      return json(route, { error: { code: "NOT_FOUND", message: "x" } }, 404);
+    });
+    const violations: string[] = [];
+    const external: string[] = [];
+    const rendersFailed: string[] = [];
+    const origin = new URL(process.env.E2E_PRO_URL ?? "http://localhost:3001").origin;
+    page.on("console", (m) => {
+      if (/Content Security Policy|Refused to/i.test(m.text())) violations.push(m.text());
+    });
+    page.on("request", (r) => {
+      if (!r.url().startsWith(origin) && !r.url().startsWith("blob:")) external.push(r.url());
+    });
+    page.on("response", (r) => {
+      if (r.url().includes("/images/renders/") && r.status() !== 200) rendersFailed.push(`${r.status()} ${r.url()}`);
+    });
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto("/");
+    await expect(page.getByRole("heading", { level: 2, name: "Empieza tu mudanza" })).toBeVisible();
+    await expect(page.getByRole("list", { name: "Tu mudanza en 5 pasos" }).getByRole("listitem")).toHaveCount(5);
+    await page.goto("/moves");
+    await expect(page.getByText("Aún no tienes ninguna mudanza. Crea la primera con el formulario de arriba.")).toBeVisible();
+    await page.goto(`/moves/${id}/rooms`);
+    await expect(page.getByText("Esta mudanza aún no tiene habitaciones. Añade la primera.")).toBeVisible();
+    // los renders decorativos salen del mismo origen (fondos CSS) y ningún elemento lleva style=""
+    const arts = await page.evaluate(() => Array.from(document.querySelectorAll("[class*='-art']")).map((e) => getComputedStyle(e).backgroundImage));
+    expect(arts.some((bg) => bg.includes("/images/renders/"))).toBe(true);
+    expect(await page.locator("main [style]").count()).toBe(0);
+    await page.waitForTimeout(500);
+    expect(rendersFailed).toEqual([]);
+    expect(external).toEqual([]);
+    expect(violations).toEqual([]);
+  });
+
   test("shell autenticado (barra lateral, navegación inferior, chip y lanzador) bajo la CSP, con la API simulada (spec 14d)", async ({ page }) => {
     // Pro no deja registrar usuarios de prueba: se simula la API para ver el shell real bajo la CSP estricta
     const id = "11111111-1111-4111-8111-111111111111";

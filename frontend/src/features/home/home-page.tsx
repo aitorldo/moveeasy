@@ -73,7 +73,7 @@ function Onboarding() {
             Nueva mudanza
           </Link>
         </div>
-        <div aria-hidden="true" className="hero-art mt-3 h-28 w-full lg:absolute lg:inset-y-0 lg:right-0 lg:mt-0 lg:h-auto lg:w-[45%]" />
+        <div aria-hidden="true" className="hero-art hero-art--cover mt-3 h-28 w-full lg:absolute lg:inset-y-0 lg:right-0 lg:mt-0 lg:h-auto lg:w-[45%]" />
       </section>
       <section aria-labelledby="pasos-intro-titulo" className="space-y-3">
         <h2 id="pasos-intro-titulo" className="text-lg font-extrabold text-blue-950">

@@ -102,6 +102,13 @@ body {
     mask-image: linear-gradient(90deg, transparent 0, black 24%);
   }
 }
+/* Hero de Inicio sin mudanzas: la tarjeta es más alta que la de la mudanza activa (lleva el tutorial), así que la
+   ilustración se recorta (cover) en vez de estirarse. */
+@media (min-width: 1024px) {
+  .hero-art.hero-art--cover {
+    background-size: cover;
+  }
+}
 .next-art {
   background: url("/images/brand/next-action.webp") center / cover no-repeat;
 }

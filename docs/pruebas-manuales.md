@@ -2466,6 +2466,18 @@ Después: `REGISTRATION_MODE=open`, reinicia, comprueba el log y `/config/public
 - **Verificado por el autor:** **Pendiente de ejecución por el autor.**
 - ☐ OK  ☐ KO  Notas: ______
 
+#### PM-AV01 · Primera vez: recorrido de una cuenta nueva
+- **Valida:** spec 14n §4, §9 (1, 2, 5). **Pasos:** 1. Con una cuenta recién creada abre Inicio: hero «Empieza tu mudanza» con su tutorial y «Nueva mudanza», y «Tu mudanza en 5 pasos» con un render por paso (sin enlaces). 2. Crea una mudanza (Mis mudanzas, estado vacío con la furgoneta) y vuelve a Inicio: «Continuar: Datos de la mudanza». 3. Recorre Datos de la mudanza (calendario en la tarjeta Fecha), Habitaciones vacío (un único «Añadir habitación»), Habitación sin objetos (libros, lámpara y marco), Analizar con IA (salón junto al selector de foto), Cajas, Presupuesto (faltan datos) y Planificador (calendario bajo «Datos de la mudanza») a 1280, 768 y 360 px. 4. Añade un dato en cada pantalla.
+- **Esperado:** las ilustraciones son decorativas (no se anuncian), no desplazan el contenido y en 360 px se reducen u ocultan según la spec; sin scroll horizontal; el CTA es visible sin desplazarse en 768 px; al añadir un dato el estado vacío desaparece sin ilustración residual; ningún texto nuevo.
+- **Verificado por el autor:** **Pendiente de ejecución por el autor.**
+- ☐ OK  ☐ KO  Notas: ______
+
+#### PM-AV02 · Primera vez: imágenes bloqueadas, error de red y lector de pantalla
+- **Valida:** spec 14n §3, §6, §9 (3, 4, 6). **Pasos:** 1. En DevTools bloquea las peticiones `*.webp` y recarga Inicio, Mis mudanzas, Habitaciones y Habitación: el título, el texto y la acción siguen ahí, sin hueco raro. 2. Con la API parada abre Habitaciones: aparece el error de 14m con «Reintentar», nunca el vacío con ilustración. 3. Con un lector de pantalla recorre cada estado: no se anuncia ninguna ilustración y los títulos se entienden solos. 4. Con `make pro`, consola abierta: sin violaciones de CSP.
+- **Esperado:** estados vacíos correctos sin imágenes; ilustración solo en el vacío confirmado (no en carga ni en error).
+- **Verificado por el autor:** **Pendiente de ejecución por el autor.**
+- ☐ OK  ☐ KO  Notas: ______
+
 ## 5. Registro de resultados y hallazgos
 
 ### 5.1 Plantilla de registro (copia esta tabla en tu informe)
@@ -2733,6 +2745,16 @@ la entrada del CA-15.
 | AC-17 logs sin municipios, plantas ni importes | Auto (pytest) |
 | AC-18 calibración con presupuestos reales (≥ 70 %) | PM-AA10 (**pendiente del autor**) |
 | AC-19 cobertura y CI sin llamadas externas | Auto (`make lint`, `make test`, `make web-test`) |
+
+### Spec 14n — Primera vez (estados vacíos guiados e ilustraciones)
+
+| Criterio | Casos / cobertura |
+|---|---|
+| Las 11 pantallas de primera vez con composición e ilustración de la spec y textos actuales | PM-AV01; Auto (e2e `first-time.spec`, vitest `home-first-time.test`) |
+| Estado vacío común con ilustración decorativa y a ancho completo en móvil | Auto (vitest `empty-state.test`) |
+| Ilustraciones decorativas que no desplazan el contenido y no rompen el vacío si no cargan | PM-AV02; Auto (vitest `decorative-image.test`, e2e `first-time.spec`) |
+| La ilustración no aparece en carga ni en error | PM-AV02; Auto (vitest `home-first-time.test`) |
+| axe en 360/768/1280, sin scroll horizontal y CSP sin violaciones | Auto (e2e `first-time.spec`, `pro.spec`) |
 
 ### Spec 14c — Registro y Cuenta
 

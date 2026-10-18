@@ -765,7 +765,9 @@ describe("preguntas sugeridas", () => {
     const chips = within(list).getAllByRole("button");
     expect(chips).toHaveLength(6);
     expect(new Set(chips.map((c) => c.getAttribute("aria-label") ?? c.textContent)).size).toBe(6);
-    expect(list.className).toContain("flex-wrap"); // en móvil pasan a otra línea, sin scroll horizontal
+    // 14l: las sugerencias van en columna (antes flex-wrap); ningún chip desborda el panel: el texto largo salta de línea
+    expect(list.className).toContain("flex-col");
+    for (const chip of chips) expect(chip.closest("li")).toHaveClass("max-w-full");
     expect(screen.getByRole("list", { name: "Conversación" }).className).toContain("overflow-y-auto");
     // orden de tabulación = orden visual: de la última sugerida hacia atrás con Mayús+Tab
     screen.getByRole("textbox", { name: "Tu mensaje" }).focus();
@@ -838,5 +840,104 @@ describe("preguntas sugeridas", () => {
     stream.close();
     await inChat().findByText("Fin.");
     expect(await seriousViolations(document.body)).toEqual([]);
+  });
+});
+
+describe("rediseño 14l: lanzador, panel y estados", () => {
+  it("14l §4.1: el lanzador usa el icono nuevo como fondo CSS decorativo (sin <img>) y conserva su nombre", async () => {
+    const { container } = renderChat();
+    const launcher = await screen.findByRole("button", { name: "Abrir asistente" });
+    const avatar = launcher.querySelector(".assistant-avatar");
+    expect(avatar).toHaveAttribute("aria-hidden", "true");
+    expect(container.ownerDocument.querySelector("img")).toBeNull();
+    expect(launcher).toHaveClass("min-h-11", "rounded-full", "bg-white");
+  });
+
+  it("14l §4.2: cabecera con acciones de icono (Nueva conversación y Cerrar) con sus nombres de siempre y ≥ 44 px", async () => {
+    renderChat();
+    const { panel } = await openPanel();
+    for (const name of ["Nueva conversación", "Cerrar"]) {
+      const button = within(panel).getByRole("button", { name });
+      expect(button.textContent).toBe("");
+      expect(button.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
+      expect(button).toHaveClass("h-11", "w-11");
+    }
+    expect(within(panel).getByRole("heading", { level: 2, name: "Asistente de MoveEasy" })).toHaveClass("min-w-0");
+    expect(panel).toHaveAttribute("aria-modal", "false"); // la modalidad no cambia
+  });
+
+  it("14l §4.2: la valoración usa iconos thumb-up/thumb-down con aria-pressed y no quedan emojis ni «●» en el panel", async () => {
+    server.use(http.post(FEEDBACK, () => new HttpResponse(null, { status: 204 })));
+    chatReturns(() => sse(token("Hola"), done()));
+    renderChat();
+    const { user, panel } = await openPanel();
+    await ask(user, "hola");
+    const up = await screen.findByRole("button", { name: "Respuesta útil" });
+    const down = screen.getByRole("button", { name: "Respuesta no útil" });
+    for (const b of [up, down]) {
+      expect(b.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
+      expect(b.textContent).toBe("");
+      expect(b).toHaveClass("h-11", "w-11");
+    }
+    await user.click(down);
+    await waitFor(() => expect(down).toHaveAttribute("aria-pressed", "true"));
+    expect(down).toHaveClass("aria-pressed:bg-blue-100");
+    expect(panel.textContent).not.toMatch(/👍|👎|●/);
+  });
+
+  it("14l §4.2: las fuentes son píldoras con icono (mismo contenido) y la burbuja del usuario va a la derecha en azul", async () => {
+    chatReturns(() => sse(token("Envuelve"), citation(), done()));
+    renderChat();
+    const { user } = await openPanel();
+    await ask(user, "vajilla");
+    await inChat().findByText("Vajilla y cristalería");
+    const chip = inChat().getByText("Vajilla y cristalería").closest("li") as HTMLElement;
+    expect(chip).toHaveClass("rounded-full", "bg-blue-100");
+    expect(chip.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
+    const mine = inChat().getByText("vajilla", { selector: "p" }).closest("li") as HTMLElement;
+    expect(mine).toHaveClass("ml-auto", "bg-blue-800", "text-white");
+  });
+
+  it("14l §4.3: «Escribiendo…» con puntos CSS decorativos y envío con su nombre «Escribiendo…» deshabilitado", async () => {
+    const stream = controlled();
+    chatReturns(() => stream.response);
+    renderChat();
+    const { user } = await openPanel();
+    await ask(user, "hola");
+    const typing = await inChat().findByText("Escribiendo…", { selector: "p" });
+    expect(typing).toHaveAttribute("aria-hidden", "true");
+    expect(typing.querySelectorAll("span.rounded-full")).toHaveLength(3);
+    expect(typing.querySelector(".motion-safe\\:animate-pulse")).not.toBeNull(); // respeta prefers-reduced-motion
+    expect(screen.getByRole("button", { name: "Escribiendo…" })).toBeDisabled();
+    stream.push(token("ok"));
+    stream.push(done());
+    stream.close();
+    await inChat().findByText("ok");
+  });
+
+  it("14l §4.3: el error por código y la espera por límite llevan icono y color de aviso, sin depender solo del color", async () => {
+    chatReturns(() => HttpResponse.json(errorBody("ASSISTANT_RATE_LIMITED"), { status: 429, headers: { "retry-after": "2" } }));
+    renderChat();
+    const { user } = await openPanel();
+    await ask(user, "hola");
+    const error = (await inChat().findByText(/Estás enviando mensajes muy rápido/)).closest("p") as HTMLElement;
+    expect(error).toHaveClass("bg-danger-soft", "text-danger");
+    expect(error.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
+    const wait = (await screen.findByText(/Espera [12] s para enviar otro mensaje/)).closest("p") as HTMLElement;
+    expect(wait).toHaveClass("bg-warn-soft", "text-warn");
+    expect(wait.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
+    expect(screen.queryByRole("button", { name: /reintentar/i })).toBeNull(); // no existe hoy
+  });
+
+  it("14l §4.2: la entrada conserva su etiqueta «Tu mensaje» (solo para lectores), el campo y el botón de enviar de icono de 48 px", async () => {
+    renderChat();
+    const { panel } = await openPanel();
+    const field = within(panel).getByLabelText("Tu mensaje");
+    expect(field).toHaveClass("min-h-12", "rounded-xl");
+    expect(within(panel).getByText("Tu mensaje", { selector: "label" })).toHaveClass("sr-only");
+    const send = within(panel).getByRole("button", { name: "Enviar" });
+    expect(send).toHaveClass("h-12", "w-12", "bg-blue-800");
+    expect(send.textContent).toBe("");
+    expect(within(panel).getByText("No incluyas datos personales")).toBeInTheDocument();
   });
 });

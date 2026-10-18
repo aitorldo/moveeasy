@@ -555,7 +555,7 @@ describe("Tabla de objetos → tarjetas en móvil (AC-20)", () => {
     expect(row.className).toContain("max-md:block");
     const table = row.closest("table") as HTMLElement;
     expect(table.className).not.toMatch(/(^|\s)min-w-\[40rem\]/); // el ancho mínimo solo desde md
-    expect(table.className).toContain("md:min-w-[40rem]");
+    expect(table.className).toContain("md:table-fixed"); // 14h §5: anchos compartidos entre grupos (antes md:min-w-[40rem])
     expect(table.parentElement?.className ?? "").not.toContain("overflow-x-auto");
     for (const name of ["Editar Silla de comedor", "Borrar Silla de comedor"]) {
       expect(within(row).getByRole("button", { name })).toHaveClass("min-h-11");

@@ -42,6 +42,9 @@ import { Icon } from "@/components/ui/icons";
  * con IA» (en la URL, `?tab=`), borrador recuperable de la propuesta y última habitación abierta.
  * Se remonta al cambiar de mudanza o de habitación, así que nada del estado local se arrastra.
  */
+const FIELD = "block min-h-11 w-full rounded-xl border border-control-border bg-white px-3 py-2";
+const ITEMS_CARD = "rounded-[18px] border border-line bg-white p-4 shadow-sm md:p-5";
+
 export function RoomPage(props: { moveId: string; roomId: string }) {
   return <RoomScreen key={`${props.moveId}:${props.roomId}`} {...props} />;
 }
@@ -321,64 +324,74 @@ function RoomScreen({ moveId, roomId }: { moveId: string; roomId: string }) {
         hidden={tab !== "objects"}
         className="space-y-6"
       >
-      <form role="search" aria-label="Filtrar objetos" onSubmit={(e) => e.preventDefault()} className="grid gap-3 sm:grid-cols-3">
+      <form role="search" aria-label="Filtrar objetos" onSubmit={(e) => e.preventDefault()} className="grid gap-3 md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)]">
         <div className="space-y-1">
           <label htmlFor="filtro-texto" className="block text-sm font-medium">
             Buscar por nombre
           </label>
-          <input
-            id="filtro-texto"
-            type="search"
-            value={filters.text}
-            onChange={(e) => setFilters({ ...filters, text: e.target.value })}
-            className="block w-full rounded border border-slate-500 bg-white px-3 py-2"
-          />
+          <div className="relative">
+            <Icon name="search" className="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-600" />
+            <input
+              id="filtro-texto"
+              type="search"
+              value={filters.text}
+              onChange={(e) => setFilters({ ...filters, text: e.target.value })}
+              className={`${FIELD} pl-10`}
+            />
+          </div>
         </div>
         <div className="space-y-1">
           <label htmlFor="filtro-categoria" className="block text-sm font-medium">
             Categoría
           </label>
-          <select
-            id="filtro-categoria"
-            value={filters.category}
-            onChange={(e) => setFilters({ ...filters, category: e.target.value as ItemCategory | "all" })}
-            className="block w-full rounded border border-slate-500 bg-white px-3 py-2"
-          >
-            <option value="all">Todas</option>
-            {data.groups.map((g) => (
-              <option key={g.category} value={g.category}>
-                {categoryLabel(g.category)}
-              </option>
-            ))}
-          </select>
+          <div className="relative">
+            <select
+              id="filtro-categoria"
+              value={filters.category}
+              onChange={(e) => setFilters({ ...filters, category: e.target.value as ItemCategory | "all" })}
+              className={`${FIELD} appearance-none pr-10`}
+            >
+              <option value="all">Todas</option>
+              {data.groups.map((g) => (
+                <option key={g.category} value={g.category}>
+                  {categoryLabel(g.category)}
+                </option>
+              ))}
+            </select>
+            <Icon name="chevron-down" className="pointer-events-none absolute right-3 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-600" />
+          </div>
         </div>
         <div className="space-y-1">
           <label htmlFor="filtro-tipo" className="block text-sm font-medium">
             Mostrar
           </label>
-          <select
-            id="filtro-tipo"
-            value={filters.kind}
-            onChange={(e) => setFilters({ ...filters, kind: e.target.value as ItemFilter })}
-            className="block w-full rounded border border-slate-500 bg-white px-3 py-2"
-          >
-            {(Object.keys(FILTER_LABELS) as ItemFilter[]).map((k) => (
-              <option key={k} value={k}>
-                {FILTER_LABELS[k]}
-              </option>
-            ))}
-          </select>
+          <div className="relative">
+            <select
+              id="filtro-tipo"
+              value={filters.kind}
+              onChange={(e) => setFilters({ ...filters, kind: e.target.value as ItemFilter })}
+              className={`${FIELD} appearance-none pr-10`}
+            >
+              {(Object.keys(FILTER_LABELS) as ItemFilter[]).map((k) => (
+                <option key={k} value={k}>
+                  {FILTER_LABELS[k]}
+                </option>
+              ))}
+            </select>
+            <Icon name="chevron-down" className="pointer-events-none absolute right-3 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-600" />
+          </div>
         </div>
       </form>
-      <p role="status" aria-live="polite" className="text-sm text-slate-700">
+      <p role="status" aria-live="polite" className="text-sm text-slate-600">
         {filtering ? `${plural(shown, "objeto coincide", "objetos coinciden")} con el filtro.` : ""}
       </p>
 
       {totals.item_count === 0 ? (
-        <p>Esta habitación aún no tiene objetos. Añade el primero.</p>
+        <p className={ITEMS_CARD}>Esta habitación aún no tiene objetos. Añade el primero.</p>
       ) : shown === 0 ? (
-        <p>Ningún objeto coincide con el filtro.</p>
+        <p className={ITEMS_CARD}>Ningún objeto coincide con el filtro.</p>
       ) : (
+        <div className={ITEMS_CARD}>
         <ItemGroups
           groups={visible}
           catalog={catalog}
@@ -392,6 +405,7 @@ function RoomScreen({ moveId, roomId }: { moveId: string; roomId: string }) {
             else setResolving({ item, action });
           }}
         />
+        </div>
       )}
 
       </div>

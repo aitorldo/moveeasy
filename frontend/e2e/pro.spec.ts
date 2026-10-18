@@ -104,6 +104,41 @@ test.describe("producción (CA-13)", () => {
     expect(violations).toEqual([]);
   });
 
+  test("Registro y Cuenta bajo la CSP: /register no amplía la CSP del resto y /account se pinta sin style inline (API simulada, spec 14c)", async ({ page, request }) => {
+    const json = (route: import("@playwright/test").Route, body: unknown, status = 200) =>
+      route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
+    // /register (cerrado simulado, sin Turnstile externo) y /account (sesión simulada)
+    const registrationOpen = false;
+    await page.route("**/api/v1/**", (route) => {
+      const { pathname } = new URL(route.request().url());
+      if (pathname.endsWith("/config/public")) return json(route, { registration: { open: registrationOpen, captcha: null } });
+      if (pathname.endsWith("/auth/refresh")) return json(route, { access_token: "t", token_type: "bearer", expires_in: 900 });
+      if (pathname.endsWith("/users/me")) return json(route, { id: "u1", email: "ana@example.com", created_at: "2026-10-01T10:00:00Z", analysis_quota: { limit: 20, used: 3, resets_at: "2026-10-04T00:00:00Z" } });
+      if (pathname.endsWith("/api/v1/moves")) return json(route, []);
+      return json(route, { error: { code: "NOT_FOUND", message: "x" } }, 404);
+    });
+    const violations: string[] = [];
+    page.on("console", (m) => {
+      if (/Content Security Policy|Refused to/i.test(m.text())) violations.push(m.text());
+    });
+    // La CSP de /register es la única relajada (Turnstile); /account y /login conservan la estricta
+    const cspOf = async (path: string) => (await request.get(path)).headers()["content-security-policy"] ?? "";
+    const strict = await cspOf("/login");
+    expect(await cspOf("/account")).toMatch(/script-src 'self' 'nonce-/);
+    expect(await cspOf("/account")).not.toMatch(/challenges\.cloudflare\.com/);
+    expect(strict).not.toMatch(/challenges\.cloudflare\.com/);
+    await page.setViewportSize({ width: 360, height: 800 });
+    await page.goto("/register");
+    await expect(page.getByRole("heading", { level: 1, name: "Crear cuenta" })).toBeVisible();
+    await expect(page.getByText("El registro está cerrado por ahora.")).toBeVisible();
+    await page.goto("/account");
+    await expect(page.getByRole("heading", { level: 1, name: "Cuenta" })).toBeVisible();
+    await expect(page.getByRole("progressbar", { name: "Análisis usados hoy" })).toBeVisible();
+    expect(await page.locator("main [style]").count()).toBe(0);
+    await page.waitForTimeout(500);
+    expect(violations).toEqual([]);
+  });
+
   test("shell autenticado (barra lateral, navegación inferior, chip y lanzador) bajo la CSP, con la API simulada (spec 14d)", async ({ page }) => {
     // Pro no deja registrar usuarios de prueba: se simula la API para ver el shell real bajo la CSP estricta
     const id = "11111111-1111-4111-8111-111111111111";

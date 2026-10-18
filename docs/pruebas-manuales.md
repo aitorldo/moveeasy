@@ -2450,7 +2450,19 @@ Después: `REGISTRATION_MODE=open`, reinicia, comprueba el log y `/config/public
 
 #### PM-AT03 · Regresión visual completa del rediseño (matriz pantallas × anchos)
 - **Valida:** spec 14m §6, §7, §10 (7). **Pasos:** 1. A 1920, 1280, 768 y 360 px (y 390 y zoom 200 %) recorre: Login, Registro, Inicio (con y sin mudanza), Mis mudanzas (con y sin), Datos de la mudanza, Habitaciones, Habitación (Objetos y Analizar), Cajas y materiales, Presupuesto, Planificador (con y sin checklist), Cuenta, 404, «Mudanza no encontrada» y el asistente abierto. 2. En `frontend/`: `grep -rEn "(bg|text|border|ring|accent)-(amber|green|red)-[0-9]+" src` debe dar 0, y `npx vitest run src/test/palette-guard.test.ts` en verde. 3. Con `make pro`, abre la consola en cada pantalla.
-- **Esperado:** sin scroll horizontal de página en 360, nada tapado por la navegación inferior ni por el lanzador, foco visible, contraste legible, ningún glifo (●, ✔, 👍) y ninguna violación de CSP en consola. **Pendiente conocido:** Cuenta y Registro conservan la composición antigua (la fase 14c no se hizo), con los colores y los diálogos ya con los tokens; la tabla «Contenido» del detalle de caja conserva su scroll horizontal.
+- **Esperado:** sin scroll horizontal de página en 360, nada tapado por la navegación inferior ni por el lanzador, foco visible, contraste legible, ningún glifo (●, ✔, 👍) y ninguna violación de CSP en consola. **Pendiente conocido:** la tabla «Contenido» del detalle de caja conserva su scroll horizontal.
+- **Verificado por el autor:** **Pendiente de ejecución por el autor.**
+- ☐ OK  ☐ KO  Notas: ______
+
+#### PM-AU01 · Registro con el layout inmersivo (abierto, con captcha y cerrado)
+- **Valida:** spec 14c §2, §3.1. **Pasos:** 1. Abre `/register` a 1280, 768 y 360 px (con la clave de pruebas de Turnstile y con el servidor en modo abierto): la foto de fondo, la bienvenida y la tarjeta «Crear cuenta» son los del login. 2. A 360 px comprueba que el widget «Verificación anti-robots» (300 px) cabe entera en la tarjeta, sin recorte ni scroll horizontal. 3. Pulsa Tab: el foco es visible y el orden es Email, Contraseña, verificación, «Crear cuenta», «Iniciar sesión». 4. Con el registro cerrado ve el aviso informativo y el botón «Iniciar sesión» (≥ 44 px). 5. Con la API parada ve el error con «Reintentar» y ningún formulario. 6. Abre la consola en `make pro`.
+- **Esperado:** textos, validaciones, mensajes de error (403/409/429) y redirección a `/` iguales que antes; sin pista de contraseña nueva, sin ojo mostrar/ocultar ni iconos de campo (no existen hoy); ninguna violación de CSP en consola y la CSP de `/register` no se amplía.
+- **Verificado por el autor:** **Pendiente de ejecución por el autor.**
+- ☐ OK  ☐ KO  Notas: ______
+
+#### PM-AU02 · Cuenta con tarjetas y borrado de cuenta
+- **Valida:** spec 14c §3.2, §4. **Pasos:** 1. Entra y abre `/account` a 1280, 768 y 360 px. 2. Comprueba la cuadrícula: 1 columna en estrecho y 2 columnas (Perfil y cuota arriba; Cerrar sesión y Borrar mi cuenta debajo) cuando el contenedor es ancho. 3. Comprueba la barra de cuota (`0 de N`, «Quedan N», «Se renueva el…»). 4. Pulsa «Cerrar sesión»: vuelve a `/login`. 5. Entra de nuevo, pulsa «Borrar mi cuenta», escribe una contraseña errónea: «La contraseña no es correcta. No se ha borrado nada.» 6. Escribe la correcta: la cuenta se borra y vuelve a `/login`.
+- **Esperado:** ancho fluido dentro del shell, objetivos ≥ 44 px, foco visible, sin scroll horizontal a 360 px, sin textos nuevos («Cuenta creada el», «La cuota se renueva cada día.», títulos «Sesión» y «Zona de peligro» no existen); el diálogo es el de la 14m.
 - **Verificado por el autor:** **Pendiente de ejecución por el autor.**
 - ☐ OK  ☐ KO  Notas: ______
 
@@ -2721,6 +2733,16 @@ la entrada del CA-15.
 | AC-17 logs sin municipios, plantas ni importes | Auto (pytest) |
 | AC-18 calibración con presupuestos reales (≥ 70 %) | PM-AA10 (**pendiente del autor**) |
 | AC-19 cobertura y CI sin llamadas externas | Auto (`make lint`, `make test`, `make web-test`) |
+
+### Spec 14c — Registro y Cuenta
+
+| Criterio | Casos / cobertura |
+|---|---|
+| `/register` con el layout inmersivo del login, sin cambiar campos, mensajes ni flujo | PM-AU01; Auto (vitest `register-screen.test`, `login-page.test`, e2e `access-account.spec`) |
+| El widget de Turnstile cabe a 360 px sin ampliar la CSP | PM-AU01; Auto (e2e `access-account.spec`, `pro.spec`) |
+| `/account` fluida con cuadrícula de 2 columnas por container query y tarjetas con iconos | PM-AU02; Auto (vitest `account-layout.test`, e2e `access-account.spec`) |
+| Borrado de cuenta con contraseña sin cambios | PM-AU02; Auto (vitest `account.test`, e2e `access-account.spec`) |
+| axe 360/768/1280 y sin scroll horizontal en ambas rutas | Auto (e2e `access-account.spec`) |
 
 ### Spec 14m — Diálogos, estados globales, barrido de color y QA final
 

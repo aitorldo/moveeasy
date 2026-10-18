@@ -112,7 +112,7 @@ export const TurnstileWidget = forwardRef<
       tabIndex={-1}
       aria-labelledby={labelId}
       aria-describedby={describedById}
-      className="space-y-2 rounded border border-slate-400 p-3"
+      className="-mx-3 space-y-2 sm:mx-0 sm:rounded-xl sm:border sm:border-line sm:p-3" /* a 360 px el widget (300 px) necesita todo el ancho útil de la tarjeta */
     >
       <p id={labelId} className="text-sm font-medium text-slate-900">
         Verificación anti-robots

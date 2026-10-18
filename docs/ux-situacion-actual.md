@@ -157,6 +157,7 @@ Sin librería global de estado (ni Redux, Zustand, React Query o SWR).
 - Finalidad: alta. Antes de pintar el formulario consulta la configuración pública (registro abierto o cerrado, captcha).
 - Llamadas: config pública del servidor (al cargar), `POST /auth/register`; luego inicia sesión y va a `/`.
 - Estados: comprobando, error con «Reintentar» (**falla cerrado**: no muestra formulario), registro cerrado, captcha (Turnstile) obligatorio si el servidor lo pide.
+- Presentación (spec 14c): layout inmersivo del login (`AccessLayout`: foto, bienvenida y tarjeta con el h1 «Crear cuenta»); a 360 px el grupo de Turnstile ocupa todo el ancho útil de la tarjeta para que el widget de 300 px quepa.
 
 **3. Inicio — `/`**
 - Finalidad: resumen y punto de entrada. Acceso: tras login; logo de la cabecera.
@@ -207,6 +208,7 @@ Sin librería global de estado (ni Redux, Zustand, React Query o SWR).
 
 **11. Cuenta — `/account`**
 - Muestra: email, fecha de alta, cuota de análisis; «Cerrar sesión»; «Borrar mi cuenta» (diálogo con contraseña). Llamadas: `GET /users/me`, `POST /auth/logout`, `DELETE /users/me`.
+- Presentación (spec 14c): ancho fluido en el shell y cuadrícula de tarjetas por container query (1 columna; 2 desde ≈ 640 px de contenedor): Perfil, cuota, sesión y borrado de cuenta (tarjeta en tono `danger-soft`).
 
 **12–14. Pantallas de apoyo**
 - *Mudanza no encontrada*: título, texto, enlace a `/moves` (cuando la API devuelve 404 para una mudanza ajena o borrada).

@@ -2400,6 +2400,24 @@ Después: `REGISTRATION_MODE=open`, reinicia, comprueba el log y `/config/public
 - **Verificado por el autor:** **Pendiente de ejecución por el autor.**
 - ☐ OK  ☐ KO  Notas: ______
 
+#### PM-AR01 · Planificador en escritorio: composición, filas de tarea y comparación con la imagen objetivo
+- **Valida:** spec 14k §3, §6. **Pasos:** 1. A 1920 y 1280 px abre el paso 5 de una mudanza con el planificador creado (con tareas hechas, pendientes, omitidas, propias y vencidas) y compáralo con `14k-planificador-objetivo.png`. 2. Mira la cabecera (tres acciones), la tarjeta de progreso con la barra, el recuento por fase y los filtros, «Vencidas», una tarjeta por fase, las filas (control de hecha, título, fecha, píldora, enlaces y acciones), «Añadir una tarea propia» y la columna lateral «Datos de la mudanza». 3. Marca y desmarca tareas; filtra; omite y recupera; añade y borra una tarea propia.
+- **Esperado:** el contenido ocupa todo el ancho a la derecha de la barra lateral; la columna lateral mide 320 px a 1280 px o más (debajo por debajo de 1280 px); el progreso se actualiza al marcar; la tarea hecha va tachada y en gris legible; el estado y la urgencia siempre con texto. **Diferencias conocidas con la imagen:** la cabecera lleva «Cambiar datos del planificador», «Actualizar con mi plan de cajas» (el «Regenerar» de la imagen) y «Eliminar planificador», y no hay botón «Añadir tarea» arriba (la sección «Añadir una tarea propia» está al final); no hay subtítulo, ni «⋮» por tarea ni plegado de fases (las acciones están visibles y la fase no se pliega); no hay contador «N de M» en la cabecera de cada fase (el recuento actual está en la tarjeta de progreso); «Vencidas» agrupa las tareas vencidas en una tarjeta de aviso, sin «Revísalas o cambia su fecha»; los enlaces dicen «Estimar cajas», «Abrir etiquetas de cajas» o «Ver presupuesto»; no hay tarjeta «Tus respuestas» (las respuestas solo se ven al cambiar los datos del planificador); la nota y la fecha de cada tarea están en «Nota y fecha».
+- **Verificado por el autor:** **Pendiente de ejecución por el autor.**
+- ☐ OK  ☐ KO  Notas: ______
+
+#### PM-AR02 · Planificador: primera vez, datos cambiados, regenerar, conflicto y estados
+- **Valida:** spec 14k §1, §4. **Pasos:** 1. Abre el paso 5 de una mudanza sin planificador, con y sin fecha, y crea el planificador. 2. Cambia la fecha en «Datos de la mudanza» (con «Editar datos») y vuelve: aparece el aviso de datos cambiados; pulsa «Revisar y regenerar» y confirma y cancela. 3. Pulsa «Actualizar con mi plan de cajas» y «Eliminar planificador» (cancela y confirma). 4. Con dos pestañas, cambia los datos en una y guarda en la otra (conflicto de versión). 5. Simula 429 y error de red. 6. Recorre todo con teclado y lector de pantalla (estado de cada tarea, progreso, avisos).
+- **Esperado:** la primera vez muestra las mismas preguntas en la tarjeta «Datos del planificador», con los datos compartidos a un lado y, sin fecha, el estado «Falta la fecha de la mudanza» con su enlace; el aviso de datos cambiados va encima del progreso y nunca regenera solo; el conflicto de versión muestra su mensaje y recarga; las acciones en curso se anuncian; ninguna acción queda inalcanzable.
+- **Verificado por el autor:** **Pendiente de ejecución por el autor.**
+- ☐ OK  ☐ KO  Notas: ______
+
+#### PM-AR03 · Planificador en tablet y móvil
+- **Valida:** spec 14k §5. **Pasos:** 1. A 768, 390 y 360 px abre el checklist y la primera vez; prueba el zoom al 200 %. 2. Baja hasta el final con la navegación inferior y el lanzador del asistente.
+- **Esperado:** una columna; «Datos de la mudanza» debajo del checklist; los filtros apilados a 360 px; cada tarea en tres líneas (control y título, fecha y píldora, enlaces y acciones); botones de cabecera a ancho completo; sin scroll horizontal y nada tapado.
+- **Verificado por el autor:** **Pendiente de ejecución por el autor.**
+- ☐ OK  ☐ KO  Notas: ______
+
 ## 5. Registro de resultados y hallazgos
 
 ### 5.1 Plantilla de registro (copia esta tabla en tu informe)
@@ -2667,6 +2685,16 @@ la entrada del CA-15.
 | AC-17 logs sin municipios, plantas ni importes | Auto (pytest) |
 | AC-18 calibración con presupuestos reales (≥ 70 %) | PM-AA10 (**pendiente del autor**) |
 | AC-19 cobertura y CI sin llamadas externas | Auto (`make lint`, `make test`, `make web-test`) |
+
+### Spec 14k — Planificador (paso 5)
+
+| Criterio | Casos / cobertura |
+|---|---|
+| La pantalla coincide con la imagen objetivo (composición, ancho fluido, progreso y filtros, fases, filas de tarea y columna lateral); la primera vez usa el mismo lenguaje | PM-AR01, PM-AR02; Auto (e2e `planner-redesign.spec`) |
+| Comportamiento, textos y nombres accesibles conservados; sin textos nuevos ni interacciones nuevas; ninguna acción inalcanzable | PM-AR02; Auto (vitest `planner.test`) |
+| Móvil y tablet sin scroll horizontal y sin elementos tapados | PM-AR03; Auto (e2e `planner-redesign.spec`) |
+| Peticiones al entrar iguales a las de antes (medido en `main`) | Auto (e2e `planner-redesign.spec`) |
+| Sin `style=""`, sin `data:`, CSP limpia en `make pro` | Auto (e2e `pro.spec`) |
 
 ### Spec 14j — Presupuesto (paso 4)
 

@@ -70,8 +70,8 @@ export function PlannerItemRow({
   const pendingPill = item.status === "pending" && !urgency ? STATUS_LABELS.pending : null;
   return (
     <li className="border-b border-line py-3 last:border-b-0" aria-busy={busy || undefined}>
-      <div className="grid grid-cols-[2.75rem_minmax(0,1fr)_auto] items-center gap-x-1 gap-y-1 md:grid-cols-[2.75rem_minmax(0,1fr)_auto_auto]">
-        <span className="relative col-start-1 row-start-1 grid h-11 w-11 place-items-center md:row-span-2">
+      <div className="grid grid-cols-[2.75rem_minmax(0,1fr)_auto] items-center gap-x-1 gap-y-1 md:grid-cols-[2.75rem_minmax(0,1fr)_fit-content(28rem)]">
+        <span className="relative col-start-1 row-start-1 grid h-11 w-11 place-items-center md:row-end-3">
           <input
             id={`${uid}-hecha`}
             type="checkbox"
@@ -90,7 +90,7 @@ export function PlannerItemRow({
         </span>
         <label
           htmlFor={`${uid}-hecha`}
-          className={`col-span-2 col-start-2 row-start-1 min-w-0 break-words font-semibold md:col-span-1 ${done ? "text-slate-600 line-through" : "text-blue-950"}`}
+          className={`col-start-2 col-end-4 row-start-1 min-w-0 break-words font-semibold md:col-end-3 ${done ? "text-slate-600 line-through" : "text-blue-950"}`}
         >
           {item.title}
         </label>
@@ -98,15 +98,17 @@ export function PlannerItemRow({
           id={`${uid}-info`}
           className="col-start-2 row-start-2 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-slate-600"
         >
-          <span className="inline-flex items-center gap-1">
-            <Icon name="calendar" className="h-3.5 w-3.5 shrink-0" />
+          <span>
+            <Icon name="calendar" className="mr-1 inline-block h-3.5 w-3.5 align-text-bottom" />
             Fecha límite: <time dateTime={item.due_date}>{formatDate(item.due_date)}</time>
           </span>
           {item.compressed ? <span>Ajustada por poco margen</span> : null}
           {item.due_date_overridden ? <span>Reprogramada</span> : null}
           {item.is_custom ? <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-700">Tarea propia</span> : null}
         </p>
-        <div className="col-start-3 row-start-2 flex flex-wrap items-center justify-end gap-2 md:row-span-2 md:row-start-1 md:self-center">
+        {/* En móvil el contenedor desaparece (display: contents): la píldora va en la línea de la fecha y las acciones en la tercera */}
+        <div className="contents md:col-start-3 md:row-start-1 md:row-end-3 md:flex md:flex-wrap md:items-center md:justify-end md:gap-x-4 md:gap-y-1 md:self-center">
+        <div className="col-start-3 row-start-2 flex flex-wrap items-center justify-end gap-2 md:col-auto md:row-auto">
           {statusPill ? (
             <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${done ? "bg-ok-soft text-ok" : "bg-slate-100 text-slate-700"}`}>{statusPill}</span>
           ) : null}
@@ -122,7 +124,7 @@ export function PlannerItemRow({
             </span>
           ) : null}
         </div>
-        <div className="col-span-3 col-start-1 row-start-3 flex flex-wrap items-center gap-x-4 gap-y-1 pl-11 text-sm md:col-span-1 md:col-start-4 md:row-span-2 md:row-start-1 md:justify-end md:pl-3">
+        <div className="col-start-1 col-end-4 row-start-3 flex flex-wrap items-center gap-x-4 gap-y-1 pl-11 text-sm md:col-auto md:row-auto md:justify-end md:pl-0">
           {item.assistant_prompt && actions.ask ? (
             <button
               type="button"
@@ -154,6 +156,7 @@ export function PlannerItemRow({
               Borrar
             </button>
           ) : null}
+        </div>
         </div>
       </div>
       {item.description ? <p className="mt-1 pl-11 text-sm text-slate-600">{item.description}</p> : null}

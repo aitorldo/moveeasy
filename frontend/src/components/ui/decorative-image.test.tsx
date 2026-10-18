@@ -119,3 +119,14 @@ describe("presupuesto de peso de las imágenes decorativas (spec 14b §4.1)", ()
     for (const f of files) expect(size(f), f).toBeLessThanOrEqual(150 * 1024);
   });
 });
+
+describe("DecorativeImage: fallo de carga (spec 14n §3)", () => {
+  it("si el render no carga desaparece: ni icono roto ni hueco", async () => {
+    const { fireEvent } = await import("@testing-library/react");
+    const { container } = render(<DecorativeImage name="box-stack" width={52} height={44} />);
+    const img = container.querySelector("img")!;
+    expect(img).toHaveAttribute("alt", "");
+    fireEvent.error(img);
+    expect(container.querySelector("img")).toBeNull();
+  });
+});

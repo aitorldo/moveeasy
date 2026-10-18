@@ -16,7 +16,7 @@ import type { Move } from "@/lib/api/types";
 import { notifyMovesChanged } from "@/lib/navigation/moves-changed";
 import { dateOrNull, formatMoveDate, NAME_MESSAGES, validateName } from "@/lib/inventory/text";
 import { NameDialog } from "./name-dialog";
-import { ErrorBlock, LoadingBlock } from "@/components/state-blocks";
+import { EmptyState, ErrorBlock, LoadingBlock } from "@/components/state-blocks";
 
 // Presentación de «Nueva mudanza» y de la lista (spec 14f) sin tocar los componentes compartidos: campos y botón de 48 px
 const FORM_STYLE =
@@ -134,10 +134,9 @@ export function MovesPage() {
         ) : moves.error && !list ? (
           <ErrorBlock message={moves.error.userMessage} onRetry={moves.reload} />
         ) : list && list.length === 0 ? (
-          <div className="flex flex-col items-center gap-3 rounded-[18px] border border-slate-200 bg-white p-6 text-center">
-            <div aria-hidden="true" className="empty-art h-[108px] w-[166px]" />
+          <EmptyState art={<div aria-hidden="true" className="empty-art empty-art--van h-[99px] w-[190px] max-sm:h-[73px] max-sm:w-[140px]" />}>
             <p>Aún no tienes ninguna mudanza. Crea la primera con el formulario de arriba.</p>
-          </div>
+          </EmptyState>
         ) : (
           <ul className="space-y-3">
             {list?.map((move) => {

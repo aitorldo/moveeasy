@@ -158,21 +158,24 @@ function DetailsFormView({
     <form onSubmit={submit} noValidate aria-label="Datos de la mudanza" className="space-y-5">
       <Card icon="calendar" title="Fecha">
         <p className="text-sm text-slate-700">Ordena el checklist del planificador y aparece en tus mudanzas.</p>
-        <div className="relative max-w-[340px] [&_input]:min-h-12 [&_input]:rounded-xl [&_input]:pl-10">
-          <Field
-            label="Fecha de la mudanza"
-            type="date"
-            name="move_date"
-            inputRef={dateRef}
-            value={form.moveDate}
-            min={today}
-            max={addDays(today, MAX_DAYS_AHEAD)}
-            onChange={(e) => setForm({ ...form, moveDate: e.target.value })}
-            hint="Desde hoy hasta dentro de dos años. Puedes dejarla vacía y ponerla más adelante."
-            error={errors.moveDate}
-            data-help-id="planner_move_date"
-          />
-          <Icon name="calendar" className="pointer-events-none absolute left-3 top-[2.375rem] h-5 w-5 text-slate-600" />
+        <div className="flex items-end justify-between gap-4">
+          <div className="relative w-full max-w-[340px] [&_input]:min-h-12 [&_input]:rounded-xl [&_input]:pl-10">
+            <Field
+              label="Fecha de la mudanza"
+              type="date"
+              name="move_date"
+              inputRef={dateRef}
+              value={form.moveDate}
+              min={today}
+              max={addDays(today, MAX_DAYS_AHEAD)}
+              onChange={(e) => setForm({ ...form, moveDate: e.target.value })}
+              hint="Desde hoy hasta dentro de dos años. Puedes dejarla vacía y ponerla más adelante."
+              error={errors.moveDate}
+              data-help-id="planner_move_date"
+            />
+            <Icon name="calendar" className="pointer-events-none absolute left-3 top-[2.375rem] h-5 w-5 text-slate-600" />
+          </div>
+          <div aria-hidden="true" className="calendar-art hidden h-24 w-[120px] shrink-0 sm:block" />
         </div>
       </Card>
 

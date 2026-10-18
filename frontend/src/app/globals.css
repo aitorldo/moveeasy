@@ -102,6 +102,13 @@ body {
     mask-image: linear-gradient(90deg, transparent 0, black 24%);
   }
 }
+/* Hero de Inicio sin mudanzas: la tarjeta es más alta que la de la mudanza activa (lleva el tutorial), así que la
+   ilustración se recorta (cover) en vez de estirarse. */
+@media (min-width: 1024px) {
+  .hero-art.hero-art--cover {
+    background-size: cover;
+  }
+}
 .next-art {
   background: url("/images/brand/next-action.webp") center / cover no-repeat;
 }
@@ -114,6 +121,14 @@ body {
 
 /* Montón de cajas de la tarjeta «Nueva mudanza» (render boxes-pile.webp, 444 px nativos; se muestra a 130): fondo
    CSS, no <img> (el test de seguridad de la lista lo prohíbe). Sobre fondo claro se funde con multiply. */
+/* Variantes del estado vacío (spec 14n §4): mismo fondo CSS decorativo con otro render del pack */
+.empty-art--van {
+  background-image: url("/images/renders/van-removal.webp");
+}
+.empty-art--bedroom {
+  background-image: url("/images/renders/bedroom.webp");
+}
+
 .boxes-art {
   background: url("/images/renders/boxes-pile.webp") center / contain no-repeat;
   mix-blend-mode: multiply;
@@ -125,6 +140,40 @@ body {
   background: url("/images/renders/house-pin.webp") center / contain no-repeat;
   mix-blend-mode: multiply;
 }
+
+/* Calendario de la tarjeta «Fecha» de Datos de la mudanza (render calendar-desk.webp, 152 px nativos; se muestra a 120 de ancho) y
+   del Planificador: fondo CSS decorativo, sobre superficies claras. */
+.calendar-art {
+  background: url("/images/renders/calendar-desk.webp") center / contain no-repeat;
+  mix-blend-mode: multiply;
+}
+
+/* Objetos del estado «Habitación sin objetos» (renders books-a, lamp y framed-photo, 180–190 px nativos; se muestran a 96 de alto):
+   fondos CSS decorativos sobre superficie blanca. */
+.items-art-books,
+.items-art-lamp,
+.items-art-photo {
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: contain;
+  mix-blend-mode: multiply;
+}
+.items-art-books { background-image: url("/images/renders/books-a.webp"); }
+.items-art-lamp { background-image: url("/images/renders/lamp.webp"); }
+.items-art-photo { background-image: url("/images/renders/framed-photo.webp"); }
+
+/* Renders de las tarjetas de «Tu mudanza en 5 pasos» de Inicio sin mudanzas (spec 14n §4): fondos CSS decorativos sobre blanco. */
+.step-art {
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: contain;
+  mix-blend-mode: multiply;
+}
+.step-art-details { background-image: url("/images/renders/house-pin.webp"); }
+.step-art-rooms { background-image: url("/images/renders/bedroom.webp"); }
+.step-art-packing { background-image: url("/images/renders/box-stack.webp"); }
+.step-art-budget { background-image: url("/images/renders/van-removal.webp"); }
+.step-art-planner { background-image: url("/images/renders/calendar-desk.webp"); }
 
 /* Foco siempre visible (WCAG 2.4.7): 3:1 sobre blanco y lienzo */
 :focus-visible {

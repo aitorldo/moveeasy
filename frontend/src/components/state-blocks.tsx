@@ -82,6 +82,25 @@ export function CenteredState({
   );
 }
 
+/**
+ * Estado vacío con ilustración (spec 14n §3, §5): variante de `CenteredState` para pantallas sin datos todavía.
+ * La ilustración (un `DecorativeImage`, decorativa) va arriba; el texto es el de siempre y las acciones, las que
+ * ya existían (en < 480 px a ancho completo). Solo se usa con el vacío confirmado: nunca en carga ni en error.
+ */
+export function EmptyState({ art, children, actions }: { art?: ReactNode; children: ReactNode; actions?: ReactNode }) {
+  return (
+    <div className="flex flex-col items-center gap-3 rounded-[18px] border border-line bg-white px-5 py-6 text-center shadow-sm sm:px-6 sm:py-8">
+      {art ? (
+        <div aria-hidden="true" className="flex items-center justify-center gap-4">
+          {art}
+        </div>
+      ) : null}
+      <div className="max-w-prose space-y-1 text-slate-700">{children}</div>
+      {actions ? <div className="flex w-full flex-col items-stretch gap-3 pt-1 min-[480px]:w-auto min-[480px]:flex-row min-[480px]:items-center">{actions}</div> : null}
+    </div>
+  );
+}
+
 /** Enlace primario de las acciones de un estado centrado. */
 export const STATE_PRIMARY_LINK =
   "inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-blue-800 px-5 py-2 font-semibold text-white hover:bg-blue-900";

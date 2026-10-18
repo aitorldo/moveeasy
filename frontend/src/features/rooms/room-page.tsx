@@ -36,7 +36,7 @@ import { panelId, RoomTabs, tabId } from "./room-tabs";
 import { RoomSwitcher } from "./room-switcher";
 import { useRoomDraft, type RoomState } from "./use-room-draft";
 import { Icon } from "@/components/ui/icons";
-import { ErrorBlock, LoadingBlock } from "@/components/state-blocks";
+import { EmptyState, ErrorBlock, LoadingBlock } from "@/components/state-blocks";
 
 /**
  * Detalle de una habitación (spec 12 §8): conmutador de habitaciones, pestañas «Objetos» y «Analizar
@@ -379,7 +379,17 @@ function RoomScreen({ moveId, roomId }: { moveId: string; roomId: string }) {
       </p>
 
       {totals.item_count === 0 ? (
-        <p className={ITEMS_CARD}>Esta habitación aún no tiene objetos. Añade el primero.</p>
+        <EmptyState
+          art={
+            <>
+              <div aria-hidden="true" className="items-art-books h-24 w-[101px] max-sm:hidden" />
+              <div aria-hidden="true" className="items-art-lamp h-24 w-[91px] max-sm:h-[72px] max-sm:w-[68px]" />
+              <div aria-hidden="true" className="items-art-photo h-24 w-[88px] max-sm:h-[72px] max-sm:w-[66px]" />
+            </>
+          }
+        >
+          <p>Esta habitación aún no tiene objetos. Añade el primero.</p>
+        </EmptyState>
       ) : shown === 0 ? (
         <p className={ITEMS_CARD}>Ningún objeto coincide con el filtro.</p>
       ) : (

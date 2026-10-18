@@ -162,6 +162,7 @@ Sin librería global de estado (ni Redux, Zustand, React Query o SWR).
 **3. Inicio — `/`**
 - Finalidad: resumen y punto de entrada. Acceso: tras login; logo de la cabecera.
 - Muestra: «Has iniciado sesión como…», cuota de análisis, y uno de tres estados: **tutorial** (sin mudanzas), **tarjeta de resumen** de la mudanza activa, o **error del listado** con «Reintentar». Lista breve de «Otras mudanzas».
+- Primera vez (spec 14n): sin mudanzas, el tutorial va en un hero (con el CTA «Nueva mudanza») y debajo «Tu mudanza en 5 pasos» con un render por paso (tarjetas sin enlace); los estados vacíos de Mis mudanzas, Habitaciones, Habitación, Analizar, Cajas y Planificador llevan una ilustración decorativa (`EmptyState` o fondo CSS) que solo aparece con el vacío confirmado y desaparece si no carga.
 - Resumen: nombre, fecha y días restantes, m³ totales, objetos pendientes de revisión, cajas estimadas, rango de presupuesto, % del checklist y **un único CTA «Continuar: {paso}»**.
 - Datos: lista de mudanzas (compartida con la cabecera), perfil, y 4 peticiones paralelas de la mudanza activa.
 - Llamadas: `GET /users/me`, `GET /moves`, `GET /moves/{id}`, `GET /moves/{id}/packing-plan`, `GET /moves/{id}/budget`, `GET /moves/{id}/planner/progress` (+ `budget/inputs` o `planner` solo si fallan los anteriores).

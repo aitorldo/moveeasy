@@ -38,9 +38,14 @@ export function AnalyzeRoomPanel({
             </span>
             Analizar fotos
           </h2>
-          <form onSubmit={onSubmit} noValidate aria-label="Subir una foto para analizar" className="space-y-3">
-            <PhotoCapture photo={photo} idPrefix="room-photo" helpId="room_photo" />
-          </form>
+          <div className="flex flex-col items-start gap-4 sm:flex-row sm:items-center">
+            {photo.status === "idle" ? (
+              <div aria-hidden="true" className="room-art-living h-[64px] w-24 shrink-0 rounded-xl sm:h-[99px] sm:w-[150px]" />
+            ) : null}
+            <form onSubmit={onSubmit} noValidate aria-label="Subir una foto para analizar" className="min-w-0 flex-1 space-y-3">
+              <PhotoCapture photo={photo} idPrefix="room-photo" helpId="room_photo" />
+            </form>
+          </div>
         </section>
         {children}
       </div>

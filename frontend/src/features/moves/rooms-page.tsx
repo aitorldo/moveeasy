@@ -18,7 +18,7 @@ import { InitialItemsFields } from "./initial-items-fields";
 import { NameDialog } from "./name-dialog";
 import { Icon, type IconName } from "@/components/ui/icons";
 import { roomArtClass } from "@/lib/rooms/room-image";
-import { ErrorBlock, LoadingBlock } from "@/components/state-blocks";
+import { EmptyState, ErrorBlock, LoadingBlock } from "@/components/state-blocks";
 
 const BTN_PRIMARY =
   "inline-flex min-h-11 max-w-full items-center justify-center gap-2 rounded-xl bg-blue-800 px-4 py-2 font-semibold text-white hover:bg-blue-900";
@@ -193,15 +193,16 @@ export function RoomsPage({ moveId }: { moveId: string }) {
           Tus habitaciones
         </h2>
         {data.rooms.length === 0 ? (
-          <div className="flex flex-wrap items-center gap-x-6 gap-y-3 rounded-2xl border border-slate-200 bg-white p-5">
-            <div aria-hidden="true" className="empty-art h-32 w-40 shrink-0" />
-            <div className="space-y-3">
-              <p>Esta mudanza aún no tiene habitaciones. Añade la primera.</p>
+          <EmptyState
+            art={<div aria-hidden="true" className="empty-art empty-art--bedroom h-[119px] w-[190px] max-sm:h-[88px] max-sm:w-[140px]" />}
+            actions={
               <button type="button" onClick={() => setAdding(true)} className={BTN_PRIMARY}>
                 Añadir habitación
               </button>
-            </div>
-          </div>
+            }
+          >
+            <p>Esta mudanza aún no tiene habitaciones. Añade la primera.</p>
+          </EmptyState>
         ) : (
           <ul className="grid grid-cols-1 gap-4 sm:grid-cols-[repeat(auto-fill,minmax(16.25rem,1fr))]">
             {data.rooms.map((room) => (

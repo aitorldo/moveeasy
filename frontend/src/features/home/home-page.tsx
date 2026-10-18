@@ -9,6 +9,8 @@ import { useSharedNavigationData } from "@/features/navigation/navigation-data-c
 import { buildMoveSummary } from "@/lib/home/summary";
 import { formatMoveDate } from "@/lib/inventory/text";
 import { createLastMove, pickDefaultMove, type MoveRef } from "@/lib/navigation/last-move";
+import { STEP_LABELS } from "@/lib/navigation/breadcrumbs";
+import { STEP_ORDER, type StepKey } from "@/lib/navigation/steps";
 import { notifyMovesChanged } from "@/lib/navigation/moves-changed";
 import { useMoveSummary } from "./use-move-summary";
 import { HomeHero } from "./home-hero";
@@ -30,29 +32,65 @@ const TUTORIAL = [
   { title: "Calcula y planifica", text: "Cajas y materiales, presupuesto orientativo y un checklist con fechas." },
 ] as const;
 
+const STEP_ART: Record<StepKey, string> = {
+  details: "step-art-details",
+  rooms: "step-art-rooms",
+  packing: "step-art-packing",
+  budget: "step-art-budget",
+  planner: "step-art-planner",
+};
+
+/**
+ * Inicio sin mudanzas (spec 14n §4, fila 01): hero con el título, el tutorial de 3 pasos y el CTA de siempre,
+ * y «Tu mudanza en 5 pasos» con un render por paso. Aún no hay mudanza: las tarjetas no son enlaces (los pasos
+ * se activan al crear una) y no llevan estado.
+ */
 function Onboarding() {
   return (
-    <section aria-labelledby="tutorial-titulo" className={CARD}>
-      <h2 id="tutorial-titulo" className="text-xl font-bold">
-        Empieza tu mudanza
-      </h2>
-      <ol aria-label="Cómo funciona" className="space-y-3">
-        {TUTORIAL.map((step, index) => (
-          <li key={step.title} className="flex gap-3">
-            <span aria-hidden="true" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border-2 border-blue-800 font-bold text-blue-900">
-              {index + 1}
-            </span>
-            <span>
-              <strong className="block">{step.title}</strong>
-              <span className="text-sm text-slate-700">{step.text}</span>
-            </span>
-          </li>
-        ))}
-      </ol>
-      <Link href="/moves" data-primary className={PRIMARY}>
-        Nueva mudanza
-      </Link>
-    </section>
+    <div className="min-w-0 space-y-6">
+      <section
+        aria-labelledby="tutorial-titulo"
+        className="relative isolate overflow-hidden rounded-3xl border border-blue-200 bg-linear-to-r from-blue-50 via-blue-100 to-blue-200"
+      >
+        <div className="relative z-10 flex flex-col items-start gap-3 px-5 pt-5 lg:min-h-[14.5rem] lg:max-w-[55%] lg:justify-center lg:px-8 lg:py-8">
+          <h2 id="tutorial-titulo" className="text-[1.6rem] font-extrabold leading-tight text-blue-950 lg:text-3xl">
+            Empieza tu mudanza
+          </h2>
+          <ol aria-label="Cómo funciona" className="space-y-3">
+            {TUTORIAL.map((step, index) => (
+              <li key={step.title} className="flex gap-3">
+                <span aria-hidden="true" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border-2 border-blue-800 bg-white font-bold text-blue-900">
+                  {index + 1}
+                </span>
+                <span>
+                  <strong className="block">{step.title}</strong>
+                  <span className="text-sm text-slate-800">{step.text}</span>
+                </span>
+              </li>
+            ))}
+          </ol>
+          <Link href="/moves" data-primary className={PRIMARY}>
+            Nueva mudanza
+          </Link>
+        </div>
+        <div aria-hidden="true" className="hero-art hero-art--cover mt-3 h-28 w-full lg:absolute lg:inset-y-0 lg:right-0 lg:mt-0 lg:h-auto lg:w-[45%]" />
+      </section>
+      <section aria-labelledby="pasos-intro-titulo" className="space-y-3">
+        <h2 id="pasos-intro-titulo" className="text-lg font-extrabold text-blue-950">
+          Tu mudanza en 5 pasos
+        </h2>
+        <ol aria-labelledby="pasos-intro-titulo" className="divide-y divide-slate-200 overflow-hidden rounded-[18px] border border-slate-200 bg-white sm:grid sm:grid-cols-5 sm:gap-2.5 sm:divide-y-0 sm:overflow-visible sm:rounded-none sm:border-0 sm:bg-transparent">
+          {STEP_ORDER.map((step, index) => (
+            <li key={step} className="flex min-h-14 items-center gap-3 px-4 py-2.5 sm:min-h-0 sm:flex-col sm:items-start sm:gap-2.5 sm:rounded-2xl sm:border sm:border-slate-200 sm:bg-white sm:p-3.5">
+              <span aria-hidden="true" className={`step-art ${STEP_ART[step]} h-12 w-12 shrink-0 sm:h-[60px] sm:w-[60px]`} />
+              <span className="min-w-0 flex-1 break-words text-sm font-bold text-slate-900">
+                {index + 1}. {STEP_LABELS[step]}
+              </span>
+            </li>
+          ))}
+        </ol>
+      </section>
+    </div>
   );
 }
 

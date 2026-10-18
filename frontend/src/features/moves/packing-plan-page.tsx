@@ -32,7 +32,7 @@ import { DecorativeImage } from "@/components/ui/decorative-image";
 import { materialRenderFor } from "@/lib/inventory/material-image";
 import { BoxDetailDialog } from "./box-detail-dialog";
 import { BoxLabelsDownload } from "./box-labels-download";
-import { ErrorBlock, LoadingBlock } from "@/components/state-blocks";
+import { EmptyState, ErrorBlock, LoadingBlock } from "@/components/state-blocks";
 
 const LEVEL_LABELS: Record<ContentLevel, string> = { minimalista: "Minimalista", normal: "Normal", abundante: "Abundante" };
 const FIELD = "block min-h-11 w-full appearance-none rounded-xl border border-control-border bg-white py-2 pl-3 pr-10 text-blue-950";
@@ -279,8 +279,7 @@ export function PackingPlanPage({ moveId }: { moveId: string }) {
       ) : null}
 
       {empty ? (
-        <div className="flex flex-wrap items-center gap-x-6 gap-y-3 rounded-2xl border border-line bg-white p-5">
-          <DecorativeImage name="empty-state" width={160} height={128} className="h-32 w-40 shrink-0 object-contain" />
+        <EmptyState art={<DecorativeImage name="empty-state" width={166} height={108} className="h-[108px] w-[166px] max-sm:h-[84px] max-sm:w-[129px]" />}>
           <p>
             Aún no hay objetos para encajar.{" "}
             <Link href={moveHref} className="text-blue-900 underline">
@@ -288,7 +287,7 @@ export function PackingPlanPage({ moveId }: { moveId: string }) {
             </Link>
             .
           </p>
-        </div>
+        </EmptyState>
       ) : (
         <>
           <section aria-labelledby="resumen-titulo" className="space-y-3">

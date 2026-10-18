@@ -21,7 +21,13 @@ import {
 import { saveProposal, type SaveResult } from "@/lib/inventory/save";
 import { plural } from "@/lib/inventory/text";
 import { warningMessage } from "@/lib/inventory/warnings";
+import { Icon } from "@/components/ui/icons";
 import { AssignDialog, CustomDialog } from "./resolve-dialogs";
+
+const CELL = "px-3 py-3 max-md:block max-md:px-0 max-md:py-1 max-md:before:block max-md:before:text-xs max-md:before:font-medium max-md:before:text-slate-600 max-md:before:content-[attr(data-label)]";
+const HEAD = "px-3 py-2 text-xs font-semibold uppercase tracking-wide text-slate-600";
+const RESOLVE = "min-h-11 rounded-xl border px-3 py-2 text-sm font-semibold";
+const PROPOSAL_COLUMN_WIDTHS = ["", "md:w-40", "md:w-32", "md:w-48", "md:w-20"] as const;
 
 const MODE_LABELS: Record<ImportMode, string> = {
   add: "Añadir a los objetos que ya hay",
@@ -65,11 +71,11 @@ function QuantityField({
             onChange(parsed.value);
           }
         }}
-        className="w-24 rounded border border-slate-500 px-2 py-1"
+        className="min-h-11 w-24 rounded-xl border border-control-border bg-white px-2 py-1 text-center"
       />
-      {entry.approximate ? <span className="ml-2 text-xs text-slate-700">≈ aproximada</span> : null}
+      {entry.approximate ? <span className="ml-2 text-xs text-slate-600">≈ aproximada</span> : null}
       {error ? (
-        <p id={`qty-${entry.uid}-error`} className="text-xs text-red-800">
+        <p id={`qty-${entry.uid}-error`} className="text-xs text-danger">
           {error}
         </p>
       ) : null}
@@ -142,12 +148,22 @@ export function ProposalPanel({
   const row = (entry: ProposalEntry) => {
     const total = totalVolume(entry);
     return (
-      <tr key={entry.uid} className="border-b border-slate-200 align-top">
-        <th scope="row" className="py-2 pr-3 font-medium">
+      <tr key={entry.uid} className="border-b border-line align-middle max-md:mb-3 max-md:block max-md:rounded-2xl max-md:border max-md:border-line max-md:bg-white max-md:p-3">
+        <th scope="row" className="min-w-0 break-words px-3 py-3 font-semibold text-blue-950 max-md:block max-md:px-0 max-md:py-0 max-md:text-base">
           {entry.name}
-          {entry.custom ? <span className="block text-xs font-normal text-slate-700">Aceptado como personalizado</span> : null}
+          {entry.custom ? <span className="block text-xs font-normal text-slate-600">Aceptado como personalizado</span> : null}
+          {needsReview(entry) ? (
+            <span className="mt-2 flex flex-wrap gap-2 font-normal">
+              <button type="button" onClick={() => setAssigning(entry)} aria-label={`Asignar ${entry.name} al catálogo`} className={`${RESOLVE} border-warn text-warn hover:bg-warn-soft`}>
+                Asignar al catálogo
+              </button>
+              <button type="button" onClick={() => setCustomizing(entry)} aria-label={`Aceptar ${entry.name} como personalizado`} className={`${RESOLVE} border-warn text-warn hover:bg-warn-soft`}>
+                Aceptar como personalizado
+              </button>
+            </span>
+          ) : null}
         </th>
-        <td className="py-2 pr-3">
+        <td data-label="Cantidad" className={CELL}>
           <QuantityField
             entry={entry}
             catalog={catalog}
@@ -155,22 +171,17 @@ export function ProposalPanel({
             onInvalid={markInvalid}
           />
         </td>
-        <td className="py-2 pr-3">{total ? `${total} m³` : "sin volumen"}</td>
-        <td className="py-2 pr-3">{entry.category ? categoryLabel(entry.category) : "—"}</td>
-        <td className="py-2">
-          <div className="flex flex-wrap gap-2">
-            {needsReview(entry) ? (
-              <>
-                <button type="button" onClick={() => setAssigning(entry)} aria-label={`Asignar ${entry.name} al catálogo`} className="rounded border border-slate-600 px-2 py-1 hover:bg-slate-100">
-                  Asignar al catálogo
-                </button>
-                <button type="button" onClick={() => setCustomizing(entry)} aria-label={`Aceptar ${entry.name} como personalizado`} className="rounded border border-slate-600 px-2 py-1 hover:bg-slate-100">
-                  Aceptar como personalizado
-                </button>
-              </>
-            ) : null}
-            <button type="button" onClick={() => remove(entry.uid)} aria-label={`${needsReview(entry) ? "Descartar" : "Quitar"} ${entry.name}`} className="rounded border border-red-800 px-2 py-1 text-red-900 hover:bg-red-50">
-              {needsReview(entry) ? "Descartar" : "Quitar"}
+        <td data-label="Volumen total" className={CELL}>{total ? `${total} m³` : "sin volumen"}</td>
+        <td data-label="Categoría" className={CELL}>{entry.category ? categoryLabel(entry.category) : "—"}</td>
+        <td data-label="Acciones" className="px-3 py-1 max-md:block max-md:px-0 max-md:pb-0 md:text-right">
+          <div className="flex gap-1 md:justify-end">
+            <button
+              type="button"
+              onClick={() => remove(entry.uid)}
+              aria-label={`${needsReview(entry) ? "Descartar" : "Quitar"} ${entry.name}`}
+              className="inline-grid h-11 min-h-11 w-11 min-w-11 place-items-center rounded-xl text-slate-600 hover:bg-danger-soft hover:text-danger"
+            >
+              <Icon name="trash" className="h-5 w-5" />
             </button>
           </div>
         </td>
@@ -178,42 +189,57 @@ export function ProposalPanel({
     );
   };
 
-  const table = (title: string, list: ProposalEntry[], id: string, hint?: string) =>
+  const table = (title: string, list: ProposalEntry[], id: string, hint?: string, warn = false) =>
     list.length === 0 ? null : (
       <section aria-labelledby={id} className="space-y-2">
-        <h3 id={id} className="font-semibold">
-          {title} <span className="text-sm font-normal text-slate-700">({plural(list.length, "objeto", "objetos")})</span>
+        <h3 id={id} className={`flex flex-wrap items-center gap-x-2 font-semibold ${warn ? "text-warn" : "text-blue-950"}`}>
+          <Icon name={warn ? "alert" : "box"} className={`h-5 w-5 shrink-0 ${warn ? "" : "text-blue-800"}`} />
+          {title} <span className="text-sm font-normal text-slate-600">({plural(list.length, "objeto", "objetos")})</span>
         </h3>
-        {hint ? <p className="text-sm text-slate-700">{hint}</p> : null}
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[40rem] border-collapse text-left text-sm">
+        {hint ? <p className="text-sm text-slate-600">{hint}</p> : null}
+        <div>
+          <table className="w-full border-collapse text-left text-sm md:table-fixed">
             <caption className="sr-only">{title}</caption>
-            <thead>
-              <tr className="border-b border-slate-400">
-                <th scope="col" className="py-2 pr-3">Objeto</th>
-                <th scope="col" className="py-2 pr-3">Cantidad</th>
-                <th scope="col" className="py-2 pr-3">Volumen total</th>
-                <th scope="col" className="py-2 pr-3">Categoría</th>
-                <th scope="col" className="py-2">Acciones</th>
+            <colgroup className="max-md:hidden">
+              {PROPOSAL_COLUMN_WIDTHS.map((w, i) => (
+                <col key={i} className={w} />
+              ))}
+            </colgroup>
+            <thead className="max-md:sr-only">
+              <tr className="border-b border-line">
+                <th scope="col" className={HEAD}>Objeto</th>
+                <th scope="col" className={HEAD}>Cantidad</th>
+                <th scope="col" className={HEAD}>Volumen total</th>
+                <th scope="col" className={HEAD}>Categoría</th>
+                <th scope="col" className={`${HEAD} md:text-right`}>Acciones</th>
               </tr>
             </thead>
-            <tbody>{list.map(row)}</tbody>
+            <tbody className="max-md:block">{list.map(row)}</tbody>
           </table>
         </div>
       </section>
     );
 
   return (
-    <section aria-labelledby="propuesta-titulo" className="space-y-4 rounded border-2 border-amber-700 bg-white p-4">
-      <h2 id="propuesta-titulo" className="text-xl font-bold">
-        Propuesta del análisis <span className="text-sm font-normal text-amber-900">(sin guardar)</span>
-      </h2>
-      <p className="text-sm">
+    <section aria-labelledby="propuesta-titulo" className="space-y-4 rounded-[18px] border border-line bg-white p-5 shadow-sm">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 id="propuesta-titulo" className="flex items-center gap-3 text-lg font-bold text-blue-950">
+          <span aria-hidden="true" className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-blue-100 text-blue-800">
+            <Icon name="sparkles" className="h-5 w-5" />
+          </span>
+          Propuesta del análisis
+        </h2>
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-warn-soft px-3 py-1 text-xs font-semibold text-warn">
+          <span aria-hidden="true" className="h-2 w-2 rounded-full bg-warn" />
+          (sin guardar)
+        </span>
+      </div>
+      <p className="text-sm text-slate-600">
         Revisa la propuesta y corrige lo que quieras. No se guarda en la habitación hasta que pulses «Guardar en la
         habitación». Las cantidades con «≈» son aproximadas: puedes corregirlas.
       </p>
       {warnings.length > 0 ? (
-        <ul className="list-disc space-y-1 pl-5 text-sm text-amber-900">
+        <ul className="list-disc space-y-1 pl-5 text-sm text-warn">
           {warnings.map((w) => (
             <li key={w}>Aviso: {warningMessage(w)}</li>
           ))}
@@ -226,35 +252,38 @@ export function ProposalPanel({
         pending,
         "propuesta-sin-catalogar",
         "No están en el catálogo. Asígnalos a uno, acéptalos como personalizados o descártalos. Si los guardas sin resolver, quedarán pendientes de revisión.",
+        true,
       )}
       {entries.length === 0 ? <p>La propuesta está vacía.</p> : null}
 
       <fieldset className="space-y-1">
         <legend className="text-sm font-medium">Al guardar</legend>
         {(Object.keys(MODE_LABELS) as ImportMode[]).map((m) => (
-          <label key={m} className="flex items-center gap-2">
+          <label key={m} className="flex min-h-11 items-center gap-2">
             <input type="radio" name="import-mode" data-help-id="import_mode" checked={mode === m} onChange={() => setMode(m)} />
             {MODE_LABELS[m]}
           </label>
         ))}
       </fieldset>
       <Alert>{error ?? (hasInvalid ? "Corrige las cantidades marcadas antes de guardar." : null)}</Alert>
-      <div className="flex flex-wrap gap-3">
+      <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
         <button
           type="button"
           onClick={() => void save()}
           disabled={saving || hasInvalid || entries.length === 0}
           aria-busy={saving || undefined}
-          className="rounded bg-blue-800 px-4 py-2 font-medium text-white hover:bg-blue-900 disabled:cursor-not-allowed disabled:bg-slate-600"
+          className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-blue-800 px-4 py-2 font-semibold text-white hover:bg-blue-900 disabled:cursor-not-allowed disabled:bg-slate-600"
         >
+          <Icon name="check" className="h-5 w-5 shrink-0" />
           {saving ? "Guardando…" : "Guardar en la habitación"}
         </button>
         <button
           type="button"
           onClick={() => setDiscarding(true)}
           disabled={saving}
-          className="rounded border border-slate-600 px-4 py-2 hover:bg-slate-100"
+          className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-control-border bg-white px-4 py-2 font-semibold text-blue-950 hover:bg-blue-100"
         >
+          <Icon name="x" className="h-5 w-5 shrink-0" />
           Descartar la propuesta
         </button>
       </div>

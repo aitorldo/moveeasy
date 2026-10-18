@@ -424,8 +424,7 @@ function RoomScreen({ moveId, roomId }: { moveId: string; roomId: string }) {
           setReport(null);
           setStatus(`Foto analizada: ${plural(analysis.items.length, "objeto añadido", "objetos añadidos")} a la propuesta (sin guardar).`);
         }}
-      />
-
+      >
       {proposal.entries.length > 0 ? (
         <ProposalPanel
           roomId={roomId}
@@ -446,6 +445,7 @@ function RoomScreen({ moveId, roomId }: { moveId: string; roomId: string }) {
           }}
         />
       ) : null}
+      </AnalyzeRoomPanel>
 
       </div>
 

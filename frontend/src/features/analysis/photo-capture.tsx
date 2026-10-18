@@ -27,7 +27,7 @@ function useCoarsePointer(): boolean {
 }
 
 const BUTTON =
-  "min-h-11 min-w-11 rounded border border-slate-600 bg-white px-4 py-2 text-sm font-medium text-slate-900 hover:bg-slate-100";
+  "inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-xl border border-control-border bg-white px-4 py-2 text-sm font-semibold text-blue-950 hover:bg-blue-100";
 
 /**
  * Foto de la habitación (spec 10, opción A): «Hacer foto» (cámara del sistema, solo táctil) y «Elegir
@@ -70,8 +70,17 @@ export function PhotoCapture({ photo, idPrefix = "photo", helpId }: { photo: Pho
   }
 
   return (
-    <div role="group" aria-labelledby={labelId} data-help-id={helpId} className="space-y-3">
-      <p id={labelId} className="block text-sm font-medium">
+    <div
+      role="group"
+      aria-labelledby={labelId}
+      data-help-id={helpId}
+      className={
+        hasPhoto
+          ? "grid gap-3 sm:grid-cols-[11.875rem_minmax(0,1fr)] sm:gap-x-5 sm:[&>*]:col-start-2 sm:[&>img]:col-start-1 sm:[&>img]:row-span-full sm:[&>img]:row-start-1"
+          : "space-y-3"
+      }
+    >
+      <p id={labelId} className="block text-sm font-medium text-blue-950">
         Foto a analizar
       </p>
       <p id={hintId} className="text-sm text-slate-700">
@@ -79,7 +88,7 @@ export function PhotoCapture({ photo, idPrefix = "photo", helpId }: { photo: Pho
         ubicación. Para un buen resultado: buena luz, que se vea toda la pared y sin contraluz. Para armarios,
         estanterías o cuadros, haz fotos de detalle y analízalas por separado.
       </p>
-      <div className="flex flex-wrap gap-2">
+      <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
         {coarse ? (
           <button
             ref={cameraButton}
@@ -88,6 +97,7 @@ export function PhotoCapture({ photo, idPrefix = "photo", helpId }: { photo: Pho
             onClick={() => pick(cameraInput, cameraButton)}
             aria-describedby={hintId}
           >
+            <Icon name="camera" className="h-5 w-5 shrink-0" />
             Hacer foto de la habitación
           </button>
         ) : null}
@@ -98,10 +108,12 @@ export function PhotoCapture({ photo, idPrefix = "photo", helpId }: { photo: Pho
           onClick={() => pick(galleryInput, galleryButton)}
           aria-describedby={hintId}
         >
+          <Icon name={coarse && !hasPhoto ? "image" : "upload"} className="h-5 w-5 shrink-0" />
           {hasPhoto ? "Cambiar foto" : coarse ? "Elegir foto de la galería" : "Elegir archivo"}
         </button>
         {hasPhoto || processing ? (
           <button type="button" className={BUTTON} onClick={onRemove}>
+            <Icon name="x" className="h-5 w-5 shrink-0" />
             Quitar foto
           </button>
         ) : null}
@@ -136,10 +148,10 @@ export function PhotoCapture({ photo, idPrefix = "photo", helpId }: { photo: Pho
       </p>
       {hasPhoto && photo.preview ? (
         // eslint-disable-next-line @next/next/no-img-element -- vista previa local (blob:), no se optimiza
-        <img src={photo.preview} alt="Vista previa de la foto seleccionada" className="max-h-64 rounded border border-slate-300" />
+        <img src={photo.preview} alt="Vista previa de la foto seleccionada" className="h-40 w-full rounded-xl border border-line object-cover sm:h-[8.125rem]" />
       ) : null}
       {photo.small && hasPhoto ? (
-        <p className="text-sm font-medium text-amber-900">
+        <p className="text-sm font-medium text-warn">
           <Icon name="alert" className="mr-1 inline-block h-4 w-4 align-text-bottom" />
           {PHOTO_MESSAGES.SMALL}
         </p>
@@ -155,9 +167,12 @@ export function PhotoCapture({ photo, idPrefix = "photo", helpId }: { photo: Pho
           {processing ? "Espera a que termine de procesarse la foto para analizarla." : "El botón de analizar se activa cuando hay una foto lista."}
         </p>
       ) : null}
-      <SubmitButton pending={photo.pending} disabled={photo.submitDisabled}>
-        {photo.buttonLabel}
-      </SubmitButton>
+      <div className="[&>button]:inline-flex [&>button]:min-h-11 [&>button]:items-center [&>button]:gap-2 [&>button]:rounded-xl [&>button]:font-semibold max-sm:[&>button]:w-full max-sm:[&>button]:justify-center">
+        <SubmitButton pending={photo.pending} disabled={photo.submitDisabled}>
+          <Icon name="sparkles" className="h-5 w-5 shrink-0" />
+          {photo.buttonLabel}
+        </SubmitButton>
+      </div>
     </div>
   );
 }

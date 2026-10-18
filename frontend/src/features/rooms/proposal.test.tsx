@@ -485,3 +485,48 @@ describe("aviso al salir sin guardar y propuesta en memoria", () => {
     await waitFor(() => expect(screen.queryByTestId("count")).toBeNull());
   });
 });
+
+describe("rediseño 14h: pestaña Analizar con IA", () => {
+  it("14h §6.2: «(sin guardar)» es una píldora con texto; la cantidad conserva el campo de texto numérico y las acciones el texto actual", async () => {
+    view();
+    await analyze();
+    const p = within(panel());
+    expect(p.getByText("(sin guardar)")).toHaveClass("text-warn");
+    const qty = p.getByLabelText("Cantidad de Libros del salón");
+    expect(qty.tagName).toBe("INPUT");
+    expect(qty).toHaveAttribute("inputmode", "numeric");
+    expect(qty).toHaveClass("min-h-11");
+    expect(p.getByRole("button", { name: "Guardar en la habitación" })).toHaveClass("min-h-11");
+    expect(p.getByRole("button", { name: "Descartar la propuesta" })).toHaveClass("min-h-11");
+    expect(p.queryByRole("button", { name: "Reemplazar" })).toBeNull(); // solo existe como radio «Al guardar»
+  });
+
+  it("14h §7: la propuesta se pliega en tarjetas por debajo de md (sin envoltorio con scroll horizontal)", async () => {
+    view();
+    await analyze();
+    for (const table of within(panel()).getAllByRole("table")) {
+      expect(table.className).not.toContain("min-w-[40rem]");
+      expect(table.parentElement?.className ?? "").not.toContain("overflow-x-auto");
+      expect(table).toHaveClass("md:table-fixed");
+    }
+    const row = within(panel()).getAllByRole("row")[1]!;
+    expect(row).toHaveClass("max-md:block");
+  });
+
+  it("14h §6: la cuota va en la columna derecha (misma tarjeta compartida) y la tarjeta de foto tiene su <h2>", async () => {
+    view();
+    await analyze();
+    expect(screen.getByRole("heading", { level: 2, name: "Analizar fotos" })).toBeInTheDocument();
+    const quota = screen.getByRole("heading", { level: 2, name: "Análisis de fotos de hoy" }).closest("section")!;
+    expect(quota.parentElement).toHaveClass("xl:order-last");
+    expect(within(quota).getByRole("progressbar", { name: "Análisis usados hoy" })).toBeInTheDocument();
+  });
+
+  it("14h §8: la vista previa es la única <img> y viene de blob:", async () => {
+    const { container } = view();
+    await analyze();
+    const imgs = container.querySelectorAll("img");
+    expect(imgs.length).toBeLessThanOrEqual(1);
+    for (const img of imgs) expect(img.getAttribute("src")).toMatch(/^blob:/);
+  });
+});

@@ -2,13 +2,16 @@
 
 import { useRef, type KeyboardEvent } from "react";
 
+import { Icon, type IconName } from "@/components/ui/icons";
 import { ROOM_TAB_LABELS, ROOM_TABS, type RoomTab } from "@/lib/rooms/tab";
 
 export const tabId = (base: string, tab: RoomTab) => `${base}-tab-${tab}`;
 export const panelId = (base: string, tab: RoomTab) => `${base}-panel-${tab}`;
 
 const TAB =
-  "min-h-11 border-b-4 px-4 py-2 font-medium aria-selected:border-blue-800 aria-selected:text-blue-900 border-transparent text-slate-800 hover:bg-slate-100";
+  "inline-flex min-h-11 items-center justify-center gap-2 border-b-[3px] border-transparent px-4 py-2 font-semibold text-slate-700 hover:bg-blue-100 aria-selected:border-blue-800 aria-selected:text-blue-800 max-sm:flex-1";
+
+const TAB_ICONS: Record<RoomTab, IconName> = { objects: "cube", analyze: "sparkles" };
 
 /**
  * Pestañas «Objetos» / «Analizar con IA» (spec 12 §8, R8.2) con el patrón WAI-ARIA de pestañas:
@@ -49,7 +52,7 @@ export function RoomTabs({
   }
 
   return (
-    <div role="tablist" aria-label="Secciones de la habitación" onKeyDown={onKeyDown} className="flex flex-wrap gap-1 border-b border-slate-300">
+    <div role="tablist" aria-label="Secciones de la habitación" onKeyDown={onKeyDown} className="flex flex-wrap gap-1 border-b border-line">
       {ROOM_TABS.map((tab) => (
         <button
           key={tab}
@@ -65,9 +68,10 @@ export function RoomTabs({
           onClick={() => onSelect(tab)}
           className={TAB}
         >
+          <Icon name={TAB_ICONS[tab]} className="h-5 w-5 shrink-0" />
           {ROOM_TAB_LABELS[tab]}
           {tab === "analyze" && proposalPending ? (
-            <span className="ml-2 rounded border border-amber-800 bg-amber-50 px-1.5 py-0.5 text-xs font-medium text-amber-950">
+            <span className="rounded-full bg-warn-soft px-2 py-0.5 text-xs font-semibold text-warn">
               <span aria-hidden="true">● </span>propuesta sin guardar
             </span>
           ) : null}

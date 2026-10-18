@@ -147,3 +147,23 @@ body {
     scroll-behavior: auto !important;
   }
 }
+
+/* Ilustraciones por tipo de habitación (spec 14h §3.5; renders del pack 14b). Fondo CSS, no <img>: los tests de
+   Habitaciones lo prohíben. Se muestran a su tamaño nativo como máximo y se funden con multiply sobre blanco. */
+.room-art-living,
+.room-art-bedroom,
+.room-art-kitchen,
+.room-art-office,
+.room-art-dining,
+.room-art-boxes {
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: contain;
+  mix-blend-mode: multiply;
+}
+.room-art-living { background-image: url("/images/renders/room-living.webp"); }
+.room-art-bedroom { background-image: url("/images/renders/bedroom.webp"); }
+.room-art-kitchen { background-image: url("/images/renders/kitchen-tools.webp"); }
+.room-art-office { background-image: url("/images/renders/office.webp"); }
+.room-art-dining { background-image: url("/images/renders/dining.webp"); }
+.room-art-boxes { background-image: url("/images/renders/box-stack.webp"); }

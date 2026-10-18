@@ -216,6 +216,46 @@ test.describe("producción (CA-13)", () => {
     expect(violations).toEqual([]);
   });
 
+  test("Habitaciones y Habitación bajo la CSP: ilustraciones e iconos salen de 'self' y las pestañas se pintan (API simulada, spec 14h)", async ({ page }) => {
+    const id = "11111111-1111-4111-8111-111111111111";
+    const r1 = "22222222-2222-4222-8222-222222222222";
+    const r2 = "33333333-3333-4333-8333-333333333333";
+    const json = (route: import("@playwright/test").Route, body: unknown, status = 200) =>
+      route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
+    const card = (rid: string, name: string, room_type: string) => ({ id: rid, move_id: id, name, room_type, position: 0, created_at: "2026-10-04T10:00:00Z", updated_at: "2026-10-04T10:00:00Z", item_count: 0, total_volume_m3: "0", pending_review: 0 });
+    await page.route("**/api/v1/**", (route) => {
+      const { pathname } = new URL(route.request().url());
+      if (pathname.endsWith("/auth/refresh")) return json(route, { access_token: "t", token_type: "bearer", expires_in: 900 });
+      if (pathname.endsWith("/users/me")) return json(route, { id: "u1", email: "ana@example.com", created_at: "2026-10-01T10:00:00Z", analysis_quota: { limit: 20, used: 3, resets_at: "2026-10-04T00:00:00Z" } });
+      if (pathname.endsWith("/api/v1/moves")) return json(route, [{ id, name: "Piso Madrid", move_date: null, created_at: "2026-09-01T10:00:00Z", updated_at: "2026-09-02T10:00:00Z" }]);
+      if (pathname.endsWith(`/api/v1/moves/${id}`)) return json(route, { id, name: "Piso Madrid", move_date: null, rooms: [card(r1, "Salón", "salon"), card(r2, "Terraza", "terraza")], total_volume_m3: "0", pending_review: 0 });
+      if (pathname.endsWith(`/api/v1/rooms/${r1}`)) return json(route, { ...card(r1, "Salón", "salon"), catalog_version: "2.0.0", groups: [], totals: { item_count: 0, total_volume_m3: "0", pending_review: 0, provisional_volume_m3: "0" } });
+      if (pathname.endsWith("/catalog")) return json(route, { catalog_version: "2.0.0", content_hash: "h", items: [] });
+      return json(route, { error: { code: "NOT_FOUND", message: "x" } }, 404);
+    });
+    const violations: string[] = [];
+    const external: string[] = [];
+    const origin = new URL(process.env.E2E_PRO_URL ?? "http://localhost:3001").origin;
+    page.on("console", (m) => {
+      if (/Content Security Policy|Refused to/i.test(m.text())) violations.push(m.text());
+    });
+    page.on("request", (r) => {
+      if (!r.url().startsWith(origin) && !r.url().startsWith("blob:")) external.push(r.url());
+    });
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto(`/moves/${id}/rooms`);
+    await expect(page.getByRole("link", { name: "Salón", exact: true })).toBeVisible();
+    const arts = await page.evaluate(() => [...document.querySelectorAll("[class*='room-art-']")].map((e) => getComputedStyle(e).backgroundImage));
+    expect(arts.join(" ")).toContain("/images/renders/room-living.webp");
+    expect(arts.join(" ")).toContain("/images/renders/box-stack.webp");
+    await page.goto(`/moves/${id}/rooms/${r1}?tab=analyze`);
+    await expect(page.getByRole("heading", { level: 1, name: "Salón" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 2, name: "Analizar fotos" })).toBeVisible();
+    await page.waitForTimeout(500);
+    expect(external).toEqual([]);
+    expect(violations).toEqual([]);
+  });
+
   test("login y cookie de refresh en pro (Secure, HttpOnly, Lax, Path)", async ({ page, context, request }) => {
     const email = `pro-${Date.now().toString(36)}@example.com`;
     const password = "una-contraseña-larga-123";

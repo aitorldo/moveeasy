@@ -505,3 +505,47 @@ describe("la habitación", () => {
     expect(calls).toEqual([{ method: "DELETE", url: "/rooms/r1" }]);
   });
 });
+
+describe("rediseño 14h: pestaña Objetos", () => {
+  const two = () =>
+    detail(
+      [
+        group("mueble", [item(), item({ id: "i2", name: "Cómoda", source: "ai" })]),
+        group("otro", [item({ id: "i3", name: "Cosa rara", category: "otro", status: "needs_review", source: "ai" })]),
+      ],
+      { totals: { item_count: 3, total_volume_m3: "1.00", pending_review: 1, provisional_volume_m3: "0.30" } },
+    );
+
+  it("14h §5: las columnas alinean entre grupos (mismo table-fixed y mismos anchos de <col>)", async () => {
+    room = two();
+    view();
+    const tables = await screen.findAllByRole("table");
+    expect(tables).toHaveLength(2);
+    const widths = tables.map((t) => [...t.querySelectorAll("col")].map((c) => c.className));
+    expect(widths[0]).toHaveLength(5);
+    expect(widths[1]).toEqual(widths[0]);
+    for (const t of tables) expect(t).toHaveClass("md:table-fixed");
+  });
+
+  it("14h §5: editar y borrar son botones de icono ≥ 44 px con su nombre accesible, y el estado es texto", async () => {
+    room = two();
+    view();
+    const rara = await screen.findByRole("row", { name: /Cosa rara/ });
+    const edit = within(rara).getByRole("button", { name: "Editar Cosa rara" });
+    expect(edit.textContent).toBe("");
+    expect(edit.querySelector("svg")).toHaveAttribute("aria-hidden", "true");
+    expect(edit).toHaveClass("min-h-11", "min-w-11");
+    expect(within(rara).getByText("Revisar")).toHaveClass("text-warn");
+    // los botones de resolver siguen siendo texto
+    expect(within(rara).getByRole("button", { name: "Asignar Cosa rara al catálogo" })).toHaveTextContent("Asignar al catálogo");
+  });
+
+  it("14h §5: los filtros son los mismos controles nativos en una fila (búsqueda + 2 selectores) con altura ≥ 44 px", async () => {
+    room = two();
+    view();
+    const form = await screen.findByRole("search", { name: "Filtrar objetos" });
+    expect(within(form).getByRole("searchbox", { name: "Buscar por nombre" })).toHaveClass("min-h-11");
+    expect(within(form).getByRole("combobox", { name: "Categoría" }).tagName).toBe("SELECT");
+    expect(within(form).getByRole("combobox", { name: "Mostrar" }).tagName).toBe("SELECT");
+  });
+});

@@ -63,7 +63,9 @@ describe("visualización de la mudanza", () => {
     expect(await screen.findByRole("heading", { level: 1, name: "Habitaciones" })).toBeInTheDocument();
     expect(screen.getByText("Mudanza a Madrid")).toBeInTheDocument();
     expect(screen.getByText("Fecha: 1 de diciembre de 2026")).toBeInTheDocument();
-    const cards = screen.getAllByRole("listitem");
+    // 14h: la lista de listitems incluye ahora los chips de resumen y la tarjeta de añadir; las tarjetas de habitación
+    // son las que llevan un <h3>
+    const cards = screen.getAllByRole("heading", { level: 3 }).map((h) => h.closest("li")!);
     expect(cards).toHaveLength(2);
     expect(within(cards[0]!).getByRole("heading", { name: "Salón" })).toBeInTheDocument();
     expect(within(cards[0]!).getByText("5 objetos")).toBeInTheDocument();
@@ -304,7 +306,7 @@ describe("alta de habitación con objetos iniciales (spec 12 fase B: absorbe Man
     renderPrivate(<RoomsPage moveId="m1" />);
     const card = (await screen.findByRole("link", { name: "H".repeat(80) })).closest("li");
     expect(card).toHaveClass("min-w-0");
-    expect(card?.parentElement).toHaveClass("grid-cols-1", "sm:grid-cols-2");
+    expect(card?.parentElement).toHaveClass("grid-cols-1") // 14h: rejilla auto-fill (antes sm:grid-cols-2); sigue siendo una columna a 360 px;
   });
 
   it("accesibilidad: etiquetas asociadas, objetivos ≥ 44 px y sin violaciones axe con filas añadidas", async () => {
@@ -438,5 +440,68 @@ describe("Continuar en la última habitación y aviso de habitación borrada (sp
     renderPrivate(<RoomsPage moveId={MOVE} />);
     await screen.findByRole("heading", { level: 1, name: "Habitaciones" });
     expect(screen.queryByText(/ya no existe/)).toBeNull();
+  });
+});
+
+describe("rediseño 14h: resumen, tarjetas con ilustración y tarjeta de añadir", () => {
+  const many = () =>
+    detail(
+      [
+        room("r1", "Salón", { item_count: 5, pending_review: 2 }),
+        room("r2", "Cocina", { room_type: "cocina", item_count: 1 }),
+        room("r3", "Terraza", { room_type: "terraza", item_count: 4 }),
+      ],
+      { pending_review: 2 },
+    );
+
+  it("14h §3.2: el resumen muestra volumen total, objetos por revisar y objetos en total (suma de las tarjetas)", async () => {
+    serve(many());
+    renderPrivate(<RoomsPage moveId="m1" />);
+    const summary = await screen.findByRole("list", { name: "Resumen de la mudanza" });
+    const chips = within(summary).getAllByRole("listitem");
+    expect(chips).toHaveLength(3);
+    expect(chips[0]).toHaveTextContent("Volumen total");
+    expect(chips[1]).toHaveTextContent(/Objetos por revisar\s*2/);
+    expect(chips[2]).toHaveTextContent(/Objetos en total\s*10/);
+  });
+
+  it("14h §3.2: con 0 pendientes la cifra de pendientes no usa el color de aviso", async () => {
+    serve(detail([room("r1", "Salón")]));
+    renderPrivate(<RoomsPage moveId="m1" />);
+    const chip = within(await screen.findByRole("list", { name: "Resumen de la mudanza" })).getAllByRole("listitem")[1]!;
+    expect(chip.querySelector("strong")).not.toHaveClass("text-warn");
+  });
+
+  it("14h §3.3: cada tarjeta es un único enlace y la ilustración es decorativa, por tipo y sin <img>", async () => {
+    serve(many());
+    const { container } = renderPrivate(<RoomsPage moveId="m1" />);
+    await screen.findByRole("link", { name: "Salón" });
+    for (const h of screen.getAllByRole("heading", { level: 3 })) {
+      expect(within(h.closest("li")!).getAllByRole("link")).toHaveLength(1);
+    }
+    const arts = container.querySelectorAll("[aria-hidden='true'][class*='room-art-']");
+    expect([...arts].map((a) => a.className.match(/room-art-\w+/)?.[0])).toEqual([
+      "room-art-living",
+      "room-art-kitchen",
+      "room-art-boxes", // terraza → respaldo
+    ]);
+    expect(container.querySelector("img")).toBeNull();
+  });
+
+  it("14h §3.4: la tarjeta discontinua «Añadir otra habitación» abre el mismo diálogo y no duplica el nombre del botón de cabecera", async () => {
+    serve(many());
+    renderPrivate(<RoomsPage moveId="m1" />);
+    expect(await screen.findAllByRole("button", { name: "Añadir habitación" })).toHaveLength(1);
+    await userEvent.click(screen.getByRole("button", { name: "Añadir otra habitación" }));
+    expect(screen.getByRole("dialog", { name: "Añadir habitación" })).toBeInTheDocument();
+  });
+
+  it("14h §3.6: sin habitaciones, estado vacío con ilustración decorativa y un único CTA", async () => {
+    serve(detail([]));
+    const { container } = renderPrivate(<RoomsPage moveId="m1" />);
+    await screen.findByText(/aún no tiene habitaciones/);
+    expect(container.querySelector(".empty-art")).toHaveAttribute("aria-hidden", "true");
+    expect(screen.queryByRole("button", { name: "Añadir otra habitación" })).toBeNull();
+    expect(screen.getAllByRole("button", { name: "Añadir habitación" })).toHaveLength(1);
   });
 });

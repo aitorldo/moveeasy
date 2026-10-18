@@ -42,6 +42,9 @@ import { Icon } from "@/components/ui/icons";
  * con IA» (en la URL, `?tab=`), borrador recuperable de la propuesta y última habitación abierta.
  * Se remonta al cambiar de mudanza o de habitación, así que nada del estado local se arrastra.
  */
+const FIELD = "block min-h-11 w-full rounded-xl border border-control-border bg-white px-3 py-2";
+const ITEMS_CARD = "rounded-[18px] border border-line bg-white p-4 shadow-sm md:p-5";
+
 export function RoomPage(props: { moveId: string; roomId: string }) {
   return <RoomScreen key={`${props.moveId}:${props.roomId}`} {...props} />;
 }
@@ -185,37 +188,43 @@ function RoomScreen({ moveId, roomId }: { moveId: string; roomId: string }) {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <p>
-        <Link href={`/moves/${encodeURIComponent(moveId)}/rooms`} className="text-blue-900 underline">
+        <Link
+          href={`/moves/${encodeURIComponent(moveId)}/rooms`}
+          className="inline-flex min-h-11 items-center text-sm text-slate-600 underline hover:text-blue-900"
+        >
           ← Volver a la mudanza
         </Link>
       </p>
       <RoomSwitcher moveId={moveId} roomId={roomId} tab={tab} />
-      <header className="space-y-2">
-        <h1 className="truncate text-2xl font-bold" title={data.name}>
-          {data.name}
-        </h1>
-        <p className="text-sm text-slate-700">{ROOM_LABELS[data.room_type]}</p>
-        <p>
-          {plural(totals.item_count, "objeto", "objetos")} · <strong>{volumeLabel(totals.total_volume_m3)}</strong>
-          {totals.pending_review > 0 ? (
-            <>
-              {" "}
-              ·{" "}
-              <span className="font-medium text-amber-900">
-                {plural(totals.pending_review, "objeto pendiente de revisión", "objetos pendientes de revisión")} (
-                {volumeLabel(totals.provisional_volume_m3)} provisionales)
-              </span>
-            </>
-          ) : null}
-        </p>
-        <div className="flex flex-wrap gap-2">
+      <header className="flex flex-wrap items-start justify-between gap-x-6 gap-y-4">
+        <div className="min-w-0 space-y-1 max-sm:w-full">
+          <h1 className="truncate text-3xl font-bold text-blue-950" title={data.name}>
+            {data.name}
+          </h1>
+          <p className="text-slate-600">
+            {ROOM_LABELS[data.room_type]} · {plural(totals.item_count, "objeto", "objetos")} ·{" "}
+            <strong className="font-semibold">{volumeLabel(totals.total_volume_m3)}</strong>
+            {totals.pending_review > 0 ? (
+              <>
+                {" "}
+                ·{" "}
+                <span className="font-semibold text-warn">
+                  {plural(totals.pending_review, "objeto pendiente de revisión", "objetos pendientes de revisión")} (
+                  {volumeLabel(totals.provisional_volume_m3)} provisionales)
+                </span>
+              </>
+            ) : null}
+          </p>
+        </div>
+        <div className="grid min-w-0 grid-cols-2 gap-3 max-sm:w-full sm:flex sm:flex-wrap [&>button]:inline-flex [&>button]:min-h-11 [&>button]:items-center [&>button]:justify-center [&>button]:gap-2 [&>button]:rounded-xl [&>button]:px-4 [&>button]:py-2 [&>button]:font-semibold">
           <button
             type="button"
             onClick={() => setAdding(true)}
-            className="rounded bg-blue-800 px-4 py-2 font-medium text-white hover:bg-blue-900"
+            className="col-span-2 bg-blue-800 text-white hover:bg-blue-900"
           >
+            <Icon name="plus" className="h-5 w-5" />
             Añadir objeto
           </button>
           <button
@@ -224,8 +233,9 @@ function RoomScreen({ moveId, roomId }: { moveId: string; roomId: string }) {
               setRoomType(data.room_type);
               setRenaming(true);
             }}
-            className="rounded border border-slate-600 px-3 py-2 hover:bg-slate-100"
+            className="border border-control-border bg-white text-blue-950 hover:bg-blue-100"
           >
+            <Icon name="pencil" className="h-5 w-5 shrink-0" />
             Renombrar habitación
           </button>
           <button
@@ -234,8 +244,9 @@ function RoomScreen({ moveId, roomId }: { moveId: string; roomId: string }) {
               setDialogError(null);
               setDeletingRoom(true);
             }}
-            className="rounded border border-red-800 px-3 py-2 text-red-900 hover:bg-red-50"
+            className="border border-danger bg-white text-danger hover:bg-danger-soft"
           >
+            <Icon name="trash" className="h-5 w-5 shrink-0" />
             Borrar habitación
           </button>
         </div>
@@ -246,10 +257,10 @@ function RoomScreen({ moveId, roomId }: { moveId: string; roomId: string }) {
         <div
           role="status"
           aria-label="Propuesta sin guardar"
-          className="space-y-2 rounded border-2 border-amber-800 bg-amber-50 p-3 text-sm text-slate-900"
+          className="space-y-2 rounded-2xl border border-warn bg-warn-soft p-4 text-sm text-slate-900"
         >
           <p>
-            <Icon name="alert" className="mr-1 inline-block h-4 w-4 align-text-bottom" />
+            <Icon name="alert" className="mr-1 inline-block h-4 w-4 align-text-bottom text-warn" />
             Hay una propuesta de IA sin guardar de esta habitación ({plural(draft.offer.entries.length, "objeto", "objetos")}).
             Puedes recuperarla sin volver a analizar la foto, así que no gasta cuota.
           </p>
@@ -261,14 +272,14 @@ function RoomScreen({ moveId, roomId }: { moveId: string; roomId: string }) {
                 selectTab("analyze");
                 setStatus("Propuesta recuperada (sin guardar).");
               }}
-              className="min-h-11 rounded bg-blue-800 px-4 py-2 font-medium text-white hover:bg-blue-900"
+              className="min-h-11 rounded-xl bg-blue-800 px-4 py-2 font-semibold text-white hover:bg-blue-900"
             >
               Recuperar propuesta
             </button>
             <button
               type="button"
               onClick={draft.discard}
-              className="min-h-11 rounded border border-slate-600 px-4 py-2 hover:bg-slate-100"
+              className="min-h-11 rounded-xl border border-control-border bg-white px-4 py-2 font-semibold text-blue-950 hover:bg-blue-100"
             >
               Eliminar borrador
             </button>
@@ -277,8 +288,8 @@ function RoomScreen({ moveId, roomId }: { moveId: string; roomId: string }) {
       ) : null}
 
       {report ? (
-        <section aria-labelledby="informe-titulo" className="space-y-2 rounded border border-green-800 bg-green-50 p-4 text-sm">
-          <h2 id="informe-titulo" className="font-semibold">
+        <section aria-labelledby="informe-titulo" className="space-y-2 rounded-2xl border border-ok bg-ok-soft p-4 text-sm">
+          <h2 id="informe-titulo" className="font-semibold text-ok">
             Resultado del guardado
           </h2>
           <p>
@@ -287,14 +298,14 @@ function RoomScreen({ moveId, roomId }: { moveId: string; roomId: string }) {
             {report.result.kept_edited > 0 ? `, ${plural(report.result.kept_edited, "objeto editado respetado", "objetos editados respetados")}` : ""}.
           </p>
           {report.result.warnings.length > 0 ? (
-            <ul className="list-disc pl-5 text-amber-900">
+            <ul className="list-disc pl-5 text-warn">
               {report.result.warnings.map((w) => (
                 <li key={w}>Aviso: {warningMessage(w)}</li>
               ))}
             </ul>
           ) : null}
           {report.failed.length > 0 ? (
-            <div role="alert" className="font-medium text-red-900">
+            <div role="alert" className="font-medium text-danger">
               <p>
                 No se pudo marcar como personalizado: {report.failed.map((f) => f.name).join(", ")}. Se han guardado y siguen
                 en «sin catalogar»: resuélvelos desde la lista.
@@ -313,64 +324,74 @@ function RoomScreen({ moveId, roomId }: { moveId: string; roomId: string }) {
         hidden={tab !== "objects"}
         className="space-y-6"
       >
-      <form role="search" aria-label="Filtrar objetos" onSubmit={(e) => e.preventDefault()} className="grid gap-3 sm:grid-cols-3">
+      <form role="search" aria-label="Filtrar objetos" onSubmit={(e) => e.preventDefault()} className="grid gap-3 md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)]">
         <div className="space-y-1">
           <label htmlFor="filtro-texto" className="block text-sm font-medium">
             Buscar por nombre
           </label>
-          <input
-            id="filtro-texto"
-            type="search"
-            value={filters.text}
-            onChange={(e) => setFilters({ ...filters, text: e.target.value })}
-            className="block w-full rounded border border-slate-500 bg-white px-3 py-2"
-          />
+          <div className="relative">
+            <Icon name="search" className="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-600" />
+            <input
+              id="filtro-texto"
+              type="search"
+              value={filters.text}
+              onChange={(e) => setFilters({ ...filters, text: e.target.value })}
+              className={`${FIELD} pl-10`}
+            />
+          </div>
         </div>
         <div className="space-y-1">
           <label htmlFor="filtro-categoria" className="block text-sm font-medium">
             Categoría
           </label>
-          <select
-            id="filtro-categoria"
-            value={filters.category}
-            onChange={(e) => setFilters({ ...filters, category: e.target.value as ItemCategory | "all" })}
-            className="block w-full rounded border border-slate-500 bg-white px-3 py-2"
-          >
-            <option value="all">Todas</option>
-            {data.groups.map((g) => (
-              <option key={g.category} value={g.category}>
-                {categoryLabel(g.category)}
-              </option>
-            ))}
-          </select>
+          <div className="relative">
+            <select
+              id="filtro-categoria"
+              value={filters.category}
+              onChange={(e) => setFilters({ ...filters, category: e.target.value as ItemCategory | "all" })}
+              className={`${FIELD} appearance-none pr-10`}
+            >
+              <option value="all">Todas</option>
+              {data.groups.map((g) => (
+                <option key={g.category} value={g.category}>
+                  {categoryLabel(g.category)}
+                </option>
+              ))}
+            </select>
+            <Icon name="chevron-down" className="pointer-events-none absolute right-3 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-600" />
+          </div>
         </div>
         <div className="space-y-1">
           <label htmlFor="filtro-tipo" className="block text-sm font-medium">
             Mostrar
           </label>
-          <select
-            id="filtro-tipo"
-            value={filters.kind}
-            onChange={(e) => setFilters({ ...filters, kind: e.target.value as ItemFilter })}
-            className="block w-full rounded border border-slate-500 bg-white px-3 py-2"
-          >
-            {(Object.keys(FILTER_LABELS) as ItemFilter[]).map((k) => (
-              <option key={k} value={k}>
-                {FILTER_LABELS[k]}
-              </option>
-            ))}
-          </select>
+          <div className="relative">
+            <select
+              id="filtro-tipo"
+              value={filters.kind}
+              onChange={(e) => setFilters({ ...filters, kind: e.target.value as ItemFilter })}
+              className={`${FIELD} appearance-none pr-10`}
+            >
+              {(Object.keys(FILTER_LABELS) as ItemFilter[]).map((k) => (
+                <option key={k} value={k}>
+                  {FILTER_LABELS[k]}
+                </option>
+              ))}
+            </select>
+            <Icon name="chevron-down" className="pointer-events-none absolute right-3 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-600" />
+          </div>
         </div>
       </form>
-      <p role="status" aria-live="polite" className="text-sm text-slate-700">
+      <p role="status" aria-live="polite" className="text-sm text-slate-600">
         {filtering ? `${plural(shown, "objeto coincide", "objetos coinciden")} con el filtro.` : ""}
       </p>
 
       {totals.item_count === 0 ? (
-        <p>Esta habitación aún no tiene objetos. Añade el primero.</p>
+        <p className={ITEMS_CARD}>Esta habitación aún no tiene objetos. Añade el primero.</p>
       ) : shown === 0 ? (
-        <p>Ningún objeto coincide con el filtro.</p>
+        <p className={ITEMS_CARD}>Ningún objeto coincide con el filtro.</p>
       ) : (
+        <div className={ITEMS_CARD}>
         <ItemGroups
           groups={visible}
           catalog={catalog}
@@ -384,6 +405,7 @@ function RoomScreen({ moveId, roomId }: { moveId: string; roomId: string }) {
             else setResolving({ item, action });
           }}
         />
+        </div>
       )}
 
       </div>
@@ -402,8 +424,7 @@ function RoomScreen({ moveId, roomId }: { moveId: string; roomId: string }) {
           setReport(null);
           setStatus(`Foto analizada: ${plural(analysis.items.length, "objeto añadido", "objetos añadidos")} a la propuesta (sin guardar).`);
         }}
-      />
-
+      >
       {proposal.entries.length > 0 ? (
         <ProposalPanel
           roomId={roomId}
@@ -424,6 +445,7 @@ function RoomScreen({ moveId, roomId }: { moveId: string; roomId: string }) {
           }}
         />
       ) : null}
+      </AnalyzeRoomPanel>
 
       </div>
 

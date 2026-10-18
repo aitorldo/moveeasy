@@ -1,7 +1,7 @@
 "use client";
 
 import { useSearchParams } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 
 import { LiveStatus } from "@/components/live-status";
 import { MoveNotFound } from "@/features/navigation/move-not-found";
@@ -16,32 +16,86 @@ import { saveProposal } from "@/lib/inventory/save";
 import { formatMoveDate, plural, ROOM_LABELS, volumeLabel } from "@/lib/inventory/text";
 import { InitialItemsFields } from "./initial-items-fields";
 import { NameDialog } from "./name-dialog";
-import { Icon } from "@/components/ui/icons";
+import { Icon, type IconName } from "@/components/ui/icons";
+import { roomArtClass } from "@/lib/rooms/room-image";
 
-/** Tarjeta de habitación: nº de objetos, volumen y pendientes de revisión (con texto, no solo color). */
+const BTN_PRIMARY =
+  "inline-flex min-h-11 max-w-full items-center justify-center gap-2 rounded-xl bg-blue-800 px-4 py-2 font-semibold text-white hover:bg-blue-900";
+const BTN_OUTLINE =
+  "inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-blue-800 bg-white px-4 py-2 font-semibold text-blue-800 hover:bg-blue-100";
+
+/** Tarjeta de habitación: un único enlace con ilustración por tipo, nº de objetos, volumen y pendientes (texto, no solo color). */
 function RoomCardView({ room, moveId }: { room: RoomCard; moveId: string }) {
   return (
-    <li className="min-w-0 space-y-1 rounded border border-slate-300 bg-white p-4">
-      <h3 className="font-semibold">
-        <Link
-          href={`/moves/${encodeURIComponent(moveId)}/rooms/${room.id}`}
-          title={room.name}
-          className="block truncate text-blue-900 underline"
-        >
-          {room.name}
-        </Link>
-      </h3>
-      <p className="text-sm text-slate-700">{ROOM_LABELS[room.room_type]}</p>
-      <p>{plural(room.item_count, "objeto", "objetos")}</p>
-      <p>Volumen: {volumeLabel(room.total_volume_m3)}</p>
-      {room.pending_review > 0 ? (
-        <p className="text-sm font-medium text-amber-900">
-          <Icon name="alert" className="mr-1 inline-block h-4 w-4 align-text-bottom" />
-          {plural(room.pending_review, "objeto pendiente de revisión", "objetos pendientes de revisión")}
-        </p>
-      ) : (
-        <p className="text-sm text-slate-700">Sin objetos pendientes de revisión</p>
-      )}
+    <li className="group relative min-w-0 rounded-2xl border border-slate-200 bg-white shadow-sm transition-shadow focus-within:shadow-md hover:border-blue-300 hover:shadow-md">
+      <div className="flex sm:flex-col">
+        <div
+          aria-hidden="true"
+          className={`${roomArtClass(room.room_type)} m-2 h-20 w-22 shrink-0 self-center sm:m-0 sm:h-35 sm:w-full sm:self-auto`}
+        />
+        <div className="min-w-0 flex-1 space-y-1.5 p-3 sm:border-t sm:border-slate-200 sm:p-4">
+          <div className="flex flex-wrap items-start justify-between gap-x-2 gap-y-1">
+            <h3 className="min-w-0 max-w-full text-lg font-semibold text-blue-950">
+              <Link
+                href={`/moves/${encodeURIComponent(moveId)}/rooms/${room.id}`}
+                title={room.name}
+                className="block truncate after:absolute after:inset-0 after:rounded-2xl after:content-[''] hover:underline"
+              >
+                {room.name}
+              </Link>
+            </h3>
+            {room.pending_review > 0 ? (
+              <p className="inline-flex items-center gap-1 rounded-full bg-warn-soft px-2.5 py-0.5 text-xs font-semibold text-warn">
+                <Icon name="alert" className="h-3.5 w-3.5 shrink-0" />
+                {plural(room.pending_review, "objeto pendiente de revisión", "objetos pendientes de revisión")}
+              </p>
+            ) : (
+              <p className="rounded-full bg-ok-soft px-2.5 py-0.5 text-xs font-semibold text-ok">
+                Sin objetos pendientes de revisión
+              </p>
+            )}
+          </div>
+          <p className="text-sm text-slate-600">{ROOM_LABELS[room.room_type]}</p>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-slate-700">
+            <p className="inline-flex items-center gap-1.5">
+              <Icon name="box" className="h-4 w-4 shrink-0 text-blue-950" />
+              {plural(room.item_count, "objeto", "objetos")}
+            </p>
+            <p className="inline-flex items-center gap-1.5">
+              <Icon name="cube" className="h-4 w-4 shrink-0 text-blue-950" />
+              Volumen: {volumeLabel(room.total_volume_m3)}
+            </p>
+          </div>
+        </div>
+      </div>
+    </li>
+  );
+}
+
+/** Chip del resumen: círculo `brand-soft` con icono, cifra grande y etiqueta pequeña. */
+function SummaryChip({
+  icon,
+  label,
+  warn = false,
+  children,
+}: {
+  icon: IconName;
+  label: string;
+  warn?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <li className="flex min-w-0 items-center gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3">
+      <span
+        aria-hidden="true"
+        className={`grid h-10 w-10 shrink-0 place-items-center rounded-full ${warn ? "bg-warn-soft text-warn" : "bg-blue-100 text-blue-800"}`}
+      >
+        <Icon name={icon} className="h-5 w-5" />
+      </span>
+      <p className="min-w-0">
+        <span className="block text-sm text-slate-600">{label}</span>
+        <strong className={`block text-2xl font-semibold ${warn ? "text-warn" : "text-blue-950"}`}>{children}</strong>
+      </p>
     </li>
   );
 }
@@ -93,72 +147,87 @@ export function RoomsPage({ moveId }: { moveId: string }) {
   }
 
   const date = formatMoveDate(data.move_date);
+  const totalItems = data.rooms.reduce((sum, r) => sum + r.item_count, 0);
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <p>
-        <Link href="/moves" className="text-blue-900 underline">
+        <Link href="/moves" className="inline-flex min-h-11 items-center text-blue-900 underline">
           ← Mis mudanzas
         </Link>
       </p>
-      <header className="space-y-1">
-        <h1 className="text-2xl font-bold">Habitaciones</h1>
-        <p className="truncate font-semibold" title={data.name}>
-          {data.name}
-        </p>
-        <p className="text-sm text-slate-700">{date ? `Fecha: ${date}` : "Sin fecha"}</p>
-        {lastRoom ? (
-          <p>
-            <Link
-              href={roomHref(moveId, lastRoom.id, "objects") ?? `/moves/${encodeURIComponent(moveId)}/rooms`}
-              title={lastRoom.name}
-              className="inline-flex min-h-11 max-w-full items-center text-blue-900 underline"
-            >
-              <span className="truncate">Continuar en {lastRoom.name}</span>
-            </Link>
+      <header className="flex flex-wrap items-start justify-between gap-x-6 gap-y-4">
+        <div className="min-w-0 space-y-1 max-sm:w-full">
+          <h1 className="text-3xl font-bold text-blue-950">Habitaciones</h1>
+          <p className="truncate font-semibold text-slate-900" title={data.name}>
+            {data.name}
           </p>
-        ) : null}
-        <p>
-          Volumen total: <strong>{volumeLabel(data.total_volume_m3)}</strong> ·{" "}
-          {data.pending_review > 0
-            ? plural(data.pending_review, "objeto pendiente de revisión", "objetos pendientes de revisión")
-            : "sin objetos pendientes de revisión"}
-        </p>
-      </header>
-      <LiveStatus message={status ?? notice} />
-
-      <section aria-labelledby="habitaciones-titulo" className="space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 id="habitaciones-titulo" className="text-xl font-bold">
-            Tus habitaciones
-          </h2>
-          <div className="flex flex-wrap gap-2">
+          <p className="text-sm text-slate-600">{date ? `Fecha: ${date}` : "Sin fecha"}</p>
+        </div>
+        <div className="flex min-w-0 flex-wrap gap-3 max-sm:w-full max-sm:flex-col-reverse [&>*]:max-sm:w-full">
           {data.rooms.length > 0 ? (
-            <button
-              type="button"
-              onClick={() => setAdding(true)}
-              className="rounded bg-blue-800 px-4 py-2 font-medium text-white hover:bg-blue-900"
-            >
+            <button type="button" onClick={() => setAdding(true)} className={BTN_OUTLINE}>
+              <Icon name="plus" className="h-5 w-5" />
               Añadir habitación
             </button>
           ) : null}
-          </div>
-        </div>
-        {data.rooms.length === 0 ? (
-          <div className="space-y-3">
-            <p>Esta mudanza aún no tiene habitaciones. Añade la primera.</p>
-            <button
-              type="button"
-              onClick={() => setAdding(true)}
-              className="min-h-11 rounded bg-blue-800 px-4 py-2 font-medium text-white hover:bg-blue-900"
+          {lastRoom ? (
+            <Link
+              href={roomHref(moveId, lastRoom.id, "objects") ?? `/moves/${encodeURIComponent(moveId)}/rooms`}
+              title={lastRoom.name}
+              className={BTN_PRIMARY}
             >
-              Añadir habitación
-            </button>
+              <span className="truncate">Continuar en {lastRoom.name}</span>
+              <Icon name="arrow-right" className="h-5 w-5 shrink-0" />
+            </Link>
+          ) : null}
+        </div>
+      </header>
+      <LiveStatus message={status ?? notice} />
+
+      <ul aria-label="Resumen de la mudanza" className="flex flex-wrap gap-3 [&>li]:min-w-48 [&>li]:max-sm:flex-1">
+        <SummaryChip icon="cube" label="Volumen total">
+          {volumeLabel(data.total_volume_m3)}
+        </SummaryChip>
+        <SummaryChip icon="alert" label="Objetos por revisar" warn={data.pending_review > 0}>
+          {data.pending_review}
+        </SummaryChip>
+        <SummaryChip icon="box" label="Objetos en total">
+          {totalItems}
+        </SummaryChip>
+      </ul>
+
+      <section aria-labelledby="habitaciones-titulo" className="space-y-3">
+        <h2 id="habitaciones-titulo" className="text-xl font-bold text-blue-950">
+          Tus habitaciones
+        </h2>
+        {data.rooms.length === 0 ? (
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-3 rounded-2xl border border-slate-200 bg-white p-5">
+            <div aria-hidden="true" className="empty-art h-32 w-40 shrink-0" />
+            <div className="space-y-3">
+              <p>Esta mudanza aún no tiene habitaciones. Añade la primera.</p>
+              <button type="button" onClick={() => setAdding(true)} className={BTN_PRIMARY}>
+                Añadir habitación
+              </button>
+            </div>
           </div>
         ) : (
-          <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <ul className="grid grid-cols-1 gap-4 sm:grid-cols-[repeat(auto-fill,minmax(16.25rem,1fr))]">
             {data.rooms.map((room) => (
               <RoomCardView key={room.id} room={room} moveId={moveId} />
             ))}
+            <li className="min-w-0">
+              <button
+                type="button"
+                aria-label="Añadir otra habitación"
+                onClick={() => setAdding(true)}
+                className="flex h-full min-h-24 w-full flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-blue-300 bg-blue-100 p-4 font-semibold text-blue-800 hover:bg-white sm:min-h-52"
+              >
+                <span aria-hidden="true" className="grid h-12 w-12 place-items-center rounded-full bg-white">
+                  <Icon name="plus" className="h-6 w-6" />
+                </span>
+                <span aria-hidden="true">Añadir habitación</span>
+              </button>
+            </li>
           </ul>
         )}
       </section>

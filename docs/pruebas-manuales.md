@@ -2382,6 +2382,24 @@ Después: `REGISTRATION_MODE=open`, reinicia, comprueba el log y `/config/public
 - **Verificado por el autor:** **Pendiente de ejecución por el autor.**
 - ☐ OK  ☐ KO  Notas: ______
 
+#### PM-AQ01 · Presupuesto en escritorio: composición, escenarios y comparación con la imagen objetivo
+- **Valida:** spec 14j §3, §7. **Pasos:** 1. A 1920 y 1280 px abre el paso 4 de una mudanza con datos y objetos y compáralo con `14j-presupuesto-objetivo.png`. 2. Mira la tarjeta «Datos de la mudanza» (Origen y Destino de solo lectura con flecha y «Editar datos»), la tarjeta «Datos del presupuesto» (campos, casillas, «Guardar y calcular presupuesto» y «Borrar los datos del presupuesto» en la misma fila), «Resultado del presupuesto» con el aviso informativo, los tres escenarios en tarjetas con rango, total típico, desglose y supuestos, y «Empresas cercanas». 3. Elige y quita un escenario; recarga.
+- **Esperado:** el contenido ocupa todo el ancho a la derecha de la barra lateral; los tres escenarios van en una fila a 1280 px o más; el elegido lleva borde azul de 2 px, la píldora «Elegido» (una sola) y «Quitar elección»; los importes no cambian al elegir; el desglose viene abierto y se puede cerrar. **Diferencias conocidas con la imagen:** el título es «Presupuesto orientativo» con su subtítulo actual; no hay tarjeta «Elige cómo te mudas», ni «+» en Ayudantes, ni sufijo «km» (la unidad va en la etiqueta); el botón es «Guardar y calcular presupuesto» y el de borrar conserva su texto largo; no hay botón «Elegido» verde (solo la píldora y «Quitar elección»); el título «Resultado del presupuesto» hace de «Escenarios»; las casillas «Necesito desmontar y montar muebles» y «Los ayudantes son de pago» existen y la imagen no las muestra; el aviso legal va bajo el título del resultado, no arriba del todo; el mensaje «Presupuesto calculado. Mira la tabla de resultados.» conserva su texto aunque ya no hay tabla.
+- **Verificado por el autor:** **Pendiente de ejecución por el autor.**
+- ☐ OK  ☐ KO  Notas: ______
+
+#### PM-AQ02 · Presupuesto: estados, errores, borrado y mapa
+- **Valida:** spec 14j §1, §4, §6. **Pasos:** 1. Abre el paso 4 sin origen ni destino (estado con ilustración y enlace a «Datos de la mudanza»), sin inventario (NO_INVENTORY), la primera vez y con 429 (cuenta atrás). 2. Edita ayudantes y distancia, valores no válidos incluidos (error por campo y foco al primero). 3. Borra los datos (cancela y confirma). 4. Pulsa «Editar datos», cambia algo y vuelve con «Guardar». 5. Con la clave de mapas configurada, muestra el mapa de empresas cercanas y cambia a alquiler de furgonetas. 6. Recorre todo con teclado y lector de pantalla.
+- **Esperado:** cada estado muestra su texto actual con icono y no solo color; el botón de calcular queda deshabilitado con «Espera N s» durante el 429; tras borrar vuelve el formulario por defecto y se conserva «Datos de la mudanza»; «Editar datos» vuelve al presupuesto (`next` seguro); el iframe del mapa conserva su título, carga diferida y sin violaciones de CSP en consola; los importes se leen de forma natural («de X € a Y €») y «Elegido» se anuncia.
+- **Verificado por el autor:** **Pendiente de ejecución por el autor.**
+- ☐ OK  ☐ KO  Notas: ______
+
+#### PM-AQ03 · Presupuesto en tablet y móvil
+- **Valida:** spec 14j §5. **Pasos:** 1. A 768, 390 y 360 px abre el paso 4 con resultado y con un escenario elegido; prueba el zoom al 200 %. 2. Baja hasta el final con la navegación inferior y el lanzador del asistente.
+- **Esperado:** una columna; origen y destino apilados con la flecha girada; «Guardar y calcular presupuesto» y «Borrar los datos del presupuesto» a ancho completo, uno bajo otro; escenarios en una columna (a 768 px en dos) con el desglose sin scroll horizontal; botón de elegir a ancho completo; «Empresas cercanas» con la ilustración reducida y los botones a ancho completo; nada tapado.
+- **Verificado por el autor:** **Pendiente de ejecución por el autor.**
+- ☐ OK  ☐ KO  Notas: ______
+
 ## 5. Registro de resultados y hallazgos
 
 ### 5.1 Plantilla de registro (copia esta tabla en tu informe)
@@ -2649,6 +2667,16 @@ la entrada del CA-15.
 | AC-17 logs sin municipios, plantas ni importes | Auto (pytest) |
 | AC-18 calibración con presupuestos reales (≥ 70 %) | PM-AA10 (**pendiente del autor**) |
 | AC-19 cobertura y CI sin llamadas externas | Auto (`make lint`, `make test`, `make web-test`) |
+
+### Spec 14j — Presupuesto (paso 4)
+
+| Criterio | Casos / cobertura |
+|---|---|
+| La pantalla coincide con la imagen objetivo (composición, ancho fluido, tarjetas de origen/destino y formulario, escenarios con desglose y elección, empresas cercanas) | PM-AQ01; Auto (e2e `budget-redesign.spec`) |
+| Comportamiento, textos y nombres accesibles conservados; sin textos nuevos | PM-AQ02; Auto (vitest `budget.test`, `providers-map-card.test`) |
+| Móvil y tablet sin scroll horizontal (el desglose ya no es una tabla) y sin elementos tapados | PM-AQ03; Auto (e2e `budget-redesign.spec`) |
+| Importes, cálculo y peticiones idénticos a los de antes (medido en `main`) | Auto (e2e `budget-redesign.spec`, `profile.spec`) |
+| Sin `style=""`, sin `data:`, CSP limpia en `make pro` | Auto (e2e `pro.spec`) |
 
 ### Spec 14i — Cajas y materiales (paso 3)
 

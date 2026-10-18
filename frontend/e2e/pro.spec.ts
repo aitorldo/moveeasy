@@ -302,6 +302,56 @@ test.describe("producción (CA-13)", () => {
     expect(violations).toEqual([]);
   });
 
+  test("Presupuesto bajo la CSP: la ilustración de la ruta y los iconos salen de 'self' y las tarjetas de escenario se pintan (API simulada, spec 14j)", async ({ page }) => {
+    const id = "11111111-1111-4111-8111-111111111111";
+    const json = (route: import("@playwright/test").Route, body: unknown, status = 200) =>
+      route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
+    const madrid = { ine_code: "28079", name: "Madrid", province_name: "Madrid", autonomous_community: "Comunidad de Madrid" };
+    const place = { municipality: madrid, floor: 3, elevator: "no" };
+    const scenario = (sid: string) => ({
+      id: sid, available: true, reason: null, total: { min: 90000, typical: 99000, max: 120000 },
+      breakdown: [{ key: "base", label: "Transporte", typical: 50000, min: 45000, max: 60000 }],
+      assumptions: [{ key: "a", text: "No incluye seguro adicional." }], main_driver: "base", rounding_note: false,
+    });
+    await page.route("**/api/v1/**", (route) => {
+      const { pathname } = new URL(route.request().url());
+      if (pathname.endsWith("/auth/refresh")) return json(route, { access_token: "t", token_type: "bearer", expires_in: 900 });
+      if (pathname.endsWith("/users/me")) return json(route, { id: "u1", email: "ana@example.com", created_at: "2026-10-01T10:00:00Z", analysis_quota: { limit: 20, used: 3, resets_at: "2026-10-04T00:00:00Z" } });
+      if (pathname.endsWith("/api/v1/moves")) return json(route, [{ id, name: "Piso Madrid", move_date: null, created_at: "2026-09-01T10:00:00Z", updated_at: "2026-09-02T10:00:00Z" }]);
+      if (pathname.endsWith(`/api/v1/moves/${id}`)) return json(route, { id, name: "Piso Madrid", move_date: null, rooms: [], total_volume_m3: "0", pending_review: 0 });
+      if (pathname.endsWith("/profile")) return json(route, { move_id: id, move_date: null, origin: place, destination: place, municipality_changed: false, moving_mode: null, effective_moving_mode: null, chosen_scenario: "diy", updated_at: "2026-10-01T10:00:00Z" });
+      if (pathname.endsWith("/budget/inputs")) return json(route, { origin_municipality: "28079", destination_municipality: "28079", origin: madrid, destination: madrid, origin_floor: 3, destination_floor: 3, origin_elevator: "no", destination_elevator: "no", distance_km_override: null, needs_disassembly_assembly: false, diy_helpers: 0, diy_helpers_paid: false, created_at: "2026-10-01T10:00:00Z", updated_at: "2026-10-01T10:00:00Z" });
+      if (pathname.endsWith("/budget")) {
+        return json(route, {
+          tariff_version: 1, tariff_collected_from: "2026-09-01", tariff_collected_to: "2026-09-20", stale: false,
+          context: { volume_m3: { min: "18.00", typical: "20.00", max: "22.00" }, quantities: {}, fragile_boxes: 0, distance: { km_used: 10, source: "estimated", band: "b100" }, price_zone: "28" },
+          scenarios: [scenario("company_full"), scenario("company_transport"), scenario("diy")], warnings: [], unpriced_materials: [],
+          disclaimer: "Estimación orientativa y no vinculante.", geo_attribution: null,
+        });
+      }
+      if (pathname.endsWith("/planner")) return json(route, { error: { code: "PLANNER_NOT_FOUND", message: "x" } }, 404);
+      return json(route, { error: { code: "NOT_FOUND", message: "x" } }, 404);
+    });
+    const violations: string[] = [];
+    const external: string[] = [];
+    const origin = new URL(process.env.E2E_PRO_URL ?? "http://localhost:3001").origin;
+    page.on("console", (m) => {
+      if (/Content Security Policy|Refused to/i.test(m.text())) violations.push(m.text());
+    });
+    page.on("request", (r) => {
+      if (!r.url().startsWith(origin) && !r.url().startsWith("blob:")) external.push(r.url());
+    });
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto(`/moves/${id}/budget`);
+    await expect(page.getByRole("heading", { level: 2, name: "Resultado del presupuesto" })).toBeVisible();
+    await expect(page.getByText("Elegido", { exact: true })).toBeVisible();
+    const route = await page.locator("img[src$='route.svg']").evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0);
+    expect(route).toBe(true);
+    await page.waitForTimeout(500);
+    expect(external).toEqual([]);
+    expect(violations).toEqual([]);
+  });
+
   test("login y cookie de refresh en pro (Secure, HttpOnly, Lax, Path)", async ({ page, context, request }) => {
     const email = `pro-${Date.now().toString(36)}@example.com`;
     const password = "una-contraseña-larga-123";

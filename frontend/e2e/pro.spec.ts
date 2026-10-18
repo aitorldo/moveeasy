@@ -81,7 +81,7 @@ test.describe("producción (CA-13)", () => {
 
   test("assets visuales: todos los ficheros de public/images responden 200 del mismo origen (spec 14b)", async ({ request, baseURL }) => {
     const urls = publicImageUrls();
-    expect(urls.length).toBeGreaterThan(40);
+    expect(urls.length).toBeGreaterThan(30); // 14m: tras retirar los renders sin uso quedan 35 ficheros (antes > 40)
     for (const url of urls) {
       const response = await request.get(url);
       expect(response.status(), url).toBe(200);

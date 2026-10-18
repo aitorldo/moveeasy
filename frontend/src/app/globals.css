@@ -135,7 +135,7 @@ body {
 /* Sobre superficies oscuras el foco es blanco */
 [data-surface="dark"] :focus-visible,
 [data-surface="dark"]:focus-visible {
-  outline-color: #ffffff;
+  outline-color: var(--color-surface);
 }
 
 @media (prefers-reduced-motion: reduce) {

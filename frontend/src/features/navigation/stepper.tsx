@@ -24,8 +24,8 @@ export function statusText(state: StepState): string {
 
 const TONES: Record<StepState["status"], string> = {
   current: "border-blue-800 bg-blue-50 text-slate-900",
-  completed: "border-green-800 bg-white text-slate-900",
-  warning: "border-amber-800 bg-amber-50 text-slate-900",
+  completed: "border-ok bg-white text-slate-900",
+  warning: "border-warn bg-warn-soft text-slate-900",
   pending: "border-slate-500 bg-white text-slate-900",
 };
 

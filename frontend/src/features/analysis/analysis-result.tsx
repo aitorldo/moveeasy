@@ -16,7 +16,7 @@ export function AnalysisResult({ analysis }: { analysis: RoomAnalysis }) {
         {analysis.items.length === 1 ? "tipo de objeto" : "tipos de objeto"}
       </p>
       {analysis.warnings.length > 0 ? (
-        <ul className="list-disc space-y-1 pl-5 text-sm text-amber-900">
+        <ul className="list-disc space-y-1 pl-5 text-sm text-warn">
           {analysis.warnings.map((w) => (
             <li key={w}>Aviso: {warningMessage(w)}</li>
           ))}

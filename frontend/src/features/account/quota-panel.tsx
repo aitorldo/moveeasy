@@ -46,7 +46,7 @@ export function QuotaPanel({ quota }: { quota: Quota }) {
         aria-label="Análisis usados hoy"
         max={Math.max(1, quota.limit)}
         value={Math.min(quota.used, quota.limit)}
-        className={`h-2 w-full ${left > 0 ? "accent-blue-800" : "accent-red-800"}`}
+        className={`h-2 w-full ${left > 0 ? "accent-blue-800" : "accent-danger"}`}
       />
       <p className="text-sm text-slate-700">Se renueva el {formatReset(quota.resets_at)}.</p>
     </section>

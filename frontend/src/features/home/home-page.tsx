@@ -87,7 +87,7 @@ function ListError({ onRetry }: { onRetry: () => void }) {
       <h2 id="error-titulo" className="text-xl font-bold">
         Tus mudanzas
       </h2>
-      <p role="alert" className="font-medium text-red-800">
+      <p role="alert" className="font-medium text-danger">
         No se han podido cargar tus mudanzas. Comprueba tu conexión e inténtalo de nuevo.
       </p>
       <div className="flex flex-wrap items-center gap-3">

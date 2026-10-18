@@ -43,7 +43,7 @@ export function RegisterScreen() {
   if (state.kind === "error") {
     return (
       <div role="alert" className="space-y-3">
-        <p className="text-sm font-medium text-red-800">
+        <p className="text-sm font-medium text-danger">
           No hemos podido comprobar si el registro está disponible. Revisa tu conexión e inténtalo de nuevo.
         </p>
         <button

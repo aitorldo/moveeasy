@@ -66,6 +66,16 @@ describe("guardia de la paleta (spec 14m §6)", () => {
     expect(found).toEqual([]);
   });
 
+  it("ningún glifo Unicode decorativo (●, ○, ✔, ⚠, 👍, 👎, ⏰, 🗓…) en los componentes: van iconos SVG o puntos CSS", () => {
+    const GLYPHS = /[●○✔✓⚠⏰🗓👍👎★☆]/u;
+    const found = FILES.filter((f) => f.endsWith(".tsx") || f.endsWith(".ts")).flatMap((file) =>
+      readFileSync(file, "utf8")
+        .split("\n")
+        .flatMap((line, i) => (!/^\s*(\*|\/\/|\/\*)/.test(line) && GLYPHS.test(line) ? [`${rel(file)}:${i + 1}: ${line.trim().slice(0, 100)}`] : [])),
+    );
+    expect(found).toEqual([]);
+  });
+
   it("el detector funciona: reconoce una clase cruda y un hex", () => {
     expect(RAW_CLASS.test('className="text-red-800 font-bold"')).toBe(true);
     expect(RAW_CLASS.test('className="hover:bg-amber-50"')).toBe(true);

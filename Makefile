@@ -8,7 +8,7 @@ SHELL := /bin/bash
 .SHELLFLAGS := -eu -o pipefail -c
 
 .DEFAULT_GOAL := help
-.PHONY: help dev pro pro-supabase migrate-supabase db-check-supabase ingest ingest-supabase eval-assistant no-ingest-in-pro check-env-supabase seed-demo set-quota create-user create-user-pro no-create-user-in-pro web-lint web-test e2e api-types catalog-types down logs test lint clean deploy check-docker check-env check-env-pro dev-env no-seed-in-pro no-set-quota-in-pro
+.PHONY: help dev pro pro-supabase migrate-supabase db-check-supabase ingest ingest-supabase eval-assistant no-ingest-in-pro check-env-supabase seed-demo set-quota create-user create-user-pro no-create-user-in-pro web-lint web-test e2e api-types catalog-types down logs test lint clean deploy gcp-deploy check-docker check-env check-env-pro dev-env no-seed-in-pro no-set-quota-in-pro
 
 DOCKER ?= docker
 ENV    ?=
@@ -181,8 +181,16 @@ clean: check-docker check-env ## Borra el volumen de Postgres y .env.dev (dev). 
 	if [ "$$env" = dev ]; then rm -f .env.dev; fi; \
 	echo "Hecho."
 
-deploy: ## (Fase B) Despliegue a Cloud Run: aún no disponible
-	@echo "make deploy aún no está disponible: es la Fase B (tras la spec 03). Además, no se despliega a Cloud Run hasta que la autenticación y el rate limiting cubran los endpoints de análisis (RN-15). Ver specs/deployment.md §2.1."; exit 1
+deploy: ## (Fase B) No se usa: el despliegue manual es `make gcp-deploy`
+	@echo "make deploy no se usa en la Fase B: el despliegue manual es 'make gcp-deploy' (spec 05b) y el automático lo hace el workflow deploy.yml. La puerta de despliegue sigue vigente: no se despliega a Cloud Run sin autenticación y rate limiting en los endpoints de análisis (RN-15). Ver specs/deployment.md §2.1."; exit 1
+
+# Fallback manual del pipeline (spec 05b CL-07, D-23): mismo flujo que deploy.yml con TU usuario de gcloud y
+# sin variables de GitHub. Exige git limpio, ejecuta make lint y make test, etiqueta con el SHA corto y
+# despliega por digest (migración, sin tráfico, smoke, promoción). La URL de la API sale de `gcloud`.
+# El primer despliegue (servicios aún inexistentes) es scripts/gcp/first-deploy.sh.
+GCP_REGION ?= europe-southwest1
+gcp-deploy: ## (Fase B) Despliegue manual a Cloud Run (lint, tests, build, migración, smoke y promoción). PROJECT_ID=... GCP_REGION=...
+	@REGION="$(GCP_REGION)" bash scripts/gcp/local-deploy.sh
 
 # --- Ayudas internas ------------------------------------------------------------------------------
 check-docker:

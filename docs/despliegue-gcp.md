@@ -143,3 +143,18 @@ Por qué 2 GiB: medido en local, una foto de 40 Mpx (el máximo de `MAX_IMAGE_PI
 2. **Usuario de BD (D-20).** La app se conecta con el usuario del pooler (`postgres.<ref>`), que tiene `BYPASSRLS`. RLS está activo (migración 0004) y protege frente a la API de datos de Supabase (`anon`/`authenticated`), pero **no frente a un fallo de la aplicación** (una inyección SQL vería todos los datos). Los roles `moveeasy_app` y `moveeasy_migrator` de la spec 05 quedan aplazados.
 3. **Rate limiting en memoria por instancia:** con `max-instances=2`, el límite efectivo puede duplicarse.
 4. **Presupuesto con datos de prueba (D-17).** Ver `BUDGET_ALLOW_SYNTHETIC`.
+
+## 7. Pipeline y scripts (fase 2)
+
+| Pieza | Para qué |
+|---|---|
+| `.github/workflows/deploy.yml` | Push a `main` → CI completo (`workflow_call`) → `build` (API y web en paralelo, etiqueta = SHA corto) → `deploy` (`environment: production`, concurrencia `deploy-production`). Solo corre si existe `vars.GCP_WIF_PROVIDER`. Autenticación por Workload Identity Federation; acciones fijadas por SHA. |
+| `scripts/gcp/deploy.sh` | El flujo de RN-03, compartido por el workflow y `make gcp-deploy`. |
+| `scripts/gcp/smoke.sh` | Smoke no destructivo (RN-04). `api\|web <url> [--quick]`. |
+| `scripts/gcp/rollback.sh` | `moveeasy-api\|moveeasy-web [revisión] [--yes]`: 100 % del tráfico a la revisión anterior y tiempo empleado (RN-08). |
+| `scripts/gcp/first-deploy.sh` | Primer despliegue, idempotente: imprime cada comando `gcloud`, pide confirmación antes de los que modifican algo y crea los servicios con `--allow-unauthenticated`. |
+| `make gcp-deploy` | Fallback manual (agotados los minutos de Actions): `PROJECT_ID=… GCP_REGION=… make gcp-deploy`. Exige `git status` limpio, ejecuta `make lint` y `make test`, etiqueta con el SHA corto y obtiene la URL de la API con `gcloud run services describe`. No lee ninguna variable de GitHub. |
+
+Variables de GitHub que usa el workflow: `GCP_PROJECT_ID`, `GCP_REGION`, `GCP_WIF_PROVIDER` y `GCP_DEPLOY_SA`. Los scripts no las leen: el workflow las convierte en `PROJECT_ID` y `REGION`.
+
+**Rollback:** `bash scripts/gcp/rollback.sh moveeasy-api` (o `moveeasy-web`). Una migración no se deshace; las migraciones deben ser siempre compatibles hacia atrás (expandir/contraer).

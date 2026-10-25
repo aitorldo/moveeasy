@@ -33,6 +33,7 @@ PUBLIC_TARGETS = [
     "lint",
     "clean",
     "deploy",
+    "gcp-deploy",
 ]
 
 pytestmark = pytest.mark.skipif(shutil.which("make") is None, reason="make no está instalado")
@@ -554,11 +555,25 @@ def test_lint_runs_ruff_format_import_linter_and_mypy_in_the_container(project):
     assert "&&" in call  # falla al primer error
 
 
-def test_deploy_is_not_available_yet_and_fails_clearly(project):
+def test_deploy_is_not_used_and_points_to_gcp_deploy(project):
     result = project.make("deploy")
     out = result.stdout + result.stderr
     assert result.returncode != 0
-    assert "Fase B" in out and "specs/deployment.md" in out
+    assert "Fase B" in out and "specs/deployment.md" in out and "make gcp-deploy" in out
+    assert project.calls() == []
+
+
+def test_gcp_deploy_runs_the_local_script_with_the_region_and_nothing_from_github(project):
+    """Spec 05b D-23: el fallback manual no lee variables de GitHub ni toca docker por su cuenta."""
+    dry = project.make("-n", "gcp-deploy")
+    assert dry.returncode == 0
+    assert "scripts/gcp/local-deploy.sh" in dry.stdout
+    assert 'REGION="europe-southwest1"' in dry.stdout
+    override = project.make("-n", "gcp-deploy", "GCP_REGION=europe-west1")
+    assert 'REGION="europe-west1"' in override.stdout
+    text = (ROOT / "Makefile").read_text("utf-8")
+    recipe = text.split("\ngcp-deploy:", 1)[1].split("\n\n", 1)[0]
+    assert "GITHUB" not in recipe.upper() and "API_URL" not in recipe
     assert project.calls() == []
 
 

@@ -94,3 +94,32 @@ def test_dockerignore_never_re_includes_env_files():
 def test_dependabot_watches_npm_and_the_frontend_dockerfile():
     assert re.search(r"package-ecosystem: npm\s+directory: \"/frontend\"", DEPENDABOT)
     assert re.search(r"package-ecosystem: docker\s+directory: \"/frontend\"", DEPENDABOT)
+
+
+# --- La URL de la API es de ejecución, no de build (spec 05b D-08, CA-22) -------------------------
+
+HANDLER = (ROOT / "frontend" / "src" / "lib" / "proxy" / "handler.ts").read_text("utf-8")
+
+
+def test_api_url_is_not_a_build_arg_so_one_image_serves_any_api():
+    args = set(re.findall(r"(?m)^ARG (\w+)", DOCKERFILE))
+    assert args == {
+        "NODE_IMAGE",
+        "NEXT_PUBLIC_ENABLE_DIAGNOSTICS",
+        "NEXT_PUBLIC_GOOGLE_MAPS_EMBED_KEY",
+    }
+    assert "API_INTERNAL_URL" not in DOCKERFILE  # tampoco como ENV fijo en la imagen
+
+
+def test_proxy_reads_the_api_url_on_every_request_not_at_module_load():
+    start = HANDLER.index("export function proxyConfig")
+    assert HANDLER.index("process.env.API_INTERNAL_URL") > start  # dentro de la función
+    assert "const API" not in HANDLER[:start] and "process.env" not in HANDLER[:start]
+
+
+def test_web_smoke_proves_the_image_reads_the_api_url_at_runtime():
+    smoke = (ROOT / "scripts" / "web_smoke.sh").read_text("utf-8")
+    assert smoke.count("API_INTERNAL_URL=") >= 2  # API caída + la comprobación con APIs de prueba
+    assert len(re.findall(r"(?m)^check_runtime_url [ab] ", smoke)) == 2  # dos APIs distintas
+    assert "x-stub" in smoke.lower()  # cada API de prueba se identifica con su cabecera
+    assert "strict-transport-security" in smoke.lower()  # CA-21 sobre la imagen real

@@ -54,4 +54,7 @@ COPY --chmod=a+rX data ./data
 USER 10001
 EXPOSE 8080
 # Cloud Run inyecta PORT; `exec` hace que uvicorn reciba SIGTERM. APP_ENV la pone quien ejecuta.
-CMD ["sh", "-c", "exec uvicorn moveeasy.main:app --host 0.0.0.0 --port ${PORT:-8080}"]
+# --no-proxy-headers: la IP del cliente la resuelve la propia aplicación (`resolve_client_ip`, spec 05b
+# RN-07/RN-11). Sin él, una variable FORWARDED_ALLOW_IPS permitiría a uvicorn sustituir la IP por la
+# primera entrada de X-Forwarded-For, que la escribe el cliente.
+CMD ["sh", "-c", "exec uvicorn moveeasy.main:app --host 0.0.0.0 --port ${PORT:-8080} --no-proxy-headers"]

@@ -12,6 +12,19 @@ export const SECURITY_HEADERS = [
   { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
 ] as const;
 
+/**
+ * HSTS (spec 05b RN-14): solo en producción. En dev se sirve por http://localhost (o un túnel de
+ * pruebas) y fijar HSTS ahí no aporta nada y puede dejar el navegador forzando https en ese host.
+ */
+export const HSTS_HEADER = {
+  key: "Strict-Transport-Security",
+  value: "max-age=31536000; includeSubDomains",
+} as const;
+
+export function securityHeaders(production: boolean) {
+  return production ? [...SECURITY_HEADERS, HSTS_HEADER] : [...SECURITY_HEADERS];
+}
+
 export function generateNonce(): string {
   const bytes = crypto.getRandomValues(new Uint8Array(16)); // 128 bits
   return btoa(String.fromCharCode(...bytes));

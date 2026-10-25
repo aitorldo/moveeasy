@@ -4,6 +4,7 @@ from decimal import Decimal
 from functools import lru_cache
 from pathlib import Path
 from typing import Annotated, Literal
+from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from limits import parse as parse_rate_limit
@@ -30,6 +31,8 @@ _ORIGIN = re.compile(
 
 
 _HOSTNAME = re.compile(r"[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?")
+# Único caso en que un origen http:// es válido en pro: `make pro` en local (spec 05b RN-13).
+_LOOPBACK_HOSTS = frozenset({"localhost", "127.0.0.1", "::1"})
 
 MIN_JWT_SECRET_BYTES = 32
 DEV_DAILY_QUOTA_PER_USER = 20
@@ -378,6 +381,22 @@ class Settings(BaseSettings):
         missing = [name for name, ok in present.items() if not ok]
         if missing:
             raise ValueError("con APP_ENV=pro son obligatorias: " + ", ".join(missing))
+        return self
+
+    @model_validator(mode="after")
+    def _pro_origins_are_https(self) -> "Settings":
+        """Spec 05b RN-13: en pro, los orígenes son https:// (salvo loopback para `make pro`).
+
+        El mensaje nombra la variable y la regla, nunca el valor.
+        """
+        if self.app_env == "pro":
+            for origin in self.allowed_origins:
+                parts = urlsplit(origin)
+                if parts.scheme != "https" and (parts.hostname or "") not in _LOOPBACK_HOSTS:
+                    raise ValueError(
+                        "con APP_ENV=pro, ALLOWED_ORIGINS solo admite orígenes https:// "
+                        "(http:// solo para localhost, 127.0.0.1 o [::1])"
+                    )
         return self
 
     @model_validator(mode="after")

@@ -184,6 +184,49 @@ def test_valid_origins_are_accepted(monkeypatch, value, expected):
     assert make().allowed_origins == expected
 
 
+# --- Orígenes HTTPS en pro (spec 05b RN-13, CA-20) ----------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        "http://app.example.com",
+        "http://app.example.com:8080",
+        "https://ok.example.com,http://bad.example.com",  # basta uno inseguro
+        "http://localhost.evil.example",  # el nombre debe ser exactamente localhost
+        "http://127.0.0.1.evil.example",
+        "http://10.0.0.5:3000",  # IP privada: tampoco es loopback
+    ],
+)
+def test_ca20_pro_rejects_non_https_origins_that_are_not_loopback(monkeypatch, value):
+    set_pro_env(monkeypatch, ALLOWED_ORIGINS=value)
+    with pytest.raises(ValidationError, match="ALLOWED_ORIGINS"):
+        make()
+
+
+@pytest.mark.parametrize(
+    "value",
+    ["http://localhost:3001", "http://127.0.0.1:3001", "http://[::1]:3001", "http://localhost"],
+)
+def test_ca20_pro_still_accepts_loopback_over_http_for_make_pro(monkeypatch, value):
+    set_pro_env(monkeypatch, ALLOWED_ORIGINS=value)
+    assert make().allowed_origins == [value]
+
+
+def test_ca20_dev_keeps_accepting_http_origins(monkeypatch):
+    set_pro_env(monkeypatch, APP_ENV="dev", ALLOWED_ORIGINS="http://dev.example.com")
+    assert make().allowed_origins == ["http://dev.example.com"]
+
+
+def test_ca20_the_https_error_names_the_variable_and_never_echoes_the_value(monkeypatch):
+    set_pro_env(monkeypatch, ALLOWED_ORIGINS="http://secret-host.example.com")
+    with pytest.raises(ValidationError) as excinfo:
+        make()
+    message = str(excinfo.value)
+    assert "ALLOWED_ORIGINS" in message and "https://" in message
+    assert "secret-host" not in message
+
+
 def test_a2_pro_with_wildcard_origin_fails(monkeypatch):
     set_pro_env(monkeypatch, ALLOWED_ORIGINS="*")
     with pytest.raises(ValidationError, match="ALLOWED_ORIGINS"):

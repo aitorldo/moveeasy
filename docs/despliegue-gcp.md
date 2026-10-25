@@ -1,6 +1,6 @@
 # Despliegue en GCP (Fase B): inventario de configuración
 
-> **Estado:** fase 1 de la spec [05b](../specs/05b-despliegue-gcp-fase-b.md). Este documento contiene solo el **inventario de variables**. La arquitectura, las URLs reales, el rollback y el runbook se añaden tras el primer despliegue. La revisión técnica (contradicciones entre specs, pool, Dockerfile, memoria) está en [despliegue-gcp-revision-fase1.md](despliegue-gcp-revision-fase1.md).
+> **Estado:** fase 1 de la spec [05b v0.2](../specs/05b-despliegue-gcp-fase-b.md) (decisiones D-13 a D-24 aplicadas). Este documento contiene solo el **inventario de variables**. La arquitectura, las URLs reales, el rollback y el runbook se añaden tras el primer despliegue. La revisión técnica (contradicciones entre specs, pool, Dockerfile, memoria) está en [despliegue-gcp-revision-fase1.md](despliegue-gcp-revision-fase1.md).
 >
 > Los nombres salen de `src/moveeasy/infrastructure/config/settings.py` (backend) y de `process.env` en `frontend/` (frontend). El nombre de la variable es el campo en mayúsculas. Ninguna variable lleva valores reales en este documento.
 
@@ -26,20 +26,30 @@
 | Variable | Pro | Spec | Por defecto | Notas |
 |---|---|---|---|---|
 | `APP_ENV` | obligatoria | 00, 05a | — (sin valor por defecto) | `pro`. En pro `/docs`, `/redoc` y `/openapi.json` no existen. |
-| `ALLOWED_ORIGINS` | obligatoria | 00 | — | URL pública de la web (`https://…run.app`), separadas por comas. Sin `*`, sin ruta. |
-| `ANALYSIS_DAILY_QUOTA_PER_USER` | obligatoria | 03b | dev: 20 | Cuota diaria de análisis por usuario sin override. `0` = modo emergencia. |
-| `ANALYSIS_GLOBAL_DAILY_CAP` | obligatoria | 03b | dev: 10000 | Tope global diario de análisis. |
-| `ASSISTANT_GLOBAL_DAILY_CAP` | obligatoria | 07a (RN-18/RN-20) | dev: 200 | Tope global diario de mensajes del chat. **Falta en la lista de variables de la 05b §5** y sin ella la API no arranca. |
-| `TRUSTED_PROXY_HOPS` | fijar | 01, 03 (RN-10), 04 | 0 | Saltos de proxy de confianza para el rate limiter. **No es 1 en la nube**: ver revisión §4. Valor a calibrar empíricamente. |
-| `REGISTRATION_MODE` | fijar | 03c | `closed` | `closed` / `open` / otros. Fail-closed si falta; un valor inválido impide arrancar. |
-| `DB_POOL_SIZE` | fijar | 07a §8.1 | 3 | Ver revisión §3 (propuesta: 2). |
-| `DB_MAX_OVERFLOW` | fijar | 07a §8.1 | 2 | Ver revisión §3 (propuesta: 1). |
-| `APP_VERSION` | fijar | 00 | `0.1.0` | Conviene fijarla al SHA corto desplegado (aparece en la salud y los logs). |
-| `BUDGET_ALLOW_SYNTHETIC` | fijar | 11 | `false` | El tarifario y el catálogo de municipios del repo son **ficticios** (`synthetic: true`). Con `false` el presupuesto queda no disponible en pro. Decisión pendiente [A] (revisión §2). |
+| `ALLOWED_ORIGINS` | obligatoria | 00, 05b RN-13 | — | URL pública de la web (`https://…run.app`), separadas por comas. Sin `*`, sin ruta. **En pro solo `https://`** (salvo `localhost`, `127.0.0.1`, `[::1]`): si no, la API no arranca. |
+| `ANALYSIS_DAILY_QUOTA_PER_USER` | obligatoria | 03b | dev: 20 | Cuota diaria de análisis por usuario sin override. `0` = modo emergencia. **Pro: 5** (§1.5). |
+| `ANALYSIS_GLOBAL_DAILY_CAP` | obligatoria | 03b | dev: 10000 | Tope global diario de análisis. **Pro: 40** (§1.5). |
+| `ASSISTANT_GLOBAL_DAILY_CAP` | obligatoria | 07a (RN-18/RN-20) | dev: 200 | Tope global diario de mensajes del chat. Era la que faltaba en la lista de la 05b v0.1; sin ella la API no arranca. **Pro: 100** (§1.5). |
+| `TRUSTED_PROXY_HOPS` | fijar | 01, 03 (RN-10), 05b RN-07 | 0 | Saltos de proxy de confianza para el rate limiter. **No es 1 en la nube**: valor **provisional 3** (navegador → GFE → web → GFE → API), a calibrar enviando un `X-Forwarded-For` falso por la web. Limitación aceptada: ver §5. |
+| `REGISTRATION_MODE` | fijar | 03c | `closed` | **Pro: `closed`** al inicio. Fail-closed si falta; un valor inválido impide arrancar. |
+| `DB_POOL_SIZE` | fijar | 07a §8.1, 05b D-15 | 3 | **Pro: 2.** |
+| `DB_MAX_OVERFLOW` | fijar | 07a §8.1, 05b D-15 | 2 | **Pro: 1.** Con 2 + 1 por instancia y hasta 4 instancias solapadas: 4 × 3 + 3 de reserva = 15. |
+| `APP_VERSION` | fijar | 00 | `0.1.0` | Se fija al SHA corto desplegado (aparece en la salud y los logs). |
+| `BUDGET_ALLOW_SYNTHETIC` | fijar | 11, 05b D-17 | `false` | **Pro: `true`.** El tarifario y el catálogo de municipios del repo son **ficticios** (`synthetic: true`); con `false` el presupuesto quedaría no disponible. Con `true` la pantalla avisa «Datos de prueba: los importes NO son reales.» y el README lo advierte. Quitar al aportar datos reales. |
 | `CAPTCHA_PROVIDER` | opcional | 03c | `disabled` | `turnstile` solo al abrir el registro. |
 | `CAPTCHA_SITE_KEY` | si turnstile | 03c | — | Pública (se sirve en `/config/public`). No es un secreto. |
 | `CAPTCHA_ALLOWED_HOSTNAMES` | si turnstile | 03c | vacío | Hostname de la web (sin esquema ni puerto). Vacío = sin comprobación. |
 | `LOG_LEVEL` | opcional | 00 | pro: `INFO` | |
+
+### 1.2 bis Valores propuestos de cuota en pro (D-21, a calibrar)
+
+| Variable | Valor | Por qué |
+|---|---|---|
+| `ANALYSIS_DAILY_QUOTA_PER_USER` | 5 | Basta para evaluar el flujo (foto → propuesta) varias veces al día. |
+| `ANALYSIS_GLOBAL_DAILY_CAP` | 40 | Cubre unos 8 usuarios sin override agotando la cuota. |
+| `ASSISTANT_GLOBAL_DAILY_CAP` | **100** | Con `ASSISTANT_DAILY_MESSAGE_QUOTA=30` por usuario, cubre ~3 usuarios saturando la cuota o ~10 usos normales al día. Cada mensaje hace como mucho `ASSISTANT_AGENT_MAX_STEPS=4` llamadas al modelo de ≤ 800 tokens de salida (≤ 400 llamadas/día en el peor caso). |
+
+La cuenta del TFM y la de demostración llevan un *override* propio y **no consumen** el tope global. No he consultado los precios por token de Gemini: antes de abrir el registro hay que calcular el peor caso diario con el coste real medido en pruebas (spec 03b RN-12) y comprobar que cabe en la alerta de presupuesto. Interruptor de emergencia: poner las tres variables a `0` (spec 05b RN-15).
 
 ### 1.3 Variables con valor por defecto válido en pro (ajustes finos)
 
@@ -81,7 +91,7 @@ Sin secretos: la SA de este servicio no necesita acceso a Secret Manager.
 | Variable | Pro | Spec | Por defecto | Notas |
 |---|---|---|---|---|
 | `API_INTERNAL_URL` | **obligatoria** | 04 (RN-8) | `http://localhost:8000` | URL base **fija** de la API (`https://moveeasy-api-…run.app`). Se lee **en cada petición, en runtime**, no en el build. Si falta, el proxy apunta a `localhost` y responde con errores sin avisar. |
-| `WEB_TRUSTED_PROXY_HOPS` | fijar | 04 (RN-9) | 0 | Proxies de confianza delante de Next (en Cloud Run, el Google Front End). Ver revisión §4. |
+| `WEB_TRUSTED_PROXY_HOPS` | fijar | 04 (RN-9), 05b RN-07 | 0 | Proxies de confianza delante de Next (en Cloud Run, el Google Front End). **Pro: 1** (provisional, se calibra con `TRUSTED_PROXY_HOPS`). |
 | `PROXY_TIMEOUT_MS` | opcional | 04 | 120000 | Mayor que el timeout del proveedor de visión. Revisar frente al SSE del chat (revisión §6). |
 | `PORT` | la inyecta Cloud Run | 04 | 3001 (imagen) | Cloud Run sobrescribe el valor. |
 | `HOSTNAME` | en la imagen | 04 | `0.0.0.0` | |
@@ -97,7 +107,7 @@ Sin secretos: la SA de este servicio no necesita acceso a Secret Manager.
 
 `NEXT_PUBLIC_PHOTO_TARGET_LONG_SIDE_PX` y `NEXT_PUBLIC_PHOTO_JPEG_QUALITY` (spec 10, calibración) **no** son argumentos de la imagen de producción: en pro valen siempre 1600 px y 0,8. `WEB_ALLOWED_DEV_ORIGINS` es solo de dev.
 
-> **Discrepancia con la 05b:** la 05b §5 y D-08 dicen que la URL de la API entra al frontend como `build-arg`. En el código la URL es una variable de **ejecución** (`API_INTERNAL_URL`) y no hay ningún `ARG` para ella. Detalle en la revisión §2.
+> **Resuelto en la 05b v0.2 (D-08):** la URL de la API es una variable de **ejecución** (`API_INTERNAL_URL`). Lo comprueba un test de arquitectura y `scripts/web_smoke.sh` (la misma imagen, arrancada con dos APIs de prueba distintas, habla con cada una).
 
 ## 3. Variables de GitHub (no secretas) para el pipeline
 
@@ -113,3 +123,23 @@ Definidas en la 05b §5: `GCP_PROJECT_ID`, `GCP_REGION`, `GCP_WIF_PROVIDER`, `GC
 | `captcha-secret-key` | `CAPTCHA_SECRET_KEY` | `moveeasy-api` | solo al abrir el registro con Turnstile |
 
 Los nombres de la 05b (`gemini-api-key`, `database-url`, `jwt-secret`, `captcha-secret`) coinciden salvo `captcha-secret` → `captcha-secret-key` (se alinea con la variable). Se aplica [B].
+
+## 5. Recursos de Cloud Run
+
+| Servicio | SA | CPU | Memoria | Concurrencia | Timeout | Instancias |
+|---|---|---|---|---|---|---|
+| `moveeasy-api` | `sa-moveeasy-runtime` | 1 | **2 GiB** | **4** | 300 s | mín. 0 (1 en demo), **máx. 2** |
+| `moveeasy-web` | `sa-moveeasy-web` (sin roles) | 1 | 512 MiB | por defecto | por defecto | mín. 0 (1 en demo), máx. 2 |
+| Job `moveeasy-migrate` | `sa-moveeasy-runtime` (solo se monta `DATABASE_URL`) | 1 | 512 MiB | n/a | corto | n/a |
+
+Por qué 2 GiB: medido en local, una foto de 40 Mpx (el máximo de `MAX_IMAGE_PIXELS`, que **no se modifica**) lleva la API a ~870 MiB (207 MiB de base + ~670 MiB de pico del sanitizador); dos a la vez no caben en 1 GiB. El PDF de 200 etiquetas añade ~3 MiB y no necesita paquetes del sistema (las fuentes vienen dentro de `reportlab`).
+
+## 6. Limitaciones aceptadas y documentadas
+
+1. **IP del cliente (spec 05b D-13, RN-07, CA-15).** La API es pública. Un cliente que la llame directamente puede falsear su IP con `X-Forwarded-For`: los límites **por IP** (login por IP y por (email, IP), registro, refresh, análisis y escrituras) no son una barrera frente a un atacante deliberado. Siguen siendo efectivos: las cuotas por usuario y el tope global (03b), los límites por usuario tras autenticar, el coste de Argon2id y la política de contraseña.
+   - **El bloqueo de login no es por cuenta.** Se cuenta por `hash(email)|IP` y por `IP` (`routers/auth.py`, spec 03 RN-9). No existe un contador solo por email: con IPs rotadas se pueden probar contraseñas contra una cuenta sin que se bloquee, y cada intento fuerza un cálculo Argon2id.
+   - **Mejora opcional A:** API privada (`roles/run.invoker` solo para `sa-moveeasy-web`) con ID token en `X-Serverless-Authorization`. Eliminaría el acceso directo.
+   - **Mejora de bajo coste, sin decidir:** un tope de fallos por cuenta (independiente de la IP). Requiere enmendar la spec 03 RN-9 y permitiría a un atacante bloquear la cuenta de un tercero; por eso no se incluye sin tu decisión.
+2. **Usuario de BD (D-20).** La app se conecta con el usuario del pooler (`postgres.<ref>`), que tiene `BYPASSRLS`. RLS está activo (migración 0004) y protege frente a la API de datos de Supabase (`anon`/`authenticated`), pero **no frente a un fallo de la aplicación** (una inyección SQL vería todos los datos). Los roles `moveeasy_app` y `moveeasy_migrator` de la spec 05 quedan aplazados.
+3. **Rate limiting en memoria por instancia:** con `max-instances=2`, el límite efectivo puede duplicarse.
+4. **Presupuesto con datos de prueba (D-17).** Ver `BUDGET_ALLOW_SYNTHETIC`.

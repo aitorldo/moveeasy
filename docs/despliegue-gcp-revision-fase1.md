@@ -1,5 +1,18 @@
 # Revisión de la fase 1 del despliegue (spec 05b)
 
+> **Estado: decisiones tomadas (spec 05b v0.2).** El cuerpo de este documento es el análisis original; cada hallazgo [A] tiene su resolución en la tabla siguiente y en la spec (D-13 a D-24). Los ajustes [B] están aplicados en la spec y en `docs/despliegue-gcp.md`.
+
+| Hallazgo | Decisión | Spec |
+|---|---|---|
+| 1. IP del cliente | **Opción C**: limitación documentada; la opción A queda como mejora opcional. CA-15 pasa a «limitación documentada». **El bloqueo de login no es por cuenta** (ver §4.3 bis). | D-13, RN-07, CA-15 |
+| 2. Memoria | API a 2 GiB y concurrencia 4; `MAX_IMAGE_PIXELS` no se toca | D-14, RN-16 |
+| 3. Pool | `DB_POOL_SIZE=2`, `DB_MAX_OVERFLOW=1`, `max-instances=2` | D-15, RN-06 |
+| 4. SA | `sa-moveeasy-web` sin roles; `serviceAccountUser` de deploy sobre ella | D-02, D-16, CA-02 |
+| 5. Presupuesto | `BUDGET_ALLOW_SYNTHETIC=true` con aviso en la UI y en el README | D-17, CA-23 |
+| 6. HTTPS y HSTS | **Implementado** con tests: validación de orígenes al arrancar en pro y `Strict-Transport-Security` en la web de producción | D-18, RN-13, RN-14, CA-20, CA-21 |
+| 7. Cookie | `SameSite=Lax`; 05b y CA-11 corregidas | D-19, CA-11 |
+| 8. Roles de BD | Aplazados; documentado que RLS no protege con el usuario del pooler | D-20, R-13 |
+
 > Solo lectura del repo y mediciones locales. No se ha ejecutado ningún comando `gcloud` ni se ha tocado GCP, Supabase ni la configuración de GitHub.
 >
 > **Leyenda:** **[A]** = necesita tu aprobación (decisión, riesgo o cambio de comportamiento). **[B]** = ajuste mecánico (nombres, orden, texto) que aplicaré sin más.
@@ -107,6 +120,12 @@ Con `TRUSTED_PROXY_HOPS=1` el efecto es el inverso: todos los usuarios de la web
 
 Recomiendo **A** si se quiere un despliegue defendible en el TFM, o **C** con el riesgo escrito en el README si se prioriza llegar. En ambos casos no se despliega con `TRUSTED_PROXY_HOPS=1` ni con el valor por defecto.
 
+### 4.3 bis ¿El bloqueo de login es por cuenta?
+
+**No.** Comprobado en `interfaces/api/routers/auth.py`: el login consulta dos contadores de fallos, `login_email_throttle` con clave `hash(email)|IP` (`RATE_LIMIT_LOGIN`, 5 fallos / 15 min) y `login_ip_throttle` con clave `IP` (`RATE_LIMIT_LOGIN_IP`, 30 fallos / 15 min). **No hay un contador solo por cuenta.** Consecuencias:
+- Con una IP falseada (§4.3) o rotada, un atacante evade ambos contadores y puede probar contraseñas contra una cuenta sin bloqueo. Lo que lo frena es el coste de Argon2id (y que cada intento ocupa CPU de la instancia).
+- Un bloqueo por cuenta evitaría ese escenario, pero permitiría a un atacante bloquear la cuenta de otra persona. Es una decisión de producto que enmienda la spec 03 RN-9; no se ha implementado.
+
 ### 4.4 Flags de proxy del servidor (RN-11)
 
 - **Uvicorn:** no se usa `--proxy-headers`, `--forwarded-allow-ips` ni `FORWARDED_ALLOW_IPS`. El comportamiento por defecto de uvicorn solo reescribe la IP si el par es `127.0.0.1`, lo que en Cloud Run no ocurre. Poner `--forwarded-allow-ips='*'` sería un error: uvicorn sustituiría la IP del scope por la primera entrada del XFF (la escribe el cliente) **antes** de que la lógica de la app la evalúe. [B] Propongo añadir `--no-proxy-headers` al `CMD` para que ninguna variable de entorno pueda activarlo; no cambia el comportamiento actual.
@@ -155,16 +174,9 @@ Mediciones locales en este equipo (Python 3.11, Pillow 12.3, reportlab 5.0; pico
 
 Recomiendo **2 GiB + concurrencia 4** de inmediato (solo configuración) y dejar `draft()` como mejora posterior.
 
-## 7. Preguntas para ti antes de la fase 2
+## 7. Preguntas resueltas
 
-1. **Cadena de IP (§4.3):** ¿opción A (API privada con ID token), B (secreto compartido) o C (aceptar el riesgo y documentarlo)?
-2. **Memoria (§6):** ¿API a 2 GiB con concurrencia 4, o prefieres 1 GiB y bajar `MAX_IMAGE_PIXELS`?
-3. **Pool (§3):** ¿`DB_POOL_SIZE=2` y `DB_MAX_OVERFLOW=1`?
-4. **C-01:** ¿SA de runtime separada para la web (`sa-moveeasy-web`, sin roles)?
-5. **C-04:** ¿recupero RN-13 (https obligatorio en `ALLOWED_ORIGINS` de pro) y HSTS, con sus tests, en la fase 2?
-6. **Presupuesto (inventario):** ¿`BUDGET_ALLOW_SYNTHETIC=true` en la demo (la pantalla muestra «Datos de prueba») o se deja el presupuesto no disponible?
-7. **Cuenta demo para evaluadores (C-07):** ¿cuenta creada a mano con contraseña pública y cuota limitada, que figura en el README?
-8. **C-03 / C-05:** ¿confirmas `SameSite=Lax` y dejar los roles de BD como riesgo aceptado?
+Todas las preguntas de esta sección se resolvieron en la spec 05b v0.2 (ver la tabla del inicio). Quedan abiertas dos decisiones que **no** se han tomado y que no bloquean la fase 2: un tope de fallos de login **por cuenta** (§4.3 bis) y la mejora opcional A de la IP (API privada con ID token).
 
 ## 8. Riesgos OWASP de esta fase
 

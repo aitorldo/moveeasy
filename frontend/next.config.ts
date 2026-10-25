@@ -1,6 +1,6 @@
 import type { NextConfig } from "next";
 
-import { SECURITY_HEADERS } from "./src/lib/security/csp";
+import { securityHeaders } from "./src/lib/security/csp";
 
 // Solo dev: hosts desde los que se abre el servidor de desarrollo (túnel HTTPS para probar con el
 // móvil). Sin esto Next bloquea /_next/* de otros orígenes y la página se queda en «Cargando…».
@@ -17,7 +17,7 @@ const config: NextConfig = {
   reactStrictMode: true,
   productionBrowserSourceMaps: false, // sin source maps públicos en pro (RN-11)
   async headers() {
-    return [{ source: "/:path*", headers: [...SECURITY_HEADERS] }];
+    return [{ source: "/:path*", headers: securityHeaders(process.env.NODE_ENV === "production") }];
   },
 };
 

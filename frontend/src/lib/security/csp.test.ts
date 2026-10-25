@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { buildCsp, generateNonce, SECURITY_HEADERS } from "./csp";
+import { buildCsp, generateNonce, HSTS_HEADER, SECURITY_HEADERS, securityHeaders } from "./csp";
 
 const directives = (csp: string) =>
   Object.fromEntries(
@@ -109,5 +109,30 @@ describe("buildCsp en la pantalla del presupuesto (spec 11b §5)", () => {
 
   it("sin providersMap no hay frame-src", () => {
     expect(directives(buildCsp({ nonce: "abc123", dev: false }))["frame-src"]).toBeUndefined();
+  });
+});
+
+describe("HSTS (spec 05b RN-14, CA-21)", () => {
+  it("la cabecera es max-age de un año con includeSubDomains", () => {
+    expect(HSTS_HEADER).toEqual({
+      key: "Strict-Transport-Security",
+      value: "max-age=31536000; includeSubDomains",
+    });
+  });
+
+  it("producción la envía junto al resto de cabeceras de seguridad", () => {
+    const headers = securityHeaders(true);
+    expect(headers).toContainEqual(HSTS_HEADER);
+    for (const h of SECURITY_HEADERS) expect(headers).toContainEqual(h);
+  });
+
+  it("el servidor de desarrollo no la envía (no se fija HSTS sobre un túnel de pruebas)", () => {
+    const keys = securityHeaders(false).map((h) => h.key);
+    expect(keys).not.toContain("Strict-Transport-Security");
+    expect(keys.length).toBe(SECURITY_HEADERS.length);
+  });
+
+  it("las cabeceras estáticas base no la incluyen: solo se añade en producción", () => {
+    expect(SECURITY_HEADERS.map((h) => h.key)).not.toContain("Strict-Transport-Security");
   });
 });

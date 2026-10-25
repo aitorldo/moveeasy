@@ -97,6 +97,19 @@ def test_ports_runtime_8080_dev_8000(dockerfile):
     assert ("EXPOSE", "8000") in st["dev"]
 
 
+def test_runtime_never_lets_uvicorn_rewrite_the_client_ip_from_forwarded_headers(dockerfile):
+    """Spec 05b RN-11/RN-07: la IP del cliente la resuelve la aplicación (`resolve_client_ip`).
+
+    Con `--forwarded-allow-ips` uvicorn sustituiría la IP por la primera entrada de
+    `X-Forwarded-For`, que la escribe el cliente, antes de que la lógica de la app la evalúe.
+    """
+    cmd = [a for k, a in stages(dockerfile)["runtime"] if k == "CMD"][0]
+    assert "--no-proxy-headers" in cmd
+    assert "forwarded-allow-ips" not in cmd.lower()
+    for keyword, args in (i for stage_items in stages(dockerfile).values() for i in stage_items):
+        assert not (keyword == "ENV" and "forwarded_allow_ips" in args.lower()), args
+
+
 def test_runtime_takes_the_port_from_PORT_like_cloud_run(dockerfile):
     cmd = [a for k, a in stages(dockerfile)["runtime"] if k == "CMD"][0]
     assert "${PORT:-8080}" in cmd and "exec uvicorn" in cmd  # exec: recibe SIGTERM

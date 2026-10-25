@@ -157,7 +157,7 @@ ve `POSTGRES_PASSWORD`, la de `dev` no ve `GEMINI_API_KEY`).
 |---|---|---|
 | `APP_ENV` | — (obligatoria) | `dev` \| `pro`. La fija Docker Compose por servicio. Si falta o tiene otro valor, la app no arranca |
 | `LOG_LEVEL` | `DEBUG` en dev, `INFO` en pro | |
-| `ALLOWED_ORIGINS` | vacío (**obligatoria en pro**) | Orígenes `http(s)://host[:puerto]` separados por comas. Se rechaza `*`, las rutas y los valores sin esquema, en cualquier entorno |
+| `ALLOWED_ORIGINS` | vacío (**obligatoria en pro**) | Orígenes `http(s)://host[:puerto]` separados por comas. Se rechaza `*`, las rutas y los valores sin esquema, en cualquier entorno. **En pro solo se admiten orígenes `https://`** (salvo `localhost`, `127.0.0.1` y `[::1]`, para `make pro` en local): si no, la API no arranca (spec 05b RN-13) |
 | `APP_VERSION` | `0.1.0` | |
 | `GEMINI_API_KEY` | — (**obligatoria en pro**) | Clave de Google AI Studio. En dev no hace falta (se usa un fake) |
 | `GEMINI_VISION_MODEL` | `gemini-2.5-flash` | Modelo de visión |
@@ -1035,6 +1035,30 @@ mascotas?».
 - **Telemetría de LangChain/LangSmith:** basta una variable de entorno (`LANGSMITH_TRACING=true`...) para que enviaran
   las conversaciones a un tercero. La API **se niega a arrancar** (`Configuración inválida: LANGSMITH_TRACING está
   activa…`) y los comandos que usan el agente también; los contenedores no reciben esas variables.
+
+## Despliegue en GCP (Fase B, spec 05b)
+
+Cloud Run (API y web) en `europe-southwest1`, Supabase por *session pooler* y secretos en Secret Manager. El inventario de
+variables y la revisión técnica están en [docs/despliegue-gcp.md](docs/despliegue-gcp.md) y
+[docs/despliegue-gcp-revision-fase1.md](docs/despliegue-gcp-revision-fase1.md). La web envía HSTS en producción
+(`max-age=31536000; includeSubDomains`).
+
+> **Aviso: el presupuesto muestra datos de prueba.** El despliegue arranca con `BUDGET_ALLOW_SYNTHETIC=true` porque el
+> tarifario (`data/budget/tariff.v1.json`) y el catálogo de municipios del repositorio son **ficticios**: los importes
+> **no son reales**. La pantalla del presupuesto lo indica con «Datos de prueba: los importes NO son reales.». Para pasar
+> a datos reales, sustituye ambos ficheros (`"synthetic": false`) y quita la variable.
+
+**Limitaciones conocidas y aceptadas** (detalle en la spec 05b, D-13 y D-20):
+
+- **La IP del cliente puede falsearse llamando directamente a la API pública.** Los límites por IP (login, registro,
+  refresh, análisis y escrituras) no son una barrera frente a un atacante deliberado. Siguen protegiendo las cuotas por
+  usuario y el tope global de coste, los límites por usuario tras autenticar y el coste de Argon2id. **El bloqueo de
+  login no es por cuenta**: se cuenta por (email, IP) y por IP, no hay un contador solo por cuenta. Mejora opcional: API
+  privada con ID token de Cloud Run.
+- **La aplicación se conecta a Supabase con el usuario del pooler (`postgres.<ref>`)**, que tiene `BYPASSRLS`: RLS está
+  activo en todo el esquema `moveeasy` y protege frente a la API de datos de Supabase, pero **no protege frente a un
+  fallo de la aplicación**. Los roles `moveeasy_app` y `moveeasy_migrator` de la spec 05 quedan aplazados.
+- **El rate limiting vive en memoria de cada instancia:** con `max-instances=2` el límite efectivo puede duplicarse.
 
 ## Tests y calidad
 ```bash

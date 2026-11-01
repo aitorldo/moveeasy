@@ -3,6 +3,7 @@ name: CI
 # Sin `push` propio: en una rama con PR el pipeline corría dos veces (push + pull_request), y en `main` lo
 # ejecuta deploy.yml con `workflow_call`, para que el despliegue dependa de él con `needs` (spec 05b RN-01)
 # y el CI no corra dos veces tras cada merge.
+# Para probar el pipeline sin desplegar: PR a `main`; sin `vars.GCP_WIF_PROVIDER` solo corre este CI.
 on:
   pull_request:
   workflow_call:

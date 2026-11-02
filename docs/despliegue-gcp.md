@@ -30,7 +30,7 @@
 | `ANALYSIS_DAILY_QUOTA_PER_USER` | obligatoria | 03b | dev: 20 | Cuota diaria de análisis por usuario sin override. `0` = modo emergencia. **Pro: 5** (§1.5). |
 | `ANALYSIS_GLOBAL_DAILY_CAP` | obligatoria | 03b | dev: 10000 | Tope global diario de análisis. **Pro: 40** (§1.5). |
 | `ASSISTANT_GLOBAL_DAILY_CAP` | obligatoria | 07a (RN-18/RN-20) | dev: 200 | Tope global diario de mensajes del chat. Era la que faltaba en la lista de la 05b v0.1; sin ella la API no arranca. **Pro: 100** (§1.5). |
-| `TRUSTED_PROXY_HOPS` | fijar | 01, 03 (RN-10), 05b RN-07 | 0 | Saltos de proxy de confianza para el rate limiter. **No es 1 en la nube**: valor **provisional 3** (navegador → GFE → web → GFE → API), a calibrar enviando un `X-Forwarded-For` falso por la web. Limitación aceptada: ver §5. |
+| `TRUSTED_PROXY_HOPS` | fijar | 01, 03 (RN-10), 05b RN-07 | 0 | Saltos de proxy de confianza para el rate limiter. **No es 1 en la nube**: valor **3** (navegador → GFE → web → GFE → API), **calibrado el 2026-11-02** (ver §6.1). Limitación aceptada: ver §5. |
 | `REGISTRATION_MODE` | fijar | 03c | `closed` | **Pro: `closed`** al inicio. Fail-closed si falta; un valor inválido impide arrancar. |
 | `DB_POOL_SIZE` | fijar | 07a §8.1, 05b D-15 | 3 | **Pro: 2.** |
 | `DB_MAX_OVERFLOW` | fijar | 07a §8.1, 05b D-15 | 2 | **Pro: 1.** Con 2 + 1 por instancia y hasta 4 instancias solapadas: 4 × 3 + 3 de reserva = 15. |
@@ -91,7 +91,7 @@ Sin secretos: la SA de este servicio no necesita acceso a Secret Manager.
 | Variable | Pro | Spec | Por defecto | Notas |
 |---|---|---|---|---|
 | `API_INTERNAL_URL` | **obligatoria** | 04 (RN-8) | `http://localhost:8000` | URL base **fija** de la API (`https://moveeasy-api-…run.app`). Se lee **en cada petición, en runtime**, no en el build. Si falta, el proxy apunta a `localhost` y responde con errores sin avisar. |
-| `WEB_TRUSTED_PROXY_HOPS` | fijar | 04 (RN-9), 05b RN-07 | 0 | Proxies de confianza delante de Next (en Cloud Run, el Google Front End). **Pro: 1** (provisional, se calibra con `TRUSTED_PROXY_HOPS`). |
+| `WEB_TRUSTED_PROXY_HOPS` | fijar | 04 (RN-9), 05b RN-07 | 0 | Proxies de confianza delante de Next (en Cloud Run, el Google Front End). **Pro: 1** (calibrado el 2026-11-02 junto con `TRUSTED_PROXY_HOPS`, ver §6.1). |
 | `PROXY_TIMEOUT_MS` | opcional | 04 | 120000 | Mayor que el timeout del proveedor de visión. Revisar frente al SSE del chat (revisión §6). |
 | `PORT` | la inyecta Cloud Run | 04 | 3001 (imagen) | Cloud Run sobrescribe el valor. |
 | `HOSTNAME` | en la imagen | 04 | `0.0.0.0` | |
@@ -137,6 +137,7 @@ Por qué 2 GiB: medido en local, una foto de 40 Mpx (el máximo de `MAX_IMAGE_PI
 ## 6. Limitaciones aceptadas y documentadas
 
 1. **IP del cliente (spec 05b D-13, RN-07, CA-15).** La API es pública. Un cliente que la llame directamente puede falsear su IP con `X-Forwarded-For`: los límites **por IP** (login por IP y por (email, IP), registro, refresh, análisis y escrituras) no son una barrera frente a un atacante deliberado. Siguen siendo efectivos: las cuotas por usuario y el tope global (03b), los límites por usuario tras autenticar, el coste de Argon2id y la política de contraseña.
+   - **Calibración (2026-11-02, CA-15).** Un intento de login fallido con email inventado y `X-Forwarded-For` falso, leyendo `security_event ip=` en Cloud Logging: **por la web** (`X-Forwarded-For: 1.2.3.4, 5.6.7.8`) la API registró la IP real del cliente, así que `WEB_TRUSTED_PROXY_HOPS=1` y `TRUSTED_PROXY_HOPS=3` son correctos; **directo a la API** (`X-Forwarded-For: 1.1.1.1, 2.2.2.2`) registró `1.1.1.1`, es decir, la IP se puede falsear (limitación aceptada de arriba).
    - **El bloqueo de login no es por cuenta.** Se cuenta por `hash(email)|IP` y por `IP` (`routers/auth.py`, spec 03 RN-9). No existe un contador solo por email: con IPs rotadas se pueden probar contraseñas contra una cuenta sin que se bloquee, y cada intento fuerza un cálculo Argon2id.
    - **Mejora opcional A:** API privada (`roles/run.invoker` solo para `sa-moveeasy-web`) con ID token en `X-Serverless-Authorization`. Eliminaría el acceso directo.
    - **Mejora de bajo coste, sin decidir:** un tope de fallos por cuenta (independiente de la IP). Requiere enmendar la spec 03 RN-9 y permitiría a un atacante bloquear la cuenta de un tercero; por eso no se incluye sin tu decisión.

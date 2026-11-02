@@ -190,7 +190,7 @@ Los cambios que solo tocan `docs/`, `specs/` o ficheros `.md` no lanzan el despl
 
 ## Metodología: desarrollo guiado por especificaciones (SDD)
 
-Ninguna funcionalidad se programa sin su spec. El ciclo es: **spec en Markdown cerrada, Claude Code implementa, tests derivados de los criterios de aceptación, PR y CI**. Los tests citan el criterio de aceptación (`AC-xx`) que cubren, y cada tarea cierra con una sección de riesgos OWASP.
+Ninguna funcionalidad se programa sin su spec. El ciclo es: **spec en Markdown cerrada, Claude Code implementa, tests derivados de los criterios de aceptación, PR y CI**. Los tests citan el criterio de aceptación (`AC-xx` o `CA-xx`) que cubren, y cada tarea cierra con una sección de riesgos OWASP.
 
 El estado refleja el código, no la cabecera de cada spec (varias conservan la etiqueta «Borrador» de cuando se escribieron). No existe la `14m`.
 
@@ -247,3 +247,32 @@ El estado refleja el código, no la cabecera de cada spec (varias conservan la e
 | Refresh token opaco, con hash en BD y rotatorio | Token de larga duración sin estado | Las sesiones son revocables y se detecta la reutilización ([spec 03](specs/03-auth.md)) |
 | Workload Identity Federation en el CI | Claves JSON de service account | Ninguna credencial de larga vida que se pueda filtrar ([spec 05b](specs/05b-despliegue-gcp-fase-b.md)) |
 | API pública con el riesgo documentado | API privada con ID token | Menos piezas para el alcance del TFM; la IP del cliente se puede falsear llamando a la API directamente, y lo compensan el registro cerrado, las cuotas por usuario y el tope global ([spec 05b](specs/05b-despliegue-gcp-fase-b.md)) |
+
+## Seguridad y privacidad
+
+Solo se listan controles que existen en el código; cada spec cierra con su sección de riesgos OWASP.
+
+- **Acceso:** registro **cerrado o abierto**, conmutable por configuración (`closed` por defecto); abierto en producción exige captcha. Contraseñas con Argon2id y mínimo de 12 caracteres.
+- **Sesión:** el token de acceso vive solo en memoria y el de refresco en una cookie `HttpOnly`; es opaco, se guarda con hash, rota en cada uso y su **reutilización se rechaza** sin periodo de gracia.
+- **Cuotas y límites:** cuota diaria de análisis y de mensajes del chat por usuario, **tope global diario** de ambos, límites de peticiones por IP y por usuario, y bloqueo temporal de los intentos de login fallidos.
+- **Datos:** las fotos se descartan tras el análisis y se les quitan los metadatos; el chat no se persiste; los registros de seguridad usan identificadores y el hash del email, nunca contraseñas ni tokens.
+- **Navegador y red:** cabeceras de seguridad (CSP, HSTS en producción, `nosniff`, `frame-ancestors`), orígenes permitidos explícitos (en producción solo `https://`) y la API sin documentación pública.
+- **Cadena de suministro:** `pip-audit` y `npm audit` en el CI, escaneo de las imágenes con Trivy, acciones de despliegue fijadas por SHA, sin claves de larga vida y un test que busca secretos en el repositorio.
+- **Base de datos:** seguridad a nivel de fila (RLS) activa en el esquema de la aplicación.
+
+## Limitaciones conocidas y mejoras futuras
+
+- **API pública.** La API de Cloud Run es accesible directamente. Quien la llame sin pasar por el frontend puede falsear la IP que ven los límites por IP, así que no son una barrera por sí solos. Es un riesgo aceptado y documentado ([spec 05b](specs/05b-despliegue-gcp-fase-b.md)): lo compensan el registro cerrado, las cuotas por usuario y el tope global. Mejora prevista: API privada con ID token.
+- **Bloqueo de login.** Se cuenta por (email, IP) y por IP; no hay un contador solo por cuenta.
+- **Base de datos.** La aplicación usa el usuario del *pooler* de Supabase, que ignora RLS: RLS protege frente a la API de datos de Supabase, no frente a un fallo de la aplicación. Los roles dedicados quedan aplazados.
+- **Límites en memoria.** Cada instancia de la API cuenta por separado; con varias instancias el límite efectivo puede multiplicarse.
+- **QR de las etiquetas.** Lleva un código opaco y no abre el detalle de la caja (no hay *deep link*).
+- **Precios.** El tarifario y el catálogo de municipios del repositorio son **ficticios**: en el despliegue actual el presupuesto muestra «Datos de prueba: los importes NO son reales.». Para datos reales hay que recopilar el tarifario a mano con la [plantilla](docs/plantilla-tarifario.md).
+- **Mapa de empresas.** Usa Google Maps Embed: los resultados los elige Google y MoveEasy no valida las empresas ni sus webs. Además, el despliegue automatizado no pasa la clave de Maps al build, así que en producción se degrada a un enlace a Google Maps. <!-- VERIFICAR: pendiente de resolver en el workflow de despliegue -->
+- **Escala.** Los planes gratuitos de Gemini (AI Studio) y de Supabase son hoy el límite. <!-- VERIFICAR: planes contratados -->
+- **Una foto por análisis.** El análisis de varias fotos de una misma habitación queda fuera de alcance.
+- **Sin entorno de staging:** solo existe producción. Las pruebas con la cámara y los navegadores móviles reales son manuales.
+
+## Contexto académico y autoría
+
+Trabajo de fin de máster del Máster en Desarrollo con IA de Big School, 2026. Autor: Aitor. <!-- VERIFICAR: nombre completo y forma de citar al autor -->

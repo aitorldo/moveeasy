@@ -148,7 +148,7 @@ Por qué 2 GiB: medido en local, una foto de 40 Mpx (el máximo de `MAX_IMAGE_PI
 
 | Pieza | Para qué |
 |---|---|
-| `.github/workflows/deploy.yml` | Push a `main` → CI completo (`workflow_call`) → `build` (API y web en paralelo, etiqueta = SHA corto) → `deploy` (`environment: production`, concurrencia `deploy-production`). Solo corre si existe `vars.GCP_WIF_PROVIDER`. Autenticación por Workload Identity Federation; acciones fijadas por SHA. |
+| `.github/workflows/deploy.yml` | Push a `main` → CI completo (`workflow_call`) → `build` (API y web en paralelo, etiqueta = SHA corto, `environment: production`) → `deploy` (`environment: production`, concurrencia `deploy-production`). Solo corre si existe `vars.GCP_WIF_PROVIDER`. Autenticación por Workload Identity Federation; acciones fijadas por SHA. |
 | `scripts/gcp/deploy.sh` | El flujo de RN-03, compartido por el workflow y `make gcp-deploy`. |
 | `scripts/gcp/smoke.sh` | Smoke no destructivo (RN-04). `api\|web <url> [--quick]`. |
 | `scripts/gcp/rollback.sh` | `moveeasy-api\|moveeasy-web [revisión] [--yes]`: 100 % del tráfico a la revisión anterior y tiempo empleado (RN-08). |

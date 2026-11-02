@@ -136,6 +136,10 @@ def test_deploy_job_is_sequential_in_a_protected_environment_and_never_cancelled
     assert job["concurrency"] == {"group": "deploy-production", "cancel-in-progress": False}
 
 
+def test_build_also_runs_in_the_protected_environment_so_no_image_is_pushed_unapproved():
+    assert JOBS["build"]["environment"] == "production"
+
+
 def test_the_workflow_never_grants_public_access_that_needs_run_admin():
     assert "--allow-unauthenticated" not in DEPLOY_TEXT
 

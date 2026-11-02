@@ -32,6 +32,8 @@ jobs:
     needs: ci
     if: ${{ vars.GCP_WIF_PROVIDER != '' }}
     runs-on: ubuntu-latest
+    # Mismo entorno protegido que `deploy`: sin aprobación no se sube ninguna imagen al registro.
+    environment: production
     permissions:
       contents: read
       id-token: write

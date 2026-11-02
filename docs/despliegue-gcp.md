@@ -4,12 +4,30 @@
 >
 > Los nombres salen de `src/moveeasy/infrastructure/config/settings.py` (backend) y de `process.env` en `frontend/` (frontend). El nombre de la variable es el campo en mayúsculas. Ninguna variable lleva valores reales en este documento.
 
+## Variables de los comandos de este documento
+
+Los comandos usan variables de shell en lugar de valores reales (el repositorio es público). Expórtalas una sola vez en tu terminal, con los valores de tu proyecto:
+
+```bash
+export PROJECT_ID=<tu-proyecto-de-gcp>
+export REGION=<región-de-cloud-run>          # p. ej. la de tu elección en europe-*
+export API_SERVICE=<servicio-api>            # servicio de Cloud Run de la API
+export WEB_SERVICE=<servicio-frontend>       # servicio de Cloud Run del frontend
+export MIGRATE_JOB=<job-de-migracion>        # Job de Cloud Run que aplica las migraciones
+export AR_REPO=<repositorio-de-artifact-registry>
+export SA_RUNTIME=<cuenta-de-servicio-de-la-api>@$PROJECT_ID.iam.gserviceaccount.com
+export SA_WEB=<cuenta-de-servicio-del-frontend>@$PROJECT_ID.iam.gserviceaccount.com
+export SA_DEPLOY=<cuenta-de-servicio-de-despliegue>@$PROJECT_ID.iam.gserviceaccount.com
+```
+
+Las URLs de los servicios no se guardan: se obtienen cuando hacen falta con `gcloud run services describe "$API_SERVICE" --region="$REGION" --project="$PROJECT_ID" --format='value(status.url)'`.
+
 ## Cómo leer las tablas
 
 - **Clase:** `SECRETO` (Secret Manager, `--set-secrets`), `VAR` (variable no secreta, `--set-env-vars`), `BUILD` (argumento de build del frontend; viaja en el JavaScript público, así que nunca es un secreto).
 - **Pro:** `obligatoria` (la app no arranca sin ella), `fijar` (tiene valor por defecto, pero en la nube hay que fijarla expresamente) u `opcional` (el valor por defecto es válido).
 
-## 1. Servicio `moveeasy-api` (backend)
+## 1. Servicio `$API_SERVICE` (backend)
 
 ### 1.1 Secretos (Secret Manager)
 
@@ -26,7 +44,7 @@
 | Variable | Pro | Spec | Por defecto | Notas |
 |---|---|---|---|---|
 | `APP_ENV` | obligatoria | 00, 05a | — (sin valor por defecto) | `pro`. En pro `/docs`, `/redoc` y `/openapi.json` no existen. |
-| `ALLOWED_ORIGINS` | obligatoria | 00, 05b RN-13 | — | URL pública de la web (`https://…run.app`), separadas por comas. Sin `*`, sin ruta. **En pro solo `https://`** (salvo `localhost`, `127.0.0.1`, `[::1]`): si no, la API no arranca. |
+| `ALLOWED_ORIGINS` | obligatoria | 00, 05b RN-13 | — | URL pública de la web (`https://<frontend>.run.app`, la de `gcloud run services describe`), separadas por comas. Sin `*`, sin ruta. **En pro solo `https://`** (salvo `localhost`, `127.0.0.1`, `[::1]`): si no, la API no arranca. |
 | `ANALYSIS_DAILY_QUOTA_PER_USER` | obligatoria | 03b | dev: 20 | Cuota diaria de análisis por usuario sin override. `0` = modo emergencia. **Pro: 5** (§1.5). |
 | `ANALYSIS_GLOBAL_DAILY_CAP` | obligatoria | 03b | dev: 10000 | Tope global diario de análisis. **Pro: 40** (§1.5). |
 | `ASSISTANT_GLOBAL_DAILY_CAP` | obligatoria | 07a (RN-18/RN-20) | dev: 200 | Tope global diario de mensajes del chat. Era la que faltaba en la lista de la 05b v0.1; sin ella la API no arranca. **Pro: 100** (§1.5). |
@@ -76,13 +94,13 @@ Cada Job recibe solo lo que necesita (las clases de configuración mínimas del 
 
 | Job | Comando | Variables |
 |---|---|---|
-| `moveeasy-migrate` | `python -m moveeasy.infrastructure.persistence.migrate` | `DATABASE_URL` (o `MIGRATION_DATABASE_URL`) — nada más |
+| `$MIGRATE_JOB` | `python -m moveeasy.infrastructure.persistence.migrate` | `DATABASE_URL` (o `MIGRATION_DATABASE_URL`) — nada más |
 | Ingesta del conocimiento del chat | `python -m moveeasy.interfaces.cli.ingest_knowledge` | `APP_ENV=pro`, `DATABASE_URL`, `GEMINI_API_KEY`, `ASSISTANT_EMBEDDING_MODEL`, `ASSISTANT_EMBEDDING_DIM` |
 | Alta de usuarios | `python -m moveeasy.interfaces.cli.create_user` | `DATABASE_URL`, `ARGON2_*` |
 
-La 05b prevé ingesta y altas **desde el local** (`make ingest-supabase`, `make create-user-pro`/perfil `supabase-create-user`), no como Jobs. Solo `moveeasy-migrate` se crea en la nube.
+La 05b prevé ingesta y altas **desde el local** (`make ingest-supabase`, `make create-user-pro`/perfil `supabase-create-user`), no como Jobs. Solo `$MIGRATE_JOB` se crea en la nube.
 
-## 2. Servicio `moveeasy-web` (frontend)
+## 2. Servicio `$WEB_SERVICE` (frontend)
 
 Sin secretos: la SA de este servicio no necesita acceso a Secret Manager.
 
@@ -90,7 +108,7 @@ Sin secretos: la SA de este servicio no necesita acceso a Secret Manager.
 
 | Variable | Pro | Spec | Por defecto | Notas |
 |---|---|---|---|---|
-| `API_INTERNAL_URL` | **obligatoria** | 04 (RN-8) | `http://localhost:8000` | URL base **fija** de la API (`https://moveeasy-api-…run.app`). Se lee **en cada petición, en runtime**, no en el build. Si falta, el proxy apunta a `localhost` y responde con errores sin avisar. |
+| `API_INTERNAL_URL` | **obligatoria** | 04 (RN-8) | `http://localhost:8000` | URL base **fija** de la API (la que devuelve `gcloud run services describe "$API_SERVICE" … --format='value(status.url)'`). Se lee **en cada petición, en runtime**, no en el build. Si falta, el proxy apunta a `localhost` y responde con errores sin avisar. |
 | `WEB_TRUSTED_PROXY_HOPS` | fijar | 04 (RN-9), 05b RN-07 | 0 | Proxies de confianza delante de Next (en Cloud Run, el Google Front End). **Pro: 1** (calibrado el 2026-11-02 junto con `TRUSTED_PROXY_HOPS`, ver §6.1). |
 | `PROXY_TIMEOUT_MS` | opcional | 04 | 120000 | Mayor que el timeout del proveedor de visión. Revisar frente al SSE del chat (revisión §6). |
 | `PORT` | la inyecta Cloud Run | 04 | 3001 (imagen) | Cloud Run sobrescribe el valor. |
@@ -117,10 +135,10 @@ Definidas en la 05b §5: `GCP_PROJECT_ID`, `GCP_REGION`, `GCP_WIF_PROVIDER`, `GC
 
 | Secreto | Variable que alimenta | Consumidores | Cuándo |
 |---|---|---|---|
-| `database-url` | `DATABASE_URL` | `moveeasy-api`, `moveeasy-migrate` | siempre |
-| `gemini-api-key` | `GEMINI_API_KEY` | `moveeasy-api` | siempre |
-| `jwt-secret` | `JWT_SECRET` | `moveeasy-api` | siempre |
-| `captcha-secret-key` | `CAPTCHA_SECRET_KEY` | `moveeasy-api` | solo al abrir el registro con Turnstile |
+| `database-url` | `DATABASE_URL` | `$API_SERVICE`, `$MIGRATE_JOB` | siempre |
+| `gemini-api-key` | `GEMINI_API_KEY` | `$API_SERVICE` | siempre |
+| `jwt-secret` | `JWT_SECRET` | `$API_SERVICE` | siempre |
+| `captcha-secret-key` | `CAPTCHA_SECRET_KEY` | `$API_SERVICE` | solo al abrir el registro con Turnstile |
 
 Los nombres de la 05b (`gemini-api-key`, `database-url`, `jwt-secret`, `captcha-secret`) coinciden salvo `captcha-secret` → `captcha-secret-key` (se alinea con la variable). Se aplica [B].
 
@@ -128,9 +146,9 @@ Los nombres de la 05b (`gemini-api-key`, `database-url`, `jwt-secret`, `captcha-
 
 | Servicio | SA | CPU | Memoria | Concurrencia | Timeout | Instancias |
 |---|---|---|---|---|---|---|
-| `moveeasy-api` | `sa-moveeasy-runtime` | 1 | **2 GiB** | **4** | 300 s | mín. 0 (1 en demo), **máx. 2** |
-| `moveeasy-web` | `sa-moveeasy-web` (sin roles) | 1 | 512 MiB | por defecto | por defecto | mín. 0 (1 en demo), máx. 2 |
-| Job `moveeasy-migrate` | `sa-moveeasy-runtime` (solo se monta `DATABASE_URL`) | 1 | 512 MiB | n/a | corto | n/a |
+| `$API_SERVICE` | `$SA_RUNTIME` | 1 | **2 GiB** | **4** | 300 s | mín. 0 (1 en demo), **máx. 2** |
+| `$WEB_SERVICE` | `$SA_WEB` (sin roles) | 1 | 512 MiB | por defecto | por defecto | mín. 0 (1 en demo), máx. 2 |
+| Job `$MIGRATE_JOB` | `$SA_RUNTIME` (solo se monta `DATABASE_URL`) | 1 | 512 MiB | n/a | corto | n/a |
 
 Por qué 2 GiB: medido en local, una foto de 40 Mpx (el máximo de `MAX_IMAGE_PIXELS`, que **no se modifica**) lleva la API a ~870 MiB (207 MiB de base + ~670 MiB de pico del sanitizador); dos a la vez no caben en 1 GiB. El PDF de 200 etiquetas añade ~3 MiB y no necesita paquetes del sistema (las fuentes vienen dentro de `reportlab`).
 
@@ -139,7 +157,7 @@ Por qué 2 GiB: medido en local, una foto de 40 Mpx (el máximo de `MAX_IMAGE_PI
 1. **IP del cliente (spec 05b D-13, RN-07, CA-15).** La API es pública. Un cliente que la llame directamente puede falsear su IP con `X-Forwarded-For`: los límites **por IP** (login por IP y por (email, IP), registro, refresh, análisis y escrituras) no son una barrera frente a un atacante deliberado. Siguen siendo efectivos: las cuotas por usuario y el tope global (03b), los límites por usuario tras autenticar, el coste de Argon2id y la política de contraseña.
    - **Calibración (2026-11-02, CA-15).** Un intento de login fallido con email inventado y `X-Forwarded-For` falso, leyendo `security_event ip=` en Cloud Logging: **por la web** (`X-Forwarded-For: 1.2.3.4, 5.6.7.8`) la API registró la IP real del cliente, así que `WEB_TRUSTED_PROXY_HOPS=1` y `TRUSTED_PROXY_HOPS=3` son correctos; **directo a la API** (`X-Forwarded-For: 1.1.1.1, 2.2.2.2`) registró `1.1.1.1`, es decir, la IP se puede falsear (limitación aceptada de arriba).
    - **El bloqueo de login no es por cuenta.** Se cuenta por `hash(email)|IP` y por `IP` (`routers/auth.py`, spec 03 RN-9). No existe un contador solo por email: con IPs rotadas se pueden probar contraseñas contra una cuenta sin que se bloquee, y cada intento fuerza un cálculo Argon2id.
-   - **Mejora opcional A:** API privada (`roles/run.invoker` solo para `sa-moveeasy-web`) con ID token en `X-Serverless-Authorization`. Eliminaría el acceso directo.
+   - **Mejora opcional A:** API privada (`roles/run.invoker` solo para `$SA_WEB`) con ID token en `X-Serverless-Authorization`. Eliminaría el acceso directo.
    - **Mejora de bajo coste, sin decidir:** un tope de fallos por cuenta (independiente de la IP). Requiere enmendar la spec 03 RN-9 y permitiría a un atacante bloquear la cuenta de un tercero; por eso no se incluye sin tu decisión.
 2. **Usuario de BD (D-20).** La app se conecta con el usuario del pooler (`postgres.<ref>`), que tiene `BYPASSRLS`. RLS está activo (migración 0004) y protege frente a la API de datos de Supabase (`anon`/`authenticated`), pero **no frente a un fallo de la aplicación** (una inyección SQL vería todos los datos). Los roles `moveeasy_app` y `moveeasy_migrator` de la spec 05 quedan aplazados.
 3. **Rate limiting en memoria por instancia:** con `max-instances=2`, el límite efectivo puede duplicarse.
@@ -152,23 +170,23 @@ Por qué 2 GiB: medido en local, una foto de 40 Mpx (el máximo de `MAX_IMAGE_PI
 | `.github/workflows/deploy.yml` | Push a `main` → CI completo (`workflow_call`) → `build` (API y web en paralelo, etiqueta = SHA corto, `environment: production`) → `deploy` (`environment: production`, concurrencia `deploy-production`). Solo corre si existe `vars.GCP_WIF_PROVIDER`. Autenticación por Workload Identity Federation; acciones fijadas por SHA. |
 | `scripts/gcp/deploy.sh` | El flujo de RN-03, compartido por el workflow y `make gcp-deploy`. |
 | `scripts/gcp/smoke.sh` | Smoke no destructivo (RN-04). `api\|web <url> [--quick]`. |
-| `scripts/gcp/rollback.sh` | `moveeasy-api\|moveeasy-web [revisión] [--yes]`: 100 % del tráfico a la revisión anterior y tiempo empleado (RN-08). |
+| `scripts/gcp/rollback.sh` | `$API_SERVICE\|$WEB_SERVICE [revisión] [--yes]`: 100 % del tráfico a la revisión anterior y tiempo empleado (RN-08). |
 | `scripts/gcp/first-deploy.sh` | Primer despliegue, idempotente: imprime cada comando `gcloud`, pide confirmación antes de los que modifican algo y crea los servicios con `--allow-unauthenticated`. |
 | `make gcp-deploy` | Fallback manual (agotados los minutos de Actions): `PROJECT_ID=… GCP_REGION=… make gcp-deploy`. Exige `git status` limpio, ejecuta `make lint` y `make test`, etiqueta con el SHA corto y obtiene la URL de la API con `gcloud run services describe`. No lee ninguna variable de GitHub. |
 
 Variables de GitHub que usa el workflow: `GCP_PROJECT_ID`, `GCP_REGION`, `GCP_WIF_PROVIDER` y `GCP_DEPLOY_SA`. Los scripts no las leen: el workflow las convierte en `PROJECT_ID` y `REGION`.
 
-**Rollback:** `bash scripts/gcp/rollback.sh moveeasy-api` (o `moveeasy-web`). Una migración no se deshace; las migraciones deben ser siempre compatibles hacia atrás (expandir/contraer).
+**Rollback:** `bash scripts/gcp/rollback.sh $API_SERVICE` (o `$WEB_SERVICE`). Una migración no se deshace; las migraciones deben ser siempre compatibles hacia atrás (expandir/contraer).
 
 ## 8. Cambios manuales de configuración en Cloud Run
 
 `deploy.sh` solo toca `APP_VERSION` y `ALLOWED_ORIGINS` (`--update-env-vars`): el resto de variables que cambies a mano se conserva en los despliegues siguientes. Pero el pipeline promueve con `update-traffic --to-tags`, lo que **fija el tráfico a una revisión concreta**. Un `gcloud run services update` crea una revisión nueva que queda con el 0 % del tráfico hasta que se mueve:
 
 ```bash
-gcloud run services update moveeasy-api --region=europe-southwest1 --project=moveeasy-510513 \
+gcloud run services update $API_SERVICE --region="$REGION" --project="$PROJECT_ID" \
   --update-env-vars CLAVE=valor
-gcloud run revisions list --service=moveeasy-api --region=europe-southwest1 --project=moveeasy-510513 --limit=2
-gcloud run services update-traffic moveeasy-api --region=europe-southwest1 --project=moveeasy-510513 \
+gcloud run revisions list --service=$API_SERVICE --region="$REGION" --project="$PROJECT_ID" --limit=2
+gcloud run services update-traffic $API_SERVICE --region="$REGION" --project="$PROJECT_ID" \
   --to-revisions=<revisión-nueva>=100
 ```
 

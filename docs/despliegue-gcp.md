@@ -55,7 +55,7 @@ La cuenta del TFM y la de demostración llevan un *override* propio y **no consu
 
 | Grupo | Variables (por defecto) | Spec |
 |---|---|---|
-| Gemini | `GEMINI_VISION_MODEL` (`gemini-2.5-flash`), `GEMINI_THINKING_LEVEL` (vacío) | 01 |
+| Gemini | `GEMINI_VISION_MODEL` (por defecto `gemini-2.5-flash`, que Google ya no sirve a cuentas nuevas: en pro se fija `gemini-3.5-flash-lite`), `GEMINI_THINKING_LEVEL` (vacío) | 01 |
 | Análisis de fotos | `RATE_LIMIT_ANALYZE` (`10/minute`), `RATE_LIMIT_ANALYZE_USER` (`20/minute`), `MAX_BODY_BYTES` (11 MiB) | 01, 03b |
 | Plan de cajas | `RATE_LIMIT_PACKING` (`30/minute`), `MAX_BODY_BYTES_PACKING` (256 KiB) | 02 |
 | Autenticación | `JWT_ISSUER` (`moveeasy`), `JWT_AUDIENCE` (`moveeasy-api`), `ACCESS_TOKEN_TTL_MINUTES` (15), `REFRESH_TOKEN_TTL_DAYS` (7), `RATE_LIMIT_LOGIN` (`5/15 minutes`), `RATE_LIMIT_LOGIN_IP` (`30/15 minutes`), `RATE_LIMIT_REGISTER` (`5/hour`), `RATE_LIMIT_REFRESH` (`30/minute`), `MAX_BODY_BYTES_AUTH` (16 KiB), `REFRESH_COOKIE_PATH` (`/api/v1/auth`) | 03 |
@@ -158,3 +158,17 @@ Por qué 2 GiB: medido en local, una foto de 40 Mpx (el máximo de `MAX_IMAGE_PI
 Variables de GitHub que usa el workflow: `GCP_PROJECT_ID`, `GCP_REGION`, `GCP_WIF_PROVIDER` y `GCP_DEPLOY_SA`. Los scripts no las leen: el workflow las convierte en `PROJECT_ID` y `REGION`.
 
 **Rollback:** `bash scripts/gcp/rollback.sh moveeasy-api` (o `moveeasy-web`). Una migración no se deshace; las migraciones deben ser siempre compatibles hacia atrás (expandir/contraer).
+
+## 8. Cambios manuales de configuración en Cloud Run
+
+`deploy.sh` solo toca `APP_VERSION` y `ALLOWED_ORIGINS` (`--update-env-vars`): el resto de variables que cambies a mano se conserva en los despliegues siguientes. Pero el pipeline promueve con `update-traffic --to-tags`, lo que **fija el tráfico a una revisión concreta**. Un `gcloud run services update` crea una revisión nueva que queda con el 0 % del tráfico hasta que se mueve:
+
+```bash
+gcloud run services update moveeasy-api --region=europe-southwest1 --project=moveeasy-510513 \
+  --update-env-vars CLAVE=valor
+gcloud run revisions list --service=moveeasy-api --region=europe-southwest1 --project=moveeasy-510513 --limit=2
+gcloud run services update-traffic moveeasy-api --region=europe-southwest1 --project=moveeasy-510513 \
+  --to-revisions=<revisión-nueva>=100
+```
+
+**Modelo de visión en pro (2026-11-02):** el análisis de fotos devolvía 503 porque el valor por defecto `gemini-2.5-flash` ya no lo sirve Google a cuentas nuevas (`vision_error ... code=http_404` en los logs). Se fijó a mano `GEMINI_VISION_MODEL=gemini-3.5-flash-lite` con los comandos de arriba. Pendiente para un despliegue de código: añadirlo a `api_baseline_env` de `scripts/gcp/lib.sh`, para que un primer despliegue desde cero lo incluya (no se hizo para no lanzar un despliegue ahora).

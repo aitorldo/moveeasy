@@ -170,3 +170,80 @@ make e2e         # Playwright contra el stack de dev
 - **Postgres real:** los tests de integración crean y borran su propia base; nunca llaman a Gemini (el único test que sí lo hace está marcado `external` y excluido por defecto).
 - **CI (`ci.yml`, en cada PR):** `lint` (ruff, mypy, import-linter), `test` (pytest), `security` (`pip-audit`), `docker` (build de las imágenes, Trivy y smoke test) y `web` (ESLint, `tsc`, Vitest, `next build`, `npm audit`, Trivy y smoke test).
 - La guía de pruebas manuales, con casos que solo se ven en un navegador o en un móvil real, está en [docs/pruebas-manuales.md](docs/pruebas-manuales.md).
+
+## Desarrollo, pruebas y despliegue
+
+![Desarrollo, pruebas y despliegue: spec, Claude Code, rama, pruebas locales con make dev, make pro-supabase y ngrok, CI en GitHub Actions y despliegue automático a Cloud Run mediante Artifact Registry](docs/diagramas/02-desarrollo-despliegue.png)
+
+*Diagrama 2. Fuente editable: [02-desarrollo-despliegue.excalidraw](docs/diagramas/02-desarrollo-despliegue.excalidraw).*
+
+1. **Spec y rama.** Cada funcionalidad empieza con una spec en Markdown, preparada en el chat con Claude. Claude Code la implementa en una rama `feat/*` con commits pequeños (Conventional Commits).
+2. **Pruebas locales.** `make test` y `make lint`, y la aplicación en `make dev` (todo en Docker, con la IA simulada) o en `make pro-supabase` (modo pro contra Supabase y Gemini reales). Para probar la cámara y la experiencia móvil se expone el entorno local con un túnel HTTPS temporal (ngrok).
+3. **CI.** Cada pull request ejecuta `ci.yml` (lint, tests, seguridad, build y escaneo de las imágenes). Una PR **solo** ejecuta el CI.
+4. **Despliegue automatizado.** Un push a `main` ejecuta `deploy.yml`: primero el CI completo y, solo si pasa, construye en paralelo las imágenes de la API y del frontend (etiquetadas con el SHA corto del commit), las sube a Artifact Registry y las despliega **por digest** en Cloud Run:
+   - se aplica la migración de la base de datos (si falla, no se despliega nada);
+   - la API se despliega sin tráfico, se prueba con un smoke test y se promueve; después, lo mismo con el frontend;
+   - una verificación final sobre las URLs públicas devuelve el tráfico a la revisión anterior (rollback) si algo falla.
+5. **Secretos y acceso.** El workflow se autentica en GCP con Workload Identity Federation, sin claves JSON, y solo para este repositorio y la rama `main`. Las variables de GitHub no son secretas; los secretos de la aplicación viven en Secret Manager y se montan en Cloud Run.
+
+Los cambios que solo tocan `docs/`, `specs/` o ficheros `.md` no lanzan el despliegue. Si no hay cuota de Actions, `make gcp-deploy` ejecuta el mismo flujo desde tu máquina (exige árbol limpio y pasa antes `make lint` y `make test`). El rollback manual es `scripts/gcp/rollback.sh`. Detalle: [specs/05b-despliegue-gcp-fase-b.md](specs/05b-despliegue-gcp-fase-b.md) y [docs/despliegue-gcp.md](docs/despliegue-gcp.md).
+
+## Metodología: desarrollo guiado por especificaciones (SDD)
+
+Ninguna funcionalidad se programa sin su spec. El ciclo es: **spec en Markdown cerrada, Claude Code implementa, tests derivados de los criterios de aceptación, PR y CI**. Los tests citan el criterio de aceptación (`AC-xx`) que cubren, y cada tarea cierra con una sección de riesgos OWASP.
+
+El estado refleja el código, no la cabecera de cada spec (varias conservan la etiqueta «Borrador» de cuando se escribieron). No existe la `14m`.
+
+| Nº | Título | Estado |
+|---|---|---|
+| [00](specs/00-platform.md) | Platform (esqueleto, configuración, CI/CD) | Implementada |
+| [01](specs/01-room-analysis.md) | Room Analysis (análisis de habitación por foto) | Implementada |
+| [02](specs/02-box-calculation.md) | Box Calculation (cálculo de cajas y materiales) | Implementada |
+| [03](specs/03-auth.md) | Autenticación y control de acceso | Implementada |
+| [03b](specs/03b-cost-controls.md) | Controles de coste del análisis (cuota por defecto, override por usuario y tope global) | Implementada |
+| [03c](specs/03c-registration-control.md) | Control de registro (cerrado/abierto), captcha y alta de usuarios por script | Implementada |
+| [04](specs/04-frontend.md) | Frontend de validación (local) | Implementada |
+| [05](specs/05-deploy-gcp.md) | Fase B, despliegue a Supabase y GCP | Sustituida por la 05b |
+| [05a](specs/05a-supabase-pro-local.md) | `make pro` contra Supabase en local (antes de la Fase B) | Implementada |
+| [05b](specs/05b-despliegue-gcp-fase-b.md) | Despliegue a GCP (Fase B), actualizada tras las specs 06–14 | Implementada (despliegue automatizado) |
+| [06](specs/06-inventario-y-cajas.md) | Inventario por habitación, análisis ampliado y detalle de cajas | Implementada |
+| [07a](specs/07a-assistant-chat-base.md) | Asistente de chat base (RAG + ayuda contextual de campos) | Implementada |
+| [07b](specs/07b-assistant-read-tools.md) | Herramientas de lectura del asistente (habitaciones, objetos y cajas) | Implementada |
+| [07c](specs/07c-assistant-checklist-tools.md) | Herramientas de lectura del asistente sobre el checklist | Implementada |
+| [08](specs/08-box-labels-pdf.md) | Etiquetas de cajas y exportación a PDF | Implementada |
+| [09](specs/09-move-planner.md) | Planificador de mudanza (checklist personalizado por fases) | Implementada |
+| [10](specs/10-mobile-photo-capture.md) | Captura de fotos con la cámara del móvil | Implementada |
+| [11](specs/11-budget-estimate.md) | Presupuesto orientativo de mudanza | Implementada |
+| [11b](specs/11b-mapa-proveedores.md) | Mapa de empresas de mudanzas y alquiler de furgonetas (presupuesto) | Implementada |
+| [12](specs/12-ux-navigation.md) | Navegación y flujo guiado (UX) | Implementada |
+| [13](specs/13-datos-mudanza-decision.md) | Datos de la mudanza unificados y decisión en el presupuesto | Implementada |
+| [14](specs/14-rediseno-visual.md) | Rediseño visual de MoveEasy (marco y plan por fases) | Marco del rediseño (implementado en 14a-14n) |
+| [14a](specs/14a-colores-login.md) | Colores globales, tipografía, foco y pantalla de Login | Implementada |
+| [14b-bis](specs/14b-bis-paleta-marca-identidad.md) | Paleta de marca e identidad (logo, iconos de app, favicon) | Implementada |
+| [14b](specs/14b-iconos-imagenes.md) | Biblioteca visual: iconos e imágenes decorativas | Implementada |
+| [14c](specs/14c-registro-cuenta.md) | Registro y Cuenta | Implementada |
+| [14d-14e](specs/14d-14e-shell-inicio.md) | Shell de la app, Inicio y Mis mudanzas | Implementada |
+| [14f](specs/14f-mis-mudanzas.md) | Mis mudanzas (`/moves`) | Implementada |
+| [14g](specs/14g-datos-mudanza.md) | Datos de la mudanza (`/moves/[id]/details`, paso 1) | Implementada |
+| [14h](specs/14h-habitaciones.md) | Habitaciones y Habitación (`/moves/[id]/rooms` y `/moves/[id]/rooms/[roomId]`, paso 2) | Implementada |
+| [14i](specs/14i-cajas-materiales.md) | Cajas y materiales (`/moves/[id]/packing`, paso 3) | Implementada |
+| [14j](specs/14j-presupuesto.md) | Presupuesto (`/moves/[id]/budget`, paso 4) | Implementada |
+| [14k](specs/14k-planificador.md) | Planificador (`/moves/[id]/planner`, paso 5) | Implementada |
+| [14l](specs/14l-asistente.md) | Asistente (lanzador, panel de chat, nuevo icono) | Implementada |
+| [14n](specs/14n-primera-vez.md) | Primera vez (estados vacíos guiados e ilustraciones) | Implementada |
+| [15](specs/15-readme-diagramas.md) | Reescritura del README y diagramas de Excalidraw | Esta documentación |
+| [—](specs/deployment.md) | Entornos y despliegue (dev / pro) | Implementada (Fase A en local; la Fase B, en la 05b) |
+
+## Decisiones de diseño y trade-offs
+
+| Elegí | En lugar de | Porque |
+|---|---|---|
+| Google Maps Embed (iframe en modo búsqueda) | Places API | Coste mínimo: sin caché, sin tablas nuevas y sin llamadas del backend a Google ([spec 11b](specs/11b-mapa-proveedores.md)) |
+| Catálogo propio de volúmenes | Volumen estimado por el LLM | El volumen es reproducible y revisable; la IA solo identifica objetos ([spec 01](specs/01-room-analysis.md)) |
+| Gemini vía Google AI Studio con API key | Vertex AI | Decisión de la [spec de despliegue](specs/deployment.md); la integración va tras puertos, así que se puede sustituir |
+| PostgreSQL en Supabase con pgvector | Cloud SQL | Decisión de la spec de despliegue: PostgreSQL con pgvector gestionado |
+| Plan de cajas calculado bajo demanda | Plan de cajas persistido | Un plan guardado quedaría obsoleto al editar el inventario ([spec 06](specs/06-inventario-y-cajas.md)) |
+| Chat efímero y servidor sin estado | Historial de chat persistido | El servidor no guarda mensajes; el historial lo mantiene el cliente y es compatible con Cloud Run multi-instancia ([spec 07a](specs/07a-assistant-chat-base.md)) |
+| Refresh token opaco, con hash en BD y rotatorio | Token de larga duración sin estado | Las sesiones son revocables y se detecta la reutilización ([spec 03](specs/03-auth.md)) |
+| Workload Identity Federation en el CI | Claves JSON de service account | Ninguna credencial de larga vida que se pueda filtrar ([spec 05b](specs/05b-despliegue-gcp-fase-b.md)) |
+| API pública con el riesgo documentado | API privada con ID token | Menos piezas para el alcance del TFM; la IP del cliente se puede falsear llamando a la API directamente, y lo compensan el registro cerrado, las cuotas por usuario y el tope global ([spec 05b](specs/05b-despliegue-gcp-fase-b.md)) |

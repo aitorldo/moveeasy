@@ -24,7 +24,8 @@
 
 ```bash
 make dev                  # crea .env.dev (contraseña de Postgres y JWT_SECRET aleatorios), migra y levanta todo
-make seed-demo            # demo@moveeasy.dev / Demo-Mudanza-2026 con una mudanza de ejemplo, y demo2@moveeasy.dev (acceso cruzado)
+export MOVEEASY_DEMO_PASSWORD=<elige-una-de-12-o-mas-caracteres>   # opcional; si no, make seed-demo genera una y la muestra
+make seed-demo            # demo@moveeasy.dev con una mudanza de ejemplo, y demo2@moveeasy.dev (acceso cruzado)
 docker compose -p moveeasy-dev ps          # api-dev, db-dev y web-dev deben estar «healthy»
 ```
 
@@ -58,7 +59,7 @@ Parar: `make down` (no borra datos). Empezar de cero: `make clean` (borra el vol
 
 | Dato | Valor |
 |---|---|
-| Usuario demo de dev | `demo@moveeasy.dev` / `Demo-Mudanza-2026` (lo crea `make seed-demo`, con la mudanza «Mi mudanza de prueba»: Salón de 5 objetos con 1 pendiente de revisión y Cocina de 2 objetos; **solo dev**, nunca existe en pro). `demo2@moveeasy.dev` (misma contraseña) tiene otra mudanza y sirve para el acceso cruzado (PM-O11, PM-Q05) |
+| Usuario demo de dev | `demo@moveeasy.dev` con la contraseña de `make seed-demo` (`$MOVEEASY_DEMO_PASSWORD`, o la que el comando muestra al crearlo; lo crea `make seed-demo`, con la mudanza «Mi mudanza de prueba»: Salón de 5 objetos con 1 pendiente de revisión y Cocina de 2 objetos; **solo dev**, nunca existe en pro). `demo2@moveeasy.dev` (misma contraseña) tiene otra mudanza y sirve para el acceso cruzado (PM-O11, PM-Q05) |
 | Usuarios a crear | Cada caso indica el email. Usa `nombre+caso@example.com` (p. ej. `ana.b01@example.com`). Contraseña válida de ejemplo: `una-contraseña-larga-123` (12-128 caracteres) |
 | Foto válida | `docs/ejemplos/habitacion-valida.jpg` (JPEG, 22 KB, dibujo sintético de un salón). **Con el proveedor *fake* el resultado no depende de la imagen**: siempre devuelve lo mismo para cada tipo de habitación; con el salón son **11 detecciones y 3,65 m³** (los 5 muebles propios del salón más el conjunto fijo de la spec 06: libros, ropa, cuadro, copas y dos objetos sin catalogar; ver los bloques M a R) |
 | Tipo no permitido | `docs/ejemplos/tipo-no-permitido.gif` (GIF) |
@@ -159,7 +160,7 @@ significa abrir `F12` **antes** de hacer la acción y activar *Preserve log*. Ca
 - **Pasos:**
   1. `$DC stop db-dev`. Espera 3 s (la sonda cachea el fallo 1,5 s).
   2. En `/diagnostics` pulsa **Consultar salud**.
-  3. En una ventana de incógnito abre `/login`, escribe `demo@moveeasy.dev` / `Demo-Mudanza-2026` y pulsa **Entrar**.
+  3. En una ventana de incógnito abre `/login`, escribe `demo@moveeasy.dev` / `$MOVEEASY_DEMO_PASSWORD` y pulsa **Entrar**.
   4. `$DC start db-dev`, espera ~10 s, vuelve a **Consultar salud** y repite el login.
 - **Esperado:** paso 2: `/health/live` sigue en `ok` y `/health/ready → HTTP 503 · NOT_READY`. Paso 3: mensaje «El servicio no está disponible ahora mismo. Inténtalo más tarde.»; en Network `POST /api/v1/auth/login` → `503` con `{"error":{"code":"SERVICE_UNAVAILABLE",...}}` **sin** host, usuario ni mensaje del servidor. Paso 4: `ready` y el login entra.
 - **Verificado por el autor:** ✔ Playwright + `docker compose stop/start`.
@@ -204,7 +205,7 @@ significa abrir `F12` **antes** de hacer la acción y activar *Preserve log*. Ca
 
 #### PM-B04 · Login correcto
 - **Valida:** spec 03 CA-1.
-- **Pasos:** 1. `/login`. 2. Email `demo@moveeasy.dev`, contraseña `Demo-Mudanza-2026`. 3. **Entrar**.
+- **Pasos:** 1. `/login`. 2. Email `demo@moveeasy.dev`, contraseña `$MOVEEASY_DEMO_PASSWORD`. 3. **Entrar**.
 - **Esperado:** vas a `/` (**Inicio**). Network: `login` `200` con `token_type: "bearer"`, `expires_in: 900`; el cuerpo **no** contiene el refresh token (solo viaja en la cookie).
 - **Verificado por el autor:** ✔ Playwright.
 - ☐ OK  ☐ KO  Notas: ______
@@ -446,7 +447,7 @@ cifras siguen valiendo para ese salón y se comprueban en PM-P08.*
 
 #### PM-F05 · Clave de catálogo desconocida (rechazo del servidor)
 - **Valida:** spec 02 CA-16/CA-23; RN-5 (spec 04, `UNKNOWN_CATALOG_KEY`).
-- **Pasos:** el formulario no permite claves inexistentes, así que se prueba la API: `TOK=$(curl -s -X POST http://localhost:3000/api/v1/auth/login -H 'Content-Type: application/json' -d '{"email":"demo@moveeasy.dev","password":"Demo-Mudanza-2026"}' | python3 -c "import sys,json;print(json.load(sys.stdin)['access_token'])")` y luego `curl -s -X POST http://localhost:3000/api/v1/packing/estimate -H "Authorization: Bearer $TOK" -H 'Content-Type: application/json' -d '{"content_level":"normal","rooms":[{"label":"A","room_type":"salon","items":[{"catalog_key":"no_existe","quantity":1}]}]}'`
+- **Pasos:** el formulario no permite claves inexistentes, así que se prueba la API: `TOK=$(curl -s -X POST http://localhost:3000/api/v1/auth/login -H 'Content-Type: application/json' -d "{\"email\":\"demo@moveeasy.dev\",\"password\":\"$MOVEEASY_DEMO_PASSWORD\"}" | python3 -c "import sys,json;print(json.load(sys.stdin)['access_token'])")` y luego `curl -s -X POST http://localhost:3000/api/v1/packing/estimate -H "Authorization: Bearer $TOK" -H 'Content-Type: application/json' -d '{"content_level":"normal","rooms":[{"label":"A","room_type":"salon","items":[{"catalog_key":"no_existe","quantity":1}]}]}'`
 - **Esperado:** `422` `{"error":{"code":"UNKNOWN_CATALOG_KEY","message":"Hay un objeto con una clave desconocida."}}` (sin la clave enviada ni trazas). La UI traduce ese código a «Hay un objeto que no existe en el catálogo.».
 - **Verificado por el autor:** ✔ curl.
 - ☐ OK  ☐ KO  Notas: ______
@@ -567,7 +568,7 @@ cifras siguen valiendo para ese salón y se comprueban en PM-P08.*
 
 #### PM-I07 · El proxy de Next conserva Origin, Cookie y Set-Cookie y la IP real llega a la API
 - **Valida:** RN-8 y RN-9 (spec 04); spec 03 RN-10.
-- **Pasos:** 1. `curl -s -i -c /tmp/jar -X POST http://localhost:3000/api/v1/auth/login -H 'Origin: http://localhost:3000' -H 'Content-Type: application/json' -d '{"email":"demo@moveeasy.dev","password":"Demo-Mudanza-2026"}'` y mira `set-cookie`. 2. `curl -s -b /tmp/jar -c /tmp/jar -X POST http://localhost:3000/api/v1/auth/refresh -H 'Origin: http://localhost:3000' -o /dev/null -w '%{http_code}\n'`. 3. Intenta falsear tu IP: `curl -s -o /dev/null -X POST http://localhost:3000/api/v1/auth/login -H 'Content-Type: application/json' -H 'X-Forwarded-For: 6.6.6.6' -d '{"email":"demo@moveeasy.dev","password":"mala-contraseña-1"}'` y `docker logs --since 10s moveeasy-dev-api-dev-1 | grep security_event`.
+- **Pasos:** 1. `curl -s -i -c /tmp/jar -X POST http://localhost:3000/api/v1/auth/login -H 'Origin: http://localhost:3000' -H 'Content-Type: application/json' -d "{\"email\":\"demo@moveeasy.dev\",\"password\":\"$MOVEEASY_DEMO_PASSWORD\"}"` y mira `set-cookie`. 2. `curl -s -b /tmp/jar -c /tmp/jar -X POST http://localhost:3000/api/v1/auth/refresh -H 'Origin: http://localhost:3000' -o /dev/null -w '%{http_code}\n'`. 3. Intenta falsear tu IP: `curl -s -o /dev/null -X POST http://localhost:3000/api/v1/auth/login -H 'Content-Type: application/json' -H 'X-Forwarded-For: 6.6.6.6' -d '{"email":"demo@moveeasy.dev","password":"mala-contraseña-1"}'` y `docker logs --since 10s moveeasy-dev-api-dev-1 | grep security_event`.
 - **Esperado:** 1: `set-cookie: refresh_token=...; HttpOnly; Max-Age=604800; Path=/api/v1/auth; SameSite=lax` (varios `Set-Cookie` se conservan); 2: `200` (la cookie con `Path=/api/v1/auth` viaja de vuelta y el `Origin` pasa el control); 3: la línea `login_failed` muestra `ip=172.18.0.1` (la IP del socket que ve Next: la pasarela de Docker), **no** `6.6.6.6`. Con `TRUSTED_PROXY_HOPS=0` en la API saldría `ip=172.18.0.4` (el contenedor web), es decir, todos los usuarios compartirían IP: por eso compose usa `1`. Un cliente que llame a la API **directamente** (`:8000`) con `X-Forwarded-For: 6.6.6.6` sí aparece como `6.6.6.6` (ver hallazgo H-03, entrada para la Fase B).
 - **Verificado por el autor:** ✔ curl y `docker logs` (con hops = 1 y con hops = 0).
 - ☐ OK  ☐ KO  Notas: ______
@@ -993,7 +994,7 @@ jid()  { python3 -c "import sys,json;print(json.load(sys.stdin)['id'])"; }
 #### PM-O11 · `make seed-demo` siembra datos de ejemplo (solo dev)
 - **Valida:** spec 06 §12 (fixtures); spec 06 CA-9 (segundo usuario).
 - **Precondiciones:** dev arrancado. Si los usuarios demo ya existen de una versión anterior, no se vuelven a sembrar (idempotente); para forzarlo: `$PSQL -c "DELETE FROM moveeasy.users WHERE email IN ('demo@moveeasy.dev','demo2@moveeasy.dev');"`.
-- **Pasos:** `make seed-demo` (dos veces); entra con `demo@moveeasy.dev` y con `demo2@moveeasy.dev` (`Demo-Mudanza-2026`) y mira `/moves`; con el token de `demo2` pide la mudanza de `demo`.
+- **Pasos:** `make seed-demo` (dos veces); entra con `demo@moveeasy.dev` y con `demo2@moveeasy.dev` (`$MOVEEASY_DEMO_PASSWORD`) y mira `/moves`; con el token de `demo2` pide la mudanza de `demo`.
 - **Esperado:** la 1.ª vez `Usuario de prueba created: demo@moveeasy.dev …` y `Segundo usuario (acceso cruzado): demo2@moveeasy.dev …`; la 2.ª `exists`. `demo` tiene «Mi mudanza de prueba» con **Salón** (5 objetos, 1 pendiente de revisión) y **Cocina** (2 objetos): «1.96 m³», plan con 10 cajas delicadas y 1 provisional; `demo2` solo ve «Mudanza del segundo usuario» y `GET /moves/<id de demo>` le da `404`.
 - **Verificado por el autor:** ✔ curl y psql.
 - ☐ OK  ☐ KO  Notas: ______
@@ -1476,7 +1477,7 @@ chat() { curl -s -w ' HTTP %{http_code}\n' -X POST localhost:8000/api/v1/assista
 ### Bloque V — Etiquetas de cajas en PDF (spec 08)
 
 > Las etiquetas se generan **en el servidor, en memoria**, y se descargan desde «Plan de cajas». Los comandos `curl`
-> usan los usuarios de `make seed-demo` (`demo@moveeasy.dev` y `demo2@moveeasy.dev`, contraseña `Demo-Mudanza-2026`). Todo
+> usan los usuarios de `make seed-demo` (`demo@moveeasy.dev` y `demo2@moveeasy.dev`, contraseña `$MOVEEASY_DEMO_PASSWORD`). Todo
 > el bloque se ejecuta en dev. Para imprimir en blanco y negro no hace falta impresora: usa «Imprimir → Guardar como PDF» o
 > la vista previa de impresión del visor y comprueba que **nada depende del color**.
 >
@@ -1484,7 +1485,7 @@ chat() { curl -s -w ' HTTP %{http_code}\n' -X POST localhost:8000/api/v1/assista
 >
 > ```bash
 > API=http://localhost:8000/api/v1
-> token() { curl -s -X POST $API/auth/login -H 'content-type: application/json' -d "{\"email\":\"$1\",\"password\":\"Demo-Mudanza-2026\"}" | python3 -c 'import sys,json; print(json.load(sys.stdin)["access_token"])'; }
+> token() { curl -s -X POST $API/auth/login -H 'content-type: application/json' -d "{\"email\":\"$1\",\"password\":\"$MOVEEASY_DEMO_PASSWORD\"}" | python3 -c 'import sys,json; print(json.load(sys.stdin)["access_token"])'; }
 > A=$(token demo@moveeasy.dev); B=$(token demo2@moveeasy.dev)
 > MOVE_A=$(curl -s $API/moves -H "authorization: Bearer $A" | python3 -c 'import sys,json; print(json.load(sys.stdin)[0]["id"])')
 > ```
@@ -1566,14 +1567,14 @@ chat() { curl -s -w ' HTTP %{http_code}\n' -X POST localhost:8000/api/v1/assista
 > «escribe la fecha» o «Cambiar fecha o datos», usa esa pantalla (ver PM-AG02).
 
 > Cada mudanza tiene su planificador (`/moves/<id>/planner`, enlazado desde el detalle de la mudanza). Los casos con `curl`
-> usan los usuarios de `make seed-demo` (`demo@moveeasy.dev` y `demo2@moveeasy.dev`, contraseña `Demo-Mudanza-2026`).
+> usan los usuarios de `make seed-demo` (`demo@moveeasy.dev` y `demo2@moveeasy.dev`, contraseña `$MOVEEASY_DEMO_PASSWORD`).
 > Todo el bloque se ejecuta en dev. Para ver tareas «vencidas» sin esperar días puedes poner una fecha de mudanza muy
 > cercana (hoy o mañana): las tareas de fases lejanas se comprimen a hoy (no vencen), así que las vencidas aparecen al
 > **dejar pasar días** (o al repetir el caso un día después con las tareas sin hacer). Preámbulo de los casos con `curl`:
 >
 > ```bash
 > API=http://localhost:8000/api/v1
-> token() { curl -s -X POST $API/auth/login -H 'content-type: application/json' -d "{\"email\":\"$1\",\"password\":\"Demo-Mudanza-2026\"}" | python3 -c 'import sys,json; print(json.load(sys.stdin)["access_token"])'; }
+> token() { curl -s -X POST $API/auth/login -H 'content-type: application/json' -d "{\"email\":\"$1\",\"password\":\"$MOVEEASY_DEMO_PASSWORD\"}" | python3 -c 'import sys,json; print(json.load(sys.stdin)["access_token"])'; }
 > A=$(token demo@moveeasy.dev); B=$(token demo2@moveeasy.dev)
 > MOVE_A=$(curl -s $API/moves -H "authorization: Bearer $A" | python3 -c 'import sys,json; print(json.load(sys.stdin)[0]["id"])')
 > ```

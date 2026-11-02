@@ -42,7 +42,7 @@ dev: check-docker dev-env ## Levanta dev (frontend :3000, API :8000 con recarga 
 	@echo "dev listo -> frontend http://localhost:3000 (diagnóstico: /diagnostics) · API http://localhost:8000 (docs: /docs, salud: /health/ready). Postgres solo en 127.0.0.1."
 
 seed-demo: no-seed-in-pro check-docker dev-env ## Crea el usuario de prueba (demo@moveeasy.dev, solo en dev; en pro no existe)
-	@$(DEV) run --rm --build -T api-dev python -m moveeasy.interfaces.cli.seed_demo
+	@$(DEV) run --rm --build -T -e MOVEEASY_DEMO_PASSWORD api-dev python -m moveeasy.interfaces.cli.seed_demo
 
 # El email llega por entorno (SQ_EMAIL), no pegado en el texto de la receta: así ni una comilla ni un
 # `;` en EMAIL pueden ejecutar nada en el shell. En producción el equivalente es el Job de

@@ -4,7 +4,7 @@
 
 | Hallazgo | Decisión | Spec |
 |---|---|---|
-| 1. IP del cliente | **Opción C**: limitación documentada; la opción A queda como mejora opcional. CA-15 pasa a «limitación documentada». **El bloqueo de login no es por cuenta** (ver §4.3 bis). | D-13, RN-07, CA-15 |
+| 1. IP del cliente | **Opción C**: limitación documentada; la opción A queda como mejora opcional. CA-15 pasa a «limitación documentada». El bloqueo de login se trata en §4.3 bis. | D-13, RN-07, CA-15 |
 | 2. Memoria | API a 2 GiB y concurrencia 4; `MAX_IMAGE_PIXELS` no se toca | D-14, RN-16 |
 | 3. Pool | `DB_POOL_SIZE=2`, `DB_MAX_OVERFLOW=1`, `max-instances=2` | D-15, RN-06 |
 | 4. SA | `$SA_WEB` sin roles; `serviceAccountUser` de deploy sobre ella | D-02, D-16, CA-02 |
@@ -104,7 +104,7 @@ Son valores plausibles, pero dependen de cómo escribe el GFE el XFF. Para eso e
 
 ### 4.3 Riesgo [A]: la API pública permite falsear la IP llamando directamente
 
-Con `TRUSTED_PROXY_HOPS=3` en la API, un atacante que llame **directamente** a la URL pública de la API (sin pasar por la web) solo pasa por un GFE. Si envía `X-Forwarded-For: 1.1.1.1, 2.2.2.2`, la API recibe `1.1.1.1, 2.2.2.2, <IP real del atacante>` y toma `1.1.1.1` como cliente. Rotando ese valor, cada petición cae en un bucket distinto.
+Con `TRUSTED_PROXY_HOPS=3`, quien llame directamente a la URL pública de la API (sin pasar por la web) evita el salto de la web, así que la IP que ve la API la indica el propio cliente. Por eso los límites por IP no son una barrera frente a un atacante deliberado.
 
 Consecuencia: los límites **por IP** (login por IP y por (email, IP), registro, refresh, análisis por IP) se pueden evadir. Los límites por usuario y las cuotas de la 03b siguen aplicando. La combinación (email, IP) deja de frenar la fuerza bruta de contraseñas (queda el coste de Argon2id).
 
@@ -120,11 +120,9 @@ Con `TRUSTED_PROXY_HOPS=1` el efecto es el inverso: todos los usuarios de la web
 
 Recomiendo **A** si se quiere un despliegue defendible en el TFM, o **C** con el riesgo escrito en el README si se prioriza llegar. En ambos casos no se despliega con `TRUSTED_PROXY_HOPS=1` ni con el valor por defecto.
 
-### 4.3 bis ¿El bloqueo de login es por cuenta?
+### 4.3 bis Bloqueo de login
 
-**No.** Comprobado en `interfaces/api/routers/auth.py`: el login consulta dos contadores de fallos, `login_email_throttle` con clave `hash(email)|IP` (`RATE_LIMIT_LOGIN`, 5 fallos / 15 min) y `login_ip_throttle` con clave `IP` (`RATE_LIMIT_LOGIN_IP`, 30 fallos / 15 min). **No hay un contador solo por cuenta.** Consecuencias:
-- Con una IP falseada (§4.3) o rotada, un atacante evade ambos contadores y puede probar contraseñas contra una cuenta sin bloqueo. Lo que lo frena es el coste de Argon2id (y que cada intento ocupa CPU de la instancia).
-- Un bloqueo por cuenta evitaría ese escenario, pero permitiría a un atacante bloquear la cuenta de otra persona. Es una decisión de producto que enmienda la spec 03 RN-9; no se ha implementado.
+El login limita los intentos fallidos por IP y por email; la política exacta está en la spec 03 (RN-9). Una variante adicional por cuenta es una decisión de producto, porque afectaría a la disponibilidad del usuario legítimo: no se ha tomado. Mientras tanto, el registro cerrado, el coste de Argon2id y la política de contraseña acotan el riesgo.
 
 ### 4.4 Flags de proxy del servidor (RN-11)
 

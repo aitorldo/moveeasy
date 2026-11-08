@@ -1,6 +1,6 @@
 # Spec 05b — Despliegue a GCP (Fase B), actualizada tras las specs 06–14
 
-**Estado:** borrador v0.4 (decisiones de las fases 1 y 2 y D-28 incorporadas; ver §13) · **Depende de:** 00, 03, 03b, 03c, 05a, 07a–c, 08–11, 13, 14 · **Región:** `europe-southwest1` (Madrid)
+**Estado:** borrador v0.4 (decisiones de las fases 1 y 2 y D-28 incorporadas; ver §13) · **Depende de:** 00, 03, 03b, 03c, 05a, 07a–c, 08–11, 13, 14 · **Región:** la de Cloud Run elegida (`$REGION`)
 
 > Esta spec **actualiza** la spec 05 y el checklist de despliegue que ya tienes: incorpora todo lo que se ha añadido después (chat con RAG, captcha y modo de registro, PDF, cámara, presupuesto, rediseño, dos servicios). Claude Code debe reconciliarla con la 05 existente. Si hay contradicciones, gana esta spec y lo señala como **[A]** (necesita tu aprobación). Los ajustes mecánicos son **[B]**.
 
@@ -18,13 +18,13 @@ Publicar MoveEasy en Cloud Run (frontend y backend), con despliegue automático 
 
 | ID | Decisión |
 |---|---|
-| D-01 | Dos servicios Cloud Run: `moveeasy-api` (FastAPI) y `moveeasy-web` (Next.js standalone). Mismo repositorio de Artifact Registry `moveeasy`. |
-| D-02 | Tres service accounts, sin la SA por defecto de Compute: **runtime de la API y del Job** (`sa-moveeasy-runtime`, solo `secretmanager.secretAccessor` por secreto), **web** (`sa-moveeasy-web`, **sin ningún rol**: la web no lee secretos) y **deploy** (`run.developer`, `artifactregistry.writer` sobre el repo, `iam.serviceAccountUser` sobre `sa-moveeasy-runtime` **y sobre `sa-moveeasy-web`**). |
+| D-01 | Dos servicios Cloud Run: `$API_SERVICE` (FastAPI) y `$WEB_SERVICE` (Next.js standalone). Mismo repositorio de Artifact Registry (`$AR_REPO`). |
+| D-02 | Tres service accounts, sin la SA por defecto de Compute: **runtime de la API y del Job** (`$SA_RUNTIME`, solo `secretmanager.secretAccessor` por secreto), **web** (`$SA_WEB`, **sin ningún rol**: la web no lee secretos) y **deploy** (`run.developer`, `artifactregistry.writer` sobre el repo, `iam.serviceAccountUser` sobre `$SA_RUNTIME` **y sobre `$SA_WEB`**). |
 | D-03 | GitHub Actions se autentica con **Workload Identity Federation**. Sin claves JSON. Provider restringido a tu repo y a `refs/heads/main`. |
 | D-04 | Gemini por API key de AI Studio (no Vertex). La SA de runtime no recibe roles de Vertex ni de Cloud SQL. |
 | D-05 | Supabase por **session pooler** (puerto 5432, IPv4, compatible con Cloud Run) para runtime y migraciones. Presupuesto de conexiones en RN-06 (pool de 2 + 1 por instancia, D-15). |
 | D-06 | Rollout: `--no-traffic` con tag por SHA, smoke tests, promoción. Rollback con `update-traffic`. |
-| D-07 **[A]** | Migraciones Alembic con un **Cloud Run Job** (`moveeasy-migrate`), misma imagen y misma SA de runtime, ejecutado por el pipeline antes de promover. Así la SA de deploy no lee secretos. Migraciones siempre compatibles hacia atrás (expandir/contraer). |
+| D-07 **[A]** | Migraciones Alembic con un **Cloud Run Job** (`$MIGRATE_JOB`), misma imagen y misma SA de runtime, ejecutado por el pipeline antes de promover. Así la SA de deploy no lee secretos. Migraciones siempre compatibles hacia atrás (expandir/contraer). |
 | D-08 | Frontend con proxy `/api/*` hacia la API (mismo origen, por la cookie de refresh). La URL de la API es la variable de **ejecución** `API_INTERNAL_URL` (se lee en cada petición; no hay `build-arg` para ella): la imagen web es independiente de la API y se construye en paralelo. Los únicos build args son `NEXT_PUBLIC_ENABLE_DIAGNOSTICS` (vacío en pro) y `NEXT_PUBLIC_GOOGLE_MAPS_EMBED_KEY` (opcional, pública). Orden de despliegue: API primero, web después. |
 | D-09 | La API es pública a nivel de red (la autenticación es la de la app; ver D-13). En pro, `/docs`, `/redoc` y `/openapi.json` de la API devuelven 404; `/diagnostics` y `/health/*` son rutas **del frontend** y su imagen de producción las sirve con 404. |
 | D-10 | Costes: `min-instances=0`, `max-instances=2` en ambos servicios, alerta de presupuesto en facturación, topes de la 03b activos y registro **cerrado** al inicio. Para la demo y el vídeo se sube temporalmente a `min-instances=1` con `--cpu-boost`. |
@@ -33,15 +33,15 @@ Publicar MoveEasy en Cloud Run (frontend y backend), con despliegue automático 
 | D-13 **[A]** | **IP del cliente: opción C (limitación documentada).** La API pública se queda así: un cliente que la llame directamente puede falsear su IP, así que los límites por IP no son una barrera frente a un atacante deliberado. Se documenta como riesgo aceptado (RN-07, CA-15). La opción A (API privada con ID token en `X-Serverless-Authorization`) queda como **mejora opcional** posterior. |
 | D-14 | **Recursos de la API:** 2 GiB de memoria, `--concurrency=4`, `max-instances=2`, `--timeout=300`. **No se modifica `MAX_IMAGE_PIXELS`** (spec 01 R-03). Medido en local: una foto de 40 Mpx lleva la API a ~870 MiB; dos a la vez no caben en 1 GiB. El PDF de 200 etiquetas añade ~3 MiB. **Web:** 512 MiB, concurrencia por defecto, `max-instances=2`. |
 | D-15 | **Pool de BD:** `DB_POOL_SIZE=2` y `DB_MAX_OVERFLOW=1` (3 conexiones por instancia), `max-instances=2`. Cumple RN-06 incluso con la revisión nueva solapada. |
-| D-16 | `sa-moveeasy-web` separada y sin roles (ver D-02). |
+| D-16 | `$SA_WEB` separada y sin roles (ver D-02). |
 | D-17 **[A]** | `BUDGET_ALLOW_SYNTHETIC=true` en pro: el tarifario y los municipios del repo son ficticios (spec 11 D14). La pantalla del presupuesto muestra el aviso «Datos de prueba: los importes NO son reales.» (`TARIFF_SYNTHETIC`) y el README lo advierte. Debe quitarse al aportar datos reales. |
 | D-18 | **HTTPS obligatorio y HSTS (recupera RN-13 y RN-14 de la 05):** en pro la API no arranca si algún origen de `ALLOWED_ORIGINS` no es `https://` (salvo `localhost`, `127.0.0.1` y `[::1]`, para `make pro` local), y la web envía `Strict-Transport-Security: max-age=31536000; includeSubDomains` en producción. |
 | D-19 | **Cookie de refresh `SameSite=Lax`** (spec 03 RN-13; la 05b v0.1 decía `Strict`). |
 | D-20 | **Roles de BD aplazados** (decisión del autor): la app se conecta con una cuenta de base de datos de permisos amplios. RLS está activo por migración (05a), pero **esa cuenta lo ignora, así que RLS no protege frente a un fallo de la aplicación**: solo protege frente a la API de datos de Supabase (`anon`/`authenticated`). Riesgo aceptado (R-13). |
 | D-21 **[A]** | **Valores iniciales de pro (propuesta, a calibrar con el coste real, 03b RN-12):** `ANALYSIS_DAILY_QUOTA_PER_USER=5`, `ANALYSIS_GLOBAL_DAILY_CAP=40`, `ASSISTANT_GLOBAL_DAILY_CAP=100` (`ASSISTANT_DAILY_MESSAGE_QUOTA` queda en 30). Las cuentas con override (TFM) no consumen el tope global. |
 | D-22 | El deploy usa la imagen por **digest** (`imagen@sha256:…`), `environment: production` (también en `build`: sin aprobación no se sube ninguna imagen) y el grupo de concurrencia `deploy-production` sin cancelar. Trivy se ejecuta en el CI sobre el mismo Dockerfile y commit (el deploy reconstruye con caché de capas: no es el mismo artefacto bit a bit). |
-| D-23 | **Despliegue manual y workflow sin variables de GitHub:** `make gcp-deploy` y `scripts/gcp/first-deploy.sh` obtienen la URL de la API con `gcloud run services describe moveeasy-api --region=europe-southwest1 --format='value(status.url)'`, ejecutan lint y tests locales antes de construir, exigen `git status` limpio y etiquetan con el SHA corto. El workflow `deploy.yml` solo se ejecuta si existe la variable `vars.GCP_WIF_PROVIDER`. `API_URL` deja de ser variable de GitHub. |
-| D-24 | **D-07 confirmada:** migraciones con el Cloud Run Job `moveeasy-migrate` (misma imagen que la API). Usa `sa-moveeasy-runtime`; solo se le monta `DATABASE_URL`. |
+| D-23 | **Despliegue manual y workflow sin variables de GitHub:** `make gcp-deploy` y `scripts/gcp/first-deploy.sh` obtienen la URL de la API con `gcloud run services describe $API_SERVICE --region=$REGION --format='value(status.url)'`, ejecutan lint y tests locales antes de construir, exigen `git status` limpio y etiquetan con el SHA corto. El workflow `deploy.yml` solo se ejecuta si existe la variable `vars.GCP_WIF_PROVIDER`. `API_URL` deja de ser variable de GitHub. |
+| D-24 | **D-07 confirmada:** migraciones con el Cloud Run Job `$MIGRATE_JOB` (misma imagen que la API). Usa `$SA_RUNTIME`; solo se le monta `DATABASE_URL`. |
 | D-25 | **«Tras CI verde» sin `workflow_run`:** `deploy.yml` llama al CI (`uses: ./.github/workflows/ci.yml`, que añade el disparador `workflow_call`) y los jobs de despliegue dependen de él con `needs`. `ci.yml` pierde su disparador `push`: en `main` lo ejecuta `deploy.yml` (una sola vez) y en las ramas, el `pull_request`. Los jobs `build` y `deploy` solo corren si existe `vars.GCP_WIF_PROVIDER`; sin ella el workflow ejecuta solo el CI. |
 | D-26 | **Un solo flujo, dos formas de lanzarlo:** `scripts/gcp/deploy.sh` (migración → API sin tráfico → smoke → promoción → web → smoke → promoción → verificación final con rollback) lo usan el workflow y `make gcp-deploy`. Los despliegues posteriores al primero solo actualizan imagen, recursos, `APP_VERSION`, `ALLOWED_ORIGINS` y, en la web, `API_INTERNAL_URL`: **las cuotas, `TRUSTED_PROXY_HOPS` y el resto de variables las fija solo `first-deploy.sh`**, para que un cambio manual (interruptor de emergencia, calibración de la IP) no se deshaga en el siguiente despliegue. |
 | D-27 | **Secretos montados con `:latest`** (la 05 RN-4 pedía versión explícita): la SA de despliegue no tiene acceso a Secret Manager y no puede listar versiones. Una rotación se aplica al crear una revisión nueva. Se acepta. |
@@ -50,28 +50,28 @@ Publicar MoveEasy en Cloud Run (frontend y backend), con despliegue automático 
 ## 3. Arquitectura
 
 ```
-Navegador ──HTTPS──> moveeasy-web (Next.js, Cloud Run)
+Navegador ──HTTPS──> servicio web (Next.js, Cloud Run)
                           │  rewrite /api/*  (mismo origen)
                           ▼
-                     moveeasy-api (FastAPI, Cloud Run) ──> Gemini (API key)
+                     servicio API (FastAPI, Cloud Run) ──> Gemini (API key)
                           │
                           └──> Supabase Postgres + pgvector (session pooler)
 
-Secretos: Secret Manager ──(--set-secrets)──> moveeasy-api
-Migraciones: Cloud Run Job moveeasy-migrate (misma imagen que la API)
-CI/CD: GitHub Actions ──OIDC/WIF──> sa-moveeasy-deploy ──> Artifact Registry + Cloud Run
+Secretos: Secret Manager ──(--set-secrets)──> servicio API
+Migraciones: Cloud Run Job de migración (misma imagen que la API)
+CI/CD: GitHub Actions ──OIDC/WIF──> SA de despliegue ──> Artifact Registry + Cloud Run
 ```
 
 ## 4. Identidades y permisos
 
 | Identidad | Roles | Dónde |
 |---|---|---|
-| `sa-moveeasy-runtime` (API y Job de migración) | `roles/secretmanager.secretAccessor` | Solo sobre cada secreto necesario |
-| `sa-moveeasy-web` (web) | ninguno | La web no lee secretos |
-| `sa-moveeasy-deploy` | `roles/run.developer` | Proyecto |
+| `$SA_RUNTIME` (API y Job de migración) | `roles/secretmanager.secretAccessor` | Solo sobre cada secreto necesario |
+| `$SA_WEB` (web) | ninguno | La web no lee secretos |
+| `$SA_DEPLOY` | `roles/run.developer` | Proyecto |
 | | `roles/artifactregistry.writer` | Solo repo `moveeasy` |
-| | `roles/iam.serviceAccountUser` | Solo sobre `sa-moveeasy-runtime` y sobre `sa-moveeasy-web` |
-| Principal WIF (repo) | `roles/iam.workloadIdentityUser` | Solo sobre `sa-moveeasy-deploy` |
+| | `roles/iam.serviceAccountUser` | Solo sobre `$SA_RUNTIME` y sobre `$SA_WEB` |
+| Principal WIF (repo) | `roles/iam.workloadIdentityUser` | Solo sobre `$SA_DEPLOY` |
 
 `--allow-unauthenticated` requiere `run.admin`. Se aplica **una vez a mano** en el primer despliegue; el CI no lo necesita después.
 
@@ -100,7 +100,7 @@ CI/CD: GitHub Actions ──OIDC/WIF──> sa-moveeasy-deploy ──> Artifact 
 | RN-12 | CI mantiene `pip-audit` y `npm audit` (fallo a partir de severidad alta en producción; el de desarrollo es informativo, como hoy). |
 | RN-13 | **Orígenes HTTPS en pro (D-18):** con `APP_ENV=pro`, cada origen de `ALLOWED_ORIGINS` debe ser `https://`, salvo `localhost`, `127.0.0.1` y `[::1]` (en cualquier puerto). Si no, la API no arranca y el error nombra la variable, nunca su valor. |
 | RN-14 | **HSTS (D-18):** la web de producción envía `Strict-Transport-Security: max-age=31536000; includeSubDomains`. No se envía en el servidor de desarrollo. |
-| RN-15 | **Interruptor de emergencia:** `gcloud run services update moveeasy-api --update-env-vars=ANALYSIS_DAILY_QUOTA_PER_USER=0,ANALYSIS_GLOBAL_DAILY_CAP=0,ASSISTANT_GLOBAL_DAILY_CAP=0` corta el análisis y el chat para los usuarios sin override, sin redeploy de código. Va al runbook (spec 05 RN-18). |
+| RN-15 | **Interruptor de emergencia:** `gcloud run services update $API_SERVICE --update-env-vars=ANALYSIS_DAILY_QUOTA_PER_USER=0,ANALYSIS_GLOBAL_DAILY_CAP=0,ASSISTANT_GLOBAL_DAILY_CAP=0` corta el análisis y el chat para los usuarios sin override, sin redeploy de código. Va al runbook (spec 05 RN-18). |
 | RN-16 | **Memoria:** la API se despliega con 2 GiB y concurrencia 4 (D-14). El PDF y la subida de fotos no requieren paquetes del sistema: las fuentes del PDF vienen dentro de `reportlab`. |
 
 ## 7. Riesgos OWASP
@@ -143,7 +143,7 @@ CI/CD: GitHub Actions ──OIDC/WIF──> sa-moveeasy-deploy ──> Artifact 
 
 **Identidad y secretos**
 - **CA-01**: No existe ninguna clave JSON de SA en el repo ni en los secrets de GitHub.
-- **CA-02**: La API y el Job corren con `sa-moveeasy-runtime` y la web con `sa-moveeasy-web` (sin roles). Ninguno con la SA por defecto de Compute.
+- **CA-02**: La API y el Job corren con `$SA_RUNTIME` y la web con `$SA_WEB` (sin roles). Ninguno con la SA por defecto de Compute.
 - **CA-03**: La SA de runtime solo tiene `secretAccessor` sobre sus secretos (verificado listando políticas).
 - **CA-04**: Prueba negativa: un workflow desde otra rama no obtiene token de GCP.
 
@@ -186,9 +186,12 @@ CI/CD: GitHub Actions ──OIDC/WIF──> sa-moveeasy-deploy ──> Artifact 
 **B2. Variables y APIs**
 ```bash
 export PROJECT_ID="TU_PROYECTO"
-export REGION="europe-southwest1"
+export REGION="<región-de-cloud-run>"
 export GH_REPO="TU_USUARIO/moveeasy"
-export AR_REPO="moveeasy"
+export AR_REPO="<repositorio-de-artifact-registry>"
+export API_SERVICE="<servicio-api>"
+export WEB_SERVICE="<servicio-frontend>"
+export MIGRATE_JOB="<job-de-migracion>"
 
 gcloud config set project $PROJECT_ID
 export PROJECT_NUMBER=$(gcloud projects describe $PROJECT_ID --format='value(projectNumber)')
@@ -218,13 +221,13 @@ gcloud artifacts repositories set-cleanup-policies $AR_REPO \
 
 **B4. Service accounts**
 ```bash
-gcloud iam service-accounts create sa-moveeasy-runtime --display-name="MoveEasy runtime (API y Job)"
-gcloud iam service-accounts create sa-moveeasy-web     --display-name="MoveEasy web (sin roles)"
-gcloud iam service-accounts create sa-moveeasy-deploy  --display-name="MoveEasy deploy (GitHub Actions)"
+gcloud iam service-accounts create <sa-runtime> --display-name="MoveEasy runtime (API y Job)"
+gcloud iam service-accounts create <sa-web>     --display-name="MoveEasy web (sin roles)"
+gcloud iam service-accounts create <sa-deploy>  --display-name="MoveEasy deploy (GitHub Actions)"
 
-export SA_RUNTIME="sa-moveeasy-runtime@${PROJECT_ID}.iam.gserviceaccount.com"
-export SA_WEB="sa-moveeasy-web@${PROJECT_ID}.iam.gserviceaccount.com"
-export SA_DEPLOY="sa-moveeasy-deploy@${PROJECT_ID}.iam.gserviceaccount.com"
+export SA_RUNTIME="<sa-runtime>@${PROJECT_ID}.iam.gserviceaccount.com"
+export SA_WEB="<sa-web>@${PROJECT_ID}.iam.gserviceaccount.com"
+export SA_DEPLOY="<sa-deploy>@${PROJECT_ID}.iam.gserviceaccount.com"
 
 gcloud projects add-iam-policy-binding $PROJECT_ID \
   --member="serviceAccount:$SA_DEPLOY" --role="roles/run.developer"
@@ -291,9 +294,9 @@ done
 3. Ejecuta `scripts/gcp/first-deploy.sh` (lo genera el Prompt 1). Crea el job de migración y los dos servicios con `--allow-unauthenticated`, y se detiene para pedirte confirmación antes de cada acción sobre GCP.
 4. Obtén la URL de la API (el pipeline y `make gcp-deploy` la obtienen igual; no se guarda como variable):
 ```bash
-gcloud run services describe moveeasy-api --region=$REGION --format='value(status.url)'
+gcloud run services describe $API_SERVICE --region=$REGION --format='value(status.url)'
 ```
-5. Si usas captcha: añade la URL del frontend (`*.run.app`) a los dominios permitidos de tu proveedor de captcha.
+5. Si usas captcha: añade la URL del frontend a los dominios permitidos de tu proveedor de captcha.
 6. Haz un push trivial a `main` (por ejemplo un cambio de README) y comprueba que el pipeline despliega solo (CA-05).
 
 ### E. Verificación
@@ -301,8 +304,8 @@ gcloud run services describe moveeasy-api --region=$REGION --format='value(statu
 2. Ejecuta el bloque nuevo de `docs/pruebas-manuales.md` en la URL real (usa la siguiente letra libre tras las que ya tienes).
 3. Para grabar el vídeo o la demo: sube a `min-instances=1` el día antes y bájalo después.
 ```bash
-gcloud run services update moveeasy-api --region=$REGION --min-instances=1 --cpu-boost
-gcloud run services update moveeasy-api --region=$REGION --min-instances=0
+gcloud run services update $API_SERVICE --region=$REGION --min-instances=1 --cpu-boost
+gcloud run services update $API_SERVICE --region=$REGION --min-instances=0
 ```
 
 ## 11. Prompts para Claude Code
@@ -336,7 +339,7 @@ Fase 2 (tras mi OK):
 6. Crea .github/workflows/deploy.yml según RN-01..RN-04 y RN-12: dispara en push a main
    tras CI verde, acciones fijadas por SHA, permisos mínimos, auth con WIF vía variables
    de GitHub, build con caché, tag por SHA, job de migración (Cloud Run Job
-   moveeasy-migrate), deploy --no-traffic con tag, smoke tests, promoción y
+   $MIGRATE_JOB), deploy --no-traffic con tag, smoke tests, promoción y
    deploy secuencial api -> web. No repitas los E2E.
 7. Crea scripts/gcp/smoke.sh (RN-04), scripts/gcp/rollback.sh (RN-08) y
    scripts/gcp/first-deploy.sh (idempotente, imprime cada comando gcloud y pide
@@ -380,6 +383,6 @@ docs/deployment-phase-b:
 | Versión | Cambios |
 |---|---|
 | v0.1 | Borrador inicial. |
-| v0.2 | Decisiones de la fase 1 (D-13 a D-24): IP del cliente (opción C), 2 GiB y concurrencia 4, pool 2+1, `sa-moveeasy-web`, `BUDGET_ALLOW_SYNTHETIC=true`, HTTPS obligatorio y HSTS (RN-13, RN-14), cookie `Lax`, roles de BD aplazados y valores iniciales de cuotas. Correcciones [B]: la URL de la API es variable de ejecución (D-08), smoke sin `/api/health/live` (RN-04), `ASSISTANT_GLOBAL_DAILY_CAP` obligatoria, captcha solo al abrir el registro, digest y concurrencia (D-22), interruptor de emergencia (RN-15) y sin la cifra «~40 min» en D-12. CA-02, CA-11, CA-15 y CA-17 reformulados; CA-20 a CA-23 nuevos. |
+| v0.2 | Decisiones de la fase 1 (D-13 a D-24): IP del cliente (opción C), 2 GiB y concurrencia 4, pool 2+1, `$SA_WEB`, `BUDGET_ALLOW_SYNTHETIC=true`, HTTPS obligatorio y HSTS (RN-13, RN-14), cookie `Lax`, roles de BD aplazados y valores iniciales de cuotas. Correcciones [B]: la URL de la API es variable de ejecución (D-08), smoke sin `/api/health/live` (RN-04), `ASSISTANT_GLOBAL_DAILY_CAP` obligatoria, captcha solo al abrir el registro, digest y concurrencia (D-22), interruptor de emergencia (RN-15) y sin la cifra «~40 min» en D-12. CA-02, CA-11, CA-15 y CA-17 reformulados; CA-20 a CA-23 nuevos. |
 | v0.3 | Fase 2: `deploy.yml` con CI por `workflow_call` (D-25), flujo único `scripts/gcp/*` (D-26), secretos con `:latest` (D-27). |
 | v0.4 | La clave de Maps Embed llega al build del frontend (D-28, CA-24). |

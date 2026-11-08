@@ -44,9 +44,12 @@ jobs:
           - image: moveeasy-api
             context: .
             scope: api-runtime
+            build_args: ""
           - image: moveeasy-web
             context: frontend
             scope: web
+            # Clave pública de Maps Embed (spec 05b D-28): se fija en el build, no es un secreto.
+            build_args: "NEXT_PUBLIC_GOOGLE_MAPS_EMBED_KEY=${{ vars.GCP_MAPS_EMBED_KEY }}"
     env:
       PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
       REGION: ${{ vars.GCP_REGION }}
@@ -64,6 +67,7 @@ jobs:
       - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: ${{ matrix.context }}
+          build-args: ${{ matrix.build_args }}
           push: true
           tags: ${{ vars.GCP_REGION }}-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/moveeasy/${{ matrix.image }}:${{ steps.sha.outputs.short }}
           cache-from: type=gha,scope=${{ matrix.scope }}

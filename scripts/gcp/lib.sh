@@ -104,7 +104,8 @@ build_and_push() {
   web_tag="${REGISTRY}/${WEB_SERVICE}:${sha}"
   gcloud auth configure-docker "${REGION}-docker.pkg.dev" --quiet
   docker build -t "$api_tag" .
-  docker build -t "$web_tag" frontend
+  # La clave pública de Maps Embed se fija en el build (spec 05b D-28); vacía = el mapa degrada a un enlace.
+  docker build --build-arg "NEXT_PUBLIC_GOOGLE_MAPS_EMBED_KEY=${NEXT_PUBLIC_GOOGLE_MAPS_EMBED_KEY:-}" -t "$web_tag" frontend
   docker push "$api_tag"
   docker push "$web_tag"
   API_IMAGE="$(docker inspect --format='{{index .RepoDigests 0}}' "$api_tag")"

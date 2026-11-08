@@ -9,6 +9,8 @@ revisar; un SEGUNDO usuario sirve para probar el acceso cruzado (cada uno solo v
 """
 
 import asyncio
+import os
+import secrets
 import sys
 from decimal import Decimal
 from uuid import UUID
@@ -32,7 +34,15 @@ from moveeasy.interfaces.api.composition import Adapters, build_adapters
 
 DEMO_EMAIL = "demo@moveeasy.dev"
 DEMO_EMAIL_2 = "demo2@moveeasy.dev"  # segundo usuario: casos de acceso cruzado
-DEMO_PASSWORD = "Demo-Mudanza-2026"  # noqa: S105 - usuario de prueba de dev, documentado
+DEMO_PASSWORD_ENV = "MOVEEASY_DEMO_PASSWORD"  # noqa: S105 - nombre de la variable, no un secreto
+
+
+def _demo_password() -> str:
+    """`MOVEEASY_DEMO_PASSWORD` si existe; si no, una aleatoria que `main` muestra por pantalla."""
+    return os.environ.get(DEMO_PASSWORD_ENV) or secrets.token_urlsafe(18)
+
+
+DEMO_PASSWORD = _demo_password()
 
 
 class SeedError(Exception):
@@ -126,9 +136,12 @@ def main() -> None:
         print(f"seed-demo: {exc}", file=sys.stderr)
         raise SystemExit(1) from None
     print(f"Usuario de prueba {outcome}: {DEMO_EMAIL} / {DEMO_PASSWORD}")
-
-
-print(f"Segundo usuario (acceso cruzado): {DEMO_EMAIL_2} / {DEMO_PASSWORD}")
+    print(f"Segundo usuario (acceso cruzado): {DEMO_EMAIL_2} / {DEMO_PASSWORD}")
+    if DEMO_PASSWORD_ENV not in os.environ:
+        print(
+            "Contraseña generada en esta ejecución. Si el usuario ya existía, conserva la de la "
+            f"primera vez; para fijarla, exporta {DEMO_PASSWORD_ENV} antes de `make seed-demo`."
+        )
 
 
 if __name__ == "__main__":

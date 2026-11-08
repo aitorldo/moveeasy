@@ -118,8 +118,9 @@ test.describe("registro, login y sesión (CA-2, CA-4, CA-10, CA-12)", () => {
 });
 
 test("usuario demo de dev (make seed-demo) puede entrar", async ({ page }) => {
-  test.skip(!process.env.E2E_DEMO, "Solo si se ha ejecutado make seed-demo (E2E_DEMO=1)");
-  await loginViaUi(page, "demo@moveeasy.dev", "Demo-Mudanza-2026");
+  const demoPassword = process.env.MOVEEASY_DEMO_PASSWORD;
+  test.skip(!process.env.E2E_DEMO || !demoPassword, "Solo si se ha ejecutado make seed-demo con MOVEEASY_DEMO_PASSWORD (E2E_DEMO=1)");
+  await loginViaUi(page, "demo@moveeasy.dev", demoPassword ?? "");
   await expect(page.getByRole("heading", { name: "Inicio" })).toBeVisible();
 });
 

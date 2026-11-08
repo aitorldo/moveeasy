@@ -9,6 +9,8 @@ from moveeasy.infrastructure.config import Settings
 
 ROOT = Path(__file__).resolve().parents[2]
 README = (ROOT / "README.md").read_text("utf-8")
+COSTES = (ROOT / "docs" / "controles-de-coste.md").read_text("utf-8")
+SPEC_01 = (ROOT / "specs" / "01-room-analysis.md").read_text("utf-8")
 ENV_EXAMPLE = (ROOT / ".env.example").read_text("utf-8")
 COMPOSE = (ROOT / "docker-compose.yml").read_text("utf-8")
 GITIGNORE = (ROOT / ".gitignore").read_text("utf-8").splitlines()
@@ -28,7 +30,8 @@ PUBLIC_TARGETS = [
     "test",
     "lint",
     "clean",
-    "deploy",
+    "pro-supabase",
+    "gcp-deploy",
 ]
 
 
@@ -58,24 +61,26 @@ def test_readme_explains_dev_and_pro_ports_and_health_endpoints():
         assert needle in README, needle
 
 
-def test_readme_documents_every_environment_variable_the_app_reads():
-    for field in Settings.model_fields:
-        assert field.upper() in README, field.upper()
+def test_readme_points_to_the_complete_variable_reference():
+    """El README lista las principales y remite a .env.example y al runbook (spec 15 §1)."""
+    assert ".env.example" in README and "docs/despliegue-gcp.md" in README
+
+
+def test_the_runbook_documents_every_environment_variable_the_app_reads():
+    runbook = (ROOT / "docs" / "despliegue-gcp.md").read_text("utf-8")
+    missing = [f.upper() for f in Settings.model_fields if f.upper() not in runbook]
+    assert not missing, missing
 
 
 @pytest.mark.parametrize(
     "name", ["POSTGRES_PASSWORD", "POSTGRES_USER", "POSTGRES_DB", "DEV_DB_PORT"]
 )
-def test_readme_documents_the_compose_variables(name):
-    assert name in README
+def test_env_example_documents_the_compose_variables(name):
+    assert name in ENV_EXAMPLE
 
 
 def test_readme_warns_about_the_postgres_password_and_the_volume():
     assert "make clean" in README and "volumen" in README.lower()
-
-
-def test_readme_says_deploy_is_not_available_yet():
-    assert re.search(r"make deploy.{0,120}(Fase B|no est[aá] disponible)", README, flags=re.DOTALL)
 
 
 def test_readme_states_where_it_has_been_tested():
@@ -84,8 +89,8 @@ def test_readme_states_where_it_has_been_tested():
     assert re.search(rf"(?i)macos.{{0,80}}{not_tested}|{not_tested}.{{0,80}}macos", README)
 
 
-def test_readme_tells_who_must_escape_labels_and_that_the_endpoint_has_no_auth():
-    assert "R-01" in README
+def test_the_label_escaping_risk_stays_recorded_in_the_room_analysis_spec():
+    assert "R-01" in SPEC_01
 
 
 # --- .env.example ------------------------------------------------------------------------------
@@ -176,50 +181,42 @@ def test_cd_success_criterion_depends_on_the_gate():
     assert "RN-15" in ca7
 
 
-def test_readme_shows_the_phase_b_gate_next_to_the_open_debt():
-    assert re.search(
-        r"(?i)no se despliega.{0,200}(autenticaci[oó]n).{0,200}rate limiting",
-        README,
-        flags=re.DOTALL,
-    )
-
-
 def test_make_deploy_message_states_the_gate():
     block = MAKEFILE.split("deploy:", 1)[1].split("\n\n", 1)[0]
     assert "autenticación" in block and "rate limiting" in block and "RN-15" in block
 
 
-# --- Spec 03b: controles de coste documentados en el README -------------------------------------
+# --- Spec 03b: controles de coste documentados en docs/controles-de-coste.md --------------------
 
 
-def test_readme_gives_the_daily_budget_formula_and_says_costs_must_be_measured():
-    assert "(ANALYSIS_GLOBAL_DAILY_CAP + suma de overrides) × coste por análisis" in README
-    assert "coste por análisis" in README and "Gemini real" in README
+def test_cost_doc_gives_the_daily_budget_formula_and_says_costs_must_be_measured():
+    assert "(ANALYSIS_GLOBAL_DAILY_CAP + suma de overrides) × coste por análisis" in COSTES
+    assert "coste por análisis" in COSTES and "Gemini real" in COSTES
 
 
-def test_readme_explains_the_emergency_mode_with_both_variables_at_zero():
-    assert "modo de emergencia" in README.lower()
-    assert "ANALYSIS_DAILY_QUOTA_PER_USER=0" in README and "ANALYSIS_GLOBAL_DAILY_CAP=0" in README
-    assert "ANALYSIS_NOT_ENABLED" in README
+def test_cost_doc_explains_the_emergency_mode_with_both_variables_at_zero():
+    assert "modo de emergencia" in COSTES.lower()
+    assert "ANALYSIS_DAILY_QUOTA_PER_USER=0" in COSTES and "ANALYSIS_GLOBAL_DAILY_CAP=0" in COSTES
+    assert "ANALYSIS_NOT_ENABLED" in COSTES
 
 
-def test_readme_documents_make_set_quota_with_limit_and_clear():
-    assert "make set-quota EMAIL=" in README and "LIMIT=" in README and "CLEAR=1" in README
-    assert "0..1000" in README or "0 a 1000" in README
-    assert "quota_override_changed" in README
+def test_cost_doc_documents_make_set_quota_with_limit_and_clear():
+    assert "make set-quota EMAIL=" in COSTES and "LIMIT=" in COSTES and "CLEAR=1" in COSTES
+    assert "0..1000" in COSTES or "0 a 1000" in COSTES
+    assert "quota_override_changed" in COSTES
 
 
-def test_readme_documents_the_new_error_codes_and_that_pro_requires_both_variables():
+def test_cost_doc_documents_the_new_error_codes_and_that_pro_requires_both_variables():
     for code in ("ANALYSIS_NOT_ENABLED", "ANALYSIS_CAPACITY_REACHED"):
-        assert code in README, code
+        assert code in COSTES, code
     for name in ("ANALYSIS_DAILY_QUOTA_PER_USER", "ANALYSIS_GLOBAL_DAILY_CAP"):
-        row = next(line for line in README.splitlines() if line.startswith(f"| `{name}`"))
-        assert "obligatoria en pro" in row, name
+        row = next(line for line in COSTES.splitlines() if line.startswith(f"| `{name}`"))
+        assert "obligatoria en pro" in row.lower(), name
 
 
-def test_readme_states_the_accepted_risks_of_the_cost_controls():
-    text = README.lower()
-    assert "no hay endpoints http de administración" in text and "user_id" in README
+def test_cost_doc_states_the_accepted_risks_of_the_cost_controls():
+    text = COSTES.lower()
+    assert "no hay endpoints http de administración" in text and "user_id" in COSTES
     assert "acceso a la bd" in text or "acceso a la base de datos" in text
 
 

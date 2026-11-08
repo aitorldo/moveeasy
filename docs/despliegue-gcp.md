@@ -44,7 +44,7 @@ Las URLs de los servicios no se guardan: se obtienen cuando hacen falta con `gcl
 | Variable | Pro | Spec | Por defecto | Notas |
 |---|---|---|---|---|
 | `APP_ENV` | obligatoria | 00, 05a | — (sin valor por defecto) | `pro`. En pro `/docs`, `/redoc` y `/openapi.json` no existen. |
-| `ALLOWED_ORIGINS` | obligatoria | 00, 05b RN-13 | — | URL pública de la web (`https://<frontend>.run.app`, la de `gcloud run services describe`), separadas por comas. Sin `*`, sin ruta. **En pro solo `https://`** (salvo `localhost`, `127.0.0.1`, `[::1]`): si no, la API no arranca. |
+| `ALLOWED_ORIGINS` | obligatoria | 00, 05b RN-13 | — | URL pública de la web (la que devuelve `gcloud run services describe`), separadas por comas. Sin `*`, sin ruta. **En pro solo `https://`** (salvo `localhost`, `127.0.0.1`, `[::1]`): si no, la API no arranca. |
 | `ANALYSIS_DAILY_QUOTA_PER_USER` | obligatoria | 03b | dev: 20 | Cuota diaria de análisis por usuario sin override. `0` = modo emergencia. **Pro: 5** (§1.5). |
 | `ANALYSIS_GLOBAL_DAILY_CAP` | obligatoria | 03b | dev: 10000 | Tope global diario de análisis. **Pro: 40** (§1.5). |
 | `ASSISTANT_GLOBAL_DAILY_CAP` | obligatoria | 07a (RN-18/RN-20) | dev: 200 | Tope global diario de mensajes del chat. Era la que faltaba en la lista de la 05b v0.1; sin ella la API no arranca. **Pro: 100** (§1.5). |

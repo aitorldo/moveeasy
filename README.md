@@ -6,9 +6,8 @@ MoveEasy es un planificador inteligente de mudanzas con IA: a partir de fotos de
 
 Proyecto de fin de máster (TFM) del Máster en Desarrollo con IA de Big School.
 
-## Demo y enlaces
+## Enlaces
 
-- **Demo desplegada:** <!-- VERIFICAR: URL pública del frontend; hoy el acceso a los servicios de Cloud Run está cerrado -->
 - [Guía de pruebas manuales](docs/pruebas-manuales.md): casos paso a paso de todas las funcionalidades.
 - Despliegue en GCP: [inventario de variables y runbook](docs/despliegue-gcp.md) y [revisión de la fase 1](docs/despliegue-gcp-revision-fase1.md).
 - Calibración: [fotos](docs/calibracion-fotos.md), [presupuesto](docs/calibracion-presupuesto.md) y [plantilla del tarifario](docs/plantilla-tarifario.md).

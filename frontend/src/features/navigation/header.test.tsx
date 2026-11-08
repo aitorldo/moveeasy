@@ -88,6 +88,8 @@ describe("Cabecera: contenido (R5.1, R5.2)", () => {
   });
 
   it("el enlace «Diagnóstico» solo aparece con el flag de diagnóstico (spec 04; no se pierde con la cabecera nueva)", async () => {
+    // El contenedor de dev (docker-compose) fija el flag a «true»: el test debe partir de «sin flag».
+    vi.stubEnv("NEXT_PUBLIC_ENABLE_DIAGNOSTICS", "");
     listMoves();
     mount();
     await screen.findByRole("link", { name: "Cuenta" });

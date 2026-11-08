@@ -1,6 +1,6 @@
 # Spec 05b — Despliegue a GCP (Fase B), actualizada tras las specs 06–14
 
-**Estado:** borrador v0.4 (decisiones de las fases 1 y 2 y D-28 incorporadas; ver §13) · **Depende de:** 00, 03, 03b, 03c, 05a, 07a–c, 08–11, 13, 14 · **Región:** la de Cloud Run elegida (`$REGION`)
+**Estado:** borrador v0.5 (decisiones de las fases 1 y 2, D-28 y D-29 incorporadas; ver §13) · **Depende de:** 00, 03, 03b, 03c, 05a, 07a–c, 08–11, 13, 14 · **Región:** la de Cloud Run elegida (`$REGION`)
 
 > Esta spec **actualiza** la spec 05 y el checklist de despliegue que ya tienes: incorpora todo lo que se ha añadido después (chat con RAG, captcha y modo de registro, PDF, cámara, presupuesto, rediseño, dos servicios). Claude Code debe reconciliarla con la 05 existente. Si hay contradicciones, gana esta spec y lo señala como **[A]** (necesita tu aprobación). Los ajustes mecánicos son **[B]**.
 
@@ -46,6 +46,7 @@ Publicar MoveEasy en Cloud Run (frontend y backend), con despliegue automático 
 | D-26 | **Un solo flujo, dos formas de lanzarlo:** `scripts/gcp/deploy.sh` (migración → API sin tráfico → smoke → promoción → web → smoke → promoción → verificación final con rollback) lo usan el workflow y `make gcp-deploy`. Los despliegues posteriores al primero solo actualizan imagen, recursos, `APP_VERSION`, `ALLOWED_ORIGINS` y, en la web, `API_INTERNAL_URL`: **las cuotas, `TRUSTED_PROXY_HOPS` y el resto de variables las fija solo `first-deploy.sh`**, para que un cambio manual (interruptor de emergencia, calibración de la IP) no se deshaga en el siguiente despliegue. |
 | D-27 | **Secretos montados con `:latest`** (la 05 RN-4 pedía versión explícita): la SA de despliegue no tiene acceso a Secret Manager y no puede listar versiones. Una rotación se aplica al crear una revisión nueva. Se acepta. |
 | D-28 | **La clave pública de Google Maps Embed llega al build del frontend:** `NEXT_PUBLIC_GOOGLE_MAPS_EMBED_KEY` se fija en el **build** (viaja en el JavaScript público, restringida por *referrer*; no es un secreto). El pipeline la pasa como `build-arg` solo a la imagen del frontend desde la variable de GitHub `GCP_MAPS_EMBED_KEY` (opcional) y `make gcp-deploy` la lee de la variable de entorno del mismo nombre que la clave. Sin ella, el mapa degrada a un enlace a Google Maps (spec 11b). |
+| D-29 | **El modelo de visión se fija en las variables base del primer despliegue:** el valor por defecto de la aplicación (`gemini-2.5-flash`) ya no lo sirve Google a cuentas nuevas y el análisis devolvía 503 (`vision_error ... http_404`). `api_baseline_env` incluye `GEMINI_VISION_MODEL=gemini-3.5-flash-lite`. Como el resto de variables base, solo lo aplica el primer despliegue: los siguientes no lo tocan. |
 
 ## 3. Arquitectura
 
@@ -170,6 +171,7 @@ CI/CD: GitHub Actions ──OIDC/WIF──> SA de despliegue ──> Artifact Re
 - **CA-22**: La imagen del frontend lee `API_INTERNAL_URL` **en ejecución**: la misma imagen, arrancada con dos URLs distintas, habla con dos APIs distintas (smoke de la imagen `scripts/web_smoke.sh`).
 - **CA-23**: Con `BUDGET_ALLOW_SYNTHETIC=true` el presupuesto responde con el aviso `TARIFF_SYNTHETIC`, visible en la pantalla, y el README advierte de los datos de prueba.
 - **CA-24**: El workflow pasa `NEXT_PUBLIC_GOOGLE_MAPS_EMBED_KEY` como `build-arg` solo a la imagen del frontend, desde una variable de GitHub y no desde un secret; la imagen de la API no recibe ningún `build-arg`. `make gcp-deploy` lo pasa desde el entorno.
+- **CA-25**: El primer despliegue fija `GEMINI_VISION_MODEL` en la API (D-29), de modo que un despliegue desde cero no vuelve al modelo retirado.
 
 ## 10. Pasos manuales (para ti)
 
@@ -386,3 +388,4 @@ docs/deployment-phase-b:
 | v0.2 | Decisiones de la fase 1 (D-13 a D-24): IP del cliente (opción C), 2 GiB y concurrencia 4, pool 2+1, `$SA_WEB`, `BUDGET_ALLOW_SYNTHETIC=true`, HTTPS obligatorio y HSTS (RN-13, RN-14), cookie `Lax`, roles de BD aplazados y valores iniciales de cuotas. Correcciones [B]: la URL de la API es variable de ejecución (D-08), smoke sin `/api/health/live` (RN-04), `ASSISTANT_GLOBAL_DAILY_CAP` obligatoria, captcha solo al abrir el registro, digest y concurrencia (D-22), interruptor de emergencia (RN-15) y sin la cifra «~40 min» en D-12. CA-02, CA-11, CA-15 y CA-17 reformulados; CA-20 a CA-23 nuevos. |
 | v0.3 | Fase 2: `deploy.yml` con CI por `workflow_call` (D-25), flujo único `scripts/gcp/*` (D-26), secretos con `:latest` (D-27). |
 | v0.4 | La clave de Maps Embed llega al build del frontend (D-28, CA-24). |
+| v0.5 | El modelo de visión se fija en las variables base (D-29, CA-25). |

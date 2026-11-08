@@ -122,6 +122,6 @@ WEB_RESOURCES=(--cpu 1 --memory 512Mi --min-instances 0 --max-instances 2)
 # tocan (solo APP_VERSION y ALLOWED_ORIGINS): así un cambio manual, como el interruptor de emergencia
 # (RN-15) o la calibración de TRUSTED_PROXY_HOPS, no se deshace en el siguiente despliegue.
 api_baseline_env() {
-  printf '%s' "APP_ENV=pro,REGISTRATION_MODE=closed,DB_POOL_SIZE=2,DB_MAX_OVERFLOW=1,TRUSTED_PROXY_HOPS=3,BUDGET_ALLOW_SYNTHETIC=true,ANALYSIS_DAILY_QUOTA_PER_USER=5,ANALYSIS_GLOBAL_DAILY_CAP=40,ASSISTANT_GLOBAL_DAILY_CAP=100"
+  printf '%s' "APP_ENV=pro,REGISTRATION_MODE=closed,DB_POOL_SIZE=2,DB_MAX_OVERFLOW=1,TRUSTED_PROXY_HOPS=3,BUDGET_ALLOW_SYNTHETIC=true,ANALYSIS_DAILY_QUOTA_PER_USER=5,ANALYSIS_GLOBAL_DAILY_CAP=40,ASSISTANT_GLOBAL_DAILY_CAP=100,GEMINI_VISION_MODEL=gemini-3.5-flash-lite"
 }
 API_SECRETS="DATABASE_URL=database-url:latest,GEMINI_API_KEY=gemini-api-key:latest,JWT_SECRET=jwt-secret:latest"

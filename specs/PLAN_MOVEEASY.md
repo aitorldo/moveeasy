@@ -1,7 +1,5 @@
 # MoveEasy — Plan
 
-Supuesto de horas: **lun–jue 1,5 h**, **sáb 3 h**, viernes y domingos libres (salvo indicación). Total ≈ 42 h, frente a ~15-18 h estimadas: el resto es margen. Si vas más rápido, adelanta la sesión siguiente.
-
 ## Ritual de cada sesión (Definition of Done por spec)
 
 - [ ] Spec en `/specs` (entradas, salidas, reglas, casos límite, criterios de aceptación)
@@ -13,7 +11,7 @@ Supuesto de horas: **lun–jue 1,5 h**, **sáb 3 h**, viernes y domingos libres 
 
 ---
 
-## Semana 0 — Cimientos con CI/CD
+## Fase 0 — Cimientos con CI/CD
 
 **Walking skeleton + CI**
 
@@ -36,7 +34,7 @@ Supuesto de horas: **lun–jue 1,5 h**, **sáb 3 h**, viernes y domingos libres 
 - [ ] Tests de integración con Postgres como service container en CI
 - [ ] Migraciones ejecutadas en el despliegue
 
-## Semana 1 — Auth y análisis de habitaciones
+## Fase 1 — Auth y análisis de habitaciones
 
 **Auth I**
 
@@ -66,7 +64,7 @@ Supuesto de horas: **lun–jue 1,5 h**, **sáb 3 h**, viernes y domingos libres 
 - [ ] Manejo de fallos y timeouts de Gemini; test de integración
 - [ ] Cierre de la spec y cobertura ≥80% en domain/application
 
-## Semana 2 — Lógica de negocio
+## Fase 2 — Lógica de negocio
 
 **Cajas y materiales (opcional)**
 
@@ -93,7 +91,7 @@ Supuesto de horas: **lun–jue 1,5 h**, **sáb 3 h**, viernes y domingos libres 
 - [ ] Orquestar fotos → volumen → cajas → checklist → presupuesto (LangGraph si aporta)
 - [ ] Test end-to-end del flujo; revisar cobertura y limpiar deuda
 
-## Semana 3 — Frontend y PDF
+## Fase 3 — Frontend y PDF
 
 **Frontend base**
 
@@ -118,7 +116,7 @@ Supuesto de horas: **lun–jue 1,5 h**, **sáb 3 h**, viernes y domingos libres 
 - [ ] Spec `08-pdf`; PDF con checklist y etiquetas de cajas
 - [ ] Endpoint de descarga con control de acceso; tests
 
-## Semana 4 — RAG, hardening y entrega
+## Fase 4 — RAG, hardening y entrega
 
 **RAG I**
 

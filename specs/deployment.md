@@ -46,7 +46,7 @@ Los criterios de aceptación y reglas que pertenecen a la Fase B se marcan con *
 
 ### 3.1 Regiones
 
-- **Cloud Run, Artifact Registry y Secret Manager: `europe-southwest1` (Madrid).** Es un parámetro de despliegue (`GCP_REGION` del Makefile/CI), no una variable que lea la aplicación.
+- **Cloud Run, Artifact Registry y Secret Manager: una región de Europa.** Es un parámetro de despliegue (`GCP_REGION` del Makefile/CI), no una variable que lea la aplicación.
 - **Supabase:** el proyecto se crea en una región de la UE (la más cercana a Madrid disponible en ese momento). La BD y los embeddings viven ahí.
 - **Gemini (Google AI Studio, API key):** la aplicación no fija región de procesamiento (a verificar al contratar). Mitigación de privacidad, ya resuelta en la spec 01: las fotos se envían sin EXIF, solo durante el análisis, y se descartan; no se persisten ni se registran.
 
@@ -85,7 +85,7 @@ No hay entorno `staging`. La validación previa al despliegue se hace con `make 
 7. **RN-7 (Fase B) Despliegue desde CI:** el deploy a Cloud Run solo lo ejecuta GitHub Actions al hacer merge a `main` y tras pasar lint + tests + build. Autenticación mediante Workload Identity Federation (sin claves JSON).
 8. **RN-8 Secretos:** (Fase B) en GCP se montan desde Secret Manager. Nunca en el repositorio ni en variables de Actions en texto plano si existe alternativa.
 9. **RN-9 Aislamiento:** `make dev` y `make pro` usan nombres de proyecto compose y volúmenes distintos para que no se pisen.
-10. **RN-10 Región configurable:** la región de Cloud Run es el parámetro de despliegue `GCP_REGION` (por defecto `europe-southwest1`), definido en el Makefile/CI (Fase B); la aplicación no lee ninguna variable de región ni hay valores de región fijos en `domain`, `application` o `infrastructure`.
+10. **RN-10 Región configurable:** la región de Cloud Run es el parámetro de despliegue `GCP_REGION` (por defecto, el valor que fija el Makefile), definido en el Makefile/CI (Fase B); la aplicación no lee ninguna variable de región ni hay valores de región fijos en `domain`, `application` o `infrastructure`.
 11. **RN-11 (diferido a la spec de persistencia/RAG) pgvector versionado:** la extensión se habilita mediante una migración (`CREATE EXTENSION IF NOT EXISTS vector`), no a mano. La dimensión de los embeddings se define en configuración y se valida contra la columna al arrancar.
 12. **RN-12 (diferido a la spec de persistencia/RAG) Un solo almacén de datos:** documentos del RAG y datos relacionales viven en el mismo Postgres (Supabase en pro); el acceso al vector store se hace tras un puerto del dominio (`KnowledgeBaseRepository`) para que `application` no dependa de pgvector.
 13. **RN-13 Sin almacenamiento de fotos:** las fotos se descartan tras el análisis (spec 01). No existe almacenamiento de fotos en ningún entorno; no hay variables, volúmenes ni buckets para ello.
@@ -143,7 +143,7 @@ No hay entorno `staging`. La validación previa al despliegue se hace con `make 
 - [ ] **CA-8 (Fase B)** No existe ninguna clave JSON de service account en el repo ni en los secretos de Actions.
 - [ ] **CA-9** `lint-imports` (contratos de import-linter, también en el CI) garantiza que `domain` y `application` no importan `fastapi`, `sqlalchemy`, `asyncpg`, `google` (SDK `google-genai`) ni otras librerías de infraestructura, ni las capas exteriores.
 - [ ] **CA-10** El README documenta `make dev` y `make pro` (y `make deploy` en la Fase B).
-- [ ] **CA-11 (Fase B)** Cloud Run, Artifact Registry y Secret Manager están en `europe-southwest1` y la BD de Supabase en una región de la UE.
+- [ ] **CA-11 (Fase B)** Cloud Run, Artifact Registry y Secret Manager están en la región elegida y la BD de Supabase en una región de la UE.
 - [ ] **CA-12 (diferido a la spec de persistencia/RAG)** Una consulta de similitud sobre pgvector devuelve resultados idénticos en dev (contenedor) y en `make pro` local (misma imagen), verificado por un test de integración.
 - [ ] **CA-14 (Fase B)** Antes del primer despliegue, los endpoints de análisis y de cajas exigen autenticación (spec 03) y están cubiertos por un rate limiting global, verificado con tests de integración (RN-15).
 - [ ] **CA-13 (Fase B)** La API key de Gemini configurada responde correctamente con `GEMINI_VISION_MODEL` (comprobado una vez antes del primer despliegue con `pytest -m external`).
@@ -177,7 +177,7 @@ No hay entorno `staging`. La validación previa al despliegue se hace con `make 
 ## 12. Decisiones tomadas
 
 1. Vector store: **pgvector** (una sola BD, RN-12).
-2. Región: **Madrid (`europe-southwest1`)** para Cloud Run, Artifact Registry y Secret Manager; Supabase en región UE (sección 3.1).
+2. Región: **una región de Europa** para Cloud Run, Artifact Registry y Secret Manager; Supabase en región UE (sección 3.1).
 3. Sin entorno **staging** (sección 3.2).
 4. LLM: **Gemini vía Google AI Studio con API key** (`GEMINI_API_KEY`), no Vertex AI.
 5. Base de datos en producción: **PostgreSQL en Supabase** (con pgvector), no Cloud SQL.

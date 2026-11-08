@@ -15,7 +15,7 @@ Principio rector: **un artefacto, dos destinos**. Lo que cambia entre `make pro`
 
 **Incluye:** proyecto GCP y recursos base, Artifact Registry, Cloud Run (API y web), Cloud Run Job de migraciones, Secret Manager, Workload Identity Federation, proyecto Supabase y roles de BD, workflow de GitHub Actions, smoke tests post-despliegue, rollback, control de costes, alertas básicas, usuario demo para evaluadores, runbook y README.
 
-**Excluye:** dominio propio (se usan URLs `*.run.app`), staging (decisión ya tomada), Terraform completo, balanceador con WAF/Cloud Armor, VPC privada hacia Supabase, RAG y pgvector en uso (siguen diferidos a su spec; solo se habilita la extensión si su migración existe), alta disponibilidad multirregión.
+**Excluye:** dominio propio (se usan las URLs que asigna Cloud Run), staging (decisión ya tomada), Terraform completo, balanceador con WAF/Cloud Armor, VPC privada hacia Supabase, RAG y pgvector en uso (siguen diferidos a su spec; solo se habilita la extensión si su migración existe), alta disponibilidad multirregión.
 
 ## 3. Puerta de entrada (no se despliega hasta que se cumpla)
 
@@ -33,9 +33,9 @@ Principio rector: **un artefacto, dos destinos**. Lo que cambia entre `make pro`
 
 | Componente | Servicio | Notas |
 |---|---|---|
-| Frontend | Cloud Run `moveeasy-web` (público) | Next.js standalone, proxy `/api/*` hacia la API |
-| API | Cloud Run `moveeasy-api` (público, protegida por la propia app) | FastAPI; autenticación, cuota y rate limiting en la aplicación |
-| Migraciones | Cloud Run Job `moveeasy-migrate` | Misma imagen que la API; ejecuta `alembic upgrade head` |
+| Frontend | Cloud Run, servicio web (público) | Next.js standalone, proxy `/api/*` hacia la API |
+| API | Cloud Run, servicio de la API (público, protegida por la propia app) | FastAPI; autenticación, cuota y rate limiting en la aplicación |
+| Migraciones | Cloud Run Job de migración | Misma imagen que la API; ejecuta `alembic upgrade head` |
 | Administración | Cloud Run Job `moveeasy-admin` | Misma imagen que la API; ejecuta el CLI de gestión (`set-quota`, y el alta del usuario demo) |
 | Imágenes | Artifact Registry (Madrid) | Etiquetadas por SHA; despliegue por *digest* |
 | Secretos | Secret Manager | `DATABASE_URL`, `MIGRATION_DATABASE_URL`, `GEMINI_API_KEY`, `JWT_SECRET` |
@@ -44,7 +44,7 @@ Principio rector: **un artefacto, dos destinos**. Lo que cambia entre `make pro`
 | Identidad CI | Workload Identity Federation | Sin claves JSON de service account |
 | Observabilidad | Cloud Logging (JSON), alertas y *uptime checks* | Eventos de seguridad de la spec 03 RN-12 |
 
-Región de GCP: `europe-southwest1` (Madrid). Región de Supabase: la UE más cercana disponible; se mide la latencia API a BD tras el primer despliegue.
+Región de GCP: una región de Europa. Región de Supabase: la UE más cercana disponible; se mide la latencia API a BD tras el primer despliegue.
 
 ## 5. Decisiones de diseño
 
@@ -172,7 +172,7 @@ Variables no secretas de la API: `APP_ENV=pro`, `ALLOWED_ORIGINS` (URL pública 
 - **Sin staging:** la primera validación en infraestructura real es producción, mitigada por el despliegue sin tráfico y el smoke test.
 - **Copias de seguridad:** dependen del plan de Supabase; se documenta un procedimiento manual de volcado.
 - **Contraseña del usuario demo pública** (DC-2), acotada por la cuota.
-- **Sin dominio propio:** las URLs `*.run.app` no son reconocibles; aceptable para un TFM.
+- **Sin dominio propio:** las URLs que asigna Cloud Run no son reconocibles; aceptable para un TFM.
 
 ## 12. Criterios de aceptación
 

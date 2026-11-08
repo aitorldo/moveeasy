@@ -134,4 +134,4 @@ Imagen: usuario no root, sin herramientas de build en la capa final, puerto toma
 
 ### Por confirmar
 
-- Región de Cloud Run y nombre del proyecto GCP: por defecto `europe-southwest1` (Madrid) o `europe-west1`.
+- Región de Cloud Run y nombre del proyecto GCP: una región de Europa (el valor por defecto lo fija el Makefile).

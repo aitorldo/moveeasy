@@ -190,4 +190,4 @@ gcloud run services update-traffic $API_SERVICE --region="$REGION" --project="$P
   --to-revisions=<revisión-nueva>=100
 ```
 
-**Modelo de visión en pro (2026-11-02):** el análisis de fotos devolvía 503 porque el valor por defecto `gemini-2.5-flash` ya no lo sirve Google a cuentas nuevas (`vision_error ... code=http_404` en los logs). Se fijó a mano `GEMINI_VISION_MODEL=gemini-3.5-flash-lite` con los comandos de arriba. Pendiente para un despliegue de código: añadirlo a `api_baseline_env` de `scripts/gcp/lib.sh`, para que un primer despliegue desde cero lo incluya (no se hizo para no lanzar un despliegue ahora).
+**Modelo de visión en pro (2026-11-02):** el análisis de fotos devolvía 503 porque el valor por defecto `gemini-2.5-flash` ya no lo sirve Google a cuentas nuevas (`vision_error ... code=http_404` en los logs). Se fijó a mano `GEMINI_VISION_MODEL=gemini-3.5-flash-lite` con los comandos de arriba. Desde la spec 05b v0.5 (D-29) también está en `api_baseline_env` de `scripts/gcp/lib.sh`, así que un primer despliegue desde cero lo incluye; los despliegues siguientes no lo tocan.

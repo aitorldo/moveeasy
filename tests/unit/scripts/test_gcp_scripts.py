@@ -627,6 +627,16 @@ def test_first_deploy_creates_everything_in_order_and_makes_the_services_public(
     assert "ALLOWED_ORIGINS=https://moveeasy-web-xyz.a.run.app" in update
 
 
+def test_ca25_first_deploy_pins_the_vision_model_because_the_default_one_is_retired(box):
+    """CA-25 (spec 05b D-29): un despliegue desde cero no vuelve al modelo `gemini-2.5-flash`."""
+    result = first(box)
+    assert result.returncode == 0, out(result)
+    api = next(c for c in box.gcloud() if "run deploy moveeasy-api" in c)
+    assert "GEMINI_VISION_MODEL=gemini-3.5-flash-lite" in api
+    web = next(c for c in box.gcloud() if "run deploy moveeasy-web" in c)
+    assert "GEMINI_VISION_MODEL" not in web  # solo la API habla con Gemini
+
+
 def test_first_deploy_prints_every_command_before_running_it_and_asks_each_time(box):
     result = first(box)
     for call in mutating(box):

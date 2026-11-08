@@ -23,7 +23,7 @@ jobs:
     env:
       PYTHONPATH: src
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
@@ -53,7 +53,7 @@ jobs:
           --health-cmd "pg_isready -U moveeasy" --health-interval 5s --health-timeout 5s
           --health-retries 12
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
@@ -66,7 +66,7 @@ jobs:
   security:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
@@ -79,7 +79,7 @@ jobs:
     needs: [lint, test, security]
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       # Stage de desarrollo (con dependencias de dev)
       - run: docker build --target dev -t moveeasy:ci-dev .
       # Imagen de producción: sin --target se construye el último stage (runtime)
@@ -112,7 +112,7 @@ jobs:
     env:
       CI: "true" # el test de sincronía del catálogo falla (en vez de omitirse) si falta data/
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v4
         with:
           node-version: "24.18.0"

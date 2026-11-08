@@ -121,6 +121,18 @@ def test_the_build_matrix_builds_api_and_web_in_parallel():
     assert {i["context"] for i in include} == {".", "frontend"}
 
 
+def test_ca24_only_the_web_image_gets_the_public_maps_key_as_a_build_arg_from_a_variable():
+    """CA-24 (spec 05b D-28): la clave de Maps Embed es pública: variable de GitHub, no secret."""
+    include = {i["image"]: i for i in JOBS["build"]["strategy"]["matrix"]["include"]}
+    assert include["moveeasy-api"]["build_args"] == ""
+    assert include["moveeasy-web"]["build_args"] == (
+        "NEXT_PUBLIC_GOOGLE_MAPS_EMBED_KEY=${{ vars.GCP_MAPS_EMBED_KEY }}"
+    )
+    build = next(s for s in steps_of("build") if "build-push-action" in s.get("uses", ""))
+    assert build["with"]["build-args"] == "${{ matrix.build_args }}"
+    assert "secrets." not in DEPLOY_TEXT
+
+
 def test_deploy_is_by_digest_through_the_shared_script_and_does_not_repeat_e2e():
     runs = "\n".join(s.get("run", "") for s in steps_of("deploy"))
     assert "image_summary.digest" in runs

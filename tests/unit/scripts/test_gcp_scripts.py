@@ -532,7 +532,7 @@ def test_d23_local_deploy_runs_lint_and_tests_before_building_then_deploys(box):
         "make lint",
         "make test",
         f"docker build -t {REGISTRY}/moveeasy-api:{SHA} .",
-        f"docker build -t {REGISTRY}/moveeasy-web:{SHA} frontend",
+        f"docker build --build-arg NEXT_PUBLIC_GOOGLE_MAPS_EMBED_KEY= -t {REGISTRY}/moveeasy-web:{SHA} frontend",
         f"docker push {REGISTRY}/moveeasy-api:{SHA}",
         "run jobs deploy moveeasy-migrate",
         "run deploy moveeasy-api",
@@ -541,6 +541,16 @@ def test_d23_local_deploy_runs_lint_and_tests_before_building_then_deploys(box):
     last = -1
     for step in order:
         last = box.index(step, last + 1)
+
+
+def test_ca24_local_deploy_passes_the_maps_key_to_the_web_build_only(box):
+    """CA-24: la clave pública de Maps Embed llega solo al build del frontend, desde el entorno."""
+    result = local(box, NEXT_PUBLIC_GOOGLE_MAPS_EMBED_KEY="clave-publica-ficticia")
+    assert result.returncode == 0, out(result)
+    web = next(c for c in box.calls() if f"moveeasy-web:{SHA}" in c and "docker build" in c)
+    api = next(c for c in box.calls() if f"moveeasy-api:{SHA}" in c and "docker build" in c)
+    assert "--build-arg NEXT_PUBLIC_GOOGLE_MAPS_EMBED_KEY=clave-publica-ficticia" in web
+    assert "--build-arg" not in api
 
 
 def test_d23_local_deploy_deploys_by_digest_with_the_short_sha_tag(box):

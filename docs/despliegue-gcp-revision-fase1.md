@@ -7,7 +7,7 @@
 | 1. IP del cliente | **Opción C**: limitación documentada; la opción A queda como mejora opcional. CA-15 pasa a «limitación documentada». **El bloqueo de login no es por cuenta** (ver §4.3 bis). | D-13, RN-07, CA-15 |
 | 2. Memoria | API a 2 GiB y concurrencia 4; `MAX_IMAGE_PIXELS` no se toca | D-14, RN-16 |
 | 3. Pool | `DB_POOL_SIZE=2`, `DB_MAX_OVERFLOW=1`, `max-instances=2` | D-15, RN-06 |
-| 4. SA | `sa-moveeasy-web` sin roles; `serviceAccountUser` de deploy sobre ella | D-02, D-16, CA-02 |
+| 4. SA | `$SA_WEB` sin roles; `serviceAccountUser` de deploy sobre ella | D-02, D-16, CA-02 |
 | 5. Presupuesto | `BUDGET_ALLOW_SYNTHETIC=true` con aviso en la UI y en el README | D-17, CA-23 |
 | 6. HTTPS y HSTS | **Implementado** con tests: validación de orígenes al arrancar en pro y `Strict-Transport-Security` en la web de producción | D-18, RN-13, RN-14, CA-20, CA-21 |
 | 7. Cookie | `SameSite=Lax`; 05b y CA-11 corregidas | D-19, CA-11 |
@@ -39,13 +39,13 @@ La 05b dice que, ante contradicción, gana ella y se marca [A].
 
 | ID | 05 (existente) | 05b | Repo | Tipo | Propuesta |
 |---|---|---|---|---|---|
-| C-01 | RN-3: tres identidades; la de la web **sin acceso a secretos** | D-02 y CA-02: una `sa-moveeasy-runtime` para ambos servicios | — | **[A]** | Crear `sa-moveeasy-web` sin roles. La web no usa ningún secreto (inventario §2). Reformular CA-02: «cada servicio corre con su SA dedicada; ninguno con la SA por defecto de Compute». |
+| C-01 | RN-3: tres identidades; la de la web **sin acceso a secretos** | D-02 y CA-02: una `$SA_RUNTIME` para ambos servicios | — | **[A]** | Crear `$SA_WEB` sin roles. La web no usa ningún secreto (inventario §2). Reformular CA-02: «cada servicio corre con su SA dedicada; ninguno con la SA por defecto de Compute». |
 | C-02 | DC-3 / spec 04 §8: proxy como handler en runtime o `build-arg` | D-08, RN-03, CL-08: la URL de la API entra como `build-arg`; la web se construye después de la API | `API_INTERNAL_URL` es una variable de **ejecución** (`frontend/src/lib/proxy/handler.ts`); el Dockerfile no tiene `ARG` para ella | [B] | La imagen web es independiente de la API: se construye en paralelo, y `API_INTERNAL_URL` se pasa con `--set-env-vars`. El orden API → web se mantiene por el smoke. CL-08 pasa a: «la web sin `API_INTERNAL_URL` falla el smoke» (el proxy apunta a `localhost` y responde 503). |
 | C-03 | CA-9: cookie `SameSite=Lax` | D-08 y CA-11: `SameSite=Strict` | `cookies.py`: `samesite="lax"` (spec 03 RN-13) | **[A]** | Mantener `Lax`. Cambiarlo a `Strict` toca la spec 03 y código de auth sin necesidad (el proxy ya es mismo origen). Reformular CA-11. |
 | C-04 | RN-13: en pro `ALLOWED_ORIGINS` solo `https://` (salvo localhost), arranque falla si no; RN-14: HSTS en el frontend | no los incluye (se perdieron al reescribir) | `_valid_origins` acepta `http://` en pro; `SECURITY_HEADERS` no incluye `Strict-Transport-Security` | **[A]** | Recuperarlos: validador en `Settings` y cabecera HSTS, con sus tests (el plan de la 05 §13 ya los lista). Son cambios de código pequeños; los incluiría en la fase 2. |
 | C-05 | RN-15: roles `moveeasy_app` (DML) y `moveeasy_migrator` (DDL), esquema no expuesto, RLS | §1 «Fuera»: endurecimiento de roles y RLS **aplazado por decisión tuya** | Migración `0004_pgvector_rls` ya activa RLS sin políticas en todo el esquema `moveeasy` | **[A]** | Dejar constancia como **riesgo aceptado**: la app se conecta con el usuario del pooler (`postgres.<ref>`), que es privilegiado. RLS ya está activo; lo que falta son los dos roles. Reabrir tras el TFM. |
 | C-06 | RN-16: pooler en modo transacción en runtime; sesión/directa para migrar | D-05: session pooler para ambos | Código compatible con ambos (`statement_cache_size=0`); 05a y 07a decidieron session pooler; `MigrationSettings` rechaza el puerto 6543 | [B] | Gana 05b/05a/07a: session pooler (5432) en runtime y migraciones. |
-| C-07 | Job `moveeasy-admin` (set-quota, usuario demo `seed-demo-prod`, DC-2) | Solo `moveeasy-migrate`; las cuentas se crean **desde local** con la 03c (RN-10) | Existen `create-user-supabase` e `ingest-supabase` como perfiles de compose | [B] | Solo `moveeasy-migrate` en la nube. `set-quota` sobre Supabase se haría desde local. La 05b no cubre la **cuenta demo para evaluadores** que sí exige el requisito 7 del TFM (CA-19 la menciona): hay que decidir si es una cuenta creada a mano y publicada en el README. |
+| C-07 | Job `moveeasy-admin` (set-quota, usuario demo `seed-demo-prod`, DC-2) | Solo `$MIGRATE_JOB`; las cuentas se crean **desde local** con la 03c (RN-10) | Existen `create-user-supabase` e `ingest-supabase` como perfiles de compose | [B] | Solo `$MIGRATE_JOB` en la nube. `set-quota` sobre Supabase se haría desde local. La 05b no cubre la **cuenta demo para evaluadores** que sí exige el requisito 7 del TFM (CA-19 la menciona): hay que decidir si es una cuenta creada a mano y publicada en el README. |
 | C-08 | RN-18 y CA-13: interruptor de emergencia (`ANALYSIS_DAILY_QUOTA_PER_USER=0` y `ANALYSIS_GLOBAL_DAILY_CAP=0`) | no aparece | El código admite `0` (modo emergencia) | [B] | Añadirlo al runbook (`gcloud run services update … --update-env-vars`). |
 | C-09 | RN-8 y RN-9: imagen única por commit, desplegada por **digest**, con Trivy antes del push | D-11: tag por SHA, nunca `latest`; no menciona digest ni Trivy en el deploy | El CI ya ejecuta Trivy sobre imágenes de la API y la web | [B] | Desplegar por `imagen@sha256:…` (el digest que devuelve el push). Trivy sigue en el CI; el deploy reconstruye con caché de capas, así que la imagen desplegada comparte Dockerfile y commit con la escaneada, no es el mismo artefacto. Lo documento. |
 | C-10 | RN-5/RN-7: `environment: production`, concurrencia `deploy-production` sin cancelar | solo «tras CI verde» y D-12 | — | [B] | Añadir ambos al workflow. |
@@ -94,9 +94,9 @@ Cumple RN-06 hasta en el peor caso, con margen cero. Si prefieres margen, `max-i
 
 ### 4.2 Qué cambia en Cloud Run (hipótesis, sin verificar)
 
-La cadena es **navegador → GFE → `moveeasy-web` → GFE → `moveeasy-api`**: la web llama a la API por su URL pública `*.run.app`, así que el tráfico pasa por el Google Front End dos veces.
+La cadena es **navegador → GFE → `$WEB_SERVICE` → GFE → `$API_SERVICE`**: la web llama a la API por su URL pública del servicio, así que el tráfico pasa por el Google Front End dos veces.
 
-- `moveeasy-web` ve como socket una IP interna de Google, **no el navegador**. Su XFF entrante lo escribe el GFE (la IP real debería ir como última entrada).
+- `$WEB_SERVICE` ve como socket una IP interna de Google, **no el navegador**. Su XFF entrante lo escribe el GFE (la IP real debería ir como última entrada).
 - Por tanto `WEB_TRUSTED_PROXY_HOPS` debe ser **1** en la web (hoy 0 por defecto): si se queda en 0, la IP del navegador se pierde y todos los usuarios comparten la misma.
 - La API recibe `XFF = <cliente>, <IP interna GFE vista por la web>, <IP de salida de la web>`, es decir, el cliente queda **tercero por la derecha**: `TRUSTED_PROXY_HOPS=3`, no 1.
 

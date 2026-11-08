@@ -15,7 +15,7 @@ Supuesto de horas: **lun–jue 1,5 h**, **sáb 3 h**, viernes y domingos libres 
 
 ## Semana 0 — Cimientos con CI/CD
 
-**Walking skeleton + CI (1,5 h)**
+**Walking skeleton + CI**
 
 - [ ] Spec `00-platform`: /health, config, estructura de capas
 - [ ] FastAPI con `/health`, `pydantic-settings` (una sola carga con `@lru_cache`), `.env.example`
@@ -23,13 +23,13 @@ Supuesto de horas: **lun–jue 1,5 h**, **sáb 3 h**, viernes y domingos libres 
 - [ ] GitHub Actions: ruff + pytest + cobertura + docker build en push/PR
 - [ ] Secretos solo en GitHub Secrets, nunca en el repo
 
-**CD a Cloud Run (1 h)**
+**CD a Cloud Run**
 
 - [ ] Artifact Registry + servicio Cloud Run
 - [ ] Autenticación de GitHub Actions con Workload Identity Federation (sin claves JSON)
 - [ ] Despliegue automático desde `main`; `/health` responde en la URL pública
 
-**Persistencia (3 h)**
+**Persistencia**
 
 - [ ] Spec `01-persistence`; Supabase (PostgreSQL) + SQLAlchemy + Alembic en `infrastructure`
 - [ ] Repositorios como puertos en domain/application
@@ -38,29 +38,29 @@ Supuesto de horas: **lun–jue 1,5 h**, **sáb 3 h**, viernes y domingos libres 
 
 ## Semana 1 — Auth y análisis de habitaciones
 
-**Auth I (1,5 h)**
+**Auth I**
 
 - [ ] Spec `02-auth`: registro, login, roles, casos límite
 - [ ] Hash de contraseñas (argon2/bcrypt), entidad User en domain
 
-**Auth II (1,5 h)**
+**Auth II**
 
 - [ ] JWT con expiración, control de acceso por usuario (A01), rate limiting en login (A07)
 - [ ] Tests de seguridad: acceso a recursos ajenos, fuerza bruta, validación de entrada
 - [ ] Usuario de prueba para el README
 - [x] Controles de coste del análisis (spec `03b`): cuota por defecto, override por `user_id`, tope global y modo de emergencia
 
-**room-analysis I (1,5 h)**
+**room-analysis I**
 
 - [ ] Revisar spec v0.3; entidades y catálogo JSON de volúmenes versionado
 - [ ] Puerto `VisionProvider` en application (sin acoplar a Gemini)
 
-**room-analysis II (1,5 h)**
+**room-analysis II**
 
 - [ ] Adaptador Gemini en infrastructure; endpoint de subida (validar tipo/tamaño, A03/A04)
 - [ ] Las fotos se descartan tras el análisis; tests con proveedor simulado
 
-**room-analysis III (3 h)**
+**room-analysis III**
 
 - [ ] Pruebas con fotos reales y ajuste de prompt/esquema de salida
 - [ ] Manejo de fallos y timeouts de Gemini; test de integración
@@ -68,84 +68,84 @@ Supuesto de horas: **lun–jue 1,5 h**, **sáb 3 h**, viernes y domingos libres 
 
 ## Semana 2 — Lógica de negocio
 
-**Cajas y materiales (opcional 1,5–3 h)**
+**Cajas y materiales (opcional)**
 
 - [ ] Spec `04-boxes-materials`; cálculo de cajas grandes/medianas/pequeñas y materiales
 - [ ] Tests con casos límite (0 objetos, volumen enorme)
 
-**Checklist I (1,5 h)**
+**Checklist I**
 
 - [ ] Spec `05-checklist`: fases 2 meses / 1 mes / 1 semana / día D
 - [ ] Generación según fecha de mudanza
 
-**Checklist II (1,5 h)**
+**Checklist II**
 
 - [ ] Casos límite: mudanza en menos de 2 meses, fecha pasada, fecha hoy
 - [ ] Endpoint y tests de integración
 
-**Presupuesto (1,5 h)**
+**Presupuesto**
 
 - [ ] Spec de presupuesto (el número `06` lo ocupa `06-inventario-y-cajas`); estimación orientativa (volumen, distancia, materiales)
 - [ ] Endpoint y tests
 
-**Flujo completo (3 h)**
+**Flujo completo**
 
 - [ ] Orquestar fotos → volumen → cajas → checklist → presupuesto (LangGraph si aporta)
 - [ ] Test end-to-end del flujo; revisar cobertura y limpiar deuda
 
 ## Semana 3 — Frontend y PDF
 
-**Frontend base (1,5 h)**
+**Frontend base**
 
 - [ ] Spec `07-frontend`; Next.js + TypeScript + Tailwind
 - [ ] Job de CI para frontend (lint, build) y despliegue en Cloud Run
 
-**Subida y resultados (1,5 h)**
+**Subida y resultados**
 
 - [ ] Pantalla de subida de fotos por habitación y de resultados (objetos, m³, cajas)
 
-**Checklist y presupuesto (1,5 h)**
+**Checklist y presupuesto**
 
 - [ ] Pantallas de checklist por fases y presupuesto
 
-**Login y accesibilidad (1,5 h)**
+**Login y accesibilidad**
 
 - [ ] Login/registro conectado a la API
 - [ ] WCAG AA: contraste, ARIA, navegación por teclado, foco visible
 
-**PDF (3 h)**
+**PDF**
 
 - [ ] Spec `08-pdf`; PDF con checklist y etiquetas de cajas
 - [ ] Endpoint de descarga con control de acceso; tests
 
 ## Semana 4 — RAG, hardening y entrega
 
-**RAG I (1,5 h)**
+**RAG I**
 
 - [ ] Spec `09-rag-chat`; corpus de guías de embalaje, embeddings, pgvector
 - [ ] Puertos para embeddings y vector store
 
-**RAG II (1,5 h)**
+**RAG II**
 
 - [ ] Endpoint de chat con recuperación y respuesta; defensa ante prompt injection
 - [ ] Tests con preguntas tipo "¿cómo empaqueto la vajilla?"
 
-**Chat en frontend (1,5 h)**
+**Chat en frontend**
 
 - [ ] Interfaz de chat accesible y conectada
 
-**Hardening OWASP (1,5 h)**
+**Hardening OWASP**
 
 - [ ] `pip-audit` y `npm audit` en CI, Dependabot
 - [ ] Cabeceras de seguridad, CORS restrictivo, logs sin datos sensibles, revisión de secretos
 - [ ] Rate limiting en endpoints costosos (Gemini)
 
-**Documentación (1 h)**
+**Documentación**
 
 - [ ] README: descripción, stack, instalación, estructura, funcionalidades, credenciales de prueba
 - [ ] Diagrama de arquitectura; enlace a la URL desplegada
 
-**Buffer y entrega (3 h)**
+**Buffer y entrega**
 
 - [ ] Repaso final, pruebas completas en producción, demo/memoria
 - [ ] Repo público y limpio

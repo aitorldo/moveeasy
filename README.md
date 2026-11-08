@@ -12,6 +12,7 @@ Proyecto de fin de máster (TFM) del Máster en Desarrollo con IA de Big School.
 - Despliegue en GCP: [inventario de variables y runbook](docs/despliegue-gcp.md) y [revisión de la fase 1](docs/despliegue-gcp-revision-fase1.md).
 - Calibración: [fotos](docs/calibracion-fotos.md), [presupuesto](docs/calibracion-presupuesto.md) y [plantilla del tarifario](docs/plantilla-tarifario.md).
 - Asistente: [evaluación de las herramientas del checklist](docs/evaluacion-asistente-checklist.md).
+- Gasto en Gemini: [controles de coste y modo de emergencia](docs/controles-de-coste.md).
 - UX: [situación actual](docs/ux-situacion-actual.md) y [propuesta de navegación](docs/ux-navegacion-propuesta.md).
 - Otros: [auditoría de arquitectura](docs/auditoria/ARQUITECTURA-ACTUAL-MOVE-EASY.md), [PR del presupuesto](docs/pr-budget-estimate.md) y [PR del mapa de empresas](docs/pr-spec-11b-mapa-proveedores.md).
 - [Specs](specs/): una por funcionalidad, ver el [índice](#metodología-desarrollo-guiado-por-especificaciones-sdd).
@@ -102,6 +103,8 @@ make help       # lista todos los comandos
 - **Acceso:** abre `http://localhost:3000`. Comprueba la API con `curl http://localhost:8000/health/ready`.
 - **Cuenta de pruebas:** `make seed-demo` crea un usuario de ejemplo con una mudanza (solo en dev; la contraseña se muestra al ejecutarlo o se fija con `MOVEEASY_DEMO_PASSWORD`). Para una cuenta propia: `make create-user EMAIL=<tu-email>`, que pide la contraseña por un prompt oculto.
 - **Parar:** `make down` (no borra los datos) y `make clean` (borra el volumen de Postgres y `.env.dev`).
+- **Puertos y salud:** dev usa `:3000` (frontend) y `:8000` (API); pro, `:3001` y `:8080`. La API expone `/health/live` y `/health/ready`. Las variables de dev van en `.env.dev` (lo crea `make dev`) y las de pro en `.env.pro` (lo rellenas tú).
+- **Otros comandos:** `make logs` sigue los logs, `make api-types` y `make catalog-types` regeneran los ficheros generados del frontend, y `make set-quota EMAIL=<email> LIMIT=<0..1000>` fija la cuota de un usuario en dev ([controles de coste](docs/controles-de-coste.md)).
 
 **Modo pro contra Supabase.** Ejecuta la API y el frontend con las imágenes de producción en local (`:8080` y `:3001`), con Gemini real y la base en Supabase por *session pooler*. Necesita `.env.pro` y `.env.supabase` (fuera de git).
 
@@ -249,7 +252,7 @@ Solo se listan controles que existen en el código; cada spec cierra con su secc
 
 - **Acceso:** registro **cerrado o abierto**, conmutable por configuración (`closed` por defecto); abierto en producción exige captcha. Contraseñas con Argon2id y mínimo de 12 caracteres.
 - **Sesión:** el token de acceso vive solo en memoria y el de refresco en una cookie `HttpOnly`; es opaco, se guarda con hash, rota en cada uso y su **reutilización se rechaza** sin periodo de gracia.
-- **Cuotas y límites:** cuota diaria de análisis y de mensajes del chat por usuario, **tope global diario** de ambos, límites de peticiones por IP y por usuario, y bloqueo temporal de los intentos de login fallidos.
+- **Cuotas y límites** ([detalle](docs/controles-de-coste.md)): cuota diaria de análisis y de mensajes del chat por usuario, **tope global diario** de ambos, límites de peticiones por IP y por usuario, y bloqueo temporal de los intentos de login fallidos.
 - **Datos:** las fotos se descartan tras el análisis y se les quitan los metadatos; el chat no se persiste; los registros de seguridad usan identificadores y el hash del email, nunca contraseñas ni tokens.
 - **Navegador y red:** cabeceras de seguridad (CSP, HSTS en producción, `nosniff`, `frame-ancestors`), orígenes permitidos explícitos (en producción solo `https://`) y la API sin documentación pública.
 - **Cadena de suministro:** `pip-audit` y `npm audit` en el CI, escaneo de las imágenes con Trivy, acciones de despliegue fijadas por SHA, sin claves de larga vida y un test que busca secretos en el repositorio.

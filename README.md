@@ -43,10 +43,6 @@ Un usuario nuevo recorre la aplicación en este orden. Los nombres son los de la
 
 El **asistente de chat** es un botón flotante presente en todas las pantallas. Un indicador de pasos orienta el orden de los cinco pasos de la mudanza (datos, habitaciones, cajas, presupuesto y planificador), pero nunca bloquea ninguno.
 
-<!-- CAPTURA: Inicio de un usuario sin mudanzas -->
-<!-- CAPTURA: Habitación con el resultado del análisis -->
-<!-- CAPTURA: Presupuesto con los tres escenarios -->
-
 ## Cómo funciona la IA
 
 El principio de diseño es **la IA propone, las reglas calculan**.
@@ -121,7 +117,7 @@ Detalle en la [guía de pruebas manuales](docs/pruebas-manuales.md) y en [specs/
 
 **Prueba desde el móvil con un túnel (ngrok).** No hay modo LAN: Docker publica solo en `127.0.0.1`, así que el móvil entra por un túnel HTTPS temporal hacia el frontend.
 
-1. Arranca `make dev` y abre el túnel hacia el puerto del frontend (`:3000`) con ngrok. <!-- VERIFICAR: comando exacto de ngrok; no consta en el repo -->
+1. Arranca `make dev` y abre el túnel hacia el puerto del frontend (`:3000`) con ngrok.
 2. Añade el dominio del túnel, sin `https://` ni puerto, a `WEB_ALLOWED_DEV_ORIGINS` en `.env.dev` y reinicia con `make dev`. Si no, el frontend se queda en «Cargando…».
 3. Con captcha activo, el dominio va también en `CAPTCHA_ALLOWED_HOSTNAMES`.
 4. Abre el dominio desde el móvil y prueba la cámara, la subida de fotos y la experiencia móvil. En dev el análisis es simulado; con Gemini real solo en el modo pro.
@@ -268,10 +264,10 @@ Solo se listan controles que existen en el código; cada spec cierra con su secc
 - **QR de las etiquetas.** Lleva un código opaco y no abre el detalle de la caja (no hay *deep link*).
 - **Precios.** El tarifario y el catálogo de municipios del repositorio son **ficticios**: en el despliegue actual el presupuesto muestra «Datos de prueba: los importes NO son reales.». Para datos reales hay que recopilar el tarifario a mano con la [plantilla](docs/plantilla-tarifario.md).
 - **Mapa de empresas.** Usa Google Maps Embed: los resultados los elige Google y MoveEasy no valida las empresas ni sus webs.
-- **Escala.** Los planes gratuitos de Gemini (AI Studio) y de Supabase son hoy el límite. <!-- VERIFICAR: planes contratados -->
+- **Escala.** Las cuotas de los planes de Gemini (AI Studio) y de Supabase que usa el proyecto marcan hoy la escala máxima.
 - **Una foto por análisis.** El análisis de varias fotos de una misma habitación queda fuera de alcance.
 - **Sin entorno de staging:** solo existe producción. Las pruebas con la cámara y los navegadores móviles reales son manuales.
 
 ## Contexto académico y autoría
 
-Trabajo de fin de máster del Máster en Desarrollo con IA de Big School, 2026. Autor: Aitor. <!-- VERIFICAR: nombre completo y forma de citar al autor -->
+Trabajo de fin de máster del Máster en Desarrollo con IA de Big School, 2026. Autor: Aitor.

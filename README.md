@@ -256,13 +256,13 @@ Solo se listan controles que existen en el código; cada spec cierra con su secc
 - **Datos:** las fotos se descartan tras el análisis y se les quitan los metadatos; el chat no se persiste; los registros de seguridad usan identificadores y el hash del email, nunca contraseñas ni tokens.
 - **Navegador y red:** cabeceras de seguridad (CSP, HSTS en producción, `nosniff`, `frame-ancestors`), orígenes permitidos explícitos (en producción solo `https://`) y la API sin documentación pública.
 - **Cadena de suministro:** `pip-audit` y `npm audit` en el CI, escaneo de las imágenes con Trivy, acciones de despliegue fijadas por SHA, sin claves de larga vida y un test que busca secretos en el repositorio.
-- **Base de datos:** seguridad a nivel de fila (RLS) activa en el esquema de la aplicación.
+- **Base de datos:** RLS activo en el esquema de la aplicación y esquema no expuesto en la API de datos de Supabase. Además, el aislamiento entre usuarios lo aplica el código de la aplicación (ver «Limitaciones»).
 
 ## Limitaciones conocidas y mejoras futuras
 
 - **API pública.** La API de Cloud Run es accesible directamente. Quien la llame sin pasar por el frontend puede falsear la IP que ven los límites por IP, así que no son una barrera por sí solos. Es un riesgo aceptado y documentado ([spec 05b](specs/05b-despliegue-gcp-fase-b.md)): lo compensan el registro cerrado, las cuotas por usuario y el tope global. Mejora prevista: API privada con ID token.
 - **Bloqueo de login.** Se cuenta por (email, IP) y por IP; no hay un contador solo por cuenta.
-- **Base de datos.** La aplicación usa el usuario del *pooler* de Supabase, que ignora RLS: RLS protege frente a la API de datos de Supabase, no frente a un fallo de la aplicación. Los roles dedicados quedan aplazados.
+- **Base de datos y RLS.** La aplicación se conecta a Supabase con el usuario del *pooler*, que tiene el permiso `BYPASSRLS` y por tanto ignora RLS (la seguridad a nivel de fila de PostgreSQL, que limita qué filas ve cada usuario de la base de datos). RLS está activo en el esquema de MoveEasy y ese esquema no está expuesto en la API de datos de Supabase, de modo que nadie puede leer los datos saltándose la aplicación. Pero las consultas de la propia aplicación no pasan por esas reglas: que cada usuario vea solo sus mudanzas lo garantiza el código, que filtra por el propietario, y la base de datos no actúa como segunda barrera frente a un fallo de la aplicación. Mejora prevista: un usuario de base de datos dedicado para la aplicación, sin `BYPASSRLS` (y otro para las migraciones), para que RLS también se aplique a las consultas de la aplicación.
 - **Límites en memoria.** Cada instancia de la API cuenta por separado; con varias instancias el límite efectivo puede multiplicarse.
 - **QR de las etiquetas.** Lleva un código opaco y no abre el detalle de la caja (no hay *deep link*).
 - **Precios.** El tarifario y el catálogo de municipios del repositorio son **ficticios**: en el despliegue actual el presupuesto muestra «Datos de prueba: los importes NO son reales.». Para datos reales hay que recopilar el tarifario a mano con la [plantilla](docs/plantilla-tarifario.md).

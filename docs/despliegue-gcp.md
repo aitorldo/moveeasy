@@ -129,7 +129,7 @@ Sin secretos: la SA de este servicio no necesita acceso a Secret Manager.
 
 ## 3. Variables de GitHub (no secretas) para el pipeline
 
-Definidas en la 05b §5: `GCP_PROJECT_ID`, `GCP_REGION`, `GCP_WIF_PROVIDER`, `GCP_DEPLOY_SA`. `API_URL` se obtiene con `gcloud run services describe` y deja de ser necesaria como variable de GitHub (ajuste pedido en la fase 2). El workflow solo se ejecuta si `vars.GCP_WIF_PROVIDER` está definida.
+Definidas en la 05b §5: `GCP_PROJECT_ID`, `GCP_REGION`, `GCP_WIF_PROVIDER`, `GCP_DEPLOY_SA` y, opcional, `GCP_MAPS_EMBED_KEY` (clave pública de Maps Embed que el workflow pasa como `build-arg` solo a la imagen del frontend, 05b D-28). `API_URL` se obtiene con `gcloud run services describe` y deja de ser necesaria como variable de GitHub (ajuste pedido en la fase 2). El workflow solo se ejecuta si `vars.GCP_WIF_PROVIDER` está definida.
 
 ## 4. Secretos de Secret Manager: lista propuesta
 
@@ -174,7 +174,7 @@ Por qué 2 GiB: medido en local, una foto de 40 Mpx (el máximo de `MAX_IMAGE_PI
 | `scripts/gcp/first-deploy.sh` | Primer despliegue, idempotente: imprime cada comando `gcloud`, pide confirmación antes de los que modifican algo y crea los servicios con `--allow-unauthenticated`. |
 | `make gcp-deploy` | Fallback manual (agotados los minutos de Actions): `PROJECT_ID=… GCP_REGION=… make gcp-deploy`. Exige `git status` limpio, ejecuta `make lint` y `make test`, etiqueta con el SHA corto y obtiene la URL de la API con `gcloud run services describe`. No lee ninguna variable de GitHub. |
 
-Variables de GitHub que usa el workflow: `GCP_PROJECT_ID`, `GCP_REGION`, `GCP_WIF_PROVIDER` y `GCP_DEPLOY_SA`. Los scripts no las leen: el workflow las convierte en `PROJECT_ID` y `REGION`.
+Variables de GitHub que usa el workflow: `GCP_PROJECT_ID`, `GCP_REGION`, `GCP_WIF_PROVIDER`, `GCP_DEPLOY_SA` y `GCP_MAPS_EMBED_KEY` (opcional). Los scripts no las leen (`make gcp-deploy` toma la clave de Maps de la variable de entorno `NEXT_PUBLIC_GOOGLE_MAPS_EMBED_KEY`): el workflow las convierte en `PROJECT_ID` y `REGION`.
 
 **Rollback:** `bash scripts/gcp/rollback.sh $API_SERVICE` (o `$WEB_SERVICE`). Una migración no se deshace; las migraciones deben ser siempre compatibles hacia atrás (expandir/contraer).
 

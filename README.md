@@ -154,7 +154,7 @@ Toda la configuración llega por variables de entorno (`pydantic-settings`); nin
 | `NEXT_PUBLIC_GOOGLE_MAPS_EMBED_KEY` | no | Clave pública de Google Maps Embed, restringida por *referrer* | `<clave-restringida>` |
 | `WEB_ALLOWED_DEV_ORIGINS` | solo dev | Dominio del túnel de ngrok, sin esquema ni puerto | `mi-tunel.ejemplo.dev` |
 
-Las variables `NEXT_PUBLIC_*` se **fijan en el build** del frontend, no en ejecución: viajan en el JavaScript público y nunca son secretos. Para que lleguen a producción hay que pasarlas como argumento de build de la imagen. <!-- VERIFICAR: el workflow de despliegue no pasa NEXT_PUBLIC_GOOGLE_MAPS_EMBED_KEY al build; sin ella el mapa se degrada a un enlace a Google Maps -->
+Las variables `NEXT_PUBLIC_*` se **fijan en el build** del frontend, no en ejecución: viajan en el JavaScript público y nunca son secretos. Para que lleguen a producción hay que pasarlas como argumento de build de la imagen: el workflow de despliegue pasa la clave de Maps desde la variable de GitHub `GCP_MAPS_EMBED_KEY` y `make gcp-deploy` la lee del entorno. Sin ella, el mapa se degrada a un enlace a Google Maps.
 
 ## Pruebas y calidad
 
@@ -268,7 +268,7 @@ Solo se listan controles que existen en el código; cada spec cierra con su secc
 - **Límites en memoria.** Cada instancia de la API cuenta por separado; con varias instancias el límite efectivo puede multiplicarse.
 - **QR de las etiquetas.** Lleva un código opaco y no abre el detalle de la caja (no hay *deep link*).
 - **Precios.** El tarifario y el catálogo de municipios del repositorio son **ficticios**: en el despliegue actual el presupuesto muestra «Datos de prueba: los importes NO son reales.». Para datos reales hay que recopilar el tarifario a mano con la [plantilla](docs/plantilla-tarifario.md).
-- **Mapa de empresas.** Usa Google Maps Embed: los resultados los elige Google y MoveEasy no valida las empresas ni sus webs. Además, el despliegue automatizado no pasa la clave de Maps al build, así que en producción se degrada a un enlace a Google Maps. <!-- VERIFICAR: pendiente de resolver en el workflow de despliegue -->
+- **Mapa de empresas.** Usa Google Maps Embed: los resultados los elige Google y MoveEasy no valida las empresas ni sus webs.
 - **Escala.** Los planes gratuitos de Gemini (AI Studio) y de Supabase son hoy el límite. <!-- VERIFICAR: planes contratados -->
 - **Una foto por análisis.** El análisis de varias fotos de una misma habitación queda fuera de alcance.
 - **Sin entorno de staging:** solo existe producción. Las pruebas con la cámara y los navegadores móviles reales son manuales.

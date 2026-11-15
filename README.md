@@ -6,6 +6,12 @@ MoveEasy es un planificador inteligente de mudanzas con IA: a partir de fotos de
 
 Proyecto de fin de máster (TFM) del Máster en Desarrollo con IA de Big School.
 
+## Demo y enlaces del TFM
+
+- **Aplicación desplegada:** <https://moveeasy-web-fiyjzj2uuq-no.a.run.app>. Es el frontend; la API solo se usa a través de él. Con el registro cerrado (el valor por defecto), hace falta una cuenta creada por el autor.
+- **Presentación (Canva / PDF):** *Pendiente de añadir.* <!-- URL_PRESENTACION -->
+- **Vídeo demostrativo de la aplicación:** *Pendiente de añadir.* <!-- URL_VIDEO -->
+
 ## Enlaces
 
 - [Guía de pruebas manuales](docs/pruebas-manuales.md): casos paso a paso de todas las funcionalidades.
@@ -23,6 +29,7 @@ Proyecto de fin de máster (TFM) del Máster en Desarrollo con IA de Big School.
 - **Planificar.** Un checklist por fases que se ajusta a la fecha de la mudanza y etiquetas de cajas en PDF con un código QR.
 - **Presupuestar.** Tres escenarios (empresa con embalaje, empresa solo transporte y por tu cuenta) a partir de los datos de la mudanza, y un mapa de empresas de mudanzas o de alquiler de furgonetas de la zona.
 - **Asistente.** Un chat con RAG y herramientas de lectura sobre la mudanza activa (habitaciones, objetos, cajas y checklist). Es efímero: no guarda el historial.
+- **Cuenta.** Registro e inicio de sesión, perfil y borrado de la cuenta con sus datos. Una persona puede tener varias mudanzas y cada una ve solo las suyas.
 
 ## Recorrido del usuario
 
@@ -88,12 +95,49 @@ Las versiones salen de `requirements.txt`, `requirements-dev.txt`, `frontend/pac
 | Calidad | Vitest, Playwright, axe-core | 5.0 / 1.63 / 4.13 | Tests de frontend, E2E y accesibilidad |
 | Plataforma | Docker (Python 3.11 y Node 24 en las imágenes), GitHub Actions, Cloud Run, Artifact Registry, Secret Manager | | Contenedores, CI/CD y producción |
 
+## Estructura del proyecto
+
+```text
+moveeasy/
+├── src/moveeasy/                  # Backend (Python 3.11), por capas de Clean Architecture
+│   ├── domain/                    #   Reglas puras: volumen, cajas, presupuesto, plan, etiquetas, contraseñas
+│   ├── application/               #   Casos de uso y puertos (Protocol); subpaquetes assistant, budget, planner, profile
+│   ├── infrastructure/            #   Adaptadores: Gemini, Pillow, ReportLab, seguridad, configuración
+│   │   └── persistence/           #     SQLAlchemy, repositorios y migraciones de Alembic (migrations/versions)
+│   ├── interfaces/
+│   │   ├── api/                   #   API FastAPI: routers/, esquemas, límites de uso, seguridad
+│   │   └── cli/                   #   Comandos: create_user, seed_demo, set_quota, ingest_knowledge...
+│   └── main.py                    #   Punto de entrada de la API
+├── tests/
+│   ├── unit/                      # Dominio, aplicación y scripts
+│   ├── integration/               # API y persistencia contra PostgreSQL real
+│   ├── architecture/              # Contratos de arquitectura y de documentación
+│   └── eval/, data/               # Preguntas de evaluación del asistente y tarifario ficticio de pruebas
+├── frontend/                      # Next.js (App Router) + React + TypeScript + Tailwind
+│   ├── src/app/                   #   Rutas: login, registro y zona privada (moves, account...)
+│   ├── src/features/              #   Pantallas por funcionalidad (rooms, budget, planner, assistant...)
+│   ├── src/lib/                   #   Cliente de la API, sesión, inventario, fotos y utilidades
+│   ├── src/components/            #   Componentes compartidos (shell, modales, estados vacíos)
+│   ├── e2e/                       #   Pruebas de Playwright
+│   └── public/                    #   Imágenes e iconos
+├── data/                          # Catálogo de volúmenes, reglas de cajas, tarifario ficticio, municipios,
+│                                  #   catálogo de tareas del planificador y base de conocimiento del asistente
+├── specs/                         # Una especificación por funcionalidad y el plan de trabajo
+├── docs/                          # Guías, calibraciones, auditoría y diagramas (docs/diagramas)
+├── scripts/                       # Utilidades; scripts/gcp contiene el despliegue y el rollback
+├── .github/workflows/             # ci.yml (pull requests) y deploy.yml (push a main)
+├── Makefile                       # Todos los comandos (make help)
+├── docker-compose.yml, Dockerfile # Entornos dev y pro
+├── .env.example                   # Variables de entorno documentadas, sin secretos
+└── pyproject.toml, requirements*.txt
+```
+
 ## Inicio rápido (local)
 
 **Requisitos:** Docker con Compose v2 y `make`. Node.js y Chrome solo para `make e2e`. Probado en Linux; macOS y WSL no se han probado.
 
 ```bash
-git clone <url-del-repositorio> && cd moveeasy
+git clone git@github.com:Aitorldo/moveeasy.git && cd moveeasy
 make dev        # frontend en :3000, API en :8000 con recarga y Postgres con pgvector; IA simulada
 make help       # lista todos los comandos
 ```

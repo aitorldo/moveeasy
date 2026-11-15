@@ -5,6 +5,8 @@
 **Rama sugerida:** `docs/readme`
 **Numeración:** renombra este archivo con el número que corresponda según la convención de la carpeta de specs.
 
+**Novedades de la v1.2:** el README del TFM incluye la sección «Estructura del proyecto», la URL de la aplicación desplegada y huecos para la presentación (Canva / PDF) y el vídeo demostrativo; se elimina el límite de líneas.
+
 **Novedades de la v1.1:** tres diagramas hechos con Excalidraw (fuente `.excalidraw` más imagen exportada, con la fuente Excalifont): arquitectura completa del stack, desarrollo y despliegue, y recorrido del usuario (§3). El despliegue en GCP ya está automatizado.
 
 ---
@@ -39,7 +41,7 @@ No escribas el README ni los diagramas hasta que hayas presentado este análisis
 - **Quién lo lee:**
   1. Evaluadores del TFM, que tienen poco tiempo: deben entender en 2 minutos qué hace, cómo está construido, cómo se ha desarrollado y desplegado y qué decisiones se tomaron.
   2. Desarrolladores que quieran arrancarlo en local.
-- **Extensión:** el README es un resumen y un índice. Los detalles viven en `docs/` y en las specs. Objetivo orientativo: 250–400 líneas como máximo (los diagramas no cuentan).
+- **Extensión:** el README es un resumen y un índice. Los detalles viven en `docs/` y en las specs. Desde la v1.2 no hay límite de líneas (antes, 250–400): prima que contenga todo lo que exige el TFM.
 - **Idioma:** español, con los términos técnicos habituales en inglés.
 
 ---
@@ -183,7 +185,8 @@ Usa este orden y estos títulos (adapta el texto, no la estructura):
 1. **Título y descripción corta** (2–3 líneas) con el lema: *"Una mudanza es un caos de decisiones; MoveEasy la convierte en un plan."*
 2. **Demo y enlaces**
    - URL del frontend desplegado (si consta; si no, `<!-- VERIFICAR -->`).
-   - Enlaces a `docs/`. **No incluyas enlaces ni marcadores del vídeo ni de la presentación del TFM**: se entregan por otra plataforma y no forman parte del README.
+   - **Presentación del TFM (Canva / PDF) y vídeo demostrativo** (añadido en la v1.2): el README lleva un apartado «Demo y enlaces del TFM» con la URL de la aplicación y un hueco visible para cada uno de los dos enlaces, marcados con `<!-- URL_PRESENTACION -->` y `<!-- URL_VIDEO -->`. Hasta que el autor los aporte, el hueco dice «Pendiente de añadir» y **no se inventa ninguna URL**.
+   - Enlaces a `docs/`.
 3. **Qué hace** (funcionalidades, agrupadas por pilares)
    - Analizar: fotos de habitaciones → objetos → volumen y cajas (catálogo propio de volúmenes); detección de objetos pequeños; edición manual; cámara del móvil.
    - Planificar: checklist por fases según la fecha de la mudanza; etiquetas de cajas en PDF con QR.
@@ -194,6 +197,7 @@ Usa este orden y estos títulos (adapta el texto, no la estructura):
 5. **Cómo funciona la IA** (breve): "la IA propone, las reglas calculan"; visión con Gemini, volumen desde el catálogo; RAG con pgvector; asistente con LangGraph; las fotos se descartan tras el análisis.
 6. **Arquitectura:** inserta el **diagrama 1** (imagen) y, debajo, una frase por capa (dominio, casos de uso, infraestructura). **No uses Mermaid**: el diagrama de Excalidraw lo sustituye.
 7. **Stack tecnológico:** tabla (Capa | Tecnología | Versión | Para qué). Las versiones salen de los archivos de dependencias y coinciden con las del diagrama 1.
+   - **Estructura del proyecto** (añadido en la v1.2, a continuación del stack): árbol comentado de carpetas con lo que existe en el repo (`src/moveeasy` por capas, `tests`, `frontend`, `data`, `specs`, `docs`, `scripts`, `.github/workflows` y los ficheros de la raíz). Es un requisito del TFM (README completo: descripción, stack, instalación y ejecución, estructura y funcionalidades). Cada ruta del árbol debe existir.
 8. **Inicio rápido (local)**
    - Requisitos previos.
    - Clonar, copiar `.env.example` a `.env`, arrancar con el `Makefile` en modo dev.
@@ -226,7 +230,9 @@ Cada imagen de diagrama lleva texto alternativo descriptivo (`alt`) y un pie bre
 
 ## 6. Criterios de aceptación
 
-- [ ] El README sigue la estructura del §4 y no supera ~400 líneas (sin contar imágenes).
+- [ ] El README sigue la estructura del §4. Desde la v1.2 no hay límite de líneas: prima cumplir los requisitos del TFM.
+- [ ] El README incluye una sección «Estructura del proyecto» cuyas rutas existen en el repo (v1.2).
+- [ ] El README incluye la URL de la aplicación y los huecos `<!-- URL_PRESENTACION -->` y `<!-- URL_VIDEO -->`, sin URLs inventadas (v1.2).
 - [ ] Existen los tres `.excalidraw` y sus PNG en `docs/diagramas/` (o los marcadores de exportación pendiente, listados en el resumen).
 - [ ] Todos los textos de los diagramas usan Excalifont y la imagen exportada lo refleja.
 - [ ] Los diagramas cumplen el estilo del §3.2 y las comprobaciones del §3.6.

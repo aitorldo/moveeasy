@@ -140,7 +140,7 @@
 
 **Documentación**
 
-- [ ] README: descripción, stack, instalación, estructura, funcionalidades, credenciales de prueba
+- [x] README: descripción, stack, instalación, estructura, funcionalidades, credenciales de prueba (las credenciales no se publican: repo público; la cuenta se crea con `make create-user`)
 - [ ] Diagrama de arquitectura; enlace a la URL desplegada
 
 **Buffer y entrega**

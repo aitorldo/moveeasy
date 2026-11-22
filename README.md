@@ -9,7 +9,7 @@ Proyecto de fin de máster (TFM) del Máster en Desarrollo con IA de Big School.
 ## Demo y enlaces del TFM
 
 - **Aplicación desplegada:** <https://moveeasy-web-fiyjzj2uuq-no.a.run.app>. Es el frontend; la API solo se usa a través de él. Con el registro cerrado (el valor por defecto), hace falta una cuenta creada por el autor.
-- **Presentación (Canva / PDF):** *Pendiente de añadir.* <!-- URL_PRESENTACION -->
+- **Presentación del TFM:** [PDF](docs/DocMoveEasy_TFM.pdf). <!-- URL_PRESENTACION -->
 - **Vídeo demostrativo de la aplicación:** *Pendiente de añadir.* <!-- URL_VIDEO -->
 
 ## Enlaces

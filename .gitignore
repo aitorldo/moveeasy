@@ -15,6 +15,8 @@ build/
 .idea/
 .vscode/
 *.pdf
+# Excepción: presentación del TFM (entregable)
+!docs/DocMoveEasy_TFM.pdf
 uploads/
 .mypy_cache/
 .hypothesis/

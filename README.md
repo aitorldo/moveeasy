@@ -9,8 +9,8 @@ Proyecto de fin de máster (TFM) del Máster en Desarrollo con IA de Big School.
 ## Demo y enlaces del TFM
 
 - **Aplicación desplegada:** <https://moveeasy-web-fiyjzj2uuq-no.a.run.app>. Es el frontend; la API solo se usa a través de él. Con el registro cerrado (el valor por defecto), hace falta una cuenta creada por el autor.
-- **Presentación del TFM:** [PDF](docs/DocMoveEasy_TFM.pdf). <!-- URL_PRESENTACION -->
-- **Vídeo demostrativo de la aplicación:** *Pendiente de añadir.* <!-- URL_VIDEO -->
+- **Presentación del TFM:** [DocMoveEasy_TFM.pdf](docs/DocMoveEasy_TFM.pdf).
+- **Vídeo demostrativo de la aplicación:** [VideoPresentacionMoveEasy_TFM](https://youtu.be/WJJVdQ8KDrs).
 
 ## Enlaces
 
@@ -79,7 +79,7 @@ El navegador solo habla con el frontend, que reenvía `/api/*` a la API. El mapa
 Las versiones salen de `requirements.txt`, `requirements-dev.txt`, `frontend/package.json` y los `Dockerfile`.
 
 | Capa | Tecnología | Versión | Para qué |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | API | Python | 3.11 | Lenguaje del backend |
 | API | FastAPI + Uvicorn | 0.142 / 0.54 | API REST |
 | API | Pydantic + pydantic-settings | 2.13 / 2.15 | Esquemas y configuración por variables de entorno |
@@ -176,7 +176,7 @@ En pro el túnel es temporal: deja el registro en `closed`, usa una cuenta de pr
 Toda la configuración llega por variables de entorno (`pydantic-settings`); ningún secreto va en el repositorio. [`.env.example`](.env.example) lista todas con su comentario y [docs/despliegue-gcp.md](docs/despliegue-gcp.md) clasifica cuáles hay que fijar en la nube. Las principales:
 
 | Nombre | Obligatoria | Descripción | Ejemplo ficticio |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `DATABASE_URL` | pro | Conexión a PostgreSQL; en Supabase, la del *session pooler* con TLS | `postgresql://usuario:clave@host:5432/base?sslmode=require` |
 | `MIGRATION_DATABASE_URL` | no | Conexión para migrar; si falta, se usa `DATABASE_URL` | `postgresql://usuario:clave@host:5432/base` |
 | `GEMINI_API_KEY` | pro | Clave de Google AI Studio | `<tu-clave>` |
@@ -237,7 +237,7 @@ Ninguna funcionalidad se programa sin su spec. El ciclo es: **spec en Markdown c
 El estado refleja el código, no la cabecera de cada spec (varias conservan la etiqueta «Borrador» de cuando se escribieron). No existe la `14m`.
 
 | Nº | Título | Estado |
-|---|---|---|
+| --- | --- | --- |
 | [00](specs/00-platform.md) | Platform (esqueleto, configuración, CI/CD) | Implementada |
 | [01](specs/01-room-analysis.md) | Room Analysis (análisis de habitación por foto) | Implementada |
 | [02](specs/02-box-calculation.md) | Box Calculation (cálculo de cajas y materiales) | Implementada |
@@ -279,7 +279,7 @@ El estado refleja el código, no la cabecera de cada spec (varias conservan la e
 ## Decisiones de diseño y trade-offs
 
 | Elegí | En lugar de | Porque |
-|---|---|---|
+| --- | --- | --- |
 | Google Maps Embed (iframe en modo búsqueda) | Places API | Coste mínimo: sin caché, sin tablas nuevas y sin llamadas del backend a Google ([spec 11b](specs/11b-mapa-proveedores.md)) |
 | Catálogo propio de volúmenes | Volumen estimado por el LLM | El volumen es reproducible y revisable; la IA solo identifica objetos ([spec 01](specs/01-room-analysis.md)) |
 | Gemini vía Google AI Studio con API key | Vertex AI | Decisión de la [spec de despliegue](specs/deployment.md); la integración va tras puertos, así que se puede sustituir |
@@ -306,15 +306,13 @@ Solo se listan controles que existen en el código; cada spec cierra con su secc
 
 - **API pública.** La API de Cloud Run es accesible directamente. Quien la llame sin pasar por el frontend puede falsear la IP que ven los límites por IP, así que no son una barrera por sí solos. Es un riesgo aceptado y documentado ([spec 05b](specs/05b-despliegue-gcp-fase-b.md)): lo compensan el registro cerrado, las cuotas por usuario y el tope global. Mejora prevista: API privada con ID token.
 - **Bloqueo de login.** Limita los intentos fallidos por IP y por email. Una variante adicional por cuenta afectaría a la disponibilidad del usuario legítimo y está sin decidir.
-- **Base de datos y RLS.** La aplicación se conecta a la base de datos con una cuenta de permisos amplios que ignora RLS (la seguridad a nivel de fila de PostgreSQL, que limita qué filas ve cada usuario de la base de datos). RLS está activo en el esquema de MoveEasy y ese esquema no está expuesto en la API de datos de Supabase, de modo que nadie puede leer los datos saltándose la aplicación. Pero las consultas de la propia aplicación no pasan por esas reglas: que cada usuario vea solo sus mudanzas lo garantiza el código, que filtra por el propietario, y la base de datos no actúa como segunda barrera frente a un fallo de la aplicación. Mejora prevista: una cuenta de base de datos dedicada para la aplicación, con el mínimo privilegio (y otra para las migraciones), para que RLS también se aplique a las consultas de la aplicación.
 - **Límites en memoria.** Cada instancia de la API cuenta por separado; con varias instancias el límite efectivo puede multiplicarse.
 - **QR de las etiquetas.** Lleva un código opaco y no abre el detalle de la caja (no hay *deep link*).
 - **Precios.** El tarifario y el catálogo de municipios del repositorio son **ficticios**: en el despliegue actual el presupuesto muestra «Datos de prueba: los importes NO son reales.». Para datos reales hay que recopilar el tarifario a mano con la [plantilla](docs/plantilla-tarifario.md).
 - **Mapa de empresas.** Usa Google Maps Embed: los resultados los elige Google y MoveEasy no valida las empresas ni sus webs.
 - **Escala.** Las cuotas de los planes de Gemini (AI Studio) y de Supabase que usa el proyecto marcan hoy la escala máxima.
 - **Una foto por análisis.** El análisis de varias fotos de una misma habitación queda fuera de alcance.
-- **Sin entorno de staging:** solo existe producción. Las pruebas con la cámara y los navegadores móviles reales son manuales.
 
 ## Contexto académico y autoría
 
-Trabajo de fin de máster del Máster en Desarrollo con IA de Big School, 2026. Autor: Aitor.
+Trabajo de fin de máster del Máster en Desarrollo con IA de Big School, 2026. Autor: Aitor LdO.
